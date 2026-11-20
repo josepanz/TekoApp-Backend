@@ -1228,40 +1228,37 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-048
-    it.failing(
-      'DEF-BE-046: retirar: solo quien la abrió (otro 403); OPEN -> WITHDRAWN; la disputa de otro pago por la URL -> 404; permite abrir otra',
-      async () => {
-        const c = await newClient();
-        const { payment } = await completedPayment(c);
-        const other = (await completedPayment(await newClient())).payment;
-        const d = unwrap(
-          (await open(payment.referenceId, c.token).expect(201)).body,
-        );
-        const wd = (pref: string, dref: string, t: string) =>
-          http
-            .post(`${PREFIX}/payments/${pref}/disputes/${dref}/withdraw`)
-            .set(bearer(t));
-        await wd(payment.referenceId, d.referenceId, pro.token).expect(403);
-        await wd(other.referenceId, d.referenceId, c.token).expect(404);
-        expect(
-          unwrap(
-            (await wd(payment.referenceId, d.referenceId, c.token).expect(200))
-              .body,
-          ).status,
-        ).toBe('WITHDRAWN');
-        await open(payment.referenceId, c.token).expect(201);
-        const again = unwrap(
-          (
-            await http
-              .get(`${PREFIX}/payments/${payment.referenceId}/disputes`)
-              .set(bearer(admin))
-              .expect(200)
-          ).body,
-        ).data.find((x: any) => x.status === 'OPEN');
-        await claim(again.referenceId).expect(200);
-        await wd(payment.referenceId, again.referenceId, c.token).expect(409);
-      },
-    );
+    it('DEF-BE-046: retirar: solo quien la abrió (otro 403); OPEN -> WITHDRAWN; la disputa de otro pago por la URL -> 404; permite abrir otra', async () => {
+      const c = await newClient();
+      const { payment } = await completedPayment(c);
+      const other = (await completedPayment(await newClient())).payment;
+      const d = unwrap(
+        (await open(payment.referenceId, c.token).expect(201)).body,
+      );
+      const wd = (pref: string, dref: string, t: string) =>
+        http
+          .post(`${PREFIX}/payments/${pref}/disputes/${dref}/withdraw`)
+          .set(bearer(t));
+      await wd(payment.referenceId, d.referenceId, pro.token).expect(403);
+      await wd(other.referenceId, d.referenceId, c.token).expect(404);
+      expect(
+        unwrap(
+          (await wd(payment.referenceId, d.referenceId, c.token).expect(200))
+            .body,
+        ).status,
+      ).toBe('WITHDRAWN');
+      await open(payment.referenceId, c.token).expect(201);
+      const again = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/payments/${payment.referenceId}/disputes`)
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      ).data.find((x: any) => x.status === 'OPEN');
+      await claim(again.referenceId).expect(200);
+      await wd(payment.referenceId, again.referenceId, c.token).expect(409);
+    });
 
     // CP-BE-PAY-049
     it('resolver con reembolso: FULL/PARTIAL exigen refundAmount (400); PARTIAL mueve el pago a PARTIAL_REFUNDED con trazabilidad', async () => {
