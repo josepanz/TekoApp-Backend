@@ -55,4 +55,33 @@ describe('ValidationExceptionFilter', () => {
     expect(body.error.message).toBe('Las contraseñas no coinciden');
     expect(body.error.error).toBe('Bad Request');
   });
+
+  it('DEF-BE-048: propaga errorCode y details de un 400 de negocio y los omite si no vienen', () => {
+    new ValidationExceptionFilter().catch(
+      new BadRequestException({
+        message: 'El medio de pago seleccionado está vencido',
+        errorCode: 'PAYMENT_METHOD_EXPIRED',
+        details: { paymentMethodId: 'pm-1' },
+      }),
+      host,
+    );
+    new ValidationExceptionFilter().catch(
+      new BadRequestException('sin código'),
+      host,
+    );
+
+    const first = (mockJson.mock.calls[0] as unknown[])[0] as {
+      error: Record<string, unknown>;
+    };
+    const second = (mockJson.mock.calls[1] as unknown[])[0] as {
+      error: Record<string, unknown>;
+    };
+    expect(first.error).toMatchObject({
+      message: 'El medio de pago seleccionado está vencido',
+      errorCode: 'PAYMENT_METHOD_EXPIRED',
+      details: { paymentMethodId: 'pm-1' },
+    });
+    expect(second.error).not.toHaveProperty('errorCode');
+    expect(second.error).not.toHaveProperty('details');
+  });
 });

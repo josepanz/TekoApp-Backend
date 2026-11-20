@@ -431,49 +431,46 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-015
-    it.failing(
-      'DEF-BE-048: método guardado vencido -> 400 PAYMENT_METHOD_EXPIRED; tarjeta suelta vencida también; sin sesión -> 401',
-      async () => {
-        const c = await newClient();
-        const svc = await done(c.token);
-        const m = unwrap(
-          (
-            await addMethod(c.token, 'vencida', {
-              details: {
-                cardLast4: '0001',
-                cardExpMonth: 1,
-                cardExpYear: 2024,
-              },
-            }).expect(201)
-          ).body,
-        );
-        const r1 = await pay(
-          c.token,
-          paymentBody(svc.referenceId, pro, {
-            paymentMethodId: m.referenceId,
-            paymentMethod: 'CREDIT_CARD',
-            paymentProvider: 'STRIPE',
-          }),
-        ).expect(400);
-        expect(
-          r1.body.error?.errorCode ??
-            r1.body.errorCode ??
-            JSON.stringify(r1.body),
-        ).toContain('PAYMENT_METHOD_EXPIRED');
-        await pay(
-          c.token,
-          paymentBody(svc.referenceId, pro, {
-            paymentMethod: 'CREDIT_CARD',
-            paymentProvider: 'STRIPE',
-            paymentDetails: { cardExpMonth: 1, cardExpYear: 2024 },
-          }),
-        ).expect(400);
-        await http
-          .post(`${PREFIX}/payments`)
-          .send(paymentBody(svc.referenceId, pro))
-          .expect(401);
-      },
-    );
+    it('DEF-BE-048: método guardado vencido -> 400 PAYMENT_METHOD_EXPIRED; tarjeta suelta vencida también; sin sesión -> 401', async () => {
+      const c = await newClient();
+      const svc = await done(c.token);
+      const m = unwrap(
+        (
+          await addMethod(c.token, 'vencida', {
+            details: {
+              cardLast4: '0001',
+              cardExpMonth: 1,
+              cardExpYear: 2024,
+            },
+          }).expect(201)
+        ).body,
+      );
+      const r1 = await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, {
+          paymentMethodId: m.referenceId,
+          paymentMethod: 'CREDIT_CARD',
+          paymentProvider: 'STRIPE',
+        }),
+      ).expect(400);
+      expect(
+        r1.body.error?.errorCode ??
+          r1.body.errorCode ??
+          JSON.stringify(r1.body),
+      ).toContain('PAYMENT_METHOD_EXPIRED');
+      await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, {
+          paymentMethod: 'CREDIT_CARD',
+          paymentProvider: 'STRIPE',
+          paymentDetails: { cardExpMonth: 1, cardExpYear: 2024 },
+        }),
+      ).expect(400);
+      await http
+        .post(`${PREFIX}/payments`)
+        .send(paymentBody(svc.referenceId, pro))
+        .expect(401);
+    });
 
     // CP-BE-PAY-016
     it('cancelar: el dueño cancela un PENDING (200 CANCELLED); otro usuario 403; ya cancelado -> 400', async () => {
