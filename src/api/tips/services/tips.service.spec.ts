@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, TipMode } from '@prisma/client';
+import { PaymentStatus, Prisma, TipMode } from '@prisma/client';
 import { TipsDbService } from '@modules/tips-db/services/tips-db.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -110,6 +110,24 @@ describe('TipsService', () => {
       mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
       mockFindByPaymentId.mockResolvedValue(null);
       mockFindActiveConfig.mockResolvedValue(null); // usa el default seguro
+    });
+
+    it('DEF-BE-042: traduce el P2002 de una propina concurrente a BadRequestException (no 500)', async () => {
+      // Arrange
+      mockCreate.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createTip(PAYMENT_REF, CLIENT_USER_ID, {
+          mode: TipMode.FREE,
+          amount: 1000,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('debe calcular el monto server-side cuando mode=PERCENTAGE', async () => {

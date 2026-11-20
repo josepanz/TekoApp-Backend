@@ -1092,23 +1092,20 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-042
-    it.failing(
-      'DEF-BE-042: dos propinas simultáneas sobre el mismo pago: una 201 y la otra 4xx (nunca 500) (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const c = await newClient();
-          const { payment } = await completedPayment(c);
-          const [a, b] = await Promise.all([
-            tip(payment.referenceId, c.token, { mode: 'FREE', amount: 1000 }),
-            tip(payment.referenceId, c.token, { mode: 'FREE', amount: 2000 }),
-          ]);
-          const codes = [a.status, b.status].sort();
-          expect(codes[0]).toBe(201);
-          expect(codes[1]).toBeGreaterThanOrEqual(400);
-          expect(codes[1]).toBeLessThan(500);
-        }
-      },
-    );
+    it('DEF-BE-042: dos propinas simultáneas sobre el mismo pago: una 201 y la otra 4xx (nunca 500) (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const c = await newClient();
+        const { payment } = await completedPayment(c);
+        const [a, b] = await Promise.all([
+          tip(payment.referenceId, c.token, { mode: 'FREE', amount: 1000 }),
+          tip(payment.referenceId, c.token, { mode: 'FREE', amount: 2000 }),
+        ]);
+        const codes = [a.status, b.status].sort();
+        expect(codes[0]).toBe(201);
+        expect(codes[1]).toBeGreaterThanOrEqual(400);
+        expect(codes[1]).toBeLessThan(500);
+      }
+    });
 
     // CP-BE-PAY-043
     it('DEF-BE-043: GET /payments/:id/tip de un pago ajeno -> 403/404', async () => {

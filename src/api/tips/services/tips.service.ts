@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, TipMode } from '@prisma/client';
+import { PaymentStatus, Prisma, TipMode } from '@prisma/client';
 import { TipsDbService } from '@modules/tips-db/services/tips-db.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { CreateTipRequestDTO } from '../dtos/request';
@@ -88,16 +88,31 @@ export class TipsService {
           ) / 100
         : (dto.amount ?? 0);
 
-    const created = await this.tipsDb.create({
-      paymentId: payment.id,
-      userId: payment.userId,
-      professionalId: payment.professionalId,
-      mode: dto.mode,
-      percentage: dto.mode === TipMode.PERCENTAGE ? dto.percentage : undefined,
-      amount: amount,
-      currencyCode: payment.currencyCode,
-      createdBy: String(userId),
-    });
+    // DEF-BE-042: `Tips.paymentId` es único; con dos propinas simultáneas ambas pasan el chequeo
+    // `findByPaymentId` de arriba y la segunda reventaba con P2002 (500). Se traduce al mismo 400
+    // que recibe un reintento secuencial.
+    let created: Awaited<ReturnType<TipsDbService['create']>>;
+    try {
+      created = await this.tipsDb.create({
+        paymentId: payment.id,
+        userId: payment.userId,
+        professionalId: payment.professionalId,
+        mode: dto.mode,
+        percentage:
+          dto.mode === TipMode.PERCENTAGE ? dto.percentage : undefined,
+        amount: amount,
+        currencyCode: payment.currencyCode,
+        createdBy: String(userId),
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new BadRequestException(t('tips.ALREADY_TIPPED'));
+      }
+      throw error;
+    }
     return mapTipToResponse(created);
   }
 
