@@ -530,31 +530,28 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     });
 
     // CP-BE-BUD-014
-    it.failing(
-      'DEF-BE-032: elegir una opción de una oferta ya RECHAZADA por el cliente no debe aceptar el servicio',
-      async () => {
-        const { svc, offer, options } = await withBudget();
-        await http
-          .put(
-            `${PREFIX}/services/${svc.referenceId}/requests/${offer.referenceId}`,
-          )
-          .set(bearer(clienteA))
-          .send({ status: 'REJECTED' })
-          .expect(200);
-        const res = await selectOption(
-          http,
-          svc.referenceId,
-          offer.referenceId,
-          options[0].referenceId,
-          clienteA,
-        );
-        expect([400, 409]).toContain(res.status);
-        const after = unwrap(
-          (await getService(svc.referenceId).expect(200)).body,
-        );
-        expect(after.status).toBe('PENDING');
-      },
-    );
+    it('DEF-BE-032: elegir una opción de una oferta ya RECHAZADA por el cliente no debe aceptar el servicio', async () => {
+      const { svc, offer, options } = await withBudget();
+      await http
+        .put(
+          `${PREFIX}/services/${svc.referenceId}/requests/${offer.referenceId}`,
+        )
+        .set(bearer(clienteA))
+        .send({ status: 'REJECTED' })
+        .expect(200);
+      const res = await selectOption(
+        http,
+        svc.referenceId,
+        offer.referenceId,
+        options[0].referenceId,
+        clienteA,
+      );
+      expect([400, 409]).toContain(res.status);
+      const after = unwrap(
+        (await getService(svc.referenceId).expect(200)).body,
+      );
+      expect(after.status).toBe('PENDING');
+    });
 
     // CP-BE-BUD-015
     it('el presupuesto no se reemplaza una vez aceptada la oferta (400/409) ni por un pro ajeno (403)', async () => {
