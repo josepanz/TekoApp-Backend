@@ -24,6 +24,10 @@ const serviceRefInclude = {
   tip: true,
 } satisfies Prisma.PaymentsInclude;
 
+// Namespace (primer int) de los advisory locks transaccionales de este servicio; el segundo int
+// es el id del recurso serializado (usuario, pago, etc.).
+const LOCK_PAYMENT_METHODS_BY_USER = 7101;
+
 @Injectable()
 export class PaymentDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -166,12 +170,27 @@ export class PaymentDbService {
     data: Prisma.PaymentMethodEntityUpdateInput,
   ): Promise<PaymentMethodEntity> {
     return this.prisma.extended.$transaction(async (tx) => {
+      // DEF-BE-045: el `updateMany` de abajo no serializa dos "set default" concurrentes sobre
+      // métodos DISTINTOS (cada uno limpia las filas que ve y luego marca la suya, y quedan dos
+      // defaults). El advisory lock por usuario las pone en fila.
+      await this.lockUserPaymentMethods(
+        tx as unknown as Prisma.TransactionClient,
+        userId,
+      );
       await tx.paymentMethodEntity.updateMany({
         where: { userId, isDefault: true },
         data: { isDefault: false },
       });
       return tx.paymentMethodEntity.update({ where: { id }, data });
     });
+  }
+
+  /** Serializa las escrituras de default/baja de métodos de pago de un mismo usuario. */
+  private async lockUserPaymentMethods(
+    tx: Prisma.TransactionClient,
+    userId: number,
+  ): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_PAYMENT_METHODS_BY_USER}::int, ${userId}::int)`;
   }
 
   async createPaymentMethod(

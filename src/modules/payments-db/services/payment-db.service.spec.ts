@@ -384,6 +384,7 @@ describe('PaymentDbService', () => {
   describe('setPaymentMethodAsDefault', () => {
     it('debe limpiar el default anterior y setear el nuevo dentro de la misma transacción', async () => {
       // Arrange
+      const mockLock = jest.fn().mockResolvedValue(1);
       const mockClear = jest.fn().mockResolvedValue({ count: 1 });
       const mockUpdate = jest
         .fn()
@@ -391,6 +392,7 @@ describe('PaymentDbService', () => {
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
           const txClient = {
+            $executeRaw: mockLock,
             paymentMethodEntity: { updateMany: mockClear, update: mockUpdate },
           };
           return callback(txClient);
@@ -403,6 +405,11 @@ describe('PaymentDbService', () => {
       });
 
       // Assert
+      // DEF-BE-045: toma el advisory lock del usuario antes de limpiar/marcar
+      expect(mockLock).toHaveBeenCalledTimes(1);
+      expect(mockLock.mock.invocationCallOrder[0]).toBeLessThan(
+        mockClear.mock.invocationCallOrder[0],
+      );
       expect(mockClear).toHaveBeenCalledWith({
         where: { userId: 10, isDefault: true },
         data: { isDefault: false },

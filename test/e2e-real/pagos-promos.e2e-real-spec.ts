@@ -259,29 +259,26 @@ describe('M6 Pagos y promos (e2e real)', () => {
     );
 
     // CP-BE-PAY-007
-    it.failing(
-      'DEF-BE-045: dos "set default" simultáneos sobre métodos distintos dejan un único default (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const a = await newClient();
-          const m1 = unwrap((await addMethod(a.token, 'd1').expect(201)).body);
-          const m2 = unwrap((await addMethod(a.token, 'd2').expect(201)).body);
-          const set = (ref: string) =>
-            http
-              .put(`${PREFIX}/payments/methods/${ref}`)
-              .set(bearer(a.token))
-              .send({ isDefault: true });
-          const [r1, r2] = await Promise.all([
-            set(m1.referenceId),
-            set(m2.referenceId),
-          ]);
-          expect([r1.status, r2.status]).toEqual([200, 200]);
-          expect(
-            (await methods(a.token)).filter((x) => x.isDefault),
-          ).toHaveLength(1);
-        }
-      },
-    );
+    it('DEF-BE-045: dos "set default" simultáneos sobre métodos distintos dejan un único default (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const a = await newClient();
+        const m1 = unwrap((await addMethod(a.token, 'd1').expect(201)).body);
+        const m2 = unwrap((await addMethod(a.token, 'd2').expect(201)).body);
+        const set = (ref: string) =>
+          http
+            .put(`${PREFIX}/payments/methods/${ref}`)
+            .set(bearer(a.token))
+            .send({ isDefault: true });
+        const [r1, r2] = await Promise.all([
+          set(m1.referenceId),
+          set(m2.referenceId),
+        ]);
+        expect([r1.status, r2.status]).toEqual([200, 200]);
+        expect(
+          (await methods(a.token)).filter((x) => x.isDefault),
+        ).toHaveLength(1);
+      }
+    });
 
     // CP-BE-PAY-008
     it('DEF-BE-044: dos altas simultáneas dejan ambos métodos activos; dos bajas simultáneas nunca dejan 0 activos (x20)', async () => {
