@@ -196,7 +196,23 @@ export class PaymentDbService {
   async createPaymentMethod(
     data: Prisma.PaymentMethodEntityUncheckedCreateInput,
   ): Promise<PaymentMethodEntity> {
-    return await this.prisma.extended.paymentMethodEntity.create({ data });
+    if (!data.isDefault) {
+      return await this.prisma.extended.paymentMethodEntity.create({ data });
+    }
+    // DEF-BE-033: un alta con `isDefault=true` tiene que desmarcar el default anterior (antes
+    // quedaban dos defaults, incluso en secuencia) y, bajo el mismo lock que "set default",
+    // dos altas simultáneas tampoco pueden dejar dos.
+    return this.prisma.extended.$transaction(async (tx) => {
+      await this.lockUserPaymentMethods(
+        tx as unknown as Prisma.TransactionClient,
+        data.userId,
+      );
+      await tx.paymentMethodEntity.updateMany({
+        where: { userId: data.userId, isDefault: true },
+        data: { isDefault: false },
+      });
+      return tx.paymentMethodEntity.create({ data });
+    });
   }
 
   async findAllPaymentMethods(userId: number): Promise<PaymentMethodEntity[]> {

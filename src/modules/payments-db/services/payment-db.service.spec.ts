@@ -511,6 +511,39 @@ describe('PaymentDbService', () => {
     });
   });
 
+  describe('createPaymentMethod con isDefault', () => {
+    it('DEF-BE-033: desmarca el default anterior dentro de la misma transacción antes de crear', async () => {
+      // Arrange
+      const mockLock = jest.fn().mockResolvedValue(1);
+      const mockClear = jest.fn().mockResolvedValue({ count: 1 });
+      const mockCreate = jest.fn().mockResolvedValue(fakePaymentMethod);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: mockLock,
+            paymentMethodEntity: { updateMany: mockClear, create: mockCreate },
+          }),
+      );
+
+      // Act
+      const result = await service.createPaymentMethod({
+        userId: 10,
+        isDefault: true,
+      } as unknown as Prisma.PaymentMethodEntityUncheckedCreateInput);
+
+      // Assert
+      expect(result).toEqual(fakePaymentMethod);
+      expect(mockClear).toHaveBeenCalledWith({
+        where: { userId: 10, isDefault: true },
+        data: { isDefault: false },
+      });
+      expect(mockClear.mock.invocationCallOrder[0]).toBeLessThan(
+        mockCreate.mock.invocationCallOrder[0],
+      );
+      expect(mockPaymentMethodCreate).not.toHaveBeenCalled();
+    });
+  });
+
   // ── findAllPaymentMethods ────────────────────────────────────────────────────
   describe('findAllPaymentMethods', () => {
     it('debe retornar los métodos de pago activos del usuario ordenados con el default primero', async () => {

@@ -242,21 +242,18 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-006
-    it.failing(
-      'DEF-BE-033: dos altas simultáneas con isDefault=true dejan un único default (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const a = await newClient();
-          const [r1, r2] = await Promise.all([
-            addMethod(a.token, 'p1', { isDefault: true }),
-            addMethod(a.token, 'p2', { isDefault: true }),
-          ]);
-          expect([r1.status, r2.status]).toEqual([201, 201]);
-          const defaults = (await methods(a.token)).filter((x) => x.isDefault);
-          expect(defaults).toHaveLength(1);
-        }
-      },
-    );
+    it('DEF-BE-033: dos altas simultáneas con isDefault=true dejan un único default (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const a = await newClient();
+        const [r1, r2] = await Promise.all([
+          addMethod(a.token, 'p1', { isDefault: true }),
+          addMethod(a.token, 'p2', { isDefault: true }),
+        ]);
+        expect([r1.status, r2.status]).toEqual([201, 201]);
+        const defaults = (await methods(a.token)).filter((x) => x.isDefault);
+        expect(defaults).toHaveLength(1);
+      }
+    });
 
     // CP-BE-PAY-007
     it('DEF-BE-045: dos "set default" simultáneos sobre métodos distintos dejan un único default (x20)', async () => {
