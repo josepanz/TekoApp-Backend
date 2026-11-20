@@ -288,8 +288,14 @@ export class PaymentApiService {
   async updatePayment(
     id: string,
     dto: UpdatePaymentDto,
+    userId: number,
   ): Promise<PaymentDetailResponseDTO> {
     const payment = await this.getPaymentEntityByRef(id);
+    // DEF-BE-037: cualquier usuario autenticado podía modificar el pago PENDING de otro con solo
+    // conocer su referenceId; ahora solo el pagador (mismo criterio que cancelPayment).
+    if (payment.userId !== userId) {
+      throw new ForbiddenException(t('payments.UNAUTHORIZED_UPDATE'));
+    }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException(t('payments.ONLY_PENDING_CAN_BE_UPDATED'));
     }

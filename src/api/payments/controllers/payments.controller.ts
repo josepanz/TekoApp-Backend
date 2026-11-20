@@ -142,8 +142,9 @@ export class PaymentController {
   async update(
     @Param() param: PaymentIdParamDTO,
     @Body() dto: UpdatePaymentDto,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO> {
-    return this.apiService.updatePayment(param.id, dto);
+    return this.apiService.updatePayment(param.id, dto, req.user.id);
   }
 
   @Post(':id/cancel')

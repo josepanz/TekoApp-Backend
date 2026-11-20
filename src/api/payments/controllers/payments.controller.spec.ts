@@ -249,10 +249,15 @@ describe('PaymentController', () => {
       mockUpdatePayment.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.update(param, dto);
+      const result = await controller.update(param, dto, {
+        user: { id: 7 },
+      } as {
+        user: IUserDataOnJwt;
+      });
 
       // Assert
-      expect(mockUpdatePayment).toHaveBeenCalledWith(param.id, dto);
+      // DEF-BE-037: el controller pasa el id del usuario autenticado para el chequeo de dueño
+      expect(mockUpdatePayment).toHaveBeenCalledWith(param.id, dto, 7);
       expect(result).toBe(expected);
     });
   });

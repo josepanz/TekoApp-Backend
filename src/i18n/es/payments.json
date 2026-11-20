@@ -19,5 +19,6 @@
   "UNAUTHORIZED_VIEW": "No tienes permisos para ver este pago",
   "SERVICE_NOT_COMPLETED": "Solo se puede pagar un servicio completado",
   "NOT_SERVICE_OWNER": "Solo el cliente dueño del servicio puede pagarlo",
-  "PROFESSIONAL_MISMATCH": "El profesional indicado no es quien prestó este servicio"
+  "PROFESSIONAL_MISMATCH": "El profesional indicado no es quien prestó este servicio",
+  "UNAUTHORIZED_UPDATE": "No tienes permisos para modificar este pago"
 }

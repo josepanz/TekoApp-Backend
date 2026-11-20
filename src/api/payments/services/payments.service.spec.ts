@@ -698,6 +698,21 @@ describe('PaymentApiService', () => {
   // cancelPayment
   // ============================================================
 
+  describe('updatePayment', () => {
+    it('DEF-BE-037: debe lanzar ForbiddenException si quien edita no es el dueño del pago y no escribir', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(
+        buildPayment({ userId: 99, status: PaymentStatus.PENDING }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.updatePayment(BASE_PAYMENT_REF, { amount: 1 }, BASE_USER_ID),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockUpdatePayment).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cancelPayment', () => {
     it('debe lanzar ForbiddenException si el userId no coincide con el dueño del pago', async () => {
       // Arrange

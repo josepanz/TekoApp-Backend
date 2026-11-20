@@ -562,31 +562,28 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-019
-    it.failing(
-      'DEF-BE-037: PUT /payments/:id por un usuario que no es el dueño -> 403 y el pago no cambia',
-      async () => {
-        const c = await newClient();
-        const attacker = await newClient();
-        const svc = await done(c.token);
-        const p = unwrap(
-          (
-            await pay(
-              c.token,
-              paymentBody(svc.referenceId, pro, { amount: 100000 }),
-            ).expect(201)
-          ).body,
-        );
-        const r = await http
-          .put(`${PREFIX}/payments/${p.referenceId}`)
-          .set(bearer(attacker.token))
-          .send({ amount: 1 });
-        expect(r.status).toBe(403);
-        const after = unwrap(
-          (await getPayment(p.referenceId, c.token).expect(200)).body,
-        );
-        expect(Number(after.amount)).toBe(100000);
-      },
-    );
+    it('DEF-BE-037: PUT /payments/:id por un usuario que no es el dueño -> 403 y el pago no cambia', async () => {
+      const c = await newClient();
+      const attacker = await newClient();
+      const svc = await done(c.token);
+      const p = unwrap(
+        (
+          await pay(
+            c.token,
+            paymentBody(svc.referenceId, pro, { amount: 100000 }),
+          ).expect(201)
+        ).body,
+      );
+      const r = await http
+        .put(`${PREFIX}/payments/${p.referenceId}`)
+        .set(bearer(attacker.token))
+        .send({ amount: 1 });
+      expect(r.status).toBe(403);
+      const after = unwrap(
+        (await getPayment(p.referenceId, c.token).expect(200)).body,
+      );
+      expect(Number(after.amount)).toBe(100000);
+    });
   });
 
   // ======================= REEMBOLSOS =======================
