@@ -935,40 +935,37 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-036
-    it.failing(
-      'DEF-BE-040: un usuario común no puede crear, editar ni desactivar promociones (403)',
-      async () => {
-        const u = await newClient();
-        const promo = await seedPromo();
-        const body = {
-          code: code('HACK'),
-          name: 'x',
-          type: 'PERCENTAGE',
-          discountValue: 100,
-          validFrom: new Date().toISOString(),
-          validUntil: new Date(Date.now() + day).toISOString(),
-        };
-        const created = await http
-          .post(`${PREFIX}/promotions`)
-          .set(bearer(u.token))
-          .send(body);
-        const edited = await http
-          .put(`${PREFIX}/promotions/${promo.id}`)
-          .set(bearer(u.token))
-          .send({ name: 'pwned' });
-        const removed = await http
-          .delete(`${PREFIX}/promotions/${promo.id}`)
-          .set(bearer(u.token));
-        expect([created.status, edited.status, removed.status]).toEqual([
-          403, 403, 403,
-        ]);
-        const after = await db.extended.promotion.findUnique({
-          where: { id: promo.id },
-        });
-        expect(after!.name).toBe('Promo E2E');
-        expect(after!.status).toBe('ACTIVE');
-      },
-    );
+    it('DEF-BE-040: un usuario común no puede crear, editar ni desactivar promociones (403)', async () => {
+      const u = await newClient();
+      const promo = await seedPromo();
+      const body = {
+        code: code('HACK'),
+        name: 'x',
+        type: 'PERCENTAGE',
+        discountValue: 100,
+        validFrom: new Date().toISOString(),
+        validUntil: new Date(Date.now() + day).toISOString(),
+      };
+      const created = await http
+        .post(`${PREFIX}/promotions`)
+        .set(bearer(u.token))
+        .send(body);
+      const edited = await http
+        .put(`${PREFIX}/promotions/${promo.id}`)
+        .set(bearer(u.token))
+        .send({ name: 'pwned' });
+      const removed = await http
+        .delete(`${PREFIX}/promotions/${promo.id}`)
+        .set(bearer(u.token));
+      expect([created.status, edited.status, removed.status]).toEqual([
+        403, 403, 403,
+      ]);
+      const after = await db.extended.promotion.findUnique({
+        where: { id: promo.id },
+      });
+      expect(after!.name).toBe('Promo E2E');
+      expect(after!.status).toBe('ACTIVE');
+    });
 
     // CP-BE-PAY-037
     it.failing(

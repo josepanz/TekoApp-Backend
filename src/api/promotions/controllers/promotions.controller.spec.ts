@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PromotionsController } from '@api/promotions/controllers/promotions.controller';
 import { PromotionsService } from '@api/promotions/services/promotions.service';
 import { CreatePromotionRequestDTO } from '@api/promotions/dtos/request/create-promotion.request.dto';
@@ -70,6 +74,44 @@ describe('PromotionsController', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  // ==================== autorización (DEF-BE-040) ====================
+  describe('permisos de escritura', () => {
+    const required = (
+      method: keyof PromotionsController,
+    ): string[] | undefined =>
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        Object.getOwnPropertyDescriptor(PromotionsController.prototype, method)
+          ?.value as object,
+      ) as string[] | undefined;
+
+    it.each(['create', 'update', 'remove'] as const)(
+      'DEF-BE-040: %s exige admin:all',
+      (method) => {
+        expect(required(method)).toEqual([PERMISSIONS.ADMIN.ALL]);
+      },
+    );
+
+    it('DEF-BE-040: getStats exige admin:all o dashboard:read', () => {
+      expect(required('getStats')).toEqual([
+        PERMISSIONS.ADMIN.ALL,
+        PERMISSIONS.DASHBOARD,
+      ]);
+    });
+
+    it('las rutas de consulta pública y de uso por el cliente no exigen permisos', () => {
+      for (const method of [
+        'findAll',
+        'findActive',
+        'findOne',
+        'validatePromotion',
+        'applyPromotion',
+      ] as const) {
+        expect(required(method)).toBeUndefined();
+      }
+    });
+  });
 
   // ==================== create ====================
   describe('create', () => {
