@@ -216,8 +216,10 @@ export class PaymentDbService {
     userId: number,
   ): Promise<boolean> {
     return this.prisma.extended.$transaction(async (tx) => {
+      // DEF-BE-044: la tabla real es `payment_methods` (`@@map`); con el nombre del modelo el
+      // `SELECT ... FOR UPDATE` fallaba (42P01) y DELETE /payments/methods/:id daba 500 siempre.
       const activeMethods = await tx.$queryRaw<{ id: number }[]>`
-        SELECT id FROM payment_method_entity
+        SELECT id FROM payment_methods
         WHERE user_id = ${userId} AND is_active = true
         FOR UPDATE
       `;

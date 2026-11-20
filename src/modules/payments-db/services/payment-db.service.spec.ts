@@ -441,6 +441,26 @@ describe('PaymentDbService', () => {
       });
     });
 
+    it('DEF-BE-044: bloquea las filas sobre la tabla real payment_methods (no el nombre del modelo)', async () => {
+      // Arrange
+      const mockQueryRaw = jest.fn().mockResolvedValue([{ id: 1 }, { id: 2 }]);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $queryRaw: mockQueryRaw,
+            paymentMethodEntity: { update: jest.fn() },
+          }),
+      );
+
+      // Act
+      await service.deactivatePaymentMethodIfNotLast(1, 10);
+
+      // Assert
+      const sql = (mockQueryRaw.mock.calls[0][0] as string[]).join('?');
+      expect(sql).toContain('FROM payment_methods');
+      expect(sql).not.toContain('payment_method_entity');
+    });
+
     it('debe devolver false sin desactivar cuando es el único método activo', async () => {
       // Arrange
       const mockUpdate = jest.fn();

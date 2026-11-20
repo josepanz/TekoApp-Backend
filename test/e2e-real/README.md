@@ -48,16 +48,16 @@ espera el healthcheck (200, o 503 solo por `storage_disk`) y recién entonces im
 
 Prefijo de la API: `/tekoapp-backend/api/v1`.
 
-| Qué | Usuario / clientId | Password / secret |
-| --- | --- | --- |
-| Basic Auth web | `tekoapp-web` | `e2e-web-secret` (`WEB_CLIENT_SECRET`) |
-| Basic Auth mobile | `tekoapp-mobile` | `e2e-mobile-secret` (`MOBILE_CLIENT_SECRET`) |
-| admin (rol ADMIN, `admin:all`) | `admin@tekoapp.com.py` | `Tekoapp123!` |
-| cliente_a | `cliente_a@e2e.tekoapp.local` | `E2e-Passw0rd!` |
-| cliente_b | `cliente_b@e2e.tekoapp.local` | `E2e-Passw0rd!` |
-| pro_aprobado (APPROVED/VERIFIED) | `pro_aprobado@e2e.tekoapp.local` | `E2e-Passw0rd!` |
-| pro_pendiente (PENDING) | `pro_pendiente@e2e.tekoapp.local` | `E2e-Passw0rd!` |
-| compliance (rol COMPLIANCE) | `compliance@e2e.tekoapp.local` | `E2e-Passw0rd!` |
+| Qué                              | Usuario / clientId                | Password / secret                            |
+| -------------------------------- | --------------------------------- | -------------------------------------------- |
+| Basic Auth web                   | `tekoapp-web`                     | `e2e-web-secret` (`WEB_CLIENT_SECRET`)       |
+| Basic Auth mobile                | `tekoapp-mobile`                  | `e2e-mobile-secret` (`MOBILE_CLIENT_SECRET`) |
+| admin (rol ADMIN, `admin:all`)   | `admin@tekoapp.com.py`            | `Tekoapp123!`                                |
+| cliente_a                        | `cliente_a@e2e.tekoapp.local`     | `E2e-Passw0rd!`                              |
+| cliente_b                        | `cliente_b@e2e.tekoapp.local`     | `E2e-Passw0rd!`                              |
+| pro_aprobado (APPROVED/VERIFIED) | `pro_aprobado@e2e.tekoapp.local`  | `E2e-Passw0rd!`                              |
+| pro_pendiente (PENDING)          | `pro_pendiente@e2e.tekoapp.local` | `E2e-Passw0rd!`                              |
+| compliance (rol COMPLIANCE)      | `compliance@e2e.tekoapp.local`    | `E2e-Passw0rd!`                              |
 
 El seed corre `prisma/seed.ts` (base) y luego `prisma/seed-e2e.ts` (fixtures y rol COMPLIANCE, con los
 permisos `legal.config:manage` y `legal.consent-audit:read`). Ambos son upserts.

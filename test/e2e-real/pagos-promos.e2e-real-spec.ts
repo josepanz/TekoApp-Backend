@@ -194,37 +194,34 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-004
-    it.failing(
-      'DEF-BE-044: baja de un método: 204 y deja de listarse; no se puede borrar el último activo (400); ajeno -> 404',
-      async () => {
-        const a = await newClient();
-        const other = await newClient();
-        const m1 = unwrap((await addMethod(a.token, 'm1').expect(201)).body);
-        const m2 = unwrap((await addMethod(a.token, 'm2').expect(201)).body);
+    it('DEF-BE-044: baja de un método: 204 y deja de listarse; no se puede borrar el último activo (400); ajeno -> 404', async () => {
+      const a = await newClient();
+      const other = await newClient();
+      const m1 = unwrap((await addMethod(a.token, 'm1').expect(201)).body);
+      const m2 = unwrap((await addMethod(a.token, 'm2').expect(201)).body);
+      await http
+        .delete(`${PREFIX}/payments/methods/${m1.referenceId}`)
+        .set(bearer(other.token))
+        .expect(404);
+      await http
+        .delete(`${PREFIX}/payments/methods/${m1.referenceId}`)
+        .set(bearer(a.token))
+        .expect(204);
+      expect((await methods(a.token)).map((x) => x.referenceId)).toEqual([
+        m2.referenceId,
+      ]);
+      assertEnvelope(
         await http
-          .delete(`${PREFIX}/payments/methods/${m1.referenceId}`)
-          .set(bearer(other.token))
-          .expect(404);
-        await http
-          .delete(`${PREFIX}/payments/methods/${m1.referenceId}`)
+          .delete(`${PREFIX}/payments/methods/${m2.referenceId}`)
           .set(bearer(a.token))
-          .expect(204);
-        expect((await methods(a.token)).map((x) => x.referenceId)).toEqual([
-          m2.referenceId,
-        ]);
-        assertEnvelope(
-          await http
-            .delete(`${PREFIX}/payments/methods/${m2.referenceId}`)
-            .set(bearer(a.token))
-            .expect(400),
-        );
-        expect(await methods(a.token)).toHaveLength(1);
-        await http
-          .delete(`${PREFIX}/payments/methods/${UNKNOWN_UUID}`)
-          .set(bearer(a.token))
-          .expect(404);
-      },
-    );
+          .expect(400),
+      );
+      expect(await methods(a.token)).toHaveLength(1);
+      await http
+        .delete(`${PREFIX}/payments/methods/${UNKNOWN_UUID}`)
+        .set(bearer(a.token))
+        .expect(404);
+    });
 
     // CP-BE-PAY-005
     it('un usuario no puede editar el método de otro (404) y la edición de nombre se refleja', async () => {
@@ -287,30 +284,23 @@ describe('M6 Pagos y promos (e2e real)', () => {
     );
 
     // CP-BE-PAY-008
-    it.failing(
-      'DEF-BE-044: dos altas simultáneas dejan ambos métodos activos; dos bajas simultáneas nunca dejan 0 activos (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const a = await newClient();
-          const [c1, c2] = await Promise.all([
-            addMethod(a.token, 'c1'),
-            addMethod(a.token, 'c2'),
-          ]);
-          expect([c1.status, c2.status]).toEqual([201, 201]);
-          const list = await methods(a.token);
-          expect(list).toHaveLength(2);
-          const del = (ref: string) =>
-            http
-              .delete(`${PREFIX}/payments/methods/${ref}`)
-              .set(bearer(a.token));
-          const [d1, d2] = await Promise.all(
-            list.map((m) => del(m.referenceId)),
-          );
-          expect([d1.status, d2.status].sort()).toEqual([204, 400]);
-          expect(await methods(a.token)).toHaveLength(1);
-        }
-      },
-    );
+    it('DEF-BE-044: dos altas simultáneas dejan ambos métodos activos; dos bajas simultáneas nunca dejan 0 activos (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const a = await newClient();
+        const [c1, c2] = await Promise.all([
+          addMethod(a.token, 'c1'),
+          addMethod(a.token, 'c2'),
+        ]);
+        expect([c1.status, c2.status]).toEqual([201, 201]);
+        const list = await methods(a.token);
+        expect(list).toHaveLength(2);
+        const del = (ref: string) =>
+          http.delete(`${PREFIX}/payments/methods/${ref}`).set(bearer(a.token));
+        const [d1, d2] = await Promise.all(list.map((m) => del(m.referenceId)));
+        expect([d1.status, d2.status].sort()).toEqual([204, 400]);
+        expect(await methods(a.token)).toHaveLength(1);
+      }
+    });
   });
 
   // ======================= ALTA DE PAGO =======================
