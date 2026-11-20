@@ -74,3 +74,7 @@ falla con `ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG` (500 al subir documentos
 
 Los specs de la ola W2 (`onboarding-profesional`, `marketplace`) crean sus propios usuarios y profesionales por API
 (`helpers/w2.ts`); no dependen de fixtures salvo admin, cliente_a y cliente_b.
+
+Los specs de la ola W3 (`presupuesto-contrato`, `pagos-promos`) también crean todo por API (`helpers/w3.ts`). No hay provider de
+pasarela en el backend: la confirmación del pago (`PaymentStatus.COMPLETED`) se simula escribiendo en la DB e2e desde el propio test
+(el spec obtiene `PrismaDatasource` de la app in-process). Detalle del límite en `test/qa/casos/CP-PAY.md`.

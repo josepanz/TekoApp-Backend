@@ -2,7 +2,7 @@
 /**
  * Suite: M6 Pagos, promos, propinas y disputas contra el stack real (métodos de pago, concurrencia x20,
  * alta de pago, idempotencia, IDOR, reembolsos parciales/concurrentes, promos, propinas, disputas).
- * Casos: CP-BE-PAY-001..052 (ver test/qa/casos/CP-PAY.md)
+ * Casos: CP-BE-PAY-001..053 (ver test/qa/casos/CP-PAY.md)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin. Clientes, profesionales, servicios y pagos se
  *        crean por API en cada corrida. LÍMITE DE STRIPE: no existe provider de pasarela en el backend (el
@@ -581,6 +581,40 @@ describe('M6 Pagos y promos (e2e real)', () => {
       );
       expect(Number(after.amount)).toBe(100000);
     });
+  });
+
+  describe('Defectos abiertos (decisión de producto/dinero)', () => {
+    // CP-BE-PAY-053
+    it.failing(
+      'DEF-BE-050 (abierto): editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total',
+      async () => {
+        const c = await newClient();
+        const svc = await done(c.token);
+        const p = unwrap(
+          (
+            await pay(
+              c.token,
+              paymentBody(svc.referenceId, pro, { amount: 100000 }),
+            ).expect(201)
+          ).body,
+        );
+        const res = await http
+          .put(`${PREFIX}/payments/${p.referenceId}`)
+          .set(bearer(c.token))
+          .send({ amount: 50000 })
+          .expect(200);
+        const u = unwrap(res.body);
+        expect(Number(u.amount)).toBe(50000);
+        expect(Number(u.totalAmount)).toBeCloseTo(
+          Number(u.amount) +
+            Number(u.fee) +
+            Number(u.platformFee) +
+            Number(u.tax),
+          2,
+        );
+        expect(Number(u.totalAmount)).toBeLessThan(Number(p.totalAmount));
+      },
+    );
   });
 
   // ======================= REEMBOLSOS =======================
