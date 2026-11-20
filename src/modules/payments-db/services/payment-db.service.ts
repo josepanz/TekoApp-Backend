@@ -13,6 +13,7 @@ import {
   TransactionType,
   Prisma,
   PaymentMethodEntity,
+  ServiceStatus,
 } from '@prisma/client';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -34,13 +35,19 @@ export class PaymentDbService {
 
   // ==================== RESOLUCIÓN DE REFERENCIAS ====================
 
-  /** Resuelve el UUID público de un servicio a su PK interna (Int), o null si no existe. */
-  async findServiceByReferenceId(
-    referenceId: string,
-  ): Promise<{ id: number } | null> {
+  /**
+   * Resuelve el UUID público de un servicio a su PK interna (Int), o null si no existe. Trae
+   * también dueño, estado y profesional asignado: `createPayment` los valida (DEF-BE-034/036).
+   */
+  async findServiceByReferenceId(referenceId: string): Promise<{
+    id: number;
+    userId: number;
+    status: ServiceStatus;
+    professionalId: number | null;
+  } | null> {
     return this.prisma.extended.services.findUnique({
       where: { referenceId },
-      select: { id: true },
+      select: { id: true, userId: true, status: true, professionalId: true },
     });
   }
 

@@ -330,29 +330,26 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-010
-    it.failing(
-      'DEF-BE-034: pagar un servicio PENDING (no completado) -> 409 y no se crea el pago',
-      async () => {
-        const c = await newClient();
-        const svc = await newBudgetService(
-          http,
-          c.token,
-          categoryId,
-          serviceTypeId,
-        );
-        const res = await pay(c.token, paymentBody(svc.referenceId, pro));
-        expect(res.status).toBe(409);
-        const mine = unwrap(
-          (
-            await http
-              .get(`${PREFIX}/payments/me`)
-              .set(bearer(c.token))
-              .expect(200)
-          ).body,
-        ) as any[];
-        expect(mine).toHaveLength(0);
-      },
-    );
+    it('DEF-BE-034: pagar un servicio PENDING (no completado) -> 409 y no se crea el pago', async () => {
+      const c = await newClient();
+      const svc = await newBudgetService(
+        http,
+        c.token,
+        categoryId,
+        serviceTypeId,
+      );
+      const res = await pay(c.token, paymentBody(svc.referenceId, pro));
+      expect(res.status).toBe(409);
+      const mine = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/payments/me`)
+            .set(bearer(c.token))
+            .expect(200)
+        ).body,
+      ) as any[];
+      expect(mine).toHaveLength(0);
+    });
 
     // CP-BE-PAY-011
     it('validación: monto 0/negativo, UUID inválido, servicio o profesional inexistente -> 400/404', async () => {

@@ -19,7 +19,12 @@ import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
-import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  ServiceStatus,
+} from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
 import {
@@ -147,6 +152,11 @@ export class PaymentApiService {
       dto.serviceId,
     );
     if (!service) throw new NotFoundException(t('payments.SERVICE_NOT_FOUND'));
+    // DEF-BE-034: solo se paga un servicio ya completado (antes se aceptaba un pago sobre un
+    // servicio PENDING/ACCEPTED/CANCELLED, con un monto que ni siquiera existía todavía).
+    if (service.status !== ServiceStatus.COMPLETED) {
+      throw new ConflictException(t('payments.SERVICE_NOT_COMPLETED'));
+    }
 
     const professional = await this.dbService.findProfessionalByReferenceId(
       dto.professionalId,

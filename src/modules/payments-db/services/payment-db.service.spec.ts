@@ -125,16 +125,22 @@ describe('PaymentDbService', () => {
   describe('findServiceByReferenceId', () => {
     it('debe resolver el UUID público del servicio a su PK interna', async () => {
       // Arrange
-      mockServicesFindUnique.mockResolvedValue({ id: 30 });
+      const row = {
+        id: 30,
+        userId: 7,
+        status: 'COMPLETED',
+        professionalId: 20,
+      };
+      mockServicesFindUnique.mockResolvedValue(row);
 
       // Act
       const result = await service.findServiceByReferenceId('svc-uuid-1');
 
       // Assert
-      expect(result).toEqual({ id: 30 });
+      expect(result).toEqual(row);
       expect(mockServicesFindUnique).toHaveBeenCalledWith({
         where: { referenceId: 'svc-uuid-1' },
-        select: { id: true },
+        select: { id: true, userId: true, status: true, professionalId: true },
       });
     });
   });

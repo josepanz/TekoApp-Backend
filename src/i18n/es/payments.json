@@ -16,5 +16,6 @@
   "STATUS_CHANGED_BEFORE_CANCEL": "El pago cambió de estado antes de poder cancelarlo",
   "UNAUTHORIZED_CANCEL": "No tienes permisos para cancelar este pago",
   "UNAUTHORIZED_REFUND": "No tienes permisos para reembolsar este pago",
-  "UNAUTHORIZED_VIEW": "No tienes permisos para ver este pago"
+  "UNAUTHORIZED_VIEW": "No tienes permisos para ver este pago",
+  "SERVICE_NOT_COMPLETED": "Solo se puede pagar un servicio completado"
 }

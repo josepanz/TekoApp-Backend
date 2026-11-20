@@ -6,7 +6,12 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, PaymentProvider, PaymentMethod } from '@prisma/client';
+import {
+  PaymentStatus,
+  PaymentProvider,
+  PaymentMethod,
+  ServiceStatus,
+} from '@prisma/client';
 
 import { PaymentApiService } from './payments.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
@@ -81,6 +86,16 @@ const BASE_SERVICE_REF = 'svc-uuid-0001';
 const BASE_SERVICE_PK = 30;
 const BASE_PM_REF = 'pm-uuid-0001';
 const BASE_PM_PK = 5;
+
+function buildService(overrides: Record<string, unknown> = {}) {
+  return {
+    id: BASE_SERVICE_PK,
+    userId: BASE_USER_ID,
+    status: ServiceStatus.COMPLETED,
+    professionalId: BASE_PROFESSIONAL_PK,
+    ...overrides,
+  };
+}
 
 function buildPayment(overrides: Record<string, unknown> = {}) {
   return {
@@ -208,10 +223,26 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('createPayment', () => {
+    it('DEF-BE-034: debe lanzar ConflictException si el servicio no está COMPLETED y no crear nada', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService({ status: ServiceStatus.PENDING }),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(ConflictException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
     it('debe resolver el servicio por su UUID y calcular el fee del proveedor', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -237,7 +268,7 @@ describe('PaymentApiService', () => {
     it('debe llamar a feeCalculator.calculatePlatformFee con amount + providerFee', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -257,7 +288,7 @@ describe('PaymentApiService', () => {
     it('debe llamar a taxService.calculateTax con la comisión de plataforma calculada', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -288,7 +319,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar NotFoundException si el profesional (UUID) no existe', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
@@ -300,7 +331,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar BadRequestException si ya existe un pago para el mismo servicio', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -317,7 +348,7 @@ describe('PaymentApiService', () => {
     it('debe rechazar con errorCode PAYMENT_METHOD_EXPIRED cuando el método guardado ya venció', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ref-1' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -345,7 +376,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar NotFoundException cuando paymentMethodId no resuelve a un método del usuario', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ajeno' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -361,7 +392,7 @@ describe('PaymentApiService', () => {
     it('debe permitir el pago cuando el método guardado no está vencido', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ref-1' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -388,7 +419,7 @@ describe('PaymentApiService', () => {
       const dto = buildCreatePaymentDto({
         paymentDetails: { cardExpMonth: 1, cardExpYear: 2020 },
       });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -408,7 +439,7 @@ describe('PaymentApiService', () => {
       const dto = buildCreatePaymentDto({
         paymentMethod: PaymentMethod.TRANSFER,
       });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -439,7 +470,7 @@ describe('PaymentApiService', () => {
         totalAmount: expectedTotal,
       });
 
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -475,7 +506,7 @@ describe('PaymentApiService', () => {
     it('debe usar PaymentStatus.PENDING como estado inicial al crear el pago', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -500,7 +531,7 @@ describe('PaymentApiService', () => {
       // siendo `amount + fee + platformFee`, sin cambio de comportamiento respecto a antes de la
       // Fase 0011 (ver openspec/decisions.md).
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
