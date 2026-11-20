@@ -223,6 +223,36 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('createPayment', () => {
+    it('DEF-BE-036: debe lanzar ForbiddenException si quien paga no es el dueño del servicio', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService({ userId: BASE_USER_ID + 1 }),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-036: debe lanzar BadRequestException si el profesional no es el asignado al servicio', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK + 1,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
     it('DEF-BE-034: debe lanzar ConflictException si el servicio no está COMPLETED y no crear nada', async () => {
       // Arrange
       mockFindServiceByReferenceId.mockResolvedValue(

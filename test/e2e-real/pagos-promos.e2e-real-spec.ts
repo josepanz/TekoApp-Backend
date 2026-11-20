@@ -104,10 +104,12 @@ describe('M6 Pagos y promos (e2e real)', () => {
     await markCompleted(payment.referenceId);
     return { svc, payment: { ...payment, status: 'COMPLETED' } };
   };
-  /** pago COMPLETED propiedad del admin (el reembolso exige payments.audit:read Y ser el pagador). */
+  /**
+   * Pago COMPLETED cuyo pagador es el admin, sobre un servicio publicado por el propio admin
+   * (hoy el reembolso exige payments.audit:read Y ser el pagador: ver DEF-BE-038).
+   */
   const adminPayment = async (amount = 100000) => {
-    const owner = await newClient();
-    const svc = await done(owner.token);
+    const svc = await done(admin);
     const res = await pay(
       admin,
       paymentBody(svc.referenceId, pro, { amount }),
@@ -421,21 +423,15 @@ describe('M6 Pagos y promos (e2e real)', () => {
     );
 
     // CP-BE-PAY-014
-    it.failing(
-      'DEF-BE-036: nadie puede pagar el servicio de otro ni con un profesional que no lo prestó (403/400)',
-      async () => {
-        const owner = await newClient();
-        const intruder = await newClient();
-        const svc = await done(owner.token);
-        const r1 = await pay(intruder.token, paymentBody(svc.referenceId, pro));
-        expect([400, 403]).toContain(r1.status);
-        const r2 = await pay(
-          owner.token,
-          paymentBody(svc.referenceId, proOther),
-        );
-        expect([400, 403, 409]).toContain(r2.status);
-      },
-    );
+    it('DEF-BE-036: nadie puede pagar el servicio de otro ni con un profesional que no lo prestó (403/400)', async () => {
+      const owner = await newClient();
+      const intruder = await newClient();
+      const svc = await done(owner.token);
+      const r1 = await pay(intruder.token, paymentBody(svc.referenceId, pro));
+      expect([400, 403]).toContain(r1.status);
+      const r2 = await pay(owner.token, paymentBody(svc.referenceId, proOther));
+      expect([400, 403, 409]).toContain(r2.status);
+    });
 
     // CP-BE-PAY-015
     it.failing(
@@ -642,8 +638,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
         .set(bearer(admin))
         .send({ amount: 5, reason: 'porque si' })
         .expect(400);
-      const owner = await newClient();
-      const svc = await done(owner.token);
+      const svc = await done(admin);
       const pending = unwrap(
         (await pay(admin, paymentBody(svc.referenceId, pro)).expect(201)).body,
       );

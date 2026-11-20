@@ -17,5 +17,7 @@
   "UNAUTHORIZED_CANCEL": "You do not have permission to cancel this payment",
   "UNAUTHORIZED_REFUND": "You do not have permission to refund this payment",
   "UNAUTHORIZED_VIEW": "You do not have permission to view this payment",
-  "SERVICE_NOT_COMPLETED": "Only a completed service can be paid"
+  "SERVICE_NOT_COMPLETED": "Only a completed service can be paid",
+  "NOT_SERVICE_OWNER": "Only the client who owns the service can pay for it",
+  "PROFESSIONAL_MISMATCH": "The given professional is not the one who provided this service"
 }

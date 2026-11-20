@@ -165,6 +165,16 @@ export class PaymentApiService {
       throw new NotFoundException(t('payments.PROFESSIONAL_NOT_FOUND'));
     }
 
+    // DEF-BE-036: el pagador tiene que ser el dueño del servicio y el profesional, el asignado
+    // (antes cualquier usuario autenticado podía registrar un pago sobre el servicio de otro, o
+    // con un profesional que nunca lo prestó).
+    if (service.userId !== userId) {
+      throw new ForbiddenException(t('payments.NOT_SERVICE_OWNER'));
+    }
+    if (service.professionalId !== professional.id) {
+      throw new BadRequestException(t('payments.PROFESSIONAL_MISMATCH'));
+    }
+
     const existingPayment = await this.dbService.findExistingPayment(
       userId,
       service.id,
