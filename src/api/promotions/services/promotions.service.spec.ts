@@ -93,6 +93,65 @@ describe('PromotionsService', () => {
       expect(result).toBeDefined();
     });
 
+    it('DEF-BE-041: traduce discountValue a discountPercentage y convierte las fechas, sin pasar campos que no son columnas', async () => {
+      // Arrange
+      mockFindByCode.mockResolvedValue(null);
+      mockCreate.mockResolvedValue(promocionActiva);
+      const dto = {
+        code: 'API10',
+        name: 'Por API',
+        type: PromotionType.PERCENTAGE,
+        discountValue: 10,
+        validFrom: '2026-01-01T00:00:00.000Z',
+        validUntil: '2026-12-31T00:00:00.000Z',
+        isClientOnly: true,
+        applicableCategories: ['x'],
+      } as never;
+
+      // Act
+      await service.create(dto, 1);
+
+      // Assert
+      const data = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+      expect(data.discountPercentage).toBe(10);
+      expect(data.validFrom).toEqual(new Date('2026-01-01T00:00:00.000Z'));
+      expect(data).not.toHaveProperty('discountValue');
+      expect(data).not.toHaveProperty('isClientOnly');
+      expect(data).not.toHaveProperty('applicableCategories');
+      expect(data).toMatchObject({ createdById: 1, status: 'ACTIVE' });
+    });
+
+    it('DEF-BE-041: FIXED_AMOUNT guarda discountAmount y un porcentaje mayor a 100 se rechaza con 400', async () => {
+      // Arrange
+      mockFindByCode.mockResolvedValue(null);
+      mockCreate.mockResolvedValue(promocionActiva);
+
+      // Act
+      await service.create(
+        {
+          code: 'FIJO',
+          type: PromotionType.FIXED_AMOUNT,
+          discountValue: 5000,
+        } as never,
+        1,
+      );
+
+      // Assert
+      expect(mockCreate.mock.calls[0][0]).toMatchObject({
+        discountAmount: 5000,
+      });
+      await expect(
+        service.create(
+          {
+            code: 'MAL',
+            type: PromotionType.PERCENTAGE,
+            discountValue: 150,
+          } as never,
+          1,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('debe lanzar BadRequestException cuando el código ya existe', async () => {
       // Arrange
       const dto = { code: 'VERANO2025' } as never;

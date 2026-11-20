@@ -24,8 +24,51 @@ export class PromotionsService {
 
   constructor(private readonly db: PromotionsDbService) {}
 
+  /**
+   * DEF-BE-041: el DTO expone `discountValue` (y flags/listas de alcance) que NO son columnas de
+   * `Promotion`; antes el DTO se pasaba tal cual a Prisma y toda alta por API terminaba en 500
+   * (argumento desconocido). Acá se traduce a las columnas reales: `discountValue` va a
+   * `discountPercentage` o `discountAmount` según `type` (FREE_SERVICE no usa valor). Las
+   * restricciones de alcance del DTO (`applicableCategories`, `applicableServices`,
+   * `isFirstTimeOnly`, `isProfessionalOnly`, `isClientOnly`) todavía no tienen columna: se
+   * descartan (ver DEF-BE-049, abierto).
+   */
+  private toPromotionData(
+    dto: Partial<CreatePromotionRequestDTO>,
+    type: PromotionType | undefined,
+  ): Prisma.PromotionUncheckedUpdateInput {
+    const data: Prisma.PromotionUncheckedUpdateInput = {};
+    if (dto.code !== undefined) data.code = dto.code;
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.description !== undefined) data.description = dto.description;
+    if (dto.type !== undefined) data.type = dto.type;
+    if (dto.minimumAmount !== undefined) data.minimumAmount = dto.minimumAmount;
+    if (dto.maximumDiscount !== undefined) {
+      data.maximumDiscount = dto.maximumDiscount;
+    }
+    if (dto.maxUsage !== undefined) data.maxUsage = dto.maxUsage;
+    if (dto.maxUsagePerUser !== undefined) {
+      data.maxUsagePerUser = dto.maxUsagePerUser;
+    }
+    if (dto.validFrom !== undefined) data.validFrom = new Date(dto.validFrom);
+    if (dto.validUntil !== undefined) {
+      data.validUntil = new Date(dto.validUntil);
+    }
+    if (dto.discountValue !== undefined) {
+      if (type === PromotionType.PERCENTAGE) {
+        if (dto.discountValue > 100) {
+          throw new BadRequestException(t('promotions.INVALID_DISCOUNT_VALUE'));
+        }
+        data.discountPercentage = dto.discountValue;
+      } else if (type === PromotionType.FIXED_AMOUNT) {
+        data.discountAmount = dto.discountValue;
+      }
+    }
+    return data;
+  }
+
   async create(
-    dto: Prisma.PromotionUncheckedCreateInput,
+    dto: CreatePromotionRequestDTO,
     createdById: number,
   ): Promise<PromotionDetailResponseDTO> {
     const existing = await this.db.findByCode(dto.code);
@@ -33,7 +76,10 @@ export class PromotionsService {
       throw new BadRequestException(t('promotions.CODE_ALREADY_EXISTS'));
 
     return this.db.create({
-      ...dto,
+      ...(this.toPromotionData(
+        dto,
+        dto.type,
+      ) as Prisma.PromotionUncheckedCreateInput),
       createdById,
       status: PromotionStatus.ACTIVE,
     }) as unknown as Promise<PromotionDetailResponseDTO>;
@@ -65,10 +111,13 @@ export class PromotionsService {
 
   async update(
     id: string,
-    dto: Prisma.PromotionUpdateInput,
+    dto: Partial<CreatePromotionRequestDTO>,
   ): Promise<PromotionDetailResponseDTO> {
-    await this.findOne(id);
-    return this.db.update(id, dto) as unknown as PromotionDetailResponseDTO;
+    const current = await this.findOne(id);
+    return this.db.update(
+      id,
+      this.toPromotionData(dto, dto.type ?? current.type),
+    ) as unknown as PromotionDetailResponseDTO;
   }
 
   async remove(id: string): Promise<PromotionDetailResponseDTO> {

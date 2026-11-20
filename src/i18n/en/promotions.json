@@ -5,5 +5,6 @@
   "NOT_ACTIVE_OR_EXPIRED": "The promotion is not active or has expired",
   "NOT_AVAILABLE_FOR_USER_TYPE": "This promotion is not available for your user type",
   "NOT_FOUND": "Promotion not found",
-  "USER_MAX_USES_REACHED": "You have already used this promotion the maximum number of times allowed"
+  "USER_MAX_USES_REACHED": "You have already used this promotion the maximum number of times allowed",
+  "INVALID_DISCOUNT_VALUE": "The discount value is not valid for the promotion type (a percentage must be between 0 and 100)"
 }

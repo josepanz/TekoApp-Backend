@@ -968,28 +968,25 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-037
-    it.failing(
-      'DEF-BE-041: el staff puede crear una promoción por API (el DTO y el modelo coinciden)',
-      async () => {
-        const body = {
-          code: code('API'),
-          name: 'Promo por API',
-          type: 'PERCENTAGE',
-          discountValue: 10,
-          validFrom: new Date(Date.now() - day).toISOString(),
-          validUntil: new Date(Date.now() + day).toISOString(),
-        };
-        const res = await http
-          .post(`${PREFIX}/promotions`)
-          .set(bearer(admin))
-          .send(body);
-        expect(res.status).toBe(201);
-        const stored = await db.extended.promotion.findUnique({
-          where: { code: body.code },
-        });
-        expect(Number(stored!.discountPercentage)).toBe(10);
-      },
-    );
+    it('DEF-BE-041: el staff puede crear una promoción por API (el DTO y el modelo coinciden)', async () => {
+      const body = {
+        code: code('API'),
+        name: 'Promo por API',
+        type: 'PERCENTAGE',
+        discountValue: 10,
+        validFrom: new Date(Date.now() - day).toISOString(),
+        validUntil: new Date(Date.now() + day).toISOString(),
+      };
+      const res = await http
+        .post(`${PREFIX}/promotions`)
+        .set(bearer(admin))
+        .send(body);
+      expect(res.status).toBe(201);
+      const stored = await db.extended.promotion.findUnique({
+        where: { code: body.code },
+      });
+      expect(Number(stored!.discountPercentage)).toBe(10);
+    });
 
     // CP-BE-PAY-038
     it('LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy', async () => {
