@@ -1111,22 +1111,19 @@ describe('M6 Pagos y promos (e2e real)', () => {
     );
 
     // CP-BE-PAY-043
-    it.failing(
-      'DEF-BE-043: GET /payments/:id/tip de un pago ajeno -> 403/404',
-      async () => {
-        const c = await newClient();
-        const other = await newClient();
-        const { payment } = await completedPayment(c);
-        await tip(payment.referenceId, c.token, {
-          mode: 'FREE',
-          amount: 100,
-        }).expect(201);
-        const r = await http
-          .get(`${PREFIX}/payments/${payment.referenceId}/tip`)
-          .set(bearer(other.token));
-        expect([403, 404]).toContain(r.status);
-      },
-    );
+    it('DEF-BE-043: GET /payments/:id/tip de un pago ajeno -> 403/404', async () => {
+      const c = await newClient();
+      const other = await newClient();
+      const { payment } = await completedPayment(c);
+      await tip(payment.referenceId, c.token, {
+        mode: 'FREE',
+        amount: 100,
+      }).expect(201);
+      const r = await http
+        .get(`${PREFIX}/payments/${payment.referenceId}/tip`)
+        .set(bearer(other.token));
+      expect([403, 404]).toContain(r.status);
+    });
 
     // CP-BE-PAY-044
     it('GET /tips/config devuelve la configuración con porcentajes sugeridos', async () => {

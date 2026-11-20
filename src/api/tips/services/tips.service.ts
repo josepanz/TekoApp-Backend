@@ -11,6 +11,8 @@ import { CreateTipRequestDTO } from '../dtos/request';
 import { TipConfigResponseDTO, TipResponseDTO } from '../dtos/response';
 import { mapTipToResponse } from '../helpers/tips-response.helper';
 
+import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { t } from '@common/i18n/i18n.helper';
 
 // Solo se puede dejar propina una vez el pago del servicio se resolvió a favor — nunca sobre un
@@ -100,15 +102,23 @@ export class TipsService {
   }
 
   /**
-   * Sin chequeo de propiedad adicional a propósito — mismo criterio ya existente en
-   * `PaymentApiService.getPaymentById` (cualquier usuario logueado puede consultar un pago por su
-   * referenceId, no hay ownership check ahí tampoco). No se amplía esa laxitud acá, se mantiene
-   * consistente con lo que ya existía en el módulo de pagos.
+   * DEF-BE-043: antes cualquier usuario logueado podía leer la propina de un pago ajeno (el
+   * comentario que lo justificaba quedó viejo: `GET /payments/:id` ya verifica dueño). Ahora solo
+   * el pagador o el staff con `payments.audit:read`/`admin:all`.
    */
-  async getTip(paymentReferenceId: string): Promise<TipResponseDTO | null> {
+  async getTip(
+    paymentReferenceId: string,
+    user: IUserDataOnJwt,
+  ): Promise<TipResponseDTO | null> {
     const payment =
       await this.paymentDb.findPaymentByReferenceId(paymentReferenceId);
     if (!payment) throw new NotFoundException(t('tips.PAYMENT_NOT_FOUND'));
+    const isPrivileged =
+      user.permissions.includes(PERMISSIONS.PAYMENTS.AUDIT_VIEW) ||
+      user.permissions.includes(PERMISSIONS.ADMIN.ALL);
+    if (!isPrivileged && payment.userId !== user.id) {
+      throw new ForbiddenException(t('tips.UNAUTHORIZED_VIEW'));
+    }
     const tip = await this.tipsDb.findByPaymentId(payment.id);
     return tip ? mapTipToResponse(tip) : null;
   }
