@@ -839,28 +839,25 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-032
-    it.failing(
-      'DEF-BE-039: la misma promo aplicada dos veces en paralelo por el mismo usuario se consume una sola vez (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const u = await newClient();
-          const promo = await seedPromo({ maxUsagePerUser: 1 });
-          const [a, b] = await Promise.all([
-            apply(u.token, promo.code, 50000),
-            apply(u.token, promo.code, 50000),
-          ]);
-          const wins = [a, b].filter(
-            (r) => unwrap(r.body).success === true,
-          ).length;
-          expect(wins).toBe(1);
-          expect(
-            (await db.extended.promotion.findUnique({
-              where: { id: promo.id },
-            }))!.currentUsage,
-          ).toBe(1);
-        }
-      },
-    );
+    it('DEF-BE-039: la misma promo aplicada dos veces en paralelo por el mismo usuario se consume una sola vez (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const u = await newClient();
+        const promo = await seedPromo({ maxUsagePerUser: 1 });
+        const [a, b] = await Promise.all([
+          apply(u.token, promo.code, 50000),
+          apply(u.token, promo.code, 50000),
+        ]);
+        const wins = [a, b].filter(
+          (r) => unwrap(r.body).success === true,
+        ).length;
+        expect(wins).toBe(1);
+        expect(
+          (await db.extended.promotion.findUnique({
+            where: { id: promo.id },
+          }))!.currentUsage,
+        ).toBe(1);
+      }
+    });
 
     // CP-BE-PAY-033
     it('cupo global de 1 con dos usuarios en paralelo: exactamente uno gana y currentUsage nunca pasa de maxUsage (x20)', async () => {

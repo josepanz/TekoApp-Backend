@@ -98,8 +98,23 @@ export class PromotionsDbService {
     discountAmount: number;
     finalAmount: number;
     metadata?: Record<string, unknown>;
+    /** Tope de usos por usuario; si viene, se verifica bajo lock dentro de la transacción. */
+    maxUsagePerUser?: number;
   }): Promise<boolean> {
     return this.prisma.extended.$transaction(async (tx) => {
+      // DEF-BE-039: el límite por usuario se validaba antes de la transacción (lectura sin
+      // lock); dos aplicaciones simultáneas del mismo usuario pasaban ambas y la promo se
+      // consumía dos veces. El advisory lock (promoción, usuario) + el recuento acá adentro las
+      // serializa.
+      if (data.maxUsagePerUser !== undefined) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.promotionId}), ${data.userId}::int)`;
+        const used = await tx.promotionUsage.count({
+          where: { promotionId: data.promotionId, userId: data.userId },
+        });
+        if (used >= data.maxUsagePerUser) {
+          return false;
+        }
+      }
       const incremented = await tx.$queryRaw<{ id: string }[]>`
         UPDATE promotions
         SET current_usage = current_usage + 1

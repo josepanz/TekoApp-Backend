@@ -234,6 +234,7 @@ export class PromotionsService {
       originalAmount: serviceAmount,
       discountAmount,
       finalAmount,
+      maxUsagePerUser: promotion.maxUsagePerUser,
       metadata: serviceId ? { serviceId } : undefined,
     });
 
