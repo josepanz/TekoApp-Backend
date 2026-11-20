@@ -93,7 +93,9 @@ export class PaymentDisputesService {
       throw new ConflictException(t('disputes.ALREADY_HAS_OPEN_DISPUTE'));
     }
 
-    const created = await this.disputesDb.create({
+    // DEF-BE-047: el chequeo de arriba es solo un atajo; la garantía real es `createIfNoActive`
+    // (atómico), que devuelve null si otra apertura simultánea ganó.
+    const created = await this.disputesDb.createIfNoActive({
       paymentId: payment.id,
       openedByUserId: userId,
       reason: dto.reason,
@@ -101,6 +103,9 @@ export class PaymentDisputesService {
       evidenceKeys: dto.evidenceKeys ?? [],
       createdBy,
     });
+    if (!created) {
+      throw new ConflictException(t('disputes.ALREADY_HAS_OPEN_DISPUTE'));
+    }
 
     // I-05 (#26, IMPRESCINDIBLE): debido proceso mínimo — quien es objeto de un reclamo tiene
     // que saber que existe, no enterarse cuando ya está resuelto. Avisa a la contraparte de

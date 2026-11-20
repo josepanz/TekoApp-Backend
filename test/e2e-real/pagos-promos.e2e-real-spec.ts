@@ -1321,20 +1321,17 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-051
-    it.failing(
-      'DEF-BE-047: dos disputas abiertas en paralelo sobre el mismo pago: una 201 y una 409 (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const c = await newClient();
-          const { payment } = await completedPayment(c);
-          const [a, b] = await Promise.all([
-            open(payment.referenceId, c.token),
-            open(payment.referenceId, pro.token),
-          ]);
-          expect([a.status, b.status].sort()).toEqual([201, 409]);
-        }
-      },
-    );
+    it('DEF-BE-047: dos disputas abiertas en paralelo sobre el mismo pago: una 201 y una 409 (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const c = await newClient();
+        const { payment } = await completedPayment(c);
+        const [a, b] = await Promise.all([
+          open(payment.referenceId, c.token),
+          open(payment.referenceId, pro.token),
+        ]);
+        expect([a.status, b.status].sort()).toEqual([201, 409]);
+      }
+    });
 
     // CP-BE-PAY-052
     it('la cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403', async () => {

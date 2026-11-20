@@ -45,6 +45,9 @@ const REFUND_RESOLUTIONS: DisputeResolution[] = [
   DisputeResolution.PARTIAL_REFUND,
 ];
 
+// Namespace de advisory lock (primer int); el segundo es el id del pago.
+const LOCK_DISPUTE_BY_PAYMENT = 7104;
+
 @Injectable()
 export class PaymentDisputesDbService {
   constructor(
@@ -65,6 +68,39 @@ export class PaymentDisputesDbService {
         createdBy: input.createdBy,
       },
       include: disputeDetailInclude,
+    });
+  }
+
+  /**
+   * DEF-BE-047: crea la disputa solo si el pago no tiene otra activa, de forma atómica. El
+   * `findActiveDisputeForPayment` + `create` separados dejaban que dos aperturas simultáneas
+   * (cliente y profesional a la vez) crearan dos disputas activas sobre el mismo pago. El
+   * advisory lock por pago serializa el chequeo y la inserción; devuelve `null` si ya había una.
+   */
+  async createIfNoActive(
+    input: CreateDisputeInput,
+  ): Promise<PaymentDisputeWithRelations | null> {
+    return this.prisma.extended.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_DISPUTE_BY_PAYMENT}::int, ${input.paymentId}::int)`;
+      const active = await tx.paymentDisputes.findFirst({
+        where: {
+          paymentId: input.paymentId,
+          status: { in: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW] },
+        },
+        select: { id: true },
+      });
+      if (active) return null;
+      return tx.paymentDisputes.create({
+        data: {
+          paymentId: input.paymentId,
+          openedByUserId: input.openedByUserId,
+          reason: input.reason,
+          description: input.description,
+          evidenceKeys: input.evidenceKeys,
+          createdBy: input.createdBy,
+        },
+        include: disputeDetailInclude,
+      });
     });
   }
 
