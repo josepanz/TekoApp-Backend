@@ -28,6 +28,7 @@ const serviceRefInclude = {
 // Namespace (primer int) de los advisory locks transaccionales de este servicio; el segundo int
 // es el id del recurso serializado (usuario, pago, etc.).
 const LOCK_PAYMENT_METHODS_BY_USER = 7101;
+const LOCK_PAYMENT_BY_SERVICE = 7102;
 
 @Injectable()
 export class PaymentDbService {
@@ -81,6 +82,19 @@ export class PaymentDbService {
   ) {
     // Usamos transacción ACID de Prisma para asegurar que el pago y su registro histórico se creen juntos
     return this.prisma.extended.$transaction(async (tx) => {
+      // DEF-BE-035: no hay idempotency key ni unicidad (usuario, servicio) en la DB, y el chequeo
+      // previo de la capa API no es atómico: dos envíos simultáneos del mismo pago pasaban ambos
+      // y quedaban dos cargos. El advisory lock por servicio + la relectura acá adentro serializan
+      // el doble submit (el segundo recibe el mismo 400 que un reintento secuencial).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_PAYMENT_BY_SERVICE}::int, ${data.serviceId}::int)`;
+      const duplicate = await tx.payments.findFirst({
+        where: { userId: data.userId, serviceId: data.serviceId },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new BadRequestException(t('payments.ALREADY_EXISTS_FOR_SERVICE'));
+      }
+
       const payment = await tx.payments.create({
         data,
         include: serviceRefInclude,

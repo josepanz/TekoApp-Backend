@@ -397,30 +397,27 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-013
-    it.failing(
-      'DEF-BE-035: doble submit simultáneo del mismo pago (no existe idempotency key) crea un solo cargo (x20)',
-      async () => {
-        for (let i = 0; i < ITERATIONS; i++) {
-          const c = await newClient();
-          const svc = await done(c.token);
-          const body = paymentBody(svc.referenceId, pro);
-          const [a, b] = await Promise.all([
-            pay(c.token, body),
-            pay(c.token, body),
-          ]);
-          expect(a.status === 201 && b.status === 201).toBe(false);
-          const mine = unwrap(
-            (
-              await http
-                .get(`${PREFIX}/payments/me`)
-                .set(bearer(c.token))
-                .expect(200)
-            ).body,
-          ) as any[];
-          expect(mine).toHaveLength(1);
-        }
-      },
-    );
+    it('DEF-BE-035: doble submit simultáneo del mismo pago (no existe idempotency key) crea un solo cargo (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const c = await newClient();
+        const svc = await done(c.token);
+        const body = paymentBody(svc.referenceId, pro);
+        const [a, b] = await Promise.all([
+          pay(c.token, body),
+          pay(c.token, body),
+        ]);
+        expect(a.status === 201 && b.status === 201).toBe(false);
+        const mine = unwrap(
+          (
+            await http
+              .get(`${PREFIX}/payments/me`)
+              .set(bearer(c.token))
+              .expect(200)
+          ).body,
+        ) as any[];
+        expect(mine).toHaveLength(1);
+      }
+    });
 
     // CP-BE-PAY-014
     it('DEF-BE-036: nadie puede pagar el servicio de otro ni con un profesional que no lo prestó (403/400)', async () => {

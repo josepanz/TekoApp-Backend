@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   PaymentStatus,
@@ -209,7 +210,11 @@ describe('PaymentDbService', () => {
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
           const txClient = {
-            payments: { create: jest.fn().mockResolvedValue(fakePayment) },
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: jest.fn().mockResolvedValue(fakePayment),
+            },
             paymentTransaction: { create: jest.fn().mockResolvedValue({}) },
           };
           return callback(txClient);
@@ -242,6 +247,33 @@ describe('PaymentDbService', () => {
       // Assert
       expect(mockTransaction).toHaveBeenCalled();
       expect(result).toEqual(fakePayment);
+    });
+
+    it('DEF-BE-035: bajo el lock detecta el pago duplicado del mismo usuario/servicio y no crea nada', async () => {
+      // Arrange
+      const mockCreate = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: {
+              findFirst: jest.fn().mockResolvedValue({ id: 5 }),
+              create: mockCreate,
+            },
+            paymentTransaction: { create: jest.fn() },
+          }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createPaymentWithTransaction(
+          { userId: 10, serviceId: 30 } as unknown as Parameters<
+            typeof service.createPaymentWithTransaction
+          >[0],
+          'ext-txn-123',
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreate).not.toHaveBeenCalled();
     });
   });
 
