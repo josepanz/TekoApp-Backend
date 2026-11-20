@@ -341,9 +341,13 @@ export class PaymentApiService {
     // de forma atómica dentro de executeRefund (bajo lock de fila), no acá — un chequeo previo
     // sin lock sería una condición de carrera si dos reembolsos llegan al mismo tiempo.
     const payment = await this.getPaymentEntityByRef(id);
-    if (payment.userId !== userId) {
-      throw new ForbiddenException(t('payments.UNAUTHORIZED_REFUND'));
-    }
+    // DEF-BE-038: el endpoint ya exige `payments.audit:read`/`admin:all` (guard del controller), o
+    // sea que quien llega acá es staff reembolsando el pago de un cliente. Exigir además
+    // `payment.userId === userId` (que el staff fuera el pagador) lo volvía inutilizable: nunca
+    // se podía reembolsar el pago de un cliente.
+    this.logger.log(
+      `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff userId=${userId}`,
+    );
     await this.dbService.executeRefund(payment.id, dto.amount, dto.reason);
 
     // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de

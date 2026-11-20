@@ -809,20 +809,25 @@ describe('PaymentApiService', () => {
       expect(mockExecuteRefund).not.toHaveBeenCalled();
     });
 
-    it('debe lanzar ForbiddenException si el userId no coincide con el dueño del pago', async () => {
+    it('DEF-BE-038: el staff puede reembolsar el pago de otro usuario (la autorización la da el permiso, no ser el pagador)', async () => {
       // Arrange
       const payment = buildPayment({
         userId: 99,
         status: PaymentStatus.COMPLETED,
       });
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockExecuteRefund.mockResolvedValue(payment);
       const dto = buildRefundDto({ amount: 50 });
 
-      // Act & Assert
-      await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID), // BASE_USER_ID = 42, owner = 99
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockExecuteRefund).not.toHaveBeenCalled();
+      // Act
+      await service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID); // staff = 42, pagador = 99
+
+      // Assert
+      expect(mockExecuteRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        50,
+        dto.reason,
+      );
     });
 
     it('debe delegar el reembolso a executeRefund con la PK interna, monto y motivo', async () => {

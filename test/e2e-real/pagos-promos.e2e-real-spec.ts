@@ -649,16 +649,13 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-024
-    it.failing(
-      'DEF-BE-038: el staff (payments.audit:read) puede reembolsar el pago de un cliente',
-      async () => {
-        const c = await newClient();
-        const { payment } = await completedPayment(c);
-        const r = await refund(payment.referenceId, admin, 10);
-        expect(r.status).toBe(200);
-        expect((await refunded(payment.referenceId)).refunded).toBe(10);
-      },
-    );
+    it('DEF-BE-038: el staff (payments.audit:read) puede reembolsar el pago de un cliente', async () => {
+      const c = await newClient();
+      const { payment } = await completedPayment(c);
+      const r = await refund(payment.referenceId, admin, 10);
+      expect(r.status).toBe(200);
+      expect((await refunded(payment.referenceId)).refunded).toBe(10);
+    });
 
     // CP-BE-PAY-025
     it('reembolsos concurrentes que juntos superan el total: nunca se reembolsa de más (x20)', async () => {
