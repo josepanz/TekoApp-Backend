@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, PromotionStatus } from '@prisma/client';
+import {
+  PaymentStatus,
+  Prisma,
+  ProfessionalStatus,
+  PromotionStatus,
+} from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 
 @Injectable()
@@ -67,6 +72,58 @@ export class PromotionsDbService {
       where: { id },
       data: { status: PromotionStatus.INACTIVE },
     });
+  }
+
+  /** DEF-BE-049: contexto del usuario para las reglas isClientOnly / isProfessionalOnly / isFirstTimeOnly. */
+  async getUserPromotionContext(userId: number): Promise<{
+    professionalStatus: ProfessionalStatus | null;
+    hasPriorPurchase: boolean;
+  }> {
+    const [professional, payments, usages] = await Promise.all([
+      this.prisma.extended.professionals.findUnique({
+        where: { userId },
+        select: { status: true },
+      }),
+      this.prisma.extended.payments.count({
+        where: {
+          userId,
+          status: {
+            in: [
+              PaymentStatus.PAID,
+              PaymentStatus.COMPLETED,
+              PaymentStatus.REFUNDED,
+              PaymentStatus.PARTIAL_REFUNDED,
+            ],
+          },
+        },
+      }),
+      this.prisma.extended.promotionUsage.count({ where: { userId } }),
+    ]);
+    return {
+      professionalStatus: professional?.status ?? null,
+      hasPriorPurchase: payments > 0 || usages > 0,
+    };
+  }
+
+  /** Servicio (por referenceId público) con el slug de su categoría; null si no existe. */
+  async findServiceForPromotion(referenceId: string) {
+    return this.prisma.extended.services.findUnique({
+      where: { referenceId },
+      select: {
+        referenceId: true,
+        userId: true,
+        category: { select: { slug: true } },
+      },
+    });
+  }
+
+  /** Slugs de categoría que existen de entre los pedidos (para rechazar typos al crear la promo). */
+  async findExistingCategorySlugs(slugs: string[]): Promise<string[]> {
+    const rows = await this.prisma.extended.category.findMany({
+      where: { slug: { in: slugs } },
+      select: { slug: true },
+    });
+    return rows.map((r) => r.slug);
   }
 
   async countUsageByUser(promotionId: string, userId: number) {

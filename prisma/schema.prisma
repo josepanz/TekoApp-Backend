@@ -1316,6 +1316,12 @@ model Promotion {
   allowedUserTypes   String[]        @default([]) @map("allowed_user_types")
   specificUserIds    Int[]           @default([]) @map("specific_user_ids")
   createdById        Int?            @map("created_by_id")
+  // DEF-BE-049: reglas de alcance. Vacío = sin restricción. `applicableCategories` guarda slugs de
+  // Category; `applicableServices`, referenceId (UUID) de Services. `allowedUserTypes` admite
+  // 'CLIENT' / 'PROFESSIONAL' (isClientOnly / isProfessionalOnly del DTO).
+  applicableCategories String[]     @default([]) @map("applicable_categories")
+  applicableServices   String[]     @default([]) @map("applicable_services")
+  isFirstTimeOnly      Boolean      @default(false) @map("is_first_time_only")
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")

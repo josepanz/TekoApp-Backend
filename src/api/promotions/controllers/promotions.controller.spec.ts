@@ -288,13 +288,13 @@ describe('PromotionsController', () => {
       expect(mockValidatePromotion).toHaveBeenCalledWith(
         dto.code,
         mockUser.id,
-        mockUser.role,
         dto.serviceAmount,
+        undefined,
       );
       expect(result).toBe(expected);
     });
 
-    it('debe pasar string vacío como userType cuando el rol del usuario no está definido', async () => {
+    it('DEF-BE-049: reenvía el serviceId para evaluar las reglas de categoría/servicio', async () => {
       // Arrange
       const userSinRol = {
         id: 2,
@@ -305,6 +305,7 @@ describe('PromotionsController', () => {
       const dto: ValidatePromotionRequestDTO = {
         code: 'PROMO10',
         serviceAmount: 100,
+        serviceId: 'svc-1',
       };
       const expected: PromotionValidateResponseDTO = {
         isValid: false,
@@ -322,8 +323,8 @@ describe('PromotionsController', () => {
       expect(mockValidatePromotion).toHaveBeenCalledWith(
         dto.code,
         userSinRol.id,
-        '',
         dto.serviceAmount,
+        'svc-1',
       );
       expect(result).toBe(expected);
     });
@@ -353,12 +354,11 @@ describe('PromotionsController', () => {
       expect(mockApplyPromotion).toHaveBeenCalledWith({
         ...dto,
         userId: mockUser.id,
-        userType: mockUser.role,
       });
       expect(result).toBe(expected);
     });
 
-    it('debe pasar string vacío como userType al aplicar cuando el usuario no tiene rol', async () => {
+    it('DEF-BE-049: aplicar ya no depende de un userType del JWT (se deriva del perfil en el servicio)', async () => {
       // Arrange
       const userSinRol = {
         id: 3,
@@ -383,7 +383,7 @@ describe('PromotionsController', () => {
 
       // Assert
       expect(mockApplyPromotion).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: userSinRol.id, userType: '' }),
+        expect.not.objectContaining({ userType: expect.anything() }),
       );
     });
   });

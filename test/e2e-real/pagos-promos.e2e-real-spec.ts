@@ -2,7 +2,7 @@
 /**
  * Suite: M6 Pagos, promos, propinas y disputas contra el stack real (métodos de pago, concurrencia x20,
  * alta de pago, idempotencia, IDOR, reembolsos parciales/concurrentes, promos, propinas, disputas).
- * Casos: CP-BE-PAY-001..054 (ver test/qa/casos/CP-PAY.md)
+ * Casos: CP-BE-PAY-001..059 (ver test/qa/casos/CP-PAY.md)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin. Clientes, profesionales, servicios y pagos se
  *        crean por API en cada corrida. LÍMITE DE STRIPE: no existe provider de pasarela en el backend (el
@@ -1039,14 +1039,190 @@ describe('M6 Pagos y promos (e2e real)', () => {
       expect(Number(stored!.discountPercentage)).toBe(10);
     });
 
+    // ---- DEF-BE-049: reglas de alcance de la promo (persisten y se aplican en validate/apply) ----
+    const createByApi = (extra: Record<string, unknown>) =>
+      http
+        .post(`${PREFIX}/promotions`)
+        .set(bearer(admin))
+        .send({
+          code: code('R'),
+          name: 'Promo con reglas',
+          type: 'PERCENTAGE',
+          discountValue: 10,
+          validFrom: new Date(Date.now() - day).toISOString(),
+          validUntil: new Date(Date.now() + day).toISOString(),
+          ...extra,
+        });
+    const validateFor = (
+      token: string,
+      c: string,
+      serviceId?: string,
+      amount = 100000,
+    ) =>
+      http
+        .post(`${PREFIX}/promotions/validate`)
+        .set(bearer(token))
+        .send({ code: c, serviceAmount: amount, serviceId })
+        .expect(201)
+        .then((r) => unwrap(r.body));
+
     // CP-BE-PAY-038
-    it('LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy', async () => {
-      const cols = await db.extended.$queryRaw<
-        { column_name: string }[]
-      >`SELECT column_name FROM information_schema.columns WHERE table_name = 'promotions'`;
-      const names = cols.map((c) => c.column_name);
-      expect(names).not.toContain('country_id');
-      expect(names).not.toContain('applicable_categories');
+    it('DEF-BE-049: las reglas del DTO se persisten y GET /promotions/:id las devuelve (categorías, servicios, primera compra, solo clientes)', async () => {
+      const res = await createByApi({
+        applicableCategories: ['Plomeria'],
+        applicableServices: [UNKNOWN_UUID],
+        isFirstTimeOnly: true,
+        isClientOnly: true,
+      }).expect(201);
+      const created = unwrap(res.body);
+      expect(created.applicableCategories).toEqual(['plomeria']);
+      expect(created.isClientOnly).toBe(true);
+      const got = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/promotions/${created.id}`)
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      );
+      expect(got).toMatchObject({
+        applicableCategories: ['plomeria'],
+        applicableServices: [UNKNOWN_UUID],
+        isFirstTimeOnly: true,
+        isClientOnly: true,
+        isProfessionalOnly: false,
+        allowedUserTypes: ['CLIENT'],
+      });
+    });
+
+    // CP-BE-PAY-055
+    it('DEF-BE-049: una categoría inexistente o isClientOnly + isProfessionalOnly se rechazan con 400 y no se crea la promo', async () => {
+      const bad = code('BAD');
+      const r1 = await createByApi({
+        code: bad,
+        applicableCategories: ['no-existe-xyz'],
+      }).expect(400);
+      expect(r1.body.error.errorCode).toBe('PROMOTION_UNKNOWN_CATEGORY');
+      await createByApi({
+        code: bad,
+        isClientOnly: true,
+        isProfessionalOnly: true,
+      }).expect(400);
+      expect(
+        await db.extended.promotion.findUnique({ where: { code: bad } }),
+      ).toBeNull();
+    });
+
+    // CP-BE-PAY-056
+    it('DEF-BE-049: promo de categoría: sin serviceId -> inválida; servicio de otra categoría -> inválida; de la categoría -> válida', async () => {
+      const sfx = uniqueSuffix();
+      const other = await db.extended.category.create({
+        data: { name: `Otra ${sfx}`, slug: `otra-${sfx}` },
+        select: { slug: true },
+      });
+      const u = await newClient();
+      const svc = await done(u.token);
+      const plom = unwrap(
+        (await createByApi({ applicableCategories: ['plomeria'] }).expect(201))
+          .body,
+      );
+      const otra = unwrap(
+        (await createByApi({ applicableCategories: [other!.slug] }).expect(201))
+          .body,
+      );
+      expect((await validateFor(u.token, plom.code)).isValid).toBe(false);
+      expect(
+        (await validateFor(u.token, otra.code, svc.referenceId)).isValid,
+      ).toBe(false);
+      const ok = await validateFor(u.token, plom.code, svc.referenceId);
+      expect(ok.isValid).toBe(true);
+      expect(Number(ok.discountAmount)).toBe(10000);
+      // apply respeta la misma regla y no consume el cupo cuando falla
+      const bad = unwrap(
+        (await apply(u.token, otra.code, 100000, svc.referenceId).expect(201))
+          .body,
+      );
+      expect(bad.success).toBe(false);
+      expect(
+        (await db.extended.promotion.findUnique({ where: { id: otra.id } }))!
+          .currentUsage,
+      ).toBe(0);
+      const good = unwrap(
+        (await apply(u.token, plom.code, 100000, svc.referenceId).expect(201))
+          .body,
+      );
+      expect(good.success).toBe(true);
+      expect(Number(good.finalAmount)).toBe(90000);
+    });
+
+    // CP-BE-PAY-057
+    it('DEF-BE-049: promo de servicios específicos: solo aplica a esos servicios', async () => {
+      const u = await newClient();
+      const mine = await done(u.token);
+      const notMine = await done(u.token);
+      const promo = unwrap(
+        (
+          await createByApi({ applicableServices: [mine.referenceId] }).expect(
+            201,
+          )
+        ).body,
+      );
+      expect(
+        (await validateFor(u.token, promo.code, notMine.referenceId)).isValid,
+      ).toBe(false);
+      expect(
+        (await validateFor(u.token, promo.code, mine.referenceId)).isValid,
+      ).toBe(true);
+      expect(
+        (
+          unwrap(
+            (
+              await apply(
+                u.token,
+                promo.code,
+                100000,
+                notMine.referenceId,
+              ).expect(201)
+            ).body,
+          ) as any
+        ).success,
+      ).toBe(false);
+    });
+
+    // CP-BE-PAY-058
+    it('DEF-BE-049: isClientOnly excluye al profesional aprobado; isProfessionalOnly lo exige (y excluye al cliente)', async () => {
+      const client = await newClient();
+      const onlyClients = unwrap(
+        (await createByApi({ isClientOnly: true }).expect(201)).body,
+      );
+      const onlyPros = unwrap(
+        (await createByApi({ isProfessionalOnly: true }).expect(201)).body,
+      );
+      expect((await validateFor(client.token, onlyClients.code)).isValid).toBe(
+        true,
+      );
+      expect((await validateFor(pro.token, onlyClients.code)).isValid).toBe(
+        false,
+      );
+      expect((await validateFor(pro.token, onlyPros.code)).isValid).toBe(true);
+      expect((await validateFor(client.token, onlyPros.code)).isValid).toBe(
+        false,
+      );
+    });
+
+    // CP-BE-PAY-059
+    it('DEF-BE-049: isFirstTimeOnly vale para quien no compró ni usó promos; deja de valer tras un pago completado', async () => {
+      const u = await newClient();
+      const promo = unwrap(
+        (await createByApi({ isFirstTimeOnly: true }).expect(201)).body,
+      );
+      expect((await validateFor(u.token, promo.code)).isValid).toBe(true);
+      await completedPayment(u);
+      const after = await validateFor(u.token, promo.code);
+      expect(after.isValid).toBe(false);
+      // y otro usuario nuevo sigue pudiendo usarla
+      const v = await newClient();
+      expect((await validateFor(v.token, promo.code)).isValid).toBe(true);
     });
   });
 

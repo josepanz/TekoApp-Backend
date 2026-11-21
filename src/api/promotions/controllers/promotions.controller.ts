@@ -110,13 +110,13 @@ export class PromotionsController {
   @ApiValidatePromotion()
   validatePromotion(
     @Body() dto: ValidatePromotionRequestDTO,
-    @Request() req: { user: IUserDataOnJwt & { role?: string } },
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PromotionValidateResponseDTO> {
     return this.promotionsService.validatePromotion(
       dto.code,
       req.user.id,
-      req.user.role ?? '',
       dto.serviceAmount,
+      dto.serviceId,
     );
   }
 
@@ -125,12 +125,11 @@ export class PromotionsController {
   @ApiApplyPromotion()
   applyPromotion(
     @Body() applyPromotionDto: ApplyPromotionRequestDTO,
-    @Request() req: { user: IUserDataOnJwt & { role?: string } },
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PromotionApplyResponseDTO> {
     return this.promotionsService.applyPromotion({
       ...applyPromotionDto,
       userId: req.user.id,
-      userType: req.user.role ?? '',
     });
   }
 }
