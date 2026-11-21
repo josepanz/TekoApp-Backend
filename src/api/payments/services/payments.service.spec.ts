@@ -711,6 +711,46 @@ describe('PaymentApiService', () => {
       ).rejects.toThrow(ForbiddenException);
       expect(mockUpdatePayment).not.toHaveBeenCalled();
     });
+
+    it('DEF-BE-050: editar amount/fee/total/moneda -> 409 PAYMENT_AMOUNT_IMMUTABLE y no escribe', async () => {
+      mockFindPaymentByReferenceId.mockResolvedValue(
+        buildPayment({ userId: BASE_USER_ID, status: PaymentStatus.PENDING }),
+      );
+
+      const attempt = service.updatePayment(
+        BASE_PAYMENT_REF,
+        { amount: 1, totalAmount: 5 },
+        BASE_USER_ID,
+      );
+
+      await expect(attempt).rejects.toThrow(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_IMMUTABLE',
+          details: { fields: ['amount', 'totalAmount'] },
+        },
+      });
+      expect(mockUpdatePayment).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-050: editar solo campos no monetarios (description) sigue permitido', async () => {
+      const payment = buildPayment({
+        userId: BASE_USER_ID,
+        status: PaymentStatus.PENDING,
+      });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockUpdatePayment.mockResolvedValue(payment);
+
+      await service.updatePayment(
+        BASE_PAYMENT_REF,
+        { description: 'nuevo' },
+        BASE_USER_ID,
+      );
+
+      expect(mockUpdatePayment).toHaveBeenCalledWith(payment.id, {
+        description: 'nuevo',
+      });
+    });
   });
 
   describe('cancelPayment', () => {

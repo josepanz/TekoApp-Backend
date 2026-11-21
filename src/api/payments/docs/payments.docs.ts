@@ -103,6 +103,12 @@ export const ApiUpdatePayment = () =>
       status: 400,
       description: 'Solo se pueden actualizar pagos pendientes',
     }),
+    ApiResponse({
+      status: 409,
+      description:
+        'errorCode PAYMENT_AMOUNT_IMMUTABLE: amount, fee, platformFee, tax, totalAmount y currencyCode ' +
+        'no se pueden editar en un pago creado; reembolsar y crear uno nuevo (DEF-BE-050)',
+    }),
   );
 
 export const ApiCancelPayment = () =>

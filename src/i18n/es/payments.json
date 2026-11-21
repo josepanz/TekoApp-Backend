@@ -20,5 +20,6 @@
   "SERVICE_NOT_COMPLETED": "Solo se puede pagar un servicio completado",
   "NOT_SERVICE_OWNER": "Solo el cliente dueño del servicio puede pagarlo",
   "PROFESSIONAL_MISMATCH": "El profesional indicado no es quien prestó este servicio",
+  "PAYMENT_AMOUNT_IMMUTABLE": "El monto, las comisiones, el total y la moneda de un pago no se pueden modificar: reembolsá y creá un pago nuevo",
   "UNAUTHORIZED_UPDATE": "No tienes permisos para modificar este pago"
 }

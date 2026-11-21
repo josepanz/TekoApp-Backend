@@ -35,6 +35,7 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   CreatePaymentDto,
   UpdatePaymentDto,
+  PAYMENT_IMMUTABLE_FIELDS,
   RefundPaymentDto,
   UpdatePaymentMethodDto,
   CreatePaymentMethodRequestDTO,
@@ -295,6 +296,18 @@ export class PaymentApiService {
     // conocer su referenceId; ahora solo el pagador (mismo criterio que cancelPayment).
     if (payment.userId !== userId) {
       throw new ForbiddenException(t('payments.UNAUTHORIZED_UPDATE'));
+    }
+    // DEF-BE-050: el dinero de un pago creado es inmutable (amount, fee, platformFee, tax, total y
+    // moneda). Editarlo dejaba el total desfasado; se corrige con reembolso + pago nuevo.
+    const attempted = PAYMENT_IMMUTABLE_FIELDS.filter(
+      (f) => (dto as Record<string, unknown>)[f] !== undefined,
+    );
+    if (attempted.length > 0) {
+      throw new ConflictException({
+        message: t('payments.PAYMENT_AMOUNT_IMMUTABLE'),
+        errorCode: 'PAYMENT_AMOUNT_IMMUTABLE',
+        details: { fields: attempted },
+      });
     }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException(t('payments.ONLY_PENDING_CAN_BE_UPDATED'));

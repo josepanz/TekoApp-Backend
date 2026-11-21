@@ -7,6 +7,7 @@
   "NOTIFICATION_REFUNDED_TITLE": "Refund processed",
   "NOTIFICATION_REFUNDED_MESSAGE": "A refund of {amount} was processed on your payment.",
   "ONLY_COMPLETED_CAN_BE_REFUNDED": "Only completed payments can be refunded",
+  "PAYMENT_AMOUNT_IMMUTABLE": "Amount, fees, total and currency of a payment cannot be modified: refund and create a new payment",
   "ONLY_PENDING_CAN_BE_UPDATED": "Only pending payments can be updated",
   "PAYMENT_METHOD_EXPIRED": "The selected payment method is expired",
   "PROFESSIONAL_NOT_FOUND": "Professional not found",

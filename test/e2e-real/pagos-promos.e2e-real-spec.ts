@@ -602,38 +602,42 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
   });
 
-  describe('Defectos abiertos (decisión de producto/dinero)', () => {
+  describe('Inmutabilidad del dinero de un pago', () => {
     // CP-BE-PAY-053
-    it.failing(
-      'DEF-BE-050 (abierto): editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total',
-      async () => {
-        const c = await newClient();
-        const svc = await done(c.token);
-        const p = unwrap(
-          (
-            await pay(
-              c.token,
-              paymentBody(svc.referenceId, pro, { amount: 100000 }),
-            ).expect(201)
-          ).body,
-        );
+    it('DEF-BE-050: editar amount, fee, total o moneda de un pago -> 409 PAYMENT_AMOUNT_IMMUTABLE y el pago no cambia; description sí se edita', async () => {
+      const c = await newClient();
+      const svc = await done(c.token);
+      const p = unwrap(
+        (
+          await pay(
+            c.token,
+            paymentBody(svc.referenceId, pro, { amount: 100000 }),
+          ).expect(201)
+        ).body,
+      );
+      for (const body of [
+        { amount: 50000 },
+        { totalAmount: 1 },
+        { fee: 0, platformFee: 0, tax: 0 },
+        { currencyCode: 'USD' },
+      ]) {
         const res = await http
           .put(`${PREFIX}/payments/${p.referenceId}`)
           .set(bearer(c.token))
-          .send({ amount: 50000 })
-          .expect(200);
-        const u = unwrap(res.body);
-        expect(Number(u.amount)).toBe(50000);
-        expect(Number(u.totalAmount)).toBeCloseTo(
-          Number(u.amount) +
-            Number(u.fee) +
-            Number(u.platformFee) +
-            Number(u.tax),
-          2,
-        );
-        expect(Number(u.totalAmount)).toBeLessThan(Number(p.totalAmount));
-      },
-    );
+          .send(body)
+          .expect(409);
+        expect(res.body.success).toBe(false);
+        expect(res.body.error.errorCode).toBe('PAYMENT_AMOUNT_IMMUTABLE');
+      }
+      const after = unwrap((await getPayment(p.referenceId, c.token)).body);
+      expect(Number(after.amount)).toBe(100000);
+      expect(Number(after.totalAmount)).toBe(Number(p.totalAmount));
+      await http
+        .put(`${PREFIX}/payments/${p.referenceId}`)
+        .set(bearer(c.token))
+        .send({ description: 'nota nueva' })
+        .expect(200);
+    });
   });
 
   // ======================= REEMBOLSOS =======================
