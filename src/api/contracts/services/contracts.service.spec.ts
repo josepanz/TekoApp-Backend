@@ -440,13 +440,17 @@ describe('ContractsService', () => {
   describe('listMine', () => {
     it('debe mapear el título del servicio desde el contentSnapshot congelado', async () => {
       // Arrange
-      mockFindByUserId.mockResolvedValue([mockContract]);
+      mockFindByUserId.mockResolvedValue([
+        { ...mockContract, service: { referenceId: 'svc-ref-1' } },
+      ]);
 
       // Act
       const result = await service.listMine(CLIENT_USER_ID);
 
       // Assert
       expect(result.data[0].serviceTitle).toBe('Pintura de living');
+      // DEF-BE-056: el resumen trae el referenceId del servicio
+      expect(result.data[0].serviceReferenceId).toBe('svc-ref-1');
     });
   });
 

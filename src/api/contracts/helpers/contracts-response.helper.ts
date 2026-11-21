@@ -1,5 +1,5 @@
-import { Contracts } from '@prisma/client';
 import {
+  ContractWithServiceRef,
   ContractAuditRow,
   ContractWithLegalTerms,
 } from '@modules/contracts-db/services/contracts-db.service';
@@ -56,13 +56,14 @@ export function mapContractsToAuditResponse(
 }
 
 export function mapContractToMySummary(
-  contract: Contracts,
+  contract: ContractWithServiceRef,
 ): MyContractSummaryResponseDTO {
   const snapshot =
     contract.contentSnapshot as unknown as ContractContentSnapshotDTO;
   return {
     referenceId: contract.referenceId,
     status: contract.status,
+    serviceReferenceId: contract.service.referenceId,
     serviceTitle: snapshot.service.title,
     createdAt: contract.createdAt,
     pdfAvailable: contract.status === 'SIGNED',
@@ -70,7 +71,7 @@ export function mapContractToMySummary(
 }
 
 export function mapContractsToMySummary(
-  contracts: Contracts[],
+  contracts: ContractWithServiceRef[],
 ): MyContractSummaryResponseDTO[] {
   return contracts.map(mapContractToMySummary);
 }

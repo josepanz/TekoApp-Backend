@@ -24,6 +24,10 @@ export type ContractWithLegalTerms = Prisma.ContractsGetPayload<{
   include: typeof contractDetailInclude;
 }>;
 
+export type ContractWithServiceRef = Contracts & {
+  service: { referenceId: string };
+};
+
 const contractAuditInclude = {
   service: { select: { referenceId: true } },
   client: { select: { referenceId: true } },
@@ -59,9 +63,11 @@ export class ContractsDbService {
 
   /** Listado "mis contratos" — cliente O profesional del contrato, sin paginar (volumen bajo por
    * usuario, mismo criterio que `ProfessionalDocumentsService.myDocuments`). */
-  async findByUserId(userId: number): Promise<Contracts[]> {
+  async findByUserId(userId: number): Promise<ContractWithServiceRef[]> {
     return this.prisma.extended.contracts.findMany({
       where: { OR: [{ clientUserId: userId }, { professional: { userId } }] },
+      // DEF-BE-056: el resumen expone el referenceId (UUID público) del servicio del contrato.
+      include: { service: { select: { referenceId: true } } },
       orderBy: { createdAt: 'desc' },
     });
   }
