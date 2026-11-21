@@ -21,7 +21,7 @@ const mockPrisma = {
 const mockProviderConfig = {
   id: 1,
   provider: PaymentProvider.BANCARD,
-  feePercentage: '0.03', // 3 %
+  feePercentage: '3', // 3 % (puntos porcentuales: 3 = 3 %)
   feeFixed: '500', // 500 fijos
   isActive: true,
   createdAt: new Date('2025-01-01'),
@@ -30,7 +30,7 @@ const mockProviderConfig = {
 
 const mockCommissionConfig = {
   id: 1,
-  percentage: '0.05', // 5 %
+  percentage: '5', // 5 % (puntos porcentuales: 5 = 5 %)
   fixedAmount: '200', // 200 fijos
   minimumFee: null,
   maximumFee: null,
@@ -68,7 +68,7 @@ describe('FeeCalculatorService', () => {
       // Arrange
       mockFindFirstProviderConfig.mockResolvedValue(mockProviderConfig);
       const amount = 10_000;
-      // fee = 10000 * 0.03 + 500 = 300 + 500 = 800
+      // fee = 10000 * 3 / 100 + 500 = 300 + 500 = 800
       const expectedFee = 800;
 
       // Act
@@ -82,6 +82,21 @@ describe('FeeCalculatorService', () => {
       expect(mockFindFirstProviderConfig).toHaveBeenCalledWith({
         where: { provider: PaymentProvider.BANCARD, isActive: true },
       });
+    });
+
+    it('DEF-BE-051: feePercentage = 3.5 (seed-dummy) sobre 100.000 da 3.500 sin fijo', async () => {
+      mockFindFirstProviderConfig.mockResolvedValue({
+        ...mockProviderConfig,
+        feePercentage: '3.5',
+        feeFixed: '0',
+      });
+
+      const result = await service.calculateProviderFee(
+        100_000,
+        PaymentProvider.BANCARD,
+      );
+
+      expect(result).toBe(3_500);
     });
 
     it('debe retornar 0 cuando no existe configuración para el proveedor indicado', async () => {
@@ -118,7 +133,7 @@ describe('FeeCalculatorService', () => {
       // Arrange
       mockFindFirstCommissionConfig.mockResolvedValue(mockCommissionConfig);
       const amount = 10_000;
-      // fee = 10000 * 0.05 + 200 = 500 + 200 = 700
+      // fee = 10000 * 5 / 100 + 200 = 500 + 200 = 700
       const expectedFee = 700;
 
       // Act
@@ -135,14 +150,14 @@ describe('FeeCalculatorService', () => {
       // Arrange
       const configWithMin = {
         ...mockCommissionConfig,
-        percentage: '0.001', // 0.1 %
+        percentage: '0.1', // 0.1 %
         fixedAmount: '0',
         minimumFee: '1000', // piso de 1000
         maximumFee: null,
       };
       mockFindFirstCommissionConfig.mockResolvedValue(configWithMin);
       const amount = 100;
-      // fee calculado = 100 * 0.001 + 0 = 0.1 → menor que 1000 → debe devolver 1000
+      // fee calculado = 100 * 0.1 / 100 + 0 = 0.1 → menor que 1000 → debe devolver 1000
 
       // Act
       const result = await service.calculatePlatformFee(amount);
@@ -155,20 +170,33 @@ describe('FeeCalculatorService', () => {
       // Arrange
       const configWithMax = {
         ...mockCommissionConfig,
-        percentage: '0.10', // 10 %
+        percentage: '10', // 10 %
         fixedAmount: '0',
         minimumFee: null,
         maximumFee: '500', // techo de 500
       };
       mockFindFirstCommissionConfig.mockResolvedValue(configWithMax);
       const amount = 20_000;
-      // fee calculado = 20000 * 0.10 + 0 = 2000 → mayor que 500 → debe devolver 500
+      // fee calculado = 20000 * 10 / 100 + 0 = 2000 → mayor que 500 → debe devolver 500
 
       // Act
       const result = await service.calculatePlatformFee(amount);
 
       // Assert
       expect(result).toBe(500);
+    });
+
+    // CP-BE-PAY-054 / DEF-BE-051: convención = puntos porcentuales (el seed guarda 5 = 5 %)
+    it('DEF-BE-051: con el valor del seed (percentage = 5) un monto de 100.000 da una comisión de 5.000 (no 500.000)', async () => {
+      mockFindFirstCommissionConfig.mockResolvedValue({
+        ...mockCommissionConfig,
+        percentage: '5',
+        fixedAmount: '0',
+      });
+
+      const result = await service.calculatePlatformFee(100_000);
+
+      expect(result).toBe(5_000);
     });
 
     it('debe retornar 0 cuando no existe configuración por defecto activa', async () => {

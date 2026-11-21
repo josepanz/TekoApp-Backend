@@ -2,7 +2,7 @@
 /**
  * Suite: M6 Pagos, promos, propinas y disputas contra el stack real (métodos de pago, concurrencia x20,
  * alta de pago, idempotencia, IDOR, reembolsos parciales/concurrentes, promos, propinas, disputas).
- * Casos: CP-BE-PAY-001..053 (ver test/qa/casos/CP-PAY.md)
+ * Casos: CP-BE-PAY-001..054 (ver test/qa/casos/CP-PAY.md)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin. Clientes, profesionales, servicios y pagos se
  *        crean por API en cada corrida. LÍMITE DE STRIPE: no existe provider de pasarela en el backend (el
@@ -329,6 +329,25 @@ describe('M6 Pagos y promos (e2e real)', () => {
         ).body,
       ) as any[];
       expect(mine.map((x) => x.referenceId)).toEqual([p.referenceId]);
+    });
+
+    // CP-BE-PAY-054
+    it('DEF-BE-051: la comisión de plataforma (seed 5 = 5 %) sobre 100.000 es 5.000 y el total = amount + fee + 5.000 + tax', async () => {
+      const c = await newClient();
+      const svc = await done(c.token);
+      const p = unwrap(
+        (
+          await pay(
+            c.token,
+            paymentBody(svc.referenceId, pro, { amount: 100000 }),
+          ).expect(201)
+        ).body,
+      );
+      expect(Number(p.platformFee)).toBe(5000);
+      expect(Number(p.totalAmount)).toBeCloseTo(
+        100000 + Number(p.fee) + 5000 + Number(p.tax),
+        2,
+      );
     });
 
     // CP-BE-PAY-010

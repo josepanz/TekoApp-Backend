@@ -88,7 +88,12 @@ export class PaymentDetailResponseDTO {
   @ApiPropertyOptional()
   refundDetails?: Record<string, unknown> | null;
 
-  @ApiProperty({ example: 0 })
+  @ApiProperty({
+    example: 5000,
+    description:
+      'Comisión de plataforma en moneda (PYG). Se calcula con PlatformCommissionConfig.percentage en ' +
+      'PUNTOS PORCENTUALES (5 = 5 %): 100.000 * 5 / 100 = 5.000, más fixedAmount y con min/max (DEF-BE-051).',
+  })
   platformFee!: number;
 
   @ApiPropertyOptional({
