@@ -12,7 +12,16 @@ import {
 export const ApiCreatePayment = () =>
   applyDecorators(
     ApiBearerAuth(),
-    ApiOperation({ summary: 'Crear un nuevo pago' }),
+    ApiOperation({
+      summary: 'Crear un nuevo pago',
+      description:
+        'El MONTO lo calcula el servidor (DEF-BE-058): precio acordado del servicio (finalAmount, ' +
+        'oferta aceptada o precio fijo) menos el descuento de la promoción indicada en `promotionCode` ' +
+        '(aplicada antes con POST /promotions/apply). `amount` es opcional/deprecado: si se envía y no ' +
+        'coincide -> 409 PAYMENT_AMOUNT_MISMATCH (details.expectedAmount). La comisión y los impuestos ' +
+        'se calculan sobre ese monto. Un pago FAILED o CANCELLED no bloquea crear uno nuevo para el ' +
+        'mismo servicio (DEF-BE-055); PENDING/PROCESSING/COMPLETED/PAID/REFUNDED sí (400).',
+    }),
     ApiResponse({
       status: 201,
       description: 'Pago creado exitosamente',
@@ -20,7 +29,14 @@ export const ApiCreatePayment = () =>
     }),
     ApiResponse({
       status: 400,
-      description: 'Ya existe un pago para esta solicitud',
+      description:
+        'Ya existe un pago activo o cobrado para este servicio, o medio de pago vencido',
+    }),
+    ApiResponse({
+      status: 409,
+      description:
+        'Servicio no completado, o errorCode PAYMENT_AMOUNT_MISMATCH / PAYMENT_PROMOTION_NOT_APPLICABLE / ' +
+        'PAYMENT_AMOUNT_NOT_PAYABLE / SERVICE_AMOUNT_UNKNOWN',
     }),
   );
 

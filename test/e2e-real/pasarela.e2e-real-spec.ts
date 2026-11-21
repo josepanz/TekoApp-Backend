@@ -65,6 +65,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       pro,
       categoryId,
       serviceTypeId,
+      amount,
     );
     const res = await http
       .post(`${PREFIX}/payments`)

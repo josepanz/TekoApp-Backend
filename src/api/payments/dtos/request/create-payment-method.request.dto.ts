@@ -4,7 +4,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { PaymentMethodDetailsDto } from './payment-method-details.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentMethod, PaymentProvider } from '@prisma/client';
 
@@ -34,11 +37,15 @@ export class CreatePaymentMethodRequestDTO {
   isDefault?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Detalles adicionales del método (últimos 4 dígitos, etc.)',
-    example: { cardLast4: '1234' },
+    description:
+      'Detalles NO sensibles del método: solo last4, marca y vencimiento. Un PAN completo o el CVV se rechazan con 400.',
+    type: PaymentMethodDetailsDto,
+    example: { cardLast4: '1234', cardBrand: 'visa' },
   })
   @IsOptional()
-  details?: Record<string, unknown>;
+  @ValidateNested()
+  @Type(() => PaymentMethodDetailsDto)
+  details?: PaymentMethodDetailsDto;
 
   @ApiPropertyOptional({
     description: 'ID externo del proveedor (token de Stripe, etc.)',

@@ -28,5 +28,9 @@
   "SERVICE_NOT_COMPLETED": "Only a completed service can be paid",
   "NOT_SERVICE_OWNER": "Only the client who owns the service can pay for it",
   "PROFESSIONAL_MISMATCH": "The given professional is not the one who provided this service",
-  "UNAUTHORIZED_UPDATE": "You are not allowed to modify this payment"
+  "UNAUTHORIZED_UPDATE": "You are not allowed to modify this payment",
+  "SERVICE_AMOUNT_UNKNOWN": "The service has no agreed amount to charge",
+  "PROMOTION_NOT_APPLICABLE": "The promotion was not applied to this service or the price changed since it was applied",
+  "AMOUNT_NOT_PAYABLE": "The amount to charge is zero or negative",
+  "AMOUNT_MISMATCH": "The amount sent does not match the amount the server computes for this service"
 }

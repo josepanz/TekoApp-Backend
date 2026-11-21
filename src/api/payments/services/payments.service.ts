@@ -25,17 +25,13 @@ import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
-import {
-  PaymentMethod,
-  PaymentStatus,
-  Prisma,
-  ServiceStatus,
-} from '@prisma/client';
+import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
 import {
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
+  PendingManualRefundResponseDTO,
 } from '../dtos/response';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -152,6 +148,68 @@ export class PaymentApiService {
     }
   }
 
+  /**
+   * DEF-BE-058: monto (sin comisiones ni impuestos) calculado por el servidor.
+   *  base = service.finalAmount (tarifa por horas reales u opción de presupuesto elegida)
+   *         ?? precio de la oferta aceptada ?? service.fixedPrice ?? service.totalAmount
+   *  amount = base - descuento de la promoción (la que registró POST /promotions/apply)
+   * Un `dto.amount` que no coincide se rechaza con 409 PAYMENT_AMOUNT_MISMATCH.
+   */
+  private async resolvePaymentAmount(
+    userId: number,
+    service: NonNullable<
+      Awaited<ReturnType<PaymentDbService['findServiceByReferenceId']>>
+    >,
+    dto: CreatePaymentDto,
+  ): Promise<number> {
+    const toNumber = (v: unknown) => (v == null ? null : Number(v));
+    const base =
+      toNumber(service.finalAmount) ??
+      (await this.dbService.findAcceptedOfferPrice(service.id)) ??
+      toNumber(service.fixedPrice) ??
+      toNumber(service.totalAmount);
+    if (base === null || !(base > 0)) {
+      throw new ConflictException({
+        message: t('payments.SERVICE_AMOUNT_UNKNOWN'),
+        errorCode: 'SERVICE_AMOUNT_UNKNOWN',
+      });
+    }
+
+    let discount = 0;
+    if (dto.promotionCode) {
+      const usage = await this.dbService.findPromotionUsageForService(
+        userId,
+        dto.serviceId,
+        dto.promotionCode,
+      );
+      if (!usage || Math.abs(usage.originalAmount - base) > 0.005) {
+        throw new ConflictException({
+          message: t('payments.PROMOTION_NOT_APPLICABLE'),
+          errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE',
+          details: { promotionCode: dto.promotionCode },
+        });
+      }
+      discount = Math.min(usage.discountAmount, base);
+    }
+
+    const amount = Math.round((base - discount) * 100) / 100;
+    if (!(amount > 0)) {
+      throw new ConflictException({
+        message: t('payments.AMOUNT_NOT_PAYABLE'),
+        errorCode: 'PAYMENT_AMOUNT_NOT_PAYABLE',
+        details: { expectedAmount: amount },
+      });
+    }
+    if (dto.amount !== undefined && Math.abs(dto.amount - amount) > 0.005) {
+      throw new ConflictException({
+        message: t('payments.AMOUNT_MISMATCH'),
+        errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+        details: { expectedAmount: amount, receivedAmount: dto.amount },
+      });
+    }
+    return amount;
+  }
+
   async createPayment(
     userId: number,
     dto: CreatePaymentDto,
@@ -194,18 +252,21 @@ export class PaymentApiService {
     // Tarea 7: rechazo temprano, antes de calcular fees/impuestos o tocar la DB de escritura.
     await this.assertPaymentMethodNotExpired(userId, dto);
 
+    // DEF-BE-058: el monto sale del servidor, nunca del cliente.
+    const amount = await this.resolvePaymentAmount(userId, service, dto);
+
     const fee = await this.feeCalculator.calculateProviderFee(
-      dto.amount,
+      amount,
       dto.paymentProvider,
     );
     // `platformFee` es la comisión de la plataforma (antes se guardaba, mal nombrada, en el campo
     // `tax`) — `tax` ahora es el IVA real (`TaxService`), deshabilitado por default hasta contar
     // con una tasa real de asesoría fiscal (ver openspec/decisions.md, Fase 0011).
     const platformFee = await this.feeCalculator.calculatePlatformFee(
-      dto.amount + fee,
+      amount + fee,
     );
     const tax = await this.taxService.calculateTax(platformFee);
-    const totalAmount = dto.amount + fee + platformFee + tax;
+    const totalAmount = amount + fee + platformFee + tax;
 
     const transactionId = uuidv4();
 
@@ -215,7 +276,7 @@ export class PaymentApiService {
         professionalId: professional.id,
         serviceId: service.id,
         currencyCode: dto.currencyCode,
-        amount: dto.amount,
+        amount,
         paymentMethod: dto.paymentMethod,
         paymentProvider: dto.paymentProvider,
         fee,
@@ -474,15 +535,16 @@ export class PaymentApiService {
   }
 
   /** Reembolsos manuales pendientes de confirmación (cola de staff). */
-  async listPendingManualRefunds() {
+  async listPendingManualRefunds(): Promise<PendingManualRefundResponseDTO[]> {
     const rows = await this.dbService.findPendingManualRefunds();
     return rows.map((r) => ({
       transactionId: r.referenceId,
       paymentId: r.payment.referenceId,
       amount: Number(r.amount),
-      reason: (r.transactionDetails as Record<string, unknown> | null)?.reason,
+      reason: (r.transactionDetails as Record<string, unknown> | null)
+        ?.reason as string | undefined,
       refundReason: (r.transactionDetails as Record<string, unknown> | null)
-        ?.refundReason,
+        ?.refundReason as string | undefined,
       createdAt: r.createdAt,
     }));
   }
@@ -516,10 +578,10 @@ export class PaymentApiService {
       type: dto.type,
       provider: dto.provider,
       isDefault: dto.isDefault ?? false,
-      details: dto.details ?? {},
+      details: { ...(dto.details ?? {}) },
       externalId: dto.externalId,
       expiresAt,
-    } as unknown as Prisma.PaymentMethodEntityUncheckedCreateInput);
+    });
 
     // Tarea 6 (platform-hardening-2026-09): alta exitosa de medio de pago — fire-and-forget,
     // un fallo de SMTP (o del lookup de usuario) nunca debe tumbar la respuesta de creación.

@@ -32,6 +32,7 @@ import {
 } from '../dtos/request';
 import {
   PaymentDetailResponseDTO,
+  PendingManualRefundResponseDTO,
   ReconcileResponseDTO,
 } from '../dtos/response';
 import { ApiExportPayments } from '../docs/payments.docs';
@@ -68,8 +69,11 @@ export class AdminPaymentsController {
   @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Reembolsos manuales pendientes de confirmación',
+    description:
+      'Cola de reembolsos MANUAL (transacción REFUND en PENDING), del más antiguo al más nuevo.',
   })
-  async pendingManualRefunds() {
+  @ApiResponse({ status: 200, type: [PendingManualRefundResponseDTO] })
+  async pendingManualRefunds(): Promise<PendingManualRefundResponseDTO[]> {
     return this.service.listPendingManualRefunds();
   }
 

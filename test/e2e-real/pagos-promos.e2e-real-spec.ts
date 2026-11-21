@@ -2,7 +2,7 @@
 /**
  * Suite: M6 Pagos, promos, propinas y disputas contra el stack real (métodos de pago, concurrencia x20,
  * alta de pago, idempotencia, IDOR, reembolsos parciales/concurrentes, promos, propinas, disputas).
- * Casos: CP-BE-PAY-001..059 (ver test/qa/casos/CP-PAY.md)
+ * Casos: CP-BE-PAY-001..068 (ver test/qa/casos/CP-PAY.md; 060..068 = defectos de la ola W3b: DEF-BE-055/057/058/060)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin. Clientes, profesionales, servicios y pagos se
  *        crean por API en cada corrida. El pago nace PENDING y se confirma por el camino real de la
@@ -11,6 +11,7 @@
  * Trazabilidad: M6 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/e2e-test-plan.md Tier 5;
  *        PRs #24-#27 (races de payment-methods, P2002, reembolsos parciales consecutivos).
  */
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
   bearer,
@@ -76,8 +77,8 @@ describe('M6 Pagos y promos (e2e real)', () => {
   // ---- helpers ----
   const newClient = (): Promise<NewUser> =>
     registerUser(http, 'cli', 'Cliente');
-  const done = (token: string) =>
-    completedService(http, token, pro, categoryId, serviceTypeId);
+  const done = (token: string, price?: number) =>
+    completedService(http, token, pro, categoryId, serviceTypeId, price);
   const pay = (token: string, body: Record<string, unknown>) =>
     http.post(`${PREFIX}/payments`).set(bearer(token)).send(body);
   const getPayment = (ref: string, token: string) =>
@@ -97,7 +98,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
   };
   /** pago COMPLETED del cliente sobre un servicio COMPLETED propio */
   const completedPayment = async (client: NewUser, amount = 100000) => {
-    const svc = await done(client.token);
+    const svc = await done(client.token, amount);
     const res = await pay(
       client.token,
       paymentBody(svc.referenceId, pro, { amount }),
@@ -111,7 +112,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
    * (hoy el reembolso exige payments.audit:read Y ser el pagador: ver DEF-BE-038).
    */
   const adminPayment = async (amount = 100000) => {
-    const svc = await done(admin);
+    const svc = await done(admin, amount);
     const res = await pay(
       admin,
       paymentBody(svc.referenceId, pro, { amount }),
@@ -306,7 +307,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     // CP-BE-PAY-009
     it('pagar un servicio COMPLETED: 201 PENDING con montos coherentes (total = amount + fees + impuesto)', async () => {
       const c = await newClient();
-      const svc = await done(c.token);
+      const svc = await done(c.token, 150000);
       const res = await pay(
         c.token,
         paymentBody(svc.referenceId, pro, { amount: 150000 }),
@@ -1582,6 +1583,265 @@ describe('M6 Pagos y promos (e2e real)', () => {
       expect(Array.isArray(body.data)).toBe(true);
       expect(body.data.every((x: any) => x.status === 'OPEN')).toBe(true);
       expect(body.data.map((x: any) => x.referenceId)).toContain(d.referenceId);
+    });
+  });
+
+  // ======================= DEFECTOS DE LA OLA W3b (2026-11-21) =======================
+  describe('Monto del servidor, reintento y validaciones (DEF-BE-055/057/058/060)', () => {
+    const day = 86400000;
+    const seedPromo = (discountPercentage: number) =>
+      db.extended.promotion.create({
+        data: {
+          code: `W3B${uniqueSuffix()}`.toUpperCase(),
+          name: 'Promo monto servidor',
+          type: 'PERCENTAGE',
+          discountPercentage,
+          validFrom: new Date(Date.now() - day),
+          validUntil: new Date(Date.now() + 30 * day),
+          maxUsage: -1,
+          maxUsagePerUser: 5,
+        } as any,
+      });
+    const applyPromo = (
+      token: string,
+      promotionCode: string,
+      serviceAmount: number,
+      serviceId: string,
+    ) =>
+      http
+        .post(`${PREFIX}/promotions/apply`)
+        .set(bearer(token))
+        .send({ promotionCode, serviceAmount, serviceId });
+    const errorCodeOf = (res: { body: any }) =>
+      res.body.error?.errorCode ?? res.body.errorCode;
+
+    // CP-BE-PAY-060
+    it('DEF-BE-058: un amount distinto al del servicio -> 409 PAYMENT_AMOUNT_MISMATCH con expectedAmount y no se crea el pago', async () => {
+      const c = await newClient();
+      const svc = await done(c.token, 270000);
+      const res = await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, { amount: 1000 }),
+      ).expect(409);
+      expect(errorCodeOf(res)).toBe('PAYMENT_AMOUNT_MISMATCH');
+      expect(JSON.stringify(res.body)).toContain('"expectedAmount":270000');
+      const mine = unwrap(
+        (await http.get(`${PREFIX}/payments/me`).set(bearer(c.token))).body,
+      ) as any[];
+      expect(mine).toHaveLength(0);
+    });
+
+    // CP-BE-PAY-061
+    it('DEF-BE-058: sin amount (o con el correcto) el servidor cobra el precio acordado y respeta la comisión (5 %)', async () => {
+      const c = await newClient();
+      const svc = await done(c.token, 200000);
+      const body = paymentBody(svc.referenceId, pro) as Record<string, unknown>;
+      delete body.amount;
+      const p = unwrap((await pay(c.token, body).expect(201)).body);
+      expect(Number(p.amount)).toBe(200000);
+      expect(Number(p.platformFee)).toBe(10000);
+      expect(Number(p.totalAmount)).toBeCloseTo(
+        200000 + Number(p.fee) + 10000 + Number(p.tax),
+        2,
+      );
+      const c2 = await newClient();
+      const svc2 = await done(c2.token, 200000);
+      const ok = await pay(
+        c2.token,
+        paymentBody(svc2.referenceId, pro, { amount: 200000 }),
+      ).expect(201);
+      expect(Number(unwrap(ok.body).amount)).toBe(200000);
+    });
+
+    // CP-BE-PAY-062
+    it('DEF-BE-058: con promotionCode aplicado el servidor descuenta; el amount sin descuento se rechaza y el pago queda inmutable', async () => {
+      const c = await newClient();
+      const svc = await done(c.token, 100000);
+      const promo = await seedPromo(20);
+      const applied = await applyPromo(
+        c.token,
+        promo.code,
+        100000,
+        svc.referenceId,
+      ).expect(201);
+      expect(unwrap(applied.body).success).toBe(true);
+      const bad = await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, {
+          amount: 100000,
+          promotionCode: promo.code,
+        }),
+      ).expect(409);
+      expect(errorCodeOf(bad)).toBe('PAYMENT_AMOUNT_MISMATCH');
+      const p = unwrap(
+        (
+          await pay(
+            c.token,
+            paymentBody(svc.referenceId, pro, {
+              amount: 80000,
+              promotionCode: promo.code,
+            }),
+          ).expect(201)
+        ).body,
+      );
+      expect(Number(p.amount)).toBe(80000);
+      await http
+        .put(`${PREFIX}/payments/${p.referenceId}`)
+        .set(bearer(c.token))
+        .send({ amount: 1000 })
+        .expect(409);
+    });
+
+    // CP-BE-PAY-063
+    it('DEF-BE-058: promotionCode sin haberse aplicado a ese servicio (o aplicado por otro usuario) -> 409 PAYMENT_PROMOTION_NOT_APPLICABLE', async () => {
+      const c = await newClient();
+      const other = await newClient();
+      const svc = await done(c.token, 100000);
+      const promo = await seedPromo(50);
+      const res = await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, {
+          amount: 50000,
+          promotionCode: promo.code,
+        }),
+      ).expect(409);
+      expect(errorCodeOf(res)).toBe('PAYMENT_PROMOTION_NOT_APPLICABLE');
+      const svc2 = await done(other.token, 100000);
+      await applyPromo(
+        other.token,
+        promo.code,
+        100000,
+        svc2.referenceId,
+      ).expect(201);
+      const stolen = await pay(
+        c.token,
+        paymentBody(svc.referenceId, pro, {
+          amount: 50000,
+          promotionCode: promo.code,
+        }),
+      ).expect(409);
+      expect(errorCodeOf(stolen)).toBe('PAYMENT_PROMOTION_NOT_APPLICABLE');
+    });
+
+    // CP-BE-PAY-064
+    it('DEF-BE-058: un servicio sin ningún monto acordado -> 409 SERVICE_AMOUNT_UNKNOWN', async () => {
+      const c = await newClient();
+      const svc = await done(c.token);
+      await db.extended.services.update({
+        where: { referenceId: svc.referenceId },
+        data: { fixedPrice: null, finalAmount: null, totalAmount: null },
+      });
+      const res = await pay(c.token, paymentBody(svc.referenceId, pro)).expect(
+        409,
+      );
+      expect(errorCodeOf(res)).toBe('SERVICE_AMOUNT_UNKNOWN');
+    });
+
+    // CP-BE-PAY-065
+    it('DEF-BE-055: tras un pago FAILED o CANCELLED se puede crear uno nuevo; con PENDING/COMPLETED sigue el 400', async () => {
+      const c = await newClient();
+      const svc = await done(c.token);
+      const body = paymentBody(svc.referenceId, pro);
+      const first = unwrap((await pay(c.token, body).expect(201)).body);
+      await pay(c.token, body).expect(400); // PENDING bloquea
+      await gatewayDecide(http, c.token, first.referenceId, 'REJECTED');
+      const failed = await db.extended.payments.findUniqueOrThrow({
+        where: { referenceId: first.referenceId },
+      });
+      expect(failed.status).toBe('FAILED');
+      const second = unwrap((await pay(c.token, body).expect(201)).body); // FAILED libera
+      expect(second.referenceId).not.toBe(first.referenceId);
+      await http
+        .post(`${PREFIX}/payments/${second.referenceId}/cancel`)
+        .set(bearer(c.token))
+        .expect(200);
+      const third = unwrap((await pay(c.token, body).expect(201)).body); // CANCELLED libera
+      await markCompleted(third.referenceId, c.token);
+      await pay(c.token, body).expect(400); // COMPLETED bloquea
+      const mine = unwrap(
+        (await http.get(`${PREFIX}/payments/me`).set(bearer(c.token))).body,
+      ) as any[];
+      expect(mine.map((m) => m.status).sort()).toEqual([
+        'CANCELLED',
+        'COMPLETED',
+        'FAILED',
+      ]);
+    });
+
+    // CP-BE-PAY-066
+    it('DEF-BE-055: dos reintentos simultáneos tras un pago FAILED crean exactamente un pago nuevo (x20)', async () => {
+      for (let i = 0; i < ITERATIONS; i++) {
+        const c = await newClient();
+        const svc = await done(c.token);
+        const body = paymentBody(svc.referenceId, pro);
+        const first = unwrap((await pay(c.token, body).expect(201)).body);
+        await gatewayDecide(http, c.token, first.referenceId, 'REJECTED');
+        const [a, b] = await Promise.all([
+          pay(c.token, body),
+          pay(c.token, body),
+        ]);
+        expect([a.status, b.status].sort()).toEqual([201, 400]);
+        const rows = await db.extended.payments.findMany({
+          where: { service: { referenceId: svc.referenceId } },
+        });
+        expect(rows.filter((r) => r.status === 'PENDING')).toHaveLength(1);
+        expect(rows).toHaveLength(2);
+      }
+    });
+
+    // CP-BE-PAY-067
+    it('DEF-BE-057: details de un método de pago inválidos -> 400; PAN completo y CVV no se aceptan; last4/brand/vencimiento sí', async () => {
+      const c = await newClient();
+      const post = (details: Record<string, unknown>) =>
+        http.post(`${PREFIX}/payments/methods`).set(bearer(c.token)).send({
+          name: 'Tarjeta',
+          type: 'CREDIT_CARD',
+          provider: 'DINELCO',
+          details,
+        });
+      await post({
+        cardLast4: '42',
+        cardExpMonth: 13,
+        cardExpYear: 2001,
+      }).expect(400);
+      await post({ cardLast4: '4242424242424242' }).expect(400);
+      await post({ cardLast4: '4242', cardNumber: '4242424242424242' }).expect(
+        400,
+      );
+      await post({ cardLast4: '4242', cvv: '123' }).expect(400);
+      const ok = await post({
+        cardLast4: '4242',
+        cardBrand: 'visa',
+        cardExpMonth: 12,
+        cardExpYear: 2099,
+      }).expect(201);
+      expect(unwrap(ok.body).details).toMatchObject({ cardLast4: '4242' });
+      expect(await methods(c.token)).toHaveLength(1);
+    });
+
+    // CP-BE-PAY-068
+    it('DEF-BE-060: el OpenAPI documenta el schema de la cola de reembolsos manuales pendientes', async () => {
+      const doc = SwaggerModule.createDocument(
+        ctx.app,
+        new DocumentBuilder().build(),
+      ) as any;
+      const key = Object.keys(doc.paths).find((k) =>
+        k.endsWith('/admin/payments/refunds/pending-manual'),
+      )!;
+      const content = doc.paths[key].get.responses['200'].content;
+      expect(content['application/json'].schema.type).toBe('array');
+      expect(content['application/json'].schema.items.$ref).toContain(
+        'PendingManualRefundResponseDTO',
+      );
+      const rows = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/admin/payments/refunds/pending-manual`)
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      ) as any[];
+      expect(Array.isArray(rows)).toBe(true);
     });
   });
 });

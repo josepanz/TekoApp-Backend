@@ -6,3 +6,4 @@ export * from './checkout-session.response.dto';
 export * from './payment-status.response.dto';
 export * from './refund-outcome.response.dto';
 export * from './reconcile.response.dto';
+export * from './pending-manual-refund.response.dto';

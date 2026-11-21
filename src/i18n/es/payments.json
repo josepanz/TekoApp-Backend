@@ -28,5 +28,9 @@
   "REFUND_ALREADY_CONFIRMED": "El reembolso ya estaba confirmado",
   "PAYMENT_NOT_PENDING": "El pago no está pendiente",
   "UNSUPPORTED_CURRENCY": "La pasarela solo procesa pagos en PYG",
-  "UNAUTHORIZED_UPDATE": "No tienes permisos para modificar este pago"
+  "UNAUTHORIZED_UPDATE": "No tienes permisos para modificar este pago",
+  "SERVICE_AMOUNT_UNKNOWN": "El servicio no tiene un monto acordado para cobrar",
+  "PROMOTION_NOT_APPLICABLE": "La promoción no fue aplicada a este servicio o el precio cambió desde que se aplicó",
+  "AMOUNT_NOT_PAYABLE": "El monto a cobrar resulta cero o negativo",
+  "AMOUNT_MISMATCH": "El monto enviado no coincide con el monto que calcula el servidor para este servicio"
 }

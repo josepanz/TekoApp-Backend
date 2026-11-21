@@ -14,6 +14,7 @@ import {
   Prisma,
   PaymentMethodEntity,
   ServiceStatus,
+  RequestStatus,
 } from '@prisma/client';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -34,6 +35,14 @@ const serviceRefInclude = {
 const LOCK_PAYMENT_METHODS_BY_USER = 7101;
 const LOCK_PAYMENT_BY_SERVICE = 7102;
 
+// DEF-BE-055: un pago en estos estados terminó SIN cobrar, así que no bloquea crear uno nuevo para
+// el mismo servicio (reintento tras un rechazo o una cancelación). Cualquier otro estado
+// (PENDING, PROCESSING, PAID, COMPLETED, REFUNDED, PARTIAL_REFUNDED) sigue bloqueando.
+const NON_BLOCKING_PAYMENT_STATUSES: PaymentStatus[] = [
+  PaymentStatus.FAILED,
+  PaymentStatus.CANCELLED,
+];
+
 @Injectable()
 export class PaymentDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -49,11 +58,59 @@ export class PaymentDbService {
     userId: number;
     status: ServiceStatus;
     professionalId: number | null;
+    finalAmount: Prisma.Decimal | null;
+    fixedPrice: Prisma.Decimal | null;
+    totalAmount: Prisma.Decimal | null;
   } | null> {
     return this.prisma.extended.services.findUnique({
       where: { referenceId },
-      select: { id: true, userId: true, status: true, professionalId: true },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        professionalId: true,
+        finalAmount: true,
+        fixedPrice: true,
+        totalAmount: true,
+      },
     });
+  }
+
+  /**
+   * Precio de la oferta ACEPTADA del servicio (`ServiceRequests.proposedPrice`), o null si no hay
+   * oferta aceptada o no declaró precio. Fuente del monto de `createPayment` (DEF-BE-058).
+   */
+  async findAcceptedOfferPrice(serviceId: number): Promise<number | null> {
+    const request = await this.prisma.extended.serviceRequests.findFirst({
+      where: { serviceId, status: RequestStatus.ACCEPTED },
+      select: { proposedPrice: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return request?.proposedPrice != null
+      ? Number(request.proposedPrice)
+      : null;
+  }
+
+  /**
+   * Último uso de la promoción `code` que `userId` aplicó sobre el servicio `serviceRef` (UUID
+   * público, tal como lo guarda `POST /promotions/apply`). Fuente del descuento de `createPayment`.
+   */
+  async findPromotionUsageForService(
+    userId: number,
+    serviceRef: string,
+    code: string,
+  ): Promise<{ originalAmount: number; discountAmount: number } | null> {
+    const usage = await this.prisma.extended.promotionUsage.findFirst({
+      where: { userId, serviceId: serviceRef, promotion: { code } },
+      orderBy: { usedAt: 'desc' },
+      select: { originalAmount: true, discountAmount: true },
+    });
+    return usage
+      ? {
+          originalAmount: Number(usage.originalAmount),
+          discountAmount: Number(usage.discountAmount),
+        }
+      : null;
   }
 
   /** Resuelve el UUID público de un profesional a su PK interna (Int), o null si no existe. */
@@ -73,7 +130,11 @@ export class PaymentDbService {
     serviceId: number,
   ): Promise<Payments | null> {
     return this.prisma.extended.payments.findFirst({
-      where: { userId, serviceId },
+      where: {
+        userId,
+        serviceId,
+        status: { notIn: NON_BLOCKING_PAYMENT_STATUSES },
+      },
     });
   }
 
@@ -92,7 +153,11 @@ export class PaymentDbService {
       // el doble submit (el segundo recibe el mismo 400 que un reintento secuencial).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_PAYMENT_BY_SERVICE}::int, ${data.serviceId}::int)`;
       const duplicate = await tx.payments.findFirst({
-        where: { userId: data.userId, serviceId: data.serviceId },
+        where: {
+          userId: data.userId,
+          serviceId: data.serviceId,
+          status: { notIn: NON_BLOCKING_PAYMENT_STATUSES },
+        },
         select: { id: true },
       });
       if (duplicate) {

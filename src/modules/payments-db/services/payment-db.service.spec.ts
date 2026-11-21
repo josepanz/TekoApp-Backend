@@ -24,6 +24,8 @@ const mockPaymentsAggregate = jest.fn();
 const mockPaymentsCount = jest.fn();
 
 const mockServicesFindUnique = jest.fn();
+const mockServiceRequestsFindFirst = jest.fn();
+const mockPromotionUsageFindFirst = jest.fn();
 const mockProfessionalsFindUnique = jest.fn();
 
 const mockPaymentMethodFindFirst = jest.fn();
@@ -48,6 +50,8 @@ const mockPrisma = {
     professionals: {
       findUnique: mockProfessionalsFindUnique,
     },
+    serviceRequests: { findFirst: mockServiceRequestsFindFirst },
+    promotionUsage: { findFirst: mockPromotionUsageFindFirst },
     payments: {
       findFirst: mockPaymentsFindFirst,
       findMany: mockPaymentsFindMany,
@@ -141,8 +145,90 @@ describe('PaymentDbService', () => {
       expect(result).toEqual(row);
       expect(mockServicesFindUnique).toHaveBeenCalledWith({
         where: { referenceId: 'svc-uuid-1' },
-        select: { id: true, userId: true, status: true, professionalId: true },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          professionalId: true,
+          finalAmount: true,
+          fixedPrice: true,
+          totalAmount: true,
+        },
       });
+    });
+  });
+
+  // ── findAcceptedOfferPrice (DEF-BE-058) ──────────────────────────────────────
+  describe('findAcceptedOfferPrice', () => {
+    it('debe devolver el precio propuesto de la oferta ACEPTADA como número', async () => {
+      // Arrange
+      mockServiceRequestsFindFirst.mockResolvedValue({
+        proposedPrice: new Prisma.Decimal('150000.50'),
+      });
+
+      // Act
+      const result = await service.findAcceptedOfferPrice(30);
+
+      // Assert
+      expect(result).toBe(150000.5);
+      expect(mockServiceRequestsFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { serviceId: 30, status: 'ACCEPTED' },
+        }),
+      );
+    });
+
+    it('debe devolver null sin oferta aceptada o sin precio', async () => {
+      // Arrange
+      mockServiceRequestsFindFirst.mockResolvedValueOnce(null);
+      mockServiceRequestsFindFirst.mockResolvedValueOnce({
+        proposedPrice: null,
+      });
+
+      // Act & Assert
+      await expect(service.findAcceptedOfferPrice(30)).resolves.toBeNull();
+      await expect(service.findAcceptedOfferPrice(30)).resolves.toBeNull();
+    });
+  });
+
+  // ── findPromotionUsageForService (DEF-BE-058) ────────────────────────────────
+  describe('findPromotionUsageForService', () => {
+    it('debe buscar el último uso del usuario sobre el servicio por código de promo', async () => {
+      // Arrange
+      mockPromotionUsageFindFirst.mockResolvedValue({
+        originalAmount: new Prisma.Decimal(100000),
+        discountAmount: new Prisma.Decimal(10000),
+      });
+
+      // Act
+      const result = await service.findPromotionUsageForService(
+        10,
+        'svc-uuid-1',
+        'PROMO10',
+      );
+
+      // Assert
+      expect(result).toEqual({ originalAmount: 100000, discountAmount: 10000 });
+      expect(mockPromotionUsageFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: 10,
+            serviceId: 'svc-uuid-1',
+            promotion: { code: 'PROMO10' },
+          },
+          orderBy: { usedAt: 'desc' },
+        }),
+      );
+    });
+
+    it('debe devolver null si no hay uso registrado', async () => {
+      // Arrange
+      mockPromotionUsageFindFirst.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.findPromotionUsageForService(10, 'x', 'Y'),
+      ).resolves.toBeNull();
     });
   });
 
@@ -186,8 +272,13 @@ describe('PaymentDbService', () => {
 
       // Assert
       expect(result).toEqual(fakePayment);
+      // DEF-BE-055: los pagos FAILED/CANCELLED no cuentan como "existente"
       expect(mockPaymentsFindFirst).toHaveBeenCalledWith({
-        where: { userId: 10, serviceId: 30 },
+        where: {
+          userId: 10,
+          serviceId: 30,
+          status: { notIn: [PaymentStatus.FAILED, PaymentStatus.CANCELLED] },
+        },
       });
     });
 
@@ -274,6 +365,39 @@ describe('PaymentDbService', () => {
         ),
       ).rejects.toThrow(BadRequestException);
       expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-055: bajo el lock solo busca duplicados bloqueantes (ignora FAILED/CANCELLED) y crea el pago nuevo', async () => {
+      // Arrange
+      const txFindFirst = jest.fn().mockResolvedValue(null);
+      const txCreate = jest.fn().mockResolvedValue(fakePayment);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: { findFirst: txFindFirst, create: txCreate },
+            paymentTransaction: { create: jest.fn().mockResolvedValue({}) },
+          }),
+      );
+
+      // Act
+      await service.createPaymentWithTransaction(
+        { userId: 10, serviceId: 30 } as unknown as Parameters<
+          typeof service.createPaymentWithTransaction
+        >[0],
+        'ext-txn-retry',
+      );
+
+      // Assert
+      expect(txFindFirst).toHaveBeenCalledWith({
+        where: {
+          userId: 10,
+          serviceId: 30,
+          status: { notIn: [PaymentStatus.FAILED, PaymentStatus.CANCELLED] },
+        },
+        select: { id: true },
+      });
+      expect(txCreate).toHaveBeenCalledTimes(1);
     });
   });
 

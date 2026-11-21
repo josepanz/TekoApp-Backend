@@ -39,6 +39,8 @@ import type { PaymentListQueryDTO } from '../dtos/request/payment-list.query.dto
 const mockFindServiceByReferenceId = jest.fn();
 const mockFindProfessionalByReferenceId = jest.fn();
 const mockFindExistingPayment = jest.fn();
+const mockFindAcceptedOfferPrice = jest.fn();
+const mockFindPromotionUsageForService = jest.fn();
 const mockCreatePaymentWithTransaction = jest.fn();
 const mockFindAllPayments = jest.fn();
 const mockFindPaymentByReferenceId = jest.fn();
@@ -102,6 +104,9 @@ function buildService(overrides: Record<string, unknown> = {}) {
     userId: BASE_USER_ID,
     status: ServiceStatus.COMPLETED,
     professionalId: BASE_PROFESSIONAL_PK,
+    finalAmount: 100,
+    fixedPrice: null,
+    totalAmount: null,
     ...overrides,
   };
 }
@@ -170,6 +175,8 @@ describe('PaymentApiService', () => {
             findServiceByReferenceId: mockFindServiceByReferenceId,
             findProfessionalByReferenceId: mockFindProfessionalByReferenceId,
             findExistingPayment: mockFindExistingPayment,
+            findAcceptedOfferPrice: mockFindAcceptedOfferPrice,
+            findPromotionUsageForService: mockFindPromotionUsageForService,
             createPaymentWithTransaction: mockCreatePaymentWithTransaction,
             findAllPayments: mockFindAllPayments,
             findPaymentByReferenceId: mockFindPaymentByReferenceId,
@@ -594,6 +601,283 @@ describe('PaymentApiService', () => {
         expect.objectContaining({ totalAmount: 113.3, tax: 0 }), // 100 + 3 + 10.3 + 0
         expect.any(String),
       );
+    });
+  });
+
+  // ============================================================
+  // createPayment — monto calculado por el servidor (DEF-BE-058)
+  // ============================================================
+
+  describe('createPayment (monto del servidor, DEF-BE-058)', () => {
+    function arrange(serviceOverrides: Record<string, unknown> = {}) {
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService(serviceOverrides),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(null);
+      mockFindAcceptedOfferPrice.mockResolvedValue(null);
+      mockCalculateProviderFee.mockResolvedValue(0);
+      mockCalculatePlatformFee.mockResolvedValue(0);
+      mockCalculateTax.mockResolvedValue(0);
+      mockCreatePaymentWithTransaction.mockResolvedValue(buildPayment());
+    }
+
+    it('debe rechazar con 409 PAYMENT_AMOUNT_MISMATCH un amount del cliente distinto al del servidor', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      const call = service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 1000 }),
+      );
+
+      // Assert
+      await expect(call).rejects.toThrow(ConflictException);
+      await expect(call).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+          details: { expectedAmount: 270000, receivedAmount: 1000 },
+        },
+      });
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe cobrar el finalAmount del servicio cuando el cliente no manda amount', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCalculateProviderFee).toHaveBeenCalledWith(
+        270000,
+        PaymentProvider.STRIPE,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 270000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe aceptar un amount del cliente que coincide con el del servidor', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 270000 }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe usar el precio de la oferta aceptada cuando el servicio no tiene finalAmount', async () => {
+      // Arrange
+      arrange({ finalAmount: null });
+      mockFindAcceptedOfferPrice.mockResolvedValue(150000);
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 150000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe caer al fixedPrice y luego al totalAmount del servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: null, fixedPrice: 80000, totalAmount: 90000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 80000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe rechazar con 409 SERVICE_AMOUNT_UNKNOWN si el servicio no tiene ningún monto acordado', async () => {
+      // Arrange
+      arrange({ finalAmount: null });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'SERVICE_AMOUNT_UNKNOWN' },
+      });
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe descontar lo que registró la promoción aplicada antes de calcular fee y total', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 10000,
+      });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 90000, promotionCode: 'PROMO10' }),
+      );
+
+      // Assert
+      expect(mockFindPromotionUsageForService).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        BASE_SERVICE_REF,
+        'PROMO10',
+      );
+      expect(mockCalculateProviderFee).toHaveBeenCalledWith(
+        90000,
+        PaymentProvider.STRIPE,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 90000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe rechazar con PAYMENT_AMOUNT_MISMATCH un amount sin descuento cuando la promo sí aplica', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 10000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: 100000, promotionCode: 'PROMO10' }),
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+          details: { expectedAmount: 90000 },
+        },
+      });
+    });
+
+    it('debe rechazar con 409 PAYMENT_PROMOTION_NOT_APPLICABLE si la promo no fue aplicada al servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'NOPE' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE' },
+      });
+    });
+
+    it('debe rechazar la promo aplicada sobre un precio distinto al vigente del servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 50000,
+        discountAmount: 25000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'OLD' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE' },
+      });
+    });
+
+    it('debe rechazar con 409 PAYMENT_AMOUNT_NOT_PAYABLE si el descuento deja el monto en cero', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 100000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'FREE' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_AMOUNT_NOT_PAYABLE' },
+      });
+    });
+  });
+
+  // ============================================================
+  // createPayment — reintento tras un pago terminal sin cobro (DEF-BE-055)
+  // ============================================================
+
+  describe('createPayment (reintento, DEF-BE-055)', () => {
+    it('debe pedir solo pagos bloqueantes y crear uno nuevo si el previo FAILED/CANCELLED no aparece', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(null); // el db service ya excluye FAILED/CANCELLED
+      mockCalculateProviderFee.mockResolvedValue(0);
+      mockCalculatePlatformFee.mockResolvedValue(0);
+      mockCalculateTax.mockResolvedValue(0);
+      mockCreatePaymentWithTransaction.mockResolvedValue(buildPayment());
+
+      // Act
+      await service.createPayment(BASE_USER_ID, buildCreatePaymentDto());
+
+      // Assert
+      expect(mockFindExistingPayment).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        BASE_SERVICE_PK,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe seguir rechazando con 400 si hay un pago bloqueante (PENDING/PROCESSING/COMPLETED)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(
+        buildPayment({ status: PaymentStatus.PROCESSING }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
     });
   });
 

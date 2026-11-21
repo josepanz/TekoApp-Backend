@@ -178,12 +178,16 @@ export async function completedService(
   pro: ApprovedPro,
   categoryId: number,
   serviceTypeId: number,
+  price = 100000,
 ) {
+  // DEF-BE-058: el monto del pago lo calcula el servidor desde el precio acordado del servicio;
+  // un servicio sin tarifa ni presupuesto necesita `fixedPrice` para poder cobrarse.
   const svc = await newBudgetService(
     http,
     clientToken,
     categoryId,
     serviceTypeId,
+    { fixedPrice: price },
   );
   await http
     .post(`${PREFIX}/services/${svc.referenceId}/accept`)
