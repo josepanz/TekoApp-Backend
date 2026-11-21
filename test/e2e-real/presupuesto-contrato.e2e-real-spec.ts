@@ -2,7 +2,7 @@
 /**
  * Suite: M5 Presupuesto multi-opción + contrato firmado (catálogo de materiales, comparar/elegir,
  * finalAmount con y sin tarifa por hora, concurrencia x20, IDOR, firma secuencial, PDF, inmutabilidad).
- * Casos: CP-BE-BUD-001..017 y CP-BE-CTR-001..012 (ver test/qa/casos/CP-BUD.md y CP-CTR.md)
+ * Casos: CP-BE-BUD-001..019 y CP-BE-CTR-001..013 (ver test/qa/casos/CP-BUD.md y CP-CTR.md; BUD-018/019 y CTR-013 = DEF-BE-053/054/056)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin, cliente_a y cliente_b. Los profesionales,
  *        servicios, ofertas y presupuestos se crean por API en cada corrida (datos únicos).
@@ -890,6 +890,82 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         .set(bearer(admin))
         .expect(200);
       expect(Array.isArray(unwrap(res.body).data)).toBe(true);
+    });
+  });
+
+  describe('Defectos de la ola W3b (DEF-BE-053/054/056)', () => {
+    // CP-BE-BUD-018
+    it('DEF-BE-053: el profesional que ofertó lista SU oferta (200) y no ve las de otros; un tercero sin perfil 403', async () => {
+      const svc = await newBudgetService(
+        http,
+        clienteA,
+        categoryId,
+        serviceTypeId,
+      );
+      const offerX = await makeOffer(http, svc.referenceId, proX.token, 50000);
+      const offerY = await makeOffer(http, svc.referenceId, proY.token, 60000);
+      const mineX = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/${svc.referenceId}/requests`)
+            .set(bearer(proX.token))
+            .expect(200)
+        ).body,
+      ).data as any[];
+      expect(mineX.map((r) => r.referenceId)).toEqual([offerX.referenceId]);
+      const mineY = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/${svc.referenceId}/requests`)
+            .set(bearer(proY.token))
+            .expect(200)
+        ).body,
+      ).data as any[];
+      expect(mineY.map((r) => r.referenceId)).toEqual([offerY.referenceId]);
+      await http
+        .get(`${PREFIX}/services/${svc.referenceId}/requests`)
+        .set(bearer(clienteB))
+        .expect(403);
+    });
+
+    // CP-BE-BUD-019
+    it('DEF-BE-054: la oferta trae professional.user con nombre y apellido, sin email ni teléfono', async () => {
+      const svc = await newBudgetService(
+        http,
+        clienteA,
+        categoryId,
+        serviceTypeId,
+      );
+      await makeOffer(http, svc.referenceId, proX.token);
+      const offers = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/${svc.referenceId}/requests`)
+            .set(bearer(clienteA))
+            .expect(200)
+        ).body,
+      ).data as any[];
+      const user = offers[0].professional.user;
+      expect(user.firstName).toBeTruthy();
+      expect(user.lastName).toBeTruthy();
+      expect(user.email).toBeUndefined();
+      expect(user.phoneNumber).toBeUndefined();
+      expect(user.passwordHash).toBeUndefined();
+    });
+
+    // CP-BE-CTR-013
+    it('DEF-BE-056: GET /contracts incluye serviceReferenceId del servicio de cada contrato', async () => {
+      const { svc, contract } = await withContract();
+      const list = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/contracts`)
+            .set(bearer(clienteA))
+            .expect(200)
+        ).body,
+      ).data as any[];
+      const row = list.find((c) => c.referenceId === contract.referenceId);
+      expect(row.serviceReferenceId).toBe(svc.referenceId);
     });
   });
 });

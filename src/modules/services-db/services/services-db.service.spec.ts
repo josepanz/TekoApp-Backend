@@ -66,6 +66,14 @@ const mockPrisma = {
   },
 };
 
+const professionalWithUserInclude = {
+  include: {
+    user: {
+      select: { id: true, referenceId: true, firstName: true, lastName: true },
+    },
+  },
+};
+
 describe('ServicesDbService', () => {
   let service: ServicesDbService;
 
@@ -459,8 +467,41 @@ describe('ServicesDbService', () => {
       expect(result).toEqual(requests);
       expect(mockServiceRequestsFindMany).toHaveBeenCalledWith({
         where: { serviceId: 1 },
-        include: { professional: true, ...serviceRefInclude },
+        include: {
+          professional: professionalWithUserInclude,
+          ...serviceRefInclude,
+        },
         orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('DEF-BE-053: debe filtrar por profesional cuando se pide la vista del autor', async () => {
+      // Arrange
+      mockServiceRequestsFindMany.mockResolvedValue([]);
+
+      // Act
+      await service.findServiceRequests(1, 7);
+
+      // Assert
+      expect(mockServiceRequestsFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { serviceId: 1, professionalId: 7 } }),
+      );
+    });
+
+    it('DEF-BE-054: debe traer professional.user con select acotado (sin email ni teléfono)', async () => {
+      // Arrange
+      mockServiceRequestsFindMany.mockResolvedValue([]);
+
+      // Act
+      await service.findServiceRequests(1);
+
+      // Assert
+      const arg = mockServiceRequestsFindMany.mock.calls[0][0];
+      expect(arg.include.professional.include.user.select).toEqual({
+        id: true,
+        referenceId: true,
+        firstName: true,
+        lastName: true,
       });
     });
   });

@@ -165,10 +165,32 @@ export class ServicesDbService {
     });
   }
 
-  async findServiceRequests(serviceId: number) {
+  /**
+   * Ofertas de un servicio. `professionalId` restringe a las de ese profesional (vista del
+   * autor). DEF-BE-054: `professional.user` viaja con un select acotado (nombre y apellido, sin
+   * email/teléfono) para que el cliente sepa quién oferta sin exponer contacto.
+   */
+  async findServiceRequests(serviceId: number, professionalId?: number) {
     return this.prisma.extended.serviceRequests.findMany({
-      where: { serviceId },
-      include: { professional: true, ...serviceRefInclude },
+      where: {
+        serviceId,
+        ...(professionalId !== undefined ? { professionalId } : {}),
+      },
+      include: {
+        professional: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                referenceId: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+        ...serviceRefInclude,
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
