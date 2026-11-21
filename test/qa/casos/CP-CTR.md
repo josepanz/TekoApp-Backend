@@ -1,6 +1,6 @@
 # CP-CTR — M5 Contrato firmado desde el presupuesto (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-CTR-001..012 de la ola W3 (Tier 4 del plan e2e).
+Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-CTR-001..013 de la ola W3 (Tier 4 del plan e2e).
 
 ## Máquina de estados real
 
@@ -193,3 +193,22 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-CTR-00
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El staff lista y un cliente común recibe 403 |
 | Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `admin/contracts: el staff lista y un cliente común recibe 403` |
+
+## Ampliación 2026-11-21 — DEF-BE-056 corregido
+
+- **DEF-BE-056:** el resumen de `GET /contracts` (`MyContractSummaryResponseDTO`) incluye `serviceReferenceId` (UUID público del servicio), para saber desde un servicio si ya tiene contrato.
+
+### CP-BE-CTR-013 — DEF-BE-056: GET /contracts incluye serviceReferenceId
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CTR-013 |
+| Título | DEF-BE-056: GET /contracts incluye serviceReferenceId |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-056 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Generar un contrato.<br>El cliente hace GET /contracts. |
+| Datos de prueba | servicio con presupuesto elegido y contrato generado |
+| Resultado esperado | La fila del contrato trae `serviceReferenceId` = referenceId del servicio. |
+| Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `DEF-BE-056: GET /contracts incluye serviceReferenceId del servicio de cada contrato` |

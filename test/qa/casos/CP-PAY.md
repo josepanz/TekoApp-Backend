@@ -1,6 +1,6 @@
 # CP-PAY — M6 Pagos, promos, propinas y disputas (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-001..059 de la ola W3 (Tier 5 del plan e2e) más la ampliación del 2026-11-20 (DEF-BE-049/050/051 corregidos). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto. El flujo de la pasarela (checkout, callback, estado, conciliación, reembolsos GATEWAY/MANUAL) está en `CP-GW.md`.
+Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-001..068 de la ola W3 (Tier 5 del plan e2e) más la ampliación del 2026-11-20 (DEF-BE-049/050/051 corregidos). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto. El flujo de la pasarela (checkout, callback, estado, conciliación, reembolsos GATEWAY/MANUAL) está en `CP-GW.md`.
 
 ## Pasarela en e2e (leer primero)
 
@@ -24,6 +24,16 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-00
 - **DEF-BE-049 (corregido):** las reglas de promo que el DTO aceptaba se descartaban en silencio; ahora se persisten (migración aditiva `20261120210000_add_promotion_scope_rules`) y se aplican. CP-BE-PAY-038, 055..059.
 - **DEF-BE-050 (corregido):** editar el monto de un pago creado dejaba el total desfasado; ahora 409 `PAYMENT_AMOUNT_IMMUTABLE`. CP-BE-PAY-053 (era `it.failing`).
 - **DEF-BE-051 (corregido, crítico):** la comisión se calculaba como `amount * percentage` con `percentage = 5` (500 %); ahora divide por 100. CP-BE-PAY-054.
+
+
+## Ampliación 2026-11-21 — defectos de la ola W3b (Web) corregidos
+
+- **DEF-BE-058 (crítico, corregido):** `POST /payments` ya no confía en el `amount` del cliente. Decisión: el campo `amount` **se conserva como opcional y deprecado** (Web y Mobile lo siguen mandando; quitarlo daría 400 `forbidNonWhitelisted` a los clientes viejos) y funciona como verificación: **el monto sale del servidor** = `service.finalAmount` ?? precio de la oferta aceptada ?? `service.fixedPrice` ?? `service.totalAmount`, menos el descuento de la promoción; si el cliente manda un `amount` distinto -> **409 `PAYMENT_AMOUNT_MISMATCH`** con `details.expectedAmount`. Sin ningún monto acordado -> 409 `SERVICE_AMOUNT_UNKNOWN`; descuento que deja el monto en 0 -> 409 `PAYMENT_AMOUNT_NOT_PAYABLE`. La promoción se indica con el nuevo campo opcional `promotionCode`: el servidor toma lo que registró `POST /promotions/apply` para ese usuario, servicio y código (y exige que se haya aplicado sobre el precio vigente); si no hubo aplicación -> 409 `PAYMENT_PROMOTION_NOT_APPLICABLE`. La comisión (`/ PERCENT_DIVISOR`) y el monto inmutable (`PAYMENT_AMOUNT_IMMUTABLE`) no cambian. CP-BE-PAY-060..064.
+- **DEF-BE-055 (alto, corregido):** un pago FAILED o CANCELLED ya no bloquea crear uno nuevo para el servicio; PENDING, PROCESSING, PAID, COMPLETED, REFUNDED y PARTIAL_REFUNDED siguen bloqueando (400 `ALREADY_EXISTS_FOR_SERVICE`). El chequeo, dentro y fuera de la transacción, ignora solo FAILED/CANCELLED y sigue bajo el advisory lock por servicio. CP-BE-PAY-065/066.
+- **DEF-BE-057 (corregido):** `details` de `POST/PUT /payments/methods` se valida (`PaymentMethodDetailsDto`, lista cerrada: last4 de 4 dígitos, marca, mes 1-12, año 2000-2100, titular, banco, email del wallet…); PAN completo, CVV/CVC y cualquier otra clave -> 400. Decisión: un vencimiento pasado se sigue aceptando al guardar (el pago lo rechaza con `PAYMENT_METHOD_EXPIRED`, CP-BE-PAY-015). CP-BE-PAY-067 y CP-BE-PAY-U01..U04.
+- **DEF-BE-060 (corregido):** `GET /admin/payments/refunds/pending-manual` declara `PendingManualRefundResponseDTO[]`. CP-BE-PAY-068.
+- DEF-BE-053/054/056 están en `CP-BUD.md` (BUD-018/019) y `CP-CTR.md` (CTR-013).
+- **Impacto en los e2e existentes:** `completedService` (helper `w3.ts`) crea el servicio con `fixedPrice` (default 100.000) porque el monto ya no lo pone el cliente; `completedPayment`/`pending` lo ajustan al monto que piden.
 
 ### CP-BE-PAY-001 — Alta, listado y detalle del método: pertenece al usuario y no se mezcla con otro usuario
 
@@ -910,3 +920,152 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-00
 | Resultado esperado | Válida antes del pago; inválida después; válida para el otro usuario. |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: isFirstTimeOnly vale para quien no compró ...` |
 
+### CP-BE-PAY-060 — DEF-BE-058: un amount distinto al del servicio -> 409 PAYMENT_AMOUNT_MISMATCH
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-060 |
+| Título | DEF-BE-058: un amount distinto al del servicio -> 409 PAYMENT_AMOUNT_MISMATCH |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-058 (crítico, informe W3b 2026-11-21) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear un servicio COMPLETED de Gs. 270.000.<br>POST /payments con `amount: 1000`.<br>GET /payments/me. |
+| Datos de prueba | cliente nuevo, servicio con `fixedPrice` 270000, amount 1000 |
+| Resultado esperado | 409 con `errorCode: PAYMENT_AMOUNT_MISMATCH` y `details.expectedAmount = 270000`; no se crea ningún pago. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-058: un amount distinto al del servicio -> 409 PAYMENT_AMOUNT_MISMATCH con expectedAmount y no se crea el pago` |
+
+### CP-BE-PAY-061 — DEF-BE-058: sin amount (o con el correcto) el servidor cobra el precio acordado y respeta la comisión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-061 |
+| Título | DEF-BE-058: sin amount (o con el correcto) el servidor cobra el precio acordado y respeta la comisión |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-058; DEF-BE-051 (comisión = % / 100) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Servicio de Gs. 200.000.<br>POST /payments sin `amount`.<br>Otro servicio igual: POST con `amount: 200000`. |
+| Datos de prueba | dos clientes nuevos |
+| Resultado esperado | 201 con `amount = 200000`, `platformFee = 10000` (5 %) y `totalAmount = amount + fee + platformFee + tax`; el amount correcto también se acepta. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-058: sin amount (o con el correcto) el servidor cobra el precio acordado y respeta la comisión (5 %)` |
+
+### CP-BE-PAY-062 — DEF-BE-058: con promotionCode aplicado el servidor descuenta y el amount sin descuento se rechaza
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-062 |
+| Título | DEF-BE-058: con promotionCode aplicado el servidor descuenta y el amount sin descuento se rechaza |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-058; DEF-BE-050 (monto inmutable) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Servicio de Gs. 100.000 y promo PERCENTAGE 20 %.<br>POST /promotions/apply con el serviceId.<br>POST /payments con `amount: 100000` + `promotionCode`.<br>POST /payments con `amount: 80000` + `promotionCode`.<br>PUT /payments/:id con `amount: 1000`. |
+| Datos de prueba | cliente nuevo; promo sembrada por DB |
+| Resultado esperado | 409 PAYMENT_AMOUNT_MISMATCH (expectedAmount 80000); luego 201 con `amount = 80000`; el PUT -> 409 PAYMENT_AMOUNT_IMMUTABLE. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-058: con promotionCode aplicado el servidor descuenta; el amount sin descuento se rechaza y el pago queda inmutable` |
+
+### CP-BE-PAY-063 — DEF-BE-058: promotionCode no aplicado a ese servicio (o aplicado por otro usuario) -> 409 PAYMENT_PROMOTION_NOT_APPLICABLE
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-063 |
+| Título | DEF-BE-058: promotionCode no aplicado a ese servicio (o aplicado por otro usuario) -> 409 PAYMENT_PROMOTION_NOT_APPLICABLE |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-058 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | POST /payments con `promotionCode` sin haber aplicado la promo al servicio.<br>Otro usuario aplica la promo a su propio servicio; el primero reintenta. |
+| Datos de prueba | dos clientes nuevos; promo 50 % |
+| Resultado esperado | 409 PAYMENT_PROMOTION_NOT_APPLICABLE en ambos intentos; no se crea pago. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-058: promotionCode sin haberse aplicado a ese servicio (o aplicado por otro usuario) -> 409 PAYMENT_PROMOTION_NOT_APPLICABLE` |
+
+### CP-BE-PAY-064 — DEF-BE-058: un servicio sin ningún monto acordado -> 409 SERVICE_AMOUNT_UNKNOWN
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-064 |
+| Título | DEF-BE-058: un servicio sin ningún monto acordado -> 409 SERVICE_AMOUNT_UNKNOWN |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-058 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Servicio COMPLETED al que se le borran `fixedPrice`, `finalAmount` y `totalAmount` por DB.<br>POST /payments. |
+| Datos de prueba | cliente nuevo |
+| Resultado esperado | 409 `SERVICE_AMOUNT_UNKNOWN`; no se cobra un monto inventado. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-058: un servicio sin ningún monto acordado -> 409 SERVICE_AMOUNT_UNKNOWN` |
+
+### CP-BE-PAY-065 — DEF-BE-055: tras un pago FAILED o CANCELLED se puede crear uno nuevo; con PENDING/COMPLETED sigue el 400
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-065 |
+| Título | DEF-BE-055: tras un pago FAILED o CANCELLED se puede crear uno nuevo; con PENDING/COMPLETED sigue el 400 |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-055 (alto) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear pago (PENDING); un segundo POST -> 400.<br>Rechazar en la pasarela fake (FAILED) y crear otro (201).<br>Cancelarlo (CANCELLED) y crear otro (201).<br>Aprobarlo (COMPLETED) y un POST más -> 400. |
+| Datos de prueba | cliente nuevo, servicio de Gs. 100.000 |
+| Resultado esperado | Bloquean PENDING/COMPLETED (400); FAILED y CANCELLED no. `GET /payments/me` lista CANCELLED, COMPLETED y FAILED. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-055: tras un pago FAILED o CANCELLED se puede crear uno nuevo; con PENDING/COMPLETED sigue el 400` |
+
+### CP-BE-PAY-066 — DEF-BE-055: dos reintentos simultáneos tras un FAILED crean exactamente un pago nuevo (x20)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-066 |
+| Título | DEF-BE-055: dos reintentos simultáneos tras un FAILED crean exactamente un pago nuevo (x20) |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-055; DEF-BE-035 (advisory lock por servicio) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Pago rechazado (FAILED).<br>Dos POST /payments en paralelo.<br>Repetir 20 veces con clientes nuevos. |
+| Datos de prueba | 20 clientes y servicios nuevos |
+| Resultado esperado | Siempre un 201 y un 400; en DB quedan exactamente 2 pagos del servicio (1 FAILED + 1 PENDING). |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-055: dos reintentos simultáneos tras un pago FAILED crean exactamente un pago nuevo (x20)` |
+
+### CP-BE-PAY-067 — DEF-BE-057: details del método de pago inválidos -> 400; sin PAN completo ni CVV
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-067 |
+| Título | DEF-BE-057: details del método de pago inválidos -> 400; sin PAN completo ni CVV |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-057 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | POST /payments/methods con `{cardLast4:"42", cardExpMonth:13, cardExpYear:2001}`; con PAN de 16 dígitos en cardLast4; con `cardNumber`; con `cvv`.<br>Alta válida con last4/brand/vencimiento. |
+| Datos de prueba | cliente nuevo |
+| Resultado esperado | 400 en los cuatro inválidos (lista cerrada de campos, `forbidNonWhitelisted`); 201 en el válido. Un vencimiento ya pasado se acepta al guardar (el pago lo rechaza con PAYMENT_METHOD_EXPIRED, CP-BE-PAY-015). |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-057: details de un método de pago inválidos -> 400; PAN completo y CVV no se aceptan; last4/brand/vencimiento sí` |
+
+### CP-BE-PAY-068 — DEF-BE-060: el OpenAPI documenta el schema de la cola de reembolsos manuales pendientes
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-068 |
+| Título | DEF-BE-060: el OpenAPI documenta el schema de la cola de reembolsos manuales pendientes |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-060 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Generar el documento OpenAPI con `SwaggerModule.createDocument`.<br>Leer `GET /admin/payments/refunds/pending-manual`.responses.200.<br>Llamar al endpoint como admin. |
+| Datos de prueba | admin fixture |
+| Resultado esperado | 200 con `content.application/json.schema` = arreglo de `PendingManualRefundResponseDTO`; el endpoint devuelve un arreglo. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-060: el OpenAPI documenta el schema de la cola de reembolsos manuales pendientes` |
+
+### CP-BE-PAY-U01..U04 (unitarios) — DEF-BE-057: validación de `details` (PaymentMethodDetailsDto)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-U01..U04 (unitarios) |
+| Título | DEF-BE-057: validación de `details` (PaymentMethodDetailsDto) |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-057 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | ValidationPipe con las opciones globales sobre `CreatePaymentMethodRequestDTO`. |
+| Datos de prueba | cardLast4 de 2 dígitos, PAN, mes 13/0/1.5, año de 2 dígitos, accountLast4, walletEmail; claves cardNumber/pan/cvv/cvc |
+| Resultado esperado | 400 para cada inválido y campo no permitido; válido pasa. |
+| Automatizado en | `src/api/payments/dtos/request/payment-method-details.dto.spec.ts` — `CreatePaymentMethodRequestDTO.details (DEF-BE-057)` |

@@ -269,3 +269,38 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 404; id mal formado -> 400; sin JWT -> 401 |
 | Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `opción inexistente o de otra oferta -> 404; id mal formado -> 400; sin JWT -> 401` |
+
+## Ampliación 2026-11-21 — DEF-BE-053/054 corregidos
+
+- **DEF-BE-053:** `GET /services/:id/requests` lo ve el cliente dueño y admin (todas las ofertas) y ahora **un profesional ve solo sus propias ofertas** sobre ese servicio (nunca las de la competencia); quien no es dueño, admin ni profesional sigue con 403.
+- **DEF-BE-054:** cada oferta del listado incluye `professional.user` con `id`, `referenceId`, `firstName` y `lastName` (select acotado: sin email ni teléfono).
+
+### CP-BE-BUD-018 — DEF-BE-053: el profesional que ofertó lista SU oferta y no ve las de otros
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-018 |
+| Título | DEF-BE-053: el profesional que ofertó lista SU oferta y no ve las de otros |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-053 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Dos profesionales ofertan sobre el mismo servicio.<br>Cada uno hace GET /services/:id/requests.<br>Un cliente que no es dueño ni profesional hace el mismo GET. |
+| Datos de prueba | servicio sin tarifa; proX y proY; cliente_b |
+| Resultado esperado | 200 con exactamente la propia oferta de cada profesional (el `referenceId` que necesita para editar el presupuesto); el tercero -> 403. |
+| Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `DEF-BE-053: el profesional que ofertó lista SU oferta (200) y no ve las de otros; un tercero sin perfil 403` |
+
+### CP-BE-BUD-019 — DEF-BE-054: la oferta trae professional.user (nombre y apellido) sin datos de contacto
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-019 |
+| Título | DEF-BE-054: la oferta trae professional.user (nombre y apellido) sin datos de contacto |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-054 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesionales, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Un profesional oferta.<br>El cliente dueño hace GET /services/:id/requests. |
+| Datos de prueba | servicio sin tarifa; proX |
+| Resultado esperado | `professional.user.firstName/lastName` presentes; sin `email`, `phoneNumber` ni `passwordHash`. |
+| Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `DEF-BE-054: la oferta trae professional.user con nombre y apellido, sin email ni teléfono` |
