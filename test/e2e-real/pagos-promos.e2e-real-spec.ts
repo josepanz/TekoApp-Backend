@@ -5,10 +5,9 @@
  * Casos: CP-BE-PAY-001..059 (ver test/qa/casos/CP-PAY.md)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin. Clientes, profesionales, servicios y pagos se
- *        crean por API en cada corrida. LÍMITE DE STRIPE: no existe provider de pasarela en el backend (el
- *        SDK no se importa, el webhook fue removido y nadie escribe PaymentStatus.COMPLETED), así que el pago
- *        nace PENDING y la confirmación de la pasarela se simula escribiendo COMPLETED directo en la DB e2e
- *        (helper markCompleted). No se llama a ninguna red externa.
+ *        crean por API en cada corrida. El pago nace PENDING y se confirma por el camino real de la
+ *        pasarela FAKE (checkout-session -> Aprobar -> callback verificado, helper gatewayDecide): ya no se
+ *        escribe COMPLETED por DB. No se llama a ninguna red externa (ver CP-GW.md para el flujo de la pasarela).
  * Trazabilidad: M6 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/e2e-test-plan.md Tier 5;
  *        PRs #24-#27 (races de payment-methods, P2002, reembolsos parciales consecutivos).
  */
@@ -33,6 +32,7 @@ import {
 } from './helpers/w2';
 import {
   completedService,
+  gatewayDecide,
   methodBody,
   newBudgetService,
   paymentBody,
@@ -87,12 +87,14 @@ describe('M6 Pagos y promos (e2e real)', () => {
       .post(`${PREFIX}/payments/${ref}/refund`)
       .set(bearer(token))
       .send({ amount, reason: 'customer_request' });
-  /** Simula la confirmación de la pasarela (no hay provider ni webhook en el backend). */
-  const markCompleted = (ref: string) =>
-    db.extended.payments.update({
+  /** Confirma el pago como lo haría la pasarela: sesión fake + Aprobar + callback verificado. */
+  const markCompleted = async (ref: string, ownerToken: string) => {
+    await gatewayDecide(http, ownerToken, ref, 'APPROVED');
+    const p = await db.extended.payments.findUniqueOrThrow({
       where: { referenceId: ref },
-      data: { status: 'COMPLETED', processedAt: new Date() },
     });
+    expect(p.status).toBe('COMPLETED');
+  };
   /** pago COMPLETED del cliente sobre un servicio COMPLETED propio */
   const completedPayment = async (client: NewUser, amount = 100000) => {
     const svc = await done(client.token);
@@ -101,7 +103,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       paymentBody(svc.referenceId, pro, { amount }),
     ).expect(201);
     const payment = unwrap(res.body);
-    await markCompleted(payment.referenceId);
+    await markCompleted(payment.referenceId, client.token);
     return { svc, payment: { ...payment, status: 'COMPLETED' } };
   };
   /**
@@ -115,7 +117,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       paymentBody(svc.referenceId, pro, { amount }),
     ).expect(201);
     const payment = unwrap(res.body);
-    await markCompleted(payment.referenceId);
+    await markCompleted(payment.referenceId, admin);
     return payment;
   };
   const assertEnvelope = (res: { body: any }) => {
