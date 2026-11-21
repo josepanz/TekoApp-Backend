@@ -11,6 +11,7 @@ import { t } from '@common/i18n/i18n.helper';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
+import { PaymentGatewayError } from '@modules/payment-gateway/interfaces/payment-gateway.error';
 import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
 import { PaymentGatewayConfig } from '@modules/payment-gateway/services/payment-gateway.config';
 import {
@@ -392,6 +393,14 @@ export class PaymentGatewayFlowService {
         else if (r === 'FAILED') out.failed++;
         else out.unchanged++;
       } catch (error) {
+        // Sesión que la pasarela ya no conoce (vencida/purgada): no es un fallo de la conciliación.
+        if (
+          error instanceof PaymentGatewayError &&
+          error.errorCode === 'PAYMENT_GATEWAY_NOT_FOUND'
+        ) {
+          out.unchanged++;
+          continue;
+        }
         out.errors++;
         this.logger.warn(
           `Conciliación falló payment=${payment.referenceId}: ${String(error)}`,

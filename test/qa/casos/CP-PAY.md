@@ -1,27 +1,29 @@
 # CP-PAY — M6 Pagos, promos, propinas y disputas (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-001..053 de la ola W3 (Tier 5 del plan e2e). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto; los `(ABIERTO, it.failing)` siguen abiertos con su propuesta (ver abajo).
+Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-001..059 de la ola W3 (Tier 5 del plan e2e) más la ampliación del 2026-11-20 (DEF-BE-049/050/051 corregidos). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto. El flujo de la pasarela (checkout, callback, estado, conciliación, reembolsos GATEWAY/MANUAL) está en `CP-GW.md`.
 
-## Límite de Stripe / pasarela en e2e (leer primero)
+## Pasarela en e2e (leer primero)
 
-- **No hay provider de pasarela en el backend:** el SDK de Stripe está en `package.json` pero no se importa en `src/`; el webhook `POST /payments/webhooks/:provider` fue removido (2026-09-04) y la pasarela definida para Paraguay (Dinelco Checkout) está pendiente (`openspec/changes/0014-dinelco-checkout-integration.md`). `PaymentStatus.COMPLETED` **no tiene ningún escritor** en el código. No se llama a ninguna red externa.
-- **Qué se cubre:** todo lo que está detrás del "provider": alta y cálculo de montos (fee del proveedor, comisión de plataforma, impuesto), validaciones, cancelación, vencimiento de medios, listados, reembolsos, propinas, disputas y promos.
-- **Qué NO se puede probar hoy:** el cobro real, la transición PENDING -> COMPLETED/FAILED por callback de la pasarela, y la idempotencia por *idempotency key* (el DTO no tiene ese campo). La confirmación se simula escribiendo COMPLETED directo en la DB e2e (helper `markCompleted`), y la idempotencia se cubrió como "un solo pago por (usuario, servicio)" (CP-BE-PAY-012/013).
-- Las claves `sk_test_*` del stack e2e son stubs que ningún código usa.
+- **Hay una capa de pasarela agnóstica** (`src/modules/payment-gateway`): interfaz `PaymentGatewayProvider` con `capabilities`, `DinelcoProvider` (real, sin llamarse en tests) y `FakeProvider` (e2e y desarrollo local, nunca en producción). Ver `CP-GW.md`.
+- **Los pagos de estos casos se confirman por el camino real**: `POST /payments/:id/checkout-session` -> "Aprobar" en el iframe fake -> callback verificado con `getSession` -> `COMPLETED` (helper `gatewayDecide` de `test/e2e-real/helpers/w3.ts`). Ya **no se escribe COMPLETED por DB**.
+- El provider fake replica las capacidades de Dinelco (reversa total única en 24 h): el primer reembolso total sale por la pasarela (`GATEWAY`) y los parciales quedan como reembolso manual (`MANUAL`, `PENDING_MANUAL`); las reglas de negocio (parciales consecutivos, nunca superar el total, concurrencia x20) se mantienen.
+- No se llama a ninguna red externa. Las claves `sk_test_*` del stack e2e siguen siendo stubs que ningún código usa.
 
 ## Decisiones, reglas vigentes y notas
 
 - **Pago:** solo de un servicio COMPLETED, por su dueño, con el profesional asignado (DEF-BE-034/036); un segundo intento -> 400 (`ALREADY_EXISTS_FOR_SERVICE`), también en paralelo (DEF-BE-035).
 - **Reembolso:** exige `payments.audit:read` o `admin:all`; el staff puede reembolsar el pago de cualquier cliente (DEF-BE-038). Las pruebas de parciales usan un pago cuyo pagador es el admin sobre un servicio del propio admin. Reembolso por encima del saldo -> 400 (no 409); el `refundedAmount` queda en `refundDetails`.
 - **Propinas:** PERCENTAGE (calcula el monto server-side sobre `amount`, no sobre el total) y FREE se prueban. **FIXED no tiene UI** pero la API lo acepta igual (CP-BE-PAY-040); se documenta, no se bloquea.
-- **Promos:** el modelo `Promotion` **no tiene país ni categoría** (CP-BE-PAY-038 lo documenta): "promo de otro país/categoría" no se puede expresar ni restringir hoy. Redondeo: PERCENTAGE se redondea a 2 decimales, FIXED_AMOUNT y FREE_SERVICE no; no hay una regla de moneda sin decimales para PYG (decisión de producto, abierta). `maxUsagePerUser` por defecto 1.
+- **Comisiones y tasas (DEF-BE-051):** convención única de **puntos porcentuales** (5 = 5 %, 3.5 = 3,5 %) en `PlatformCommissionConfig.percentage`, `PaymentProviderConfig.feePercentage` y `TaxConfig.rate`; el cálculo divide por 100 (100.000 con 5 -> 5.000). Evidencia: `prisma/seed.ts` (percentage 5), `prisma/seed-dummy.ts` (3.5, 4.0, 2.8), columnas `Decimal(6,4)`; la UI admin de Web no gestiona esos valores. No hay migración de datos: los datos existentes ya estaban en puntos porcentuales.
+- **Pago creado inmutable (DEF-BE-050):** `PUT /payments/:id` con `amount`, `fee`, `platformFee`, `tax`, `totalAmount` o `currencyCode` -> 409 `PAYMENT_AMOUNT_IMMUTABLE`; la corrección es reembolso + pago nuevo.
+- **Promos (DEF-BE-049):** persisten y se aplican en `validate` y `apply`: `applicableCategories` (slugs de Category; slug inexistente -> 400 `PROMOTION_UNKNOWN_CATEGORY`), `applicableServices` (referenceId), `isFirstTimeOnly`, `isClientOnly`/`isProfessionalOnly` (en `allowedUserTypes` CLIENT/PROFESSIONAL; ambas a la vez -> 400). Interpretación **más restrictiva**: CLIENT = usuario sin perfil de profesional en cualquier estado; PROFESSIONAL = perfil APPROVED (PENDING/REJECTED/SUSPENDED no es ninguno de los dos); primera compra = ningún pago PAID/COMPLETED/REFUNDED/PARTIAL_REFUNDED ni uso previo de promociones; categorías/servicios exigen un `serviceId` real (en `validate` es un campo nuevo opcional) y, si hay ambas listas, se cumplen las dos; categoría = slug exacto, sin subcategorías. Sin país: sigue sin existir. Redondeo: PERCENTAGE se redondea a 2 decimales, FIXED_AMOUNT y FREE_SERVICE no; no hay una regla de moneda sin decimales para PYG (decisión de producto, abierta). `maxUsagePerUser` por defecto 1.
 - **Disputas:** `NO_REFUND` deja la disputa en REJECTED (improcedente); `OTHER_REMEDY` y los reembolsos, en RESOLVED. Resolver con un reembolso inválido deja la disputa sin resolver (atomicidad).
 
-## Defectos abiertos y propuesta
+## Defectos cerrados en esta ampliación
 
-- **DEF-BE-049 (abierto, medio):** `CreatePromotionRequestDTO` acepta `applicableCategories`, `applicableServices`, `isFirstTimeOnly`, `isProfessionalOnly` e `isClientOnly`, pero `Promotion` no tiene columnas para ellos: se descartan en silencio y una promo pensada como "solo clientes" o "solo primera compra" queda abierta a todos. Propuesta: migración que agregue `allowedUserTypes`/`isFirstTimeOnly`/categorías/país (producto define las reglas) o rechazar con 400 los campos no soportados (hoy Web los manda siempre, habría que coordinar).
-- **DEF-BE-050 (abierto, medio, it.failing CP-BE-PAY-053):** `PUT /payments/:id` cambia `amount` sin recalcular `fee`, `platformFee`, `tax` ni `totalAmount` (el total queda desfasado). Regla de dinero: propuesta de recalcular con `FeeCalculatorService` y `TaxService` igual que `createPayment`, o prohibir editar montos y obligar a cancelar y recrear.
-
+- **DEF-BE-049 (corregido):** las reglas de promo que el DTO aceptaba se descartaban en silencio; ahora se persisten (migración aditiva `20261120210000_add_promotion_scope_rules`) y se aplican. CP-BE-PAY-038, 055..059.
+- **DEF-BE-050 (corregido):** editar el monto de un pago creado dejaba el total desfasado; ahora 409 `PAYMENT_AMOUNT_IMMUTABLE`. CP-BE-PAY-053 (era `it.failing`).
+- **DEF-BE-051 (corregido, crítico):** la comisión se calculaba como `amount * percentage` con `percentage = 5` (500 %); ahora divide por 100. CP-BE-PAY-054.
 
 ### CP-BE-PAY-001 — Alta, listado y detalle del método: pertenece al usuario y no se mezcla con otro usuario
 
@@ -308,20 +310,20 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-00
 | Resultado esperado | 403 y el pago no cambia |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-037: PUT /payments/:id por un usuario que no es el dueño -> 403 y el pago no cambia` |
 
-### CP-BE-PAY-053 — Editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total
+### CP-BE-PAY-053 — DEF-BE-050: editar amount, fee, total o moneda de un pago -> 409 PAYMENT_AMOUNT_IMMUTABLE
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-PAY-053 |
-| Título | Editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total |
+| Título | DEF-BE-050: editar amount, fee, total o moneda de un pago -> 409 PAYMENT_AMOUNT_IMMUTABLE |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
-| Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-050 (ABIERTO, it.failing) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
-| Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
-| Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
-| Resultado esperado | Editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total |
-| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-050 (abierto): editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total` |
+| Trazabilidad | DEF-BE-050 (corregido; antes `it.failing`) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear un pago PENDING.<br>PUT /payments/:id con `amount`, con `totalAmount`, con `fee/platformFee/tax` y con `currencyCode`.<br>Verificar que el pago no cambió.<br>PUT con solo `description`. |
+| Datos de prueba | amount 100000 -> intento 50000 |
+| Resultado esperado | 409 con `errorCode: PAYMENT_AMOUNT_IMMUTABLE` en cada intento; monto y total intactos; `description` se edita (200). |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-050: editar amount, fee, total o moneda ...` |
 
 ### CP-BE-PAY-020 — Reembolsos parciales consecutivos hasta el total: PARTIAL_REFUNDED y al agotar REFUNDED; uno más -> 400
 
@@ -593,20 +595,20 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-00
 | Resultado esperado | El staff puede crear una promoción por API (el DTO y el modelo coinciden) |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-041: el staff puede crear una promoción por API (el DTO y el modelo coinciden)` |
 
-### CP-BE-PAY-038 — LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy
+### CP-BE-PAY-038 — DEF-BE-049: las reglas del DTO se persisten y GET /promotions/:id las devuelve
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-PAY-038 |
-| Título | LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy |
+| Título | DEF-BE-049: las reglas del DTO se persisten y GET /promotions/:id las devuelve |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
-| Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
-| Pasos | LÍMITE.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
-| Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
-| Resultado esperado | El modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy |
-| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy` |
+| Trazabilidad | DEF-BE-049 (corregido) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear por API (staff) una promo con categorías, servicios, primera compra y solo clientes.<br>Leerla con GET /promotions/:id. |
+| Datos de prueba | categoría `Plomeria` (se normaliza a `plomeria`), un UUID de servicio |
+| Resultado esperado | Las 5 reglas quedan guardadas y se devuelven (`isClientOnly: true`, `allowedUserTypes: [CLIENT]`). |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: las reglas del DTO se persisten y GET /promotions/:id las devuelve ...` |
 
 ### CP-BE-PAY-039 — Propina PERCENTAGE: el monto se calcula server-side sobre el amount y queda en el pago
 
@@ -817,3 +819,94 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-00
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | La cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403 |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `la cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403` |
+
+### CP-BE-PAY-054 — DEF-BE-051: la comisión de plataforma (seed 5 = 5 %) sobre 100.000 es 5.000
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-054 |
+| Título | DEF-BE-051: la comisión de plataforma (seed 5 = 5 %) sobre 100.000 es 5.000 |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-051 (corregido); CP-WEB-PAY-112 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear un pago de 100.000 con la comisión por defecto del seed (percentage = 5).<br>Leer `platformFee` y `totalAmount`. |
+| Datos de prueba | amount 100000, PlatformCommissionConfig.percentage = 5 |
+| Resultado esperado | `platformFee = 5000`; `totalAmount = amount + fee + 5000 + tax`. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-051: la comisión de plataforma ...`; unitarias `src/modules/payments-db/services/fee-calculator.service.spec.ts` |
+
+### CP-BE-PAY-055 — DEF-BE-049: categoría inexistente o isClientOnly + isProfessionalOnly -> 400 y no se crea la promo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-055 |
+| Título | DEF-BE-049: categoría inexistente o isClientOnly + isProfessionalOnly -> 400 y no se crea la promo |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-049 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | POST /promotions con `applicableCategories: [no-existe-xyz]`.<br>POST con `isClientOnly` e `isProfessionalOnly` en true. |
+| Datos de prueba | códigos únicos por corrida |
+| Resultado esperado | 400 (con `errorCode: PROMOTION_UNKNOWN_CATEGORY` en el primero); la promo no existe en DB. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: una categoría inexistente o isClientOnly + isProfessionalOnly ...` |
+
+### CP-BE-PAY-056 — DEF-BE-049: promo de categoría: sin serviceId, de otra categoría o del servicio correcto
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-056 |
+| Título | DEF-BE-049: promo de categoría: sin serviceId, de otra categoría o del servicio correcto |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-049 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear dos promos (categoría plomeria y una categoría nueva).<br>validate sin serviceId, con servicio de plomería para la otra categoría y para la correcta.<br>apply con la categoría incorrecta y luego la correcta. |
+| Datos de prueba | servicio COMPLETED de plomería; monto 100000, 10 % |
+| Resultado esperado | Inválida sin serviceId y con otra categoría (apply: `success false`, `currentUsage` sin cambio); válida con la correcta (descuento 10000, final 90000). |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: promo de categoría ...` |
+
+### CP-BE-PAY-057 — DEF-BE-049: promo de servicios específicos solo aplica a esos servicios
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-057 |
+| Título | DEF-BE-049: promo de servicios específicos solo aplica a esos servicios |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-049 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear una promo con `applicableServices: [servicio A]`.<br>validate y apply con el servicio B y con el A. |
+| Datos de prueba | dos servicios COMPLETED del mismo cliente |
+| Resultado esperado | B: inválida y apply `success false`; A: válida. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: promo de servicios específicos ...` |
+
+### CP-BE-PAY-058 — DEF-BE-049: isClientOnly excluye al profesional aprobado; isProfessionalOnly lo exige
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-058 |
+| Título | DEF-BE-049: isClientOnly excluye al profesional aprobado; isProfessionalOnly lo exige |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-049 (interpretación restrictiva documentada arriba) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear una promo solo clientes y otra solo profesionales.<br>validate con un cliente y con un profesional APPROVED. |
+| Datos de prueba | cliente nuevo y profesional aprobado |
+| Resultado esperado | Solo-clientes: válida para el cliente, inválida para el profesional. Solo-profesionales: al revés. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: isClientOnly excluye al profesional aprobado ...` |
+
+### CP-BE-PAY-059 — DEF-BE-049: isFirstTimeOnly deja de valer tras un pago completado
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-PAY-059 |
+| Título | DEF-BE-049: isFirstTimeOnly deja de valer tras un pago completado |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-049 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
+| Pasos | Crear una promo de primera compra.<br>validate con un usuario sin compras (válida).<br>Completar un pago de ese usuario por la pasarela fake.<br>validate de nuevo; validate con otro usuario nuevo. |
+| Datos de prueba | dos clientes nuevos |
+| Resultado esperado | Válida antes del pago; inválida después; válida para el otro usuario. |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: isFirstTimeOnly vale para quien no compró ...` |
+

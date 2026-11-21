@@ -1,6 +1,6 @@
 /**
  * Suite: flujo de cobro con pasarela (checkout-session, callback verificado, estado, conciliación).
- * Casos: CP-BE-GW-020..031 (ver test/qa/casos/CP-GW.md)
+ * Casos: CP-BE-GW-020..032 (ver test/qa/casos/CP-GW.md)
  * Tipo: unitaria   Prioridad: P0
  * Precondiciones: db, registry y provider mockeados; sin red.
  * Trazabilidad: DINELCO-CHECKOUT-SPEC.md (callback sin firma: verificar contra la API, idempotente).

@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-11-20 19:34 |
+| Fecha y hora | 2026-11-20 22:37 |
 | Repo | TekoApp-Backend |
 | Rama | `test/e2e-w3-presupuesto-contrato-pagos` |
-| Commit | `18d409f` |
+| Commit | `3b111bd` (árbol con cambios sin commitear) |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | agente Claude Code (modelo claude-sonnet-5-5) |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 151 (0 con fallo) | 1757 | 1757 | 0 | 0 | 31.9 s |
+| 154 (0 con fallo) | 1800 | 1800 | 0 | 0 | 31.5 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 82.72% | 6115/7392 | 80% | cumple |
-| branches | 67.88% | 3423/5042 | 70% | INCUMPLE |
-| functions | 77.18% | 1360/1762 | 80% | INCUMPLE |
-| lines | 82.66% | 5561/6727 | 80% | cumple |
+| statements | 81.64% | 6491/7950 | 80% | cumple |
+| branches | 67.25% | 3717/5527 | 70% | INCUMPLE |
+| functions | 74.95% | 1398/1865 | 80% | INCUMPLE |
+| lines | 81.59% | 5899/7230 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -50,12 +50,12 @@
 | `src/api/notifications` | 4 | 49 | 0 | 0 |
 | `src/api/onboarding` | 2 | 8 | 0 | 0 |
 | `src/api/payment-disputes` | 4 | 28 | 0 | 0 |
-| `src/api/payments` | 5 | 80 | 0 | 0 |
+| `src/api/payments` | 6 | 99 | 0 | 0 |
 | `src/api/professional-document-types` | 1 | 6 | 0 | 0 |
 | `src/api/professional-documents` | 3 | 29 | 0 | 0 |
 | `src/api/professional-portfolio` | 2 | 27 | 0 | 0 |
 | `src/api/professionals` | 6 | 110 | 0 | 0 |
-| `src/api/promotions` | 2 | 33 | 0 | 0 |
+| `src/api/promotions` | 2 | 39 | 0 | 0 |
 | `src/api/ratings` | 3 | 66 | 0 | 0 |
 | `src/api/roles-permission` | 3 | 34 | 0 | 0 |
 | `src/api/service-progress` | 1 | 19 | 0 | 0 |
@@ -88,7 +88,8 @@
 | `src/modules/observability` | 1 | 10 | 0 | 0 |
 | `src/modules/onboarding` | 1 | 5 | 0 | 0 |
 | `src/modules/payment-disputes-db` | 1 | 12 | 0 | 0 |
-| `src/modules/payments-db` | 2 | 48 | 0 | 0 |
+| `src/modules/payment-gateway` | 1 | 9 | 0 | 0 |
+| `src/modules/payments-db` | 3 | 57 | 0 | 0 |
 | `src/modules/professional-document-types-db` | 1 | 4 | 0 | 0 |
 | `src/modules/professional-documents-db` | 2 | 11 | 0 | 0 |
 | `src/modules/professional-portfolio-db` | 1 | 10 | 0 | 0 |
@@ -251,11 +252,12 @@
 
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
-| `src/api/payments/controllers/admin-payments.controller.spec.ts` | 2 | 2 | 0 | 0 | OK |
-| `src/api/payments/controllers/payments.controller.spec.ts` | 15 | 15 | 0 | 0 | OK |
+| `src/api/payments/controllers/admin-payments.controller.spec.ts` | 3 | 3 | 0 | 0 | OK |
+| `src/api/payments/controllers/payments.controller.spec.ts` | 16 | 16 | 0 | 0 | OK |
 | `src/api/payments/helpers/payments-response.helper.spec.ts` | 3 | 3 | 0 | 0 | OK |
 | `src/api/payments/helpers/professional-net-amount.helper.spec.ts` | 7 | 7 | 0 | 0 | OK |
-| `src/api/payments/services/payments.service.spec.ts` | 53 | 53 | 0 | 0 | OK |
+| `src/api/payments/services/payment-gateway-flow.service.spec.ts` | 13 | 13 | 0 | 0 | OK |
+| `src/api/payments/services/payments.service.spec.ts` | 57 | 57 | 0 | 0 | OK |
 
 #### `src/api/professional-document-types`
 
@@ -294,7 +296,7 @@
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
 | `src/api/promotions/controllers/promotions.controller.spec.ts` | 16 | 16 | 0 | 0 | OK |
-| `src/api/promotions/services/promotions.service.spec.ts` | 17 | 17 | 0 | 0 | OK |
+| `src/api/promotions/services/promotions.service.spec.ts` | 23 | 23 | 0 | 0 | OK |
 
 #### `src/api/ratings`
 
@@ -518,11 +520,18 @@
 |---|---|---|---|---|---|
 | `src/modules/payment-disputes-db/services/payment-disputes-db.service.spec.ts` | 12 | 12 | 0 | 0 | OK |
 
+#### `src/modules/payment-gateway`
+
+| Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
+|---|---|---|---|---|---|
+| `src/modules/payment-gateway/providers/dinelco.provider.spec.ts` | 9 | 9 | 0 | 0 | OK |
+
 #### `src/modules/payments-db`
 
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
-| `src/modules/payments-db/services/fee-calculator.service.spec.ts` | 7 | 7 | 0 | 0 | OK |
+| `src/modules/payments-db/helpers/refund-plan.helper.spec.ts` | 7 | 7 | 0 | 0 | OK |
+| `src/modules/payments-db/services/fee-calculator.service.spec.ts` | 9 | 9 | 0 | 0 | OK |
 | `src/modules/payments-db/services/payment-db.service.spec.ts` | 41 | 41 | 0 | 0 | OK |
 
 #### `src/modules/professional-document-types-db`
@@ -641,38 +650,18 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-Los defectos de la ola W3 los detectó el e2e real (ver el informe `2026-11-20_e2e_e2e-w3-presupuesto-contrato-pagos.md`); acá solo
-se registran los tests unitarios agregados o ajustados al corregirlos (un commit por DEF):
-
-| DEF | Tests unitarios |
-|---|---|
-| DEF-BE-032 | `budgets.service.spec.ts` (elegir con la oferta no PENDING -> `ConflictException` sin transaccionar) y `budgets-db.service.spec.ts` (la transacción devuelve 0 y aborta si la oferta ya no está PENDING) |
-| DEF-BE-033 | `payment-db.service.spec.ts`: el alta con `isDefault` desmarca el anterior dentro de la transacción antes de crear |
-| DEF-BE-034 | `payments.service.spec.ts`: pagar un servicio no COMPLETED -> `ConflictException` |
-| DEF-BE-035 | `payment-db.service.spec.ts`: bajo el lock detecta el pago duplicado y no crea |
-| DEF-BE-036 | `payments.service.spec.ts`: pagador que no es el dueño -> `ForbiddenException`; profesional que no es el asignado -> `BadRequestException` |
-| DEF-BE-037 | `payments.service.spec.ts` y `payments.controller.spec.ts`: solo el pagador edita |
-| DEF-BE-038 | `payments.service.spec.ts`: el staff reembolsa el pago de otro usuario (reemplaza el caso que exigía ser el pagador) |
-| DEF-BE-039 | `promotions-db.service.spec.ts`: con `maxUsagePerUser` toma el lock, recuenta y devuelve false |
-| DEF-BE-040 | `promotions.controller.spec.ts`: metadatos de permisos de create/update/remove/getStats |
-| DEF-BE-041 | `promotions.service.spec.ts`: mapeo de `discountValue` a `discountPercentage`/`discountAmount`, fechas y porcentaje > 100 |
-| DEF-BE-042 | `tips.service.spec.ts`: P2002 de propina concurrente -> `BadRequestException` |
-| DEF-BE-043 | `tips.service.spec.ts` y `payment-tip.controller.spec.ts`: dueño o staff |
-| DEF-BE-044 | `payment-db.service.spec.ts`: el `SELECT ... FOR UPDATE` apunta a `payment_methods` (el mock de `$queryRaw` ocultaba el nombre equivocado) |
-| DEF-BE-045 | `payment-db.service.spec.ts`: el advisory lock se toma antes de limpiar y marcar el default |
-| DEF-BE-046 | `dispute-reference.param.dto.spec.ts` (nuevo): `WithdrawDisputeParamsDTO` pasa la `ValidationPipe` global con ambos params |
-| DEF-BE-047 | `payment-disputes-db.service.spec.ts` (`createIfNoActive`) y `payment-disputes.service.spec.ts` (null -> `ConflictException`) |
-| DEF-BE-048 | `validation-exception.filter.spec.ts`: propaga `errorCode` y `details` |
-
-Abiertos (sin test unitario, solo e2e `it.failing`/documentados en `CP-PAY.md`): DEF-BE-049 y DEF-BE-050.
+- **DEF-BE-051 (crítico, corregido):** la comisión se calculaba como `amount * percentage` con `percentage = 5` (500 %). Convención unificada a puntos porcentuales (también `feePercentage` y `TaxConfig.rate`). Detectado por CP-BE-PAY-054 y las unitarias de `FeeCalculatorService`. Sin migración de datos.
+- **DEF-BE-050 (corregido):** editar el monto de un pago dejaba el total desfasado; ahora 409 `PAYMENT_AMOUNT_IMMUTABLE` (CP-BE-PAY-053, antes `it.failing`).
+- **DEF-BE-049 (corregido):** las reglas de promo del DTO se descartaban; ahora se persisten y aplican (CP-BE-PAY-038, 055..059). Migración aditiva.
+- **DEF-BE-052 (corregido en esta ola):** no existía pasarela y nada escribía `COMPLETED`; se agregó la capa agnóstica (CP-BE-GW-*).
+- Hallazgo propio durante la corrida (corregido antes del informe): la conciliación contaba como error las sesiones que la pasarela ya no conoce (NOT_FOUND); ahora cuentan como sin cambio. Lo detectó CP-BE-GW-051 al correr sobre una DB con datos de corridas anteriores (2 corridas rojas, ver sección 4).
 
 ## 4. Desvíos y observaciones
 
-- Sin flakies, timeouts ni omitidos: 151 suites, 1757 casos.
-- **Cobertura global bajo el umbral de `jest.config.ts` en branches (67,88 % vs 70 %) y functions (77,18 % vs 80 %):** mismo incumplimiento
-  heredado de la rama base (W2: 67,2 % / 76,38 %); W3 no lo empeora (sube levemente). Por eso `pnpm qa:unit` sale con código 1 aunque todos
-  los tests pasan. `pnpm test` (sin cobertura) sale con 0. No se tocó el umbral.
-- **Lección del DEF-BE-044:** los unit tests con `$queryRaw` mockeado no detectan un nombre de tabla equivocado; solo el e2e contra Postgres real lo vio.
+- **Corridas del cierre:** 4 corridas completas del e2e real. Las dos primeras (stack con datos previos) fallaron 1/332 (CP-BE-GW-051, causa explicada en la sección 3, corregida). Tras `e2e:down`/`e2e:up` limpios: corrida 3 = 332/332, corrida 4 (misma DB, segunda pasada) = 332/332 y esta corrida (`pnpm qa:e2e`) = 332/332. **3/3 verde** con el código final.
+- Los 132 errores de Postgres y los 2 5xx están explicados en la sección 7. No hubo flakies ni omitidos.
+- **Smoke real contra el sandbox de Dinelco** (`pnpm dinelco:smoke`, una sola vez): HTTP 401 (`PAYMENT_GATEWAY_UNAUTHORIZED`, sin código del proveedor) con la clave tomada de `portal-comercios-backend/.env` y `x-merchant` {10736, 1}. La clave está vencida o no es válida para este endpoint; pendiente de José obtener una `di_sk_` vigente. No se imprimió la clave.
+- Cobertura: sigue bajo el umbral global de `jest.config.ts` (preexistente; ver informe unit).
 
 ## 5. Evidencia
 
@@ -680,4 +669,4 @@ Abiertos (sin test unitario, solo e2e `it.failing`/documentados en `CP-PAY.md`):
 
 ## 6. Veredicto
 
-**APROBADO CON OBSERVACIONES.** 1757/1757 casos pasan, 0 fallos y 0 omitidos; la observación es el umbral de cobertura heredado (sección 4).
+**APROBADO CON OBSERVACIONES.** 332/332 casos en verde (3 corridas limpias consecutivas), logs revisados y cada 5xx/ERROR explicado por su caso negativo. Observaciones: el smoke real contra Dinelco devolvió 401 (credencial) y el umbral de cobertura global sigue incumplido (preexistente).

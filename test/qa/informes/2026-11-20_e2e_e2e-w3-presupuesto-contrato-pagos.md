@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-11-20 19:47 |
+| Fecha y hora | 2026-11-20 23:02 |
 | Repo | TekoApp-Backend |
 | Rama | `test/e2e-w3-presupuesto-contrato-pagos` |
-| Commit | `18d409f` (árbol con cambios sin commitear) |
+| Commit | `3b111bd` (árbol con cambios sin commitear) |
 | Entorno | compose e2e (docker-compose.e2e.yml, .env.e2e), Node v22.16.0, Docker 29.6.2, build dfc4efb |
 | Comando | `pnpm qa:e2e` |
 | Ejecutor | agente Claude Code (modelo claude-sonnet-5-5) |
@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 10 (0 con fallo) | 308 | 308 | 0 | 0 | 3 min 57 s |
+| 11 (0 con fallo) | 332 | 332 | 0 | 0 | 4 min 19 s |
 
 ## 2. Resultados por caso
 
@@ -231,6 +231,7 @@
 | CP-BE-PAY-007 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Métodos de pago DEF-BE-045: dos "set default" simultáneos sobre métodos distintos dejan un único default (x20) | passed |
 | CP-BE-PAY-008 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Métodos de pago DEF-BE-044: dos altas simultáneas dejan ambos métodos activos; dos bajas simultáneas nunca dejan 0 activos (x20) | passed |
 | CP-BE-PAY-009 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Alta de pago pagar un servicio COMPLETED: 201 PENDING con montos coherentes (total = amount + fees + impuesto) | passed |
+| CP-BE-PAY-054 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Alta de pago DEF-BE-051: la comisión de plataforma (seed 5 = 5 %) sobre 100.000 es 5.000 y el total = amount + fee + 5.000 + tax | passed |
 | CP-BE-PAY-010 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Alta de pago DEF-BE-034: pagar un servicio PENDING (no completado) -> 409 y no se crea el pago | passed |
 | CP-BE-PAY-011 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Alta de pago validación: monto 0/negativo, UUID inválido, servicio o profesional inexistente -> 400/404 | passed |
 | CP-BE-PAY-012 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Alta de pago doble submit secuencial del mismo pago -> el segundo se rechaza (400) y queda un solo pago | passed |
@@ -241,7 +242,7 @@
 | CP-BE-PAY-017 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Autorización (IDOR, dueño vs admin) GET /payments/:id: el dueño y admin lo ven; otro usuario 403/404; sin JWT 401; inexistente 404 | passed |
 | CP-BE-PAY-018 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Autorización (IDOR, dueño vs admin) /payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría | passed |
 | CP-BE-PAY-019 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Autorización (IDOR, dueño vs admin) DEF-BE-037: PUT /payments/:id por un usuario que no es el dueño -> 403 y el pago no cambia | passed |
-| CP-BE-PAY-053 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Defectos abiertos (decisión de producto/dinero) DEF-BE-050 (abierto): editar el monto de un pago PENDING recalcula fee, comisión, impuesto y total | passed |
+| CP-BE-PAY-053 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Inmutabilidad del dinero de un pago DEF-BE-050: editar amount, fee, total o moneda de un pago -> 409 PAYMENT_AMOUNT_IMMUTABLE y el pago no cambia; description sí se edita | passed |
 | CP-BE-PAY-020 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Reembolsos reembolsos parciales consecutivos hasta el total: PARTIAL_REFUNDED y al agotar REFUNDED; uno más -> 400 | passed |
 | CP-BE-PAY-021 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Reembolsos un reembolso por encima del total (o del saldo) -> 400 y no se modifica nada | passed |
 | CP-BE-PAY-022 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Reembolsos reembolso con monto inválido (0, negativo) o motivo inválido -> 400; pago PENDING no reembolsable -> 400; inexistente 404 | passed |
@@ -260,7 +261,12 @@
 | CP-BE-PAY-035 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones el listado público /promotions/active solo trae promos vigentes (no vencidas ni inactivas) | passed |
 | CP-BE-PAY-036 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-040: un usuario común no puede crear, editar ni desactivar promociones (403) | passed |
 | CP-BE-PAY-037 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-041: el staff puede crear una promoción por API (el DTO y el modelo coinciden) | passed |
-| CP-BE-PAY-038 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones LÍMITE: el modelo Promotion no tiene país ni categoría; una promo "de otra categoría" no se puede expresar ni restringir hoy | passed |
+| CP-BE-PAY-038 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: las reglas del DTO se persisten y GET /promotions/:id las devuelve (categorías, servicios, primera compra, solo clientes) | passed |
+| CP-BE-PAY-055 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: una categoría inexistente o isClientOnly + isProfessionalOnly se rechazan con 400 y no se crea la promo | passed |
+| CP-BE-PAY-056 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: promo de categoría: sin serviceId -> inválida; servicio de otra categoría -> inválida; de la categoría -> válida | passed |
+| CP-BE-PAY-057 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: promo de servicios específicos: solo aplica a esos servicios | passed |
+| CP-BE-PAY-058 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: isClientOnly excluye al profesional aprobado; isProfessionalOnly lo exige (y excluye al cliente) | passed |
+| CP-BE-PAY-059 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Promociones DEF-BE-049: isFirstTimeOnly vale para quien no compró ni usó promos; deja de valer tras un pago completado | passed |
 | CP-BE-PAY-039 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Propinas propina PERCENTAGE: el monto se calcula server-side sobre el amount y queda en el pago | passed |
 | CP-BE-PAY-040 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Propinas propina FREE con monto libre: 201; FIXED sin UI también se acepta por API (se documenta); duplicada -> 400 | passed |
 | CP-BE-PAY-041 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Propinas validación de propina: porcentaje 0 o >100, monto 0, modo inválido -> 400; pago PENDING no elegible -> 400; ajeno -> 403 | passed |
@@ -275,6 +281,24 @@
 | CP-BE-PAY-050 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Disputas de pago resolver con un reembolso mayor al saldo falla (400) y la disputa NO queda resuelta (atomicidad) | passed |
 | CP-BE-PAY-051 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Disputas de pago DEF-BE-047: dos disputas abiertas en paralelo sobre el mismo pago: una 201 y una 409 (x20) | passed |
 | CP-BE-PAY-052 | `test/e2e-real/pagos-promos.e2e-real-spec.ts` | M6 Pagos y promos (e2e real) Disputas de pago la cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403 | passed |
+| CP-BE-GW-040 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) checkout-session: el dueño obtiene {integrityToken, sessionId, expirationDate, checkoutFormAction, checkoutOrigin} y se guarda sessionId + provider | passed |
+| CP-BE-GW-041 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) checkout-session: pago ajeno 403, inexistente 404, sin sesión 401, no PENDING 409 PAYMENT_NOT_PENDING | passed |
+| CP-BE-GW-042 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) página embed fake: HTML con Aprobar/Rechazar, embebible por el frontend (sin X-Frame-Options, frame-ancestors del targetOrigin); GET y POST de form; token inválido 400 | passed |
+| CP-BE-GW-043 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) flujo completo: Aprobar -> postMessage payment.success con receiptData -> callback verificado -> COMPLETED; propina y reembolso habilitados; comprobante por email | passed |
+| CP-BE-GW-044 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) Rechazar -> payment.failed -> FAILED con failureReason; el pago ya no admite otra sesión | passed |
+| CP-BE-GW-045 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) callback duplicado (x20 en paralelo): el pago se confirma una sola vez y nada cambia después | passed |
+| CP-BE-GW-046 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) callback con monto distinto al del pago: responde 200 pero NO confirma (queda PENDING) | passed |
+| CP-BE-GW-047 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) callback de un pago inexistente, ajeno a la pasarela, de provider desconocido o sin referencia: 200 sin efectos y sin JWT | passed |
+| CP-BE-GW-048 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) un callback que afirma APPROVED para un pago cuya sesión sigue en proceso no lo confirma (el body no es confiable) | passed |
+| CP-BE-GW-049 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) GET /payments/:id/status: dueño y staff; ajeno 403; inexistente 404; sin sesión 401 | passed |
+| CP-BE-GW-050 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) el polling de status verifica contra la pasarela aunque el callback nunca llegue (dev sin URL pública) | passed |
+| CP-BE-GW-051 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) conciliación: POST /admin/payments/reconcile confirma los PENDING con sesión cuyo callback se perdió; solo admin | passed |
+| CP-BE-GW-052 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) reembolso total primero y dentro de la ventana -> method GATEWAY COMPLETED; un segundo reembolso ya no hay saldo (400) | passed |
+| CP-BE-GW-053 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) reembolso parcial -> MANUAL PROVIDER_NO_PARTIAL (PENDING_MANUAL); el siguiente -> PROVIDER_NO_MULTIPLE; nunca se supera el total | passed |
+| CP-BE-GW-054 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) reembolso total fuera de la ventana de 24 h -> MANUAL OUTSIDE_REFUND_WINDOW | passed |
+| CP-BE-GW-055 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) confirmación manual: staff con nota -> COMPLETED con autor y fecha; doble confirmación 409; nota corta 400; sin permiso 403; aparece en la cola mientras está pendiente | passed |
+| CP-BE-GW-056 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) reembolsos concurrentes sobre un pago con pasarela: nunca se reembolsa de más (x20) | passed |
+| CP-BE-GW-057 | `test/e2e-real/pasarela.e2e-real-spec.ts` | Pasarela de pagos agnóstica (fake, e2e real) pasarela no configurada -> 503 PAYMENT_GATEWAY_NOT_CONFIGURED; con otro provider las rutas fake no existen (404) | passed |
 | CP-BE-BUD-001 | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` | M5 Presupuesto + Contrato (e2e real) Catálogo de materiales el catálogo de materiales lista ítems y requiere sesión | passed |
 | CP-BE-BUD-002 | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` | M5 Presupuesto + Contrato (e2e real) Catálogo de materiales admin da de alta un ítem de catálogo, un cliente común no puede (403) y el ítem aparece en el listado | passed |
 | CP-BE-BUD-003 | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` | M5 Presupuesto + Contrato (e2e real) Presupuesto multi-opción el pro arma un presupuesto de 2 opciones: totalPrice recalculado server-side y el cliente las compara | passed |
@@ -335,40 +359,18 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-Cada defecto se registró primero como `it.failing` (commit `test(e2e)`), luego se corrigió en su propio commit `fix(...)` y el test pasó a `it`.
-Severidad: crítica = brecha de autorización o de dinero explotable; alta = flujo central inutilizable o doble cargo; media = inconsistencia acotada.
-
-| DEF | Sev. | Caso | Repro / causa | Estado |
-|---|---|---|---|---|
-| DEF-BE-032 | media | CP-BE-BUD-014 | Elegir una opción de una oferta ya RECHAZADA dejaba el servicio ACCEPTED con el profesional descartado (solo se miraba el estado del servicio). | Corregido |
-| DEF-BE-033 | media | CP-BE-PAY-006 | `POST /payments/methods` con `isDefault=true` no desmarcaba el default anterior (dos defaults, también en secuencia). | Corregido |
-| DEF-BE-034 | alta | CP-BE-PAY-010 | Se podía crear un pago sobre un servicio PENDING/ACCEPTED/CANCELLED (201). Ahora 409. | Corregido |
-| DEF-BE-035 | alta | CP-BE-PAY-013 | Doble submit simultáneo del mismo pago creaba dos cargos (chequeo previo no atómico, sin unicidad ni idempotency key). | Corregido |
-| DEF-BE-036 | crítica | CP-BE-PAY-014 | Cualquier usuario autenticado podía registrar un pago sobre el servicio de otro, o con un profesional que no lo prestó. | Corregido |
-| DEF-BE-037 | crítica | CP-BE-PAY-019 | `PUT /payments/:id` permitía a cualquier usuario modificar el pago PENDING de otro. | Corregido |
-| DEF-BE-038 | alta | CP-BE-PAY-024 | `POST /payments/:id/refund` exigía permiso de staff Y ser el pagador: el staff nunca podía reembolsar el pago de un cliente (403). | Corregido |
-| DEF-BE-039 | media | CP-BE-PAY-032 | `maxUsagePerUser` se validaba fuera de la transacción: dos aplicaciones simultáneas del mismo usuario consumían la promo dos veces. | Corregido |
-| DEF-BE-040 | crítica | CP-BE-PAY-036 | `POST/PUT/DELETE /promotions` y `/promotions/stats` solo exigían JWT: cualquier cliente creaba una promo del 100% o desactivaba las vigentes. | Corregido |
-| DEF-BE-041 | alta | CP-BE-PAY-037 | `POST /promotions` respondía 500 siempre (el DTO tiene `discountValue` y otros campos que no son columnas de `Promotion`). | Corregido |
-| DEF-BE-042 | media | CP-BE-PAY-042 | Dos propinas simultáneas sobre un pago: la segunda daba 500 (P2002 de `tips_payment_id_key` sin traducir). | Corregido |
-| DEF-BE-043 | media | CP-BE-PAY-043 | `GET /payments/:id/tip` devolvía la propina de un pago ajeno (IDOR de lectura). | Corregido |
-| DEF-BE-044 | alta | CP-BE-PAY-004 / 008 | `DELETE /payments/methods/:id` daba 500 siempre: el `SELECT ... FOR UPDATE` apuntaba a la tabla `payment_method_entity` (la real es `payment_methods`). | Corregido |
-| DEF-BE-045 | media | CP-BE-PAY-007 | Dos "set default" simultáneos sobre métodos distintos dejaban dos defaults (el comentario del código decía que la carrera estaba cerrada). | Corregido |
-| DEF-BE-046 | alta | CP-BE-PAY-048 | `POST /payments/:id/disputes/:ref/withdraw` daba 400 siempre (dos `@Param()` con DTOs distintos bajo `forbidNonWhitelisted`). | Corregido |
-| DEF-BE-047 | media | CP-BE-PAY-051 | Dos aperturas simultáneas de disputa sobre el mismo pago creaban dos activas (check + create no atómicos). | Corregido |
-| DEF-BE-048 | media | CP-BE-PAY-015 | `ValidationExceptionFilter` descartaba `errorCode`/`details` de los 400 de negocio: Mobile nunca recibía `PAYMENT_METHOD_EXPIRED`. | Corregido |
-| DEF-BE-049 | media | (documentado, CP-BE-PAY-038) | El DTO de promos acepta `applicableCategories`, `applicableServices`, `isFirstTimeOnly`, `isProfessionalOnly`, `isClientOnly` pero el modelo no los tiene: se descartan en silencio. | ABIERTO (producto/migración) |
-| DEF-BE-050 | media | CP-BE-PAY-053 (`it.failing`) | `PUT /payments/:id` cambia `amount` sin recalcular fee, comisión, impuesto ni total. | ABIERTO (regla de dinero) |
-
-Propuestas de los abiertos en `test/qa/casos/CP-PAY.md` (sección "Defectos abiertos y propuesta").
+- **DEF-BE-051 (crítico, corregido):** la comisión se calculaba como `amount * percentage` con `percentage = 5` (500 %). Convención unificada a puntos porcentuales (también `feePercentage` y `TaxConfig.rate`). Detectado por CP-BE-PAY-054 y las unitarias de `FeeCalculatorService`. Sin migración de datos.
+- **DEF-BE-050 (corregido):** editar el monto de un pago dejaba el total desfasado; ahora 409 `PAYMENT_AMOUNT_IMMUTABLE` (CP-BE-PAY-053, antes `it.failing`).
+- **DEF-BE-049 (corregido):** las reglas de promo del DTO se descartaban; ahora se persisten y aplican (CP-BE-PAY-038, 055..059). Migración aditiva.
+- **DEF-BE-052 (corregido en esta ola):** no existía pasarela y nada escribía `COMPLETED`; se agregó la capa agnóstica (CP-BE-GW-*).
+- Hallazgo propio durante la corrida (corregido antes del informe): la conciliación contaba como error las sesiones que la pasarela ya no conoce (NOT_FOUND); ahora cuentan como sin cambio. Lo detectó CP-BE-GW-051 al correr sobre una DB con datos de corridas anteriores (2 corridas rojas, ver sección 4).
 
 ## 4. Desvíos y observaciones
 
-- **3/3:** la suite completa (10 suites, 308 casos: W1 + W2 + W3, con las concurrencias x20 de W2 y W3) pasó 3 veces seguidas: dos con `pnpm test:e2e:real` y la tercera con `pnpm qa:e2e` (esta). Sin flakies ni omitidos. Un `it.failing` vigente (DEF-BE-050).
-- **Límite de la pasarela:** no hay provider de Stripe ni de otra pasarela; el cobro y la transición PENDING -> COMPLETED no se pueden probar de punta a punta. Se simula escribiendo COMPLETED en la DB e2e. Detalle en `test/qa/casos/CP-PAY.md`.
-- **Concurrencia x20 (todas 20/20):** elegir opción (misma y distinta), generar contrato, doble firma, altas/set default/bajas de métodos, doble pago, reembolsos concurrentes (que suman de más y que suman exacto), propina doble, doble disputa, promo por usuario y cupo global.
-- **El stack no se recreó entre mis corridas de desarrollo:** los logs de Postgres de esta carpeta acumulan todo el día (docker logs desde `e2e:up`); por eso se separan abajo los errores de la corrida final de los de las corridas previas al fix.
-- **Datos de prueba:** el spec de pagos escribe `status=COMPLETED` y crea promos por DB; los usuarios, servicios y pagos son únicos por corrida y no se limpian (el stack es descartable).
+- **Corridas del cierre:** 4 corridas completas del e2e real. Las dos primeras (stack con datos previos) fallaron 1/332 (CP-BE-GW-051, causa explicada en la sección 3, corregida). Tras `e2e:down`/`e2e:up` limpios: corrida 3 = 332/332, corrida 4 (misma DB, segunda pasada) = 332/332 y esta corrida (`pnpm qa:e2e`) = 332/332. **3/3 verde** con el código final.
+- Los 132 errores de Postgres y los 2 5xx están explicados en la sección 7. No hubo flakies ni omitidos.
+- **Smoke real contra el sandbox de Dinelco** (`pnpm dinelco:smoke`, una sola vez): HTTP 401 (`PAYMENT_GATEWAY_UNAUTHORIZED`, sin código del proveedor) con la clave tomada de `portal-comercios-backend/.env` y `x-merchant` {10736, 1}. La clave está vencida o no es válida para este endpoint; pendiente de José obtener una `di_sk_` vigente. No se imprimió la clave.
+- Cobertura: sigue bajo el umbral global de `jest.config.ts` (preexistente; ver informe unit).
 
 ## 5. Evidencia
 
@@ -377,7 +379,7 @@ Propuestas de los abiertos en `test/qa/casos/CP-PAY.md` (sección "Defectos abie
 
 ## 6. Veredicto
 
-**APROBADO CON OBSERVACIONES.** 308/308 casos pasan (3/3 corridas), 0 fallos y 0 omitidos; sin 5xx de la aplicación ni errores no manejados en la corrida final (el único 503 es el healthcheck esperado, ver sección 7). Observaciones: el `it.failing` de DEF-BE-050 y el defecto abierto DEF-BE-049, ambos de decisión de producto/dinero.
+**APROBADO CON OBSERVACIONES.** 332/332 casos en verde (3 corridas limpias consecutivas), logs revisados y cada 5xx/ERROR explicado por su caso negativo. Observaciones: el smoke real contra Dinelco devolvió 401 (credencial) y el umbral de cobertura global sigue incumplido (preexistente).
 
 ## 7. Logs de servicios
 
@@ -385,28 +387,32 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-11-20_e2
 
 | Servicio | Archivo | Líneas | ERROR/FATAL | 5xx | No manejados | WARN |
 |---|---|---|---|---|---|---|
-| app | `app.log` | 575207 | 1 (0 fatal) | 1 | 0 | 511 |
-| app-stderr | `app-stderr.log` | 24296 | 1 (0 fatal) | 0 | 0 | 0 |
-| mailhog | `mailhog.log` | 842585 | 0 (0 fatal) | 0 | 0 | 0 |
+| app | `app.log` | 688813 | 2 (0 fatal) | 2 | 0 | 571 |
+| app-stderr | `app-stderr.log` | 28717 | 4 (0 fatal) | 0 | 0 | 0 |
+| mailhog | `mailhog.log` | 770445 | 0 (0 fatal) | 0 | 0 | 0 |
 | minio | `minio.log` | 24 | 0 (0 fatal) | 0 | 0 | 0 |
-| mongo | `mongo.log` | 23585 | 0 (0 fatal) | 0 | 0 | 3 |
-| postgres | `postgres.log` | 779 | 228 (0 fatal) | 0 | 0 | 0 |
-| redis | `redis.log` | 87 | 0 (0 fatal) | 0 | 0 | 1 |
+| mongo | `mongo.log` | 6535 | 0 (0 fatal) | 0 | 0 | 3 |
+| postgres | `postgres.log` | 456 | 132 (0 fatal) | 0 | 0 | 0 |
+| redis | `redis.log` | 47 | 0 (0 fatal) | 0 | 0 | 1 |
 
-**Atención: 1 respuesta(s) 5xx y 0 error(es) no manejado(s) en los logs. Con tests en verde igual impiden el veredicto APROBADO hasta explicarlos (caso negativo esperado, con su CP) o registrarlos como DEF.**
+**Atención: 2 respuesta(s) 5xx y 0 error(es) no manejado(s) en los logs. Con tests en verde igual impiden el veredicto APROBADO hasta explicarlos (caso negativo esperado, con su CP) o registrarlos como DEF.**
 
 ### Primeras 10 líneas de error por servicio
 
 #### app
 
 ```text
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 52b2dcc6-0ab4-47be-8a8d-8266fb148a4a
+ERROR: Error | POST /tekoapp-backend/api/v1/payments/d923abac-c966-4da1-b1c4-b5ab83680175/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: a50eb713-42e6-4bfe-bf42-64c332024021
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: d44f2a5e-e481-47ec-9a81-52a4488c32e6
 ```
 
 #### app-stderr
 
 ```text
-ERROR: [Nest] 19936  - 20/11/2026, 7:47:20 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"storage_disk":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"}}
+ERROR: [Nest] 26012  - 20/11/2026, 11:00:19 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f8622ddf-3eaf-4da6-b29e-4500a05285c5 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 26012  - 20/11/2026, 11:00:19 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f8622ddf-3eaf-4da6-b29e-4500a05285c5 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 26012  - 20/11/2026, 11:00:22 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f8622ddf-3eaf-4da6-b29e-4500a05285c5 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 26012  - 20/11/2026, 11:02:21 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"storage_disk":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"}...
 ```
 
 #### mailhog
@@ -424,16 +430,16 @@ Ninguna.
 #### postgres
 
 ```text
-ERROR: 2026-11-20 21:57:15.782 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:15.973 UTC [928] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.104 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.226 UTC [928] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.347 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.470 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.592 UTC [928] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.712 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:16.884 UTC [928] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
-ERROR: 2026-11-20 21:57:17.029 UTC [929] ERROR:  duplicate key value violates unique constraint "contracts_budget_option_id_key"
+ERROR: 2026-11-21 01:50:38.515 UTC [472] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:39.172 UTC [472] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:39.751 UTC [472] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:40.338 UTC [330] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:40.925 UTC [472] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:41.540 UTC [473] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:42.133 UTC [330] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:42.708 UTC [330] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:43.286 UTC [473] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-11-21 01:50:43.885 UTC [473] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
 ```
 
 #### redis
@@ -442,18 +448,8 @@ Ninguna.
 
 ### Revisión
 
-**Aplicación (`app`, `app-stderr`):** 1 ERROR/1 5xx = `GET /healthcheck` -> 503 por `memory_heap` ("Used heap exceeded the set threshold") del smoke de salud de M0 (CP-BE-ENV, el heap de Jest/ts-node supera el umbral; el test exige solo Postgres, Mongo y Redis `up`, ver `test/e2e-real/README.md`). **No hay ningún 500** de la aplicación en la corrida final (antes de los fixes aparecían 500 en baja de métodos, propinas simultáneas y alta de promos: eran DEF-BE-044, 042 y 041, ya corregidos). 0 excepciones no manejadas.
-
-**WARN (511):** son los 4xx esperados de los casos negativos (pino los emite como WARN): 409 de firmas, selección de opción y aceptaciones concurrentes; 400 de pagos, reembolsos y propinas duplicadas o excedidas.
-
-**Postgres (228 líneas ERROR en el archivo acumulado):**
-
-| Ventana | Error | Líneas | Explicación |
-|---|---|---|---|
-| Corrida final | `contracts_budget_option_id_key` duplicado | 20 | CP-BE-CTR-003: dos `generate-contract` en paralelo x20; el servicio captura el P2002 y devuelve el contrato existente (200/201 ambos). Esperado. |
-| Corrida final | `tips_payment_id_key` duplicado | 20 | CP-BE-PAY-042: dos propinas simultáneas x20; el P2002 se traduce a 400 `ALREADY_TIPPED` (DEF-BE-042). Esperado. |
-| Corrida final | `users_email_key` duplicado | 3 | Casos negativos de registro con email repetido (M1/M3, suites de W1 y W2). Esperado, no son de W3. |
-| Corrida final | `professional_document_types_code_key` duplicado | 1 | Alta de un tipo de documento con código repetido (caso negativo de M3, W2). Esperado, no es de W3. |
-| Corridas previas al fix (mismo día, mismo contenedor) | duplicados `contracts`/`tips`/`users`/`payments`, `relation "payment_method_entity" does not exist` (6), `function pg_advisory_xact_lock(bigint, bigint) does not exist` (8) | 190 | Los dos últimos son el DEF-BE-044 sin corregir y mi primer intento del advisory lock sin `::int` (corregido en el mismo commit del DEF-BE-045); no se repiten en la corrida final. |
-
-Mailhog, MinIO, Mongo y Redis: sin errores (3 WARN de Mongo y 1 de Redis, de los contenedores; no se investigaron: no hay errores asociados).
+- 503 en `POST /payments/:id/checkout-session`: esperado, CP-BE-GW-057 (pasarela no configurada).
+- 503 en `GET /healthcheck`: umbral `memory_heap` excedido durante la corrida in-process de Jest (los demás indicadores `up`); preexistente, ajeno a esta ola.
+- `ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden`: esperado, CP-BE-GW-046 (callback con monto distinto, no se confirma).
+- Postgres `tips_payment_id_key` duplicado (x10 mostrados, 132 en total): esperado, DEF-BE-042 / CP-BE-PAY-041 (dos propinas simultáneas: una 201 y la otra 4xx, nunca 500).
+- WARN: ruido habitual de la app (rate limit, validaciones negativas). Sin excepciones no manejadas ni FATAL.

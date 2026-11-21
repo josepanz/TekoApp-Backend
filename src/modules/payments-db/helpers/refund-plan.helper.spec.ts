@@ -1,6 +1,6 @@
 /**
  * Suite: decisión GATEWAY vs MANUAL de un reembolso según las capacidades del provider.
- * Casos: CP-BE-GW-010..017 (ver test/qa/casos/CP-GW.md)
+ * Casos: CP-BE-GW-010..016 (ver test/qa/casos/CP-GW.md)
  * Tipo: unitaria   Prioridad: P0
  * Trazabilidad: DINELCO-CHECKOUT-SPEC.md, sección "Reembolsos agnósticos".
  */

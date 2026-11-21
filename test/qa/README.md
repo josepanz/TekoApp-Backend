@@ -21,6 +21,8 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-ONB.md` | M3 Onboarding profesional | CP-BE-ONB-001..047 |
 | `casos/CP-UPL.md` | Autorización de archivos S3 (presigned/info/delete) y auditoría de IDOR en bitácora y presupuestos | CP-BE-UPL-001..018 |
 | `casos/CP-MKT.md` | M4 Marketplace (ciclo de vida, concurrencia, IDOR, tabla serviceId vs serviceRequestId) | CP-BE-MKT-001..038 |
+| `casos/CP-PAY.md` | M6 Pagos, promos, propinas y disputas | CP-BE-PAY-001..059 |
+| `casos/CP-GW.md` | Pasarela de pagos agnóstica (Dinelco, fake, callback, reembolsos GATEWAY/MANUAL) | CP-BE-GW-001..032, 040..057 |
 | `casos/CP-LOC.md` | Blindaje de `/locations` | CP-BE-LOC-001..007 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
 
