@@ -4,6 +4,8 @@
   "CANNOT_DELETE_ONLY_METHOD": "No se puede eliminar el único método de pago",
   "METHOD_NOT_FOUND": "Método de pago no encontrado",
   "NOT_FOUND": "Pago no encontrado",
+  "NOTIFICATION_PAID_TITLE": "Pago confirmado",
+  "NOTIFICATION_PAID_MESSAGE": "Recibimos tu pago de {amount}.",
   "NOTIFICATION_REFUNDED_TITLE": "Reembolso procesado",
   "NOTIFICATION_REFUNDED_MESSAGE": "Se procesó un reembolso de {amount} sobre tu pago.",
   "ONLY_COMPLETED_CAN_BE_REFUNDED": "Solo se pueden reembolsar pagos completados",
@@ -21,5 +23,10 @@
   "NOT_SERVICE_OWNER": "Solo el cliente dueño del servicio puede pagarlo",
   "PROFESSIONAL_MISMATCH": "El profesional indicado no es quien prestó este servicio",
   "PAYMENT_AMOUNT_IMMUTABLE": "El monto, las comisiones, el total y la moneda de un pago no se pueden modificar: reembolsá y creá un pago nuevo",
+  "REFUND_NOT_FOUND": "Reembolso no encontrado",
+  "REFUND_NOT_MANUAL": "Solo se pueden confirmar reembolsos manuales",
+  "REFUND_ALREADY_CONFIRMED": "El reembolso ya estaba confirmado",
+  "PAYMENT_NOT_PENDING": "El pago no está pendiente",
+  "UNSUPPORTED_CURRENCY": "La pasarela solo procesa pagos en PYG",
   "UNAUTHORIZED_UPDATE": "No tienes permisos para modificar este pago"
 }

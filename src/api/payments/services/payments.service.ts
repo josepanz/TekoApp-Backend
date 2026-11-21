@@ -10,6 +10,12 @@ import {
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { FeeCalculatorService } from '@modules/payments-db/services/fee-calculator.service';
 import { TaxService } from '@api/tax/services/tax.service';
+import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
+import {
+  decideRefundPlan,
+  RefundDecisionContext,
+  RefundPlan,
+} from '@modules/payments-db/helpers/refund-plan.helper';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -73,6 +79,7 @@ export class PaymentApiService {
     private readonly notificationsService: NotificationsService,
     private readonly usersDb: UsersDBService,
     private readonly emailService: EmailService,
+    private readonly gatewayRegistry: PaymentGatewayRegistry,
   ) {}
 
   // ==================== PAGOS ====================
@@ -361,7 +368,42 @@ export class PaymentApiService {
     this.logger.log(
       `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff userId=${userId}`,
     );
-    await this.dbService.executeRefund(payment.id, dto.amount, dto.reason);
+    // Reserva el monto bajo lock de fila y decide GATEWAY/MANUAL con los datos reales del pago
+    // (reembolsado previo, ventana, capacidades del provider).
+    const reserved = await this.dbService.reserveRefund(
+      payment.id,
+      dto.amount,
+      dto.reason,
+      { decide: (ctx) => this.decideRefund(ctx) },
+    );
+    let refundStatus: 'COMPLETED' | 'PENDING_MANUAL' = 'PENDING_MANUAL';
+    if (reserved.plan.method === 'GATEWAY') {
+      try {
+        const provider = this.gatewayRegistry.byName(
+          reserved.payment.gatewayProvider ?? '',
+        );
+        const res = await provider.refund({
+          operationNumber: reserved.payment.gatewayOperationNumber ?? '',
+          clientReferenceId: payment.referenceId,
+          amount: dto.amount,
+        });
+        await this.dbService.completeRefundTransaction(
+          reserved.transaction.id,
+          res.reference,
+        );
+        refundStatus = 'COMPLETED';
+      } catch (error) {
+        // La pasarela falló después de reservar: se devuelve el saldo reembolsable (no queda un
+        // reembolso fantasma) y el error ya mapeado (502/504 + errorCode) llega al cliente.
+        await this.dbService.rollbackRefund(
+          payment.id,
+          reserved.transaction.id,
+          dto.amount,
+          error instanceof Error ? error.message : 'gateway refund failed',
+        );
+        throw error;
+      }
+    }
 
     // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de
     // que el reembolso se ejecutó y por cuánto. Después de que executeRefund ya resolvió (lock
@@ -378,7 +420,71 @@ export class PaymentApiService {
       payment.userId,
     );
 
-    return this.getPaymentById(id);
+    const detail = await this.getPaymentById(id);
+    return {
+      ...detail,
+      refund: {
+        transactionId: reserved.transaction.referenceId,
+        amount: dto.amount,
+        method: reserved.plan.method,
+        ...(reserved.plan.reason ? { reason: reserved.plan.reason } : {}),
+        status: refundStatus,
+      },
+    };
+  }
+
+  /** Capacidades del provider que cobró el pago (o null si no pasó por una pasarela). */
+  private decideRefund(ctx: RefundDecisionContext): RefundPlan {
+    let capabilities = null;
+    if (ctx.gatewayProvider) {
+      try {
+        capabilities = this.gatewayRegistry.byName(
+          ctx.gatewayProvider,
+        ).capabilities;
+      } catch {
+        capabilities = null;
+      }
+    }
+    return decideRefundPlan(capabilities, ctx);
+  }
+
+  /** Staff confirma un reembolso MANUAL (PENDING_MANUAL -> COMPLETED) con nota y autor. */
+  async confirmManualRefund(
+    paymentRef: string,
+    refundRef: string,
+    note: string,
+    staffUserId: number,
+  ): Promise<PaymentDetailResponseDTO> {
+    const payment = await this.getPaymentEntityByRef(paymentRef);
+    const confirmed = await this.dbService.confirmManualRefund(
+      payment.id,
+      refundRef,
+      { userId: staffUserId, note },
+    );
+    if (!confirmed) {
+      throw new ConflictException({
+        message: t('payments.REFUND_ALREADY_CONFIRMED'),
+        errorCode: 'REFUND_ALREADY_CONFIRMED',
+      });
+    }
+    this.logger.log(
+      `Reembolso manual ${refundRef} del pago ${paymentRef} confirmado por staff userId=${staffUserId}`,
+    );
+    return this.getPaymentById(paymentRef);
+  }
+
+  /** Reembolsos manuales pendientes de confirmación (cola de staff). */
+  async listPendingManualRefunds() {
+    const rows = await this.dbService.findPendingManualRefunds();
+    return rows.map((r) => ({
+      transactionId: r.referenceId,
+      paymentId: r.payment.referenceId,
+      amount: Number(r.amount),
+      reason: (r.transactionDetails as Record<string, unknown> | null)?.reason,
+      refundReason: (r.transactionDetails as Record<string, unknown> | null)
+        ?.refundReason,
+      createdAt: r.createdAt,
+    }));
   }
 
   // ==================== MÉTODOS DE PAGO ====================

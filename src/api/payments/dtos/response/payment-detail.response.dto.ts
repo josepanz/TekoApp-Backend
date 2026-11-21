@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentStatus, PaymentMethod, PaymentProvider } from '@prisma/client';
 import { TipResponseDTO } from '@api/tips/dtos/response';
+import { RefundOutcomeResponseDTO } from './refund-outcome.response.dto';
 
 export class PaymentDetailResponseDTO {
   @ApiProperty({
@@ -87,6 +88,20 @@ export class PaymentDetailResponseDTO {
 
   @ApiPropertyOptional()
   refundDetails?: Record<string, unknown> | null;
+
+  @ApiPropertyOptional({
+    example: 'dinelco',
+    nullable: true,
+    description:
+      'Pasarela que procesa el cobro (null = aún sin sesión de checkout)',
+  })
+  gatewayProvider?: string | null;
+
+  @ApiPropertyOptional({
+    type: RefundOutcomeResponseDTO,
+    description: 'Solo en la respuesta de POST /payments/:id/refund',
+  })
+  refund?: RefundOutcomeResponseDTO;
 
   @ApiProperty({
     example: 5000,

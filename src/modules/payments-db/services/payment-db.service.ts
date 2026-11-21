@@ -17,6 +17,10 @@ import {
 } from '@prisma/client';
 
 import { t } from '@common/i18n/i18n.helper';
+import {
+  RefundDecisionContext,
+  RefundPlan,
+} from '../helpers/refund-plan.helper';
 // Include que trae el referenceId (UUID público) del servicio, y la propina (si existe) para
 // exponerla en detalle/listado — ver openspec/changes/0010-tips.md. Nunca filtra la PK interna
 // (Int) de ninguna relación.
@@ -176,6 +180,108 @@ export class PaymentDbService {
     return result.count;
   }
 
+  // ==================== PASARELA ====================
+
+  /** Pagos PENDING con sesión de pasarela creada hace más de `olderThan` (conciliación). */
+  async findPendingGatewayPayments(olderThan: Date, limit: number) {
+    return this.prisma.extended.payments.findMany({
+      where: {
+        status: { in: [PaymentStatus.PENDING, PaymentStatus.PROCESSING] },
+        gatewaySessionId: { not: null },
+        createdAt: { lt: olderThan },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: serviceRefInclude,
+    });
+  }
+
+  /**
+   * Resultado de la pasarela sobre un pago PENDING/PROCESSING, de forma atómica e idempotente: el
+   * `updateMany` condicional deja pasar UNA sola vez; si ya estaba resuelto devuelve false y no
+   * se repiten efectos (recibo, notificación).
+   */
+  async finalizeGatewayPayment(
+    paymentId: number,
+    outcome:
+      | {
+          kind: 'APPROVED';
+          operationNumber?: string;
+          authorizationCode?: string;
+          transactionDate?: string;
+        }
+      | { kind: 'REJECTED'; reason: string },
+  ): Promise<boolean> {
+    return this.prisma.extended.$transaction(async (tx) => {
+      const now = new Date();
+      const approved = outcome.kind === 'APPROVED';
+      const res = await tx.payments.updateMany({
+        where: {
+          id: paymentId,
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.PROCESSING] },
+        },
+        data: approved
+          ? {
+              status: PaymentStatus.COMPLETED,
+              paidAt: now,
+              processedAt: now,
+              failedAt: null,
+              failureReason: null,
+              gatewayOperationNumber: outcome.operationNumber ?? null,
+              externalTransactionId: outcome.operationNumber ?? null,
+              paymentDetails: {
+                authorizationCode: outcome.authorizationCode ?? null,
+                transactionDate: outcome.transactionDate ?? null,
+              },
+            }
+          : {
+              status: PaymentStatus.FAILED,
+              failedAt: now,
+              failureReason: outcome.reason,
+            },
+      });
+      if (res.count === 0) return false;
+      await tx.paymentTransaction.updateMany({
+        where: {
+          paymentId,
+          type: TransactionType.PAYMENT,
+          status: {
+            in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING],
+          },
+        },
+        data: approved
+          ? { status: TransactionStatus.COMPLETED, processedAt: now }
+          : {
+              status: TransactionStatus.FAILED,
+              failedAt: now,
+              failureReason:
+                outcome.kind === 'REJECTED' ? outcome.reason : null,
+            },
+      });
+      return true;
+    });
+  }
+
+  /** Pasarela informó VOIDED (reversa total hecha fuera de TekoApp): COMPLETED -> REFUNDED. */
+  async markPaymentVoided(
+    paymentId: number,
+    totalAmount: number,
+  ): Promise<boolean> {
+    const res = await this.prisma.extended.payments.updateMany({
+      where: { id: paymentId, status: PaymentStatus.COMPLETED },
+      data: {
+        status: PaymentStatus.REFUNDED,
+        refundDetails: {
+          refundedAmount: totalAmount,
+          refundReason: 'gateway_voided',
+          refundedAt: new Date().toISOString(),
+          lastRefundMethod: 'GATEWAY',
+        },
+      },
+    });
+    return res.count > 0;
+  }
+
   // ==================== MÉTODOS DE PAGO ====================
 
   /**
@@ -333,15 +439,54 @@ export class PaymentDbService {
     disputeReferenceId?: string,
     tx?: Prisma.TransactionClient,
   ): Promise<Payments> {
-    const run = async (client: Prisma.TransactionClient): Promise<Payments> => {
+    const { payment } = await this.reserveRefund(
+      paymentId,
+      refundAmount,
+      reason,
+      {
+        disputeReferenceId,
+        tx,
+      },
+    );
+    return payment;
+  }
+
+  /**
+   * Núcleo del reembolso (misma lógica atómica de siempre, bajo `SELECT ... FOR UPDATE`) más la
+   * decisión GATEWAY/MANUAL: `decide` se evalúa DENTRO del lock con los datos reales del pago
+   * (reembolsado previo, aprobación, provider). Reserva el monto (estado + refundDetails) y crea la
+   * transacción REFUND: MANUAL queda PENDING (pendiente de confirmación de staff), GATEWAY queda
+   * PROCESSING hasta que el llamador ejecute `gateway.refund` y la complete o la revierta
+   * (`completeRefundTransaction` / `rollbackRefund`).
+   */
+  async reserveRefund(
+    paymentId: number,
+    refundAmount: number,
+    reason: string,
+    opts: {
+      disputeReferenceId?: string;
+      tx?: Prisma.TransactionClient;
+      decide?: (ctx: RefundDecisionContext) => RefundPlan;
+    } = {},
+  ): Promise<{
+    payment: Payments;
+    transaction: PaymentTransaction;
+    plan: RefundPlan;
+  }> {
+    const { disputeReferenceId, tx, decide } = opts;
+    const run = async (client: Prisma.TransactionClient) => {
       const locked = await client.$queryRaw<
         {
           id: number;
           status: PaymentStatus;
           total_amount: Prisma.Decimal;
           refund_details: Prisma.JsonValue | null;
+          paid_at?: Date | null;
+          processed_at?: Date | null;
+          gateway_provider?: string | null;
+          gateway_operation_number?: string | null;
         }[]
-      >`SELECT id, status, total_amount, refund_details FROM payments WHERE id = ${paymentId} FOR UPDATE`;
+      >`SELECT id, status, total_amount, refund_details, paid_at, processed_at, gateway_provider, gateway_operation_number FROM payments WHERE id = ${paymentId} FOR UPDATE`;
       const payment = locked[0];
 
       if (!payment) {
@@ -371,21 +516,47 @@ export class PaymentDbService {
         throw new BadRequestException(t('payments.REFUND_EXCEEDS_AVAILABLE'));
       }
 
+      const plan: RefundPlan = decide
+        ? decide({
+            amount: refundAmount,
+            totalAmount: totalAmountNum,
+            alreadyRefunded: currentlyRefunded,
+            paidAt: payment.paid_at ?? payment.processed_at ?? null,
+            gatewayProvider: payment.gateway_provider ?? null,
+            hasOperationNumber: Boolean(payment.gateway_operation_number),
+          })
+        : {
+            method: 'MANUAL',
+            reason: disputeReferenceId
+              ? 'DISPUTE_RESOLUTION'
+              : 'NOT_PROCESSED_BY_GATEWAY',
+          };
+
       const newTotalRefunded = currentlyRefunded + refundAmount;
       const isFullRefund = newTotalRefunded >= totalAmountNum;
 
-      await client.paymentTransaction.create({
+      const transaction = await client.paymentTransaction.create({
         data: {
           payment: { connect: { id: paymentId } },
           type: TransactionType.REFUND,
           amount: refundAmount,
-          status: TransactionStatus.PROCESSING,
+          status:
+            plan.method === 'MANUAL'
+              ? TransactionStatus.PENDING
+              : TransactionStatus.PROCESSING,
           description: `Reembolso: ${reason}`,
-          externalTransactionId: `refund-${paymentId}-${Date.now()}`,
+          externalTransactionId: `refund-${paymentId}-${Date.now()}-${Math.random()
+            .toString(36)
+            .slice(2, 8)}`,
+          transactionDetails: {
+            method: plan.method,
+            ...(plan.reason ? { reason: plan.reason } : {}),
+            refundReason: reason,
+          },
         },
       });
 
-      return client.payments.update({
+      const updated = await client.payments.update({
         where: { id: paymentId },
         data: {
           status: isFullRefund
@@ -395,16 +566,131 @@ export class PaymentDbService {
             refundedAmount: newTotalRefunded,
             refundReason: reason,
             refundedAt: new Date().toISOString(),
+            lastRefundMethod: plan.method,
+            ...(plan.reason ? { lastRefundReason: plan.reason } : {}),
             ...(disputeReferenceId ? { disputeReferenceId } : {}),
           },
         },
       });
+      return { payment: updated, transaction, plan };
     };
 
     if (tx) return run(tx);
     return this.prisma.extended.$transaction((innerTx) =>
       run(innerTx as unknown as Prisma.TransactionClient),
     );
+  }
+
+  /** Cierra una transacción de reembolso GATEWAY ya ejecutada por la pasarela. */
+  async completeRefundTransaction(
+    transactionId: number,
+    gatewayReference: string,
+  ): Promise<void> {
+    await this.prisma.extended.paymentTransaction.update({
+      where: { id: transactionId },
+      data: {
+        status: TransactionStatus.COMPLETED,
+        processedAt: new Date(),
+        externalReference: gatewayReference,
+      },
+    });
+  }
+
+  /**
+   * Compensación cuando `gateway.refund` falla DESPUÉS de reservar el monto: devuelve el saldo
+   * reembolsable (bajo lock) y marca la transacción FAILED, para no dejar un reembolso fantasma.
+   */
+  async rollbackRefund(
+    paymentId: number,
+    transactionId: number,
+    amount: number,
+    failureReason: string,
+  ): Promise<void> {
+    await this.prisma.extended.$transaction(async (client) => {
+      const locked = await client.$queryRaw<
+        {
+          refund_details: Prisma.JsonValue | null;
+          total_amount: Prisma.Decimal;
+        }[]
+      >`SELECT refund_details, total_amount FROM payments WHERE id = ${paymentId} FOR UPDATE`;
+      const row = locked[0];
+      if (!row) return;
+      const details = (row.refund_details ?? {}) as Record<string, unknown>;
+      const current =
+        typeof details.refundedAmount === 'number' ? details.refundedAmount : 0;
+      const next = Math.max(0, current - amount);
+      await client.payments.update({
+        where: { id: paymentId },
+        data: {
+          status:
+            next <= 0
+              ? PaymentStatus.COMPLETED
+              : PaymentStatus.PARTIAL_REFUNDED,
+          refundDetails:
+            next <= 0 ? Prisma.DbNull : { ...details, refundedAmount: next },
+        },
+      });
+      await client.paymentTransaction.update({
+        where: { id: transactionId },
+        data: {
+          status: TransactionStatus.FAILED,
+          failedAt: new Date(),
+          failureReason,
+        },
+      });
+    });
+  }
+
+  /** Reembolsos manuales a la espera de que staff confirme la transferencia. */
+  async findPendingManualRefunds() {
+    return this.prisma.extended.paymentTransaction.findMany({
+      where: {
+        type: TransactionType.REFUND,
+        status: TransactionStatus.PENDING,
+      },
+      orderBy: { createdAt: 'asc' },
+      include: { payment: { select: { referenceId: true } } },
+    });
+  }
+
+  /**
+   * Staff confirma un reembolso MANUAL (PENDING -> COMPLETED) con nota y autor. Condicional: si ya
+   * estaba confirmado devuelve null (idempotente, sin doble registro).
+   */
+  async confirmManualRefund(
+    paymentId: number,
+    transactionReferenceId: string,
+    confirmedBy: { userId: number; note: string },
+  ): Promise<PaymentTransaction | null> {
+    return this.prisma.extended.$transaction(async (client) => {
+      const txn = await client.paymentTransaction.findFirst({
+        where: {
+          referenceId: transactionReferenceId,
+          paymentId,
+          type: TransactionType.REFUND,
+        },
+      });
+      if (!txn) throw new NotFoundException(t('payments.REFUND_NOT_FOUND'));
+      const details = (txn.transactionDetails ?? {}) as Record<string, unknown>;
+      if (details.method !== 'MANUAL') {
+        throw new BadRequestException(t('payments.REFUND_NOT_MANUAL'));
+      }
+      const res = await client.paymentTransaction.updateMany({
+        where: { id: txn.id, status: TransactionStatus.PENDING },
+        data: {
+          status: TransactionStatus.COMPLETED,
+          processedAt: new Date(),
+          transactionDetails: {
+            ...details,
+            confirmedByUserId: confirmedBy.userId,
+            confirmedAt: new Date().toISOString(),
+            confirmationNote: confirmedBy.note,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      if (res.count === 0) return null;
+      return client.paymentTransaction.findUnique({ where: { id: txn.id } });
+    });
   }
 
   async findTransactionByExternalId(

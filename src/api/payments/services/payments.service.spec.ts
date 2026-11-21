@@ -17,6 +17,7 @@ import { PaymentApiService } from './payments.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { FeeCalculatorService } from '@modules/payments-db/services/fee-calculator.service';
 import { TaxService } from '@api/tax/services/tax.service';
+import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -43,7 +44,15 @@ const mockFindAllPayments = jest.fn();
 const mockFindPaymentByReferenceId = jest.fn();
 const mockUpdatePayment = jest.fn();
 const mockUpdatePaymentConditional = jest.fn();
-const mockExecuteRefund = jest.fn();
+const mockReserveRefund = jest.fn();
+const mockCompleteRefundTx = jest.fn();
+const mockRollbackRefund = jest.fn();
+const mockRegistryByName = jest.fn();
+const manualReservation = (payment: unknown) => ({
+  payment,
+  transaction: { id: 9, referenceId: 'tx-ref-1' },
+  plan: { method: 'MANUAL', reason: 'NOT_PROCESSED_BY_GATEWAY' },
+});
 const mockFindTransactionByExternalId = jest.fn();
 const mockUpdateTransactionAndPaymentStatus = jest.fn();
 const mockCreatePaymentMethod = jest.fn();
@@ -166,7 +175,9 @@ describe('PaymentApiService', () => {
             findPaymentByReferenceId: mockFindPaymentByReferenceId,
             updatePayment: mockUpdatePayment,
             updatePaymentConditional: mockUpdatePaymentConditional,
-            executeRefund: mockExecuteRefund,
+            reserveRefund: mockReserveRefund,
+            completeRefundTransaction: mockCompleteRefundTx,
+            rollbackRefund: mockRollbackRefund,
             findTransactionByExternalId: mockFindTransactionByExternalId,
             updateTransactionAndPaymentStatus:
               mockUpdateTransactionAndPaymentStatus,
@@ -180,6 +191,10 @@ describe('PaymentApiService', () => {
             getPaymentSummary: mockGetPaymentSummary,
             getPaymentTrends: mockGetPaymentTrends,
           },
+        },
+        {
+          provide: PaymentGatewayRegistry,
+          useValue: { byName: mockRegistryByName },
         },
         {
           provide: FeeCalculatorService,
@@ -846,7 +861,7 @@ describe('PaymentApiService', () => {
       await expect(
         service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
       ).rejects.toThrow(NotFoundException);
-      expect(mockExecuteRefund).not.toHaveBeenCalled();
+      expect(mockReserveRefund).not.toHaveBeenCalled();
     });
 
     it('DEF-BE-038: el staff puede reembolsar el pago de otro usuario (la autorización la da el permiso, no ser el pagador)', async () => {
@@ -856,21 +871,22 @@ describe('PaymentApiService', () => {
         status: PaymentStatus.COMPLETED,
       });
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
-      mockExecuteRefund.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(manualReservation(payment));
       const dto = buildRefundDto({ amount: 50 });
 
       // Act
       await service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID); // staff = 42, pagador = 99
 
       // Assert
-      expect(mockExecuteRefund).toHaveBeenCalledWith(
+      expect(mockReserveRefund).toHaveBeenCalledWith(
         BASE_PAYMENT_PK,
         50,
         dto.reason,
+        { decide: expect.any(Function) },
       );
     });
 
-    it('debe delegar el reembolso a executeRefund con la PK interna, monto y motivo', async () => {
+    it('debe delegar el reembolso a reserveRefund con la PK interna, monto y motivo', async () => {
       // Arrange
       const completed = buildPayment({
         userId: BASE_USER_ID,
@@ -883,7 +899,7 @@ describe('PaymentApiService', () => {
       mockFindPaymentByReferenceId
         .mockResolvedValueOnce(completed) // 404 + ownership check
         .mockResolvedValueOnce(partial); // re-fetch tras el reembolso
-      mockExecuteRefund.mockResolvedValue(partial);
+      mockReserveRefund.mockResolvedValue(manualReservation(partial));
       const dto = buildRefundDto({ amount: 50 });
 
       // Act
@@ -894,12 +910,21 @@ describe('PaymentApiService', () => {
       );
 
       // Assert
-      expect(mockExecuteRefund).toHaveBeenCalledWith(
+      expect(mockReserveRefund).toHaveBeenCalledWith(
         BASE_PAYMENT_PK,
         50,
         dto.reason,
+        { decide: expect.any(Function) },
       );
       expect(result.status).toBe(PaymentStatus.PARTIAL_REFUNDED);
+      // Pago sin pasarela -> reembolso MANUAL pendiente, con method y reason en la respuesta
+      expect(result.refund).toEqual({
+        transactionId: 'tx-ref-1',
+        amount: 50,
+        method: 'MANUAL',
+        reason: 'NOT_PROCESSED_BY_GATEWAY',
+        status: 'PENDING_MANUAL',
+      });
       // I-05 (#16, IMPRESCINDIBLE): el cliente necesita confirmación del reembolso.
       expect(mockNotificationsCreate).toHaveBeenCalledWith(
         expect.objectContaining({ type: NotificationType.PAYMENT_REFUNDED }),
@@ -914,7 +939,7 @@ describe('PaymentApiService', () => {
         status: PaymentStatus.COMPLETED,
       });
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
-      mockExecuteRefund.mockRejectedValue(
+      mockReserveRefund.mockRejectedValue(
         new BadRequestException(
           'El monto del reembolso excede el monto disponible',
         ),
@@ -925,6 +950,71 @@ describe('PaymentApiService', () => {
       await expect(
         service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('refundPayment con pasarela', () => {
+    const gatewayReservation = (payment: unknown) => ({
+      payment: {
+        ...(payment as object),
+        gatewayProvider: 'dinelco',
+        gatewayOperationNumber: 'OP-1',
+      },
+      transaction: { id: 9, referenceId: 'tx-ref-1' },
+      plan: { method: 'GATEWAY' },
+    });
+
+    it('plan GATEWAY: ejecuta gateway.refund con el operationNumber, completa la transacción y responde COMPLETED', async () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      const gwRefund = jest.fn().mockResolvedValue({ reference: 'OP-1' });
+      mockRegistryByName.mockReturnValue({ refund: gwRefund });
+
+      const result = await service.refundPayment(
+        BASE_PAYMENT_REF,
+        buildRefundDto({ amount: 50 }),
+        BASE_USER_ID,
+      );
+
+      expect(gwRefund).toHaveBeenCalledWith({
+        operationNumber: 'OP-1',
+        clientReferenceId: BASE_PAYMENT_REF,
+        amount: 50,
+      });
+      expect(mockCompleteRefundTx).toHaveBeenCalledWith(9, 'OP-1');
+      expect(result.refund).toMatchObject({
+        method: 'GATEWAY',
+        status: 'COMPLETED',
+      });
+      expect(result.refund).not.toHaveProperty('reason');
+    });
+
+    it('plan GATEWAY con la pasarela caída: revierte la reserva (rollback) y propaga el error', async () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      const boom = new Error('gateway down');
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockRejectedValue(boom),
+      });
+
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          BASE_USER_ID,
+        ),
+      ).rejects.toBe(boom);
+
+      expect(mockRollbackRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        9,
+        50,
+        'gateway down',
+      );
+      expect(mockCompleteRefundTx).not.toHaveBeenCalled();
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
     });
   });
 

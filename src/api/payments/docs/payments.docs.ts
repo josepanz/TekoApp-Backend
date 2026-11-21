@@ -1,6 +1,8 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
+  CheckoutSessionResponseDTO,
+  PaymentStatusResponseDTO,
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
   PaymentSummaryResponseDTO,
@@ -129,10 +131,19 @@ export const ApiCancelPayment = () =>
 export const ApiRefundPayment = () =>
   applyDecorators(
     ApiBearerAuth(),
-    ApiOperation({ summary: 'Reembolsar un pago' }),
+    ApiOperation({
+      summary: 'Reembolsar un pago',
+      description:
+        'Reembolso agnóstico a la pasarela: si el provider puede (tipo, ventana y primer reembolso) ' +
+        'lo ejecuta (refund.method=GATEWAY, COMPLETED). Si no, se registra un reembolso MANUAL ' +
+        '(refund.method=MANUAL, status PENDING_MANUAL) con refund.reason = PROVIDER_NO_PARTIAL | ' +
+        'PROVIDER_NO_MULTIPLE | OUTSIDE_REFUND_WINDOW | ... hasta que staff lo confirme en ' +
+        'POST /admin/payments/:id/refunds/:refundId/confirm. Reglas: parciales consecutivos, nunca ' +
+        'por encima del total.',
+    }),
     ApiResponse({
       status: 200,
-      description: 'Reembolso procesado',
+      description: 'Reembolso procesado (campo refund con method y reason)',
       type: PaymentDetailResponseDTO,
     }),
     ApiResponse({
@@ -189,3 +200,44 @@ export const ApiDeletePaymentMethod = () =>
 // `ApiHandleWebhook` removido 2026-09-04 junto con la ruta del webhook (auditoría, Fase A).
 // El webhook de Dinelco Checkout traerá su propio decorador de documentación cuando se implemente
 // — ver openspec/changes/0014-dinelco-checkout-integration.md.
+
+export const ApiCreateCheckoutSession = () =>
+  applyDecorators(
+    ApiBearerAuth(),
+    ApiOperation({
+      summary: 'Crear la sesión de checkout embebido de un pago PENDING',
+      description:
+        'Solo el dueño del pago. Devuelve integrityToken (un solo uso), sessionId, expirationDate, ' +
+        'checkoutFormAction (action del form POST con campo JWT hacia el iframe) y checkoutOrigin ' +
+        '(validar event.origin del postMessage). Cada llamada crea una sesión nueva. La ' +
+        'confirmación real llega por callback y se consulta con GET /payments/:id/status.',
+    }),
+    ApiResponse({ status: 201, type: CheckoutSessionResponseDTO }),
+    ApiResponse({ status: 403, description: 'No es el dueño del pago' }),
+    ApiResponse({
+      status: 409,
+      description: 'errorCode PAYMENT_NOT_PENDING: el pago ya no está PENDING',
+    }),
+    ApiResponse({
+      status: 503,
+      description: 'errorCode PAYMENT_GATEWAY_NOT_CONFIGURED',
+    }),
+    ApiResponse({
+      status: 502,
+      description:
+        'errorCode PAYMENT_GATEWAY_UNAVAILABLE | _UNAUTHORIZED | _REJECTED_REQUEST (504 _TIMEOUT)',
+    }),
+  );
+
+export const ApiGetPaymentStatus = () =>
+  applyDecorators(
+    ApiBearerAuth(),
+    ApiOperation({
+      summary: 'Estado liviano de un pago (polling del frontend)',
+      description:
+        'Dueño o staff. PENDING hasta que la pasarela confirme; COMPLETED o FAILED son terminales. ' +
+        'Si el pago sigue PENDING con sesión, verifica contra la pasarela (con throttle de 3 s).',
+    }),
+    ApiResponse({ status: 200, type: PaymentStatusResponseDTO }),
+    ApiResponse({ status: 403, description: 'Ni dueño ni staff' }),
+  );

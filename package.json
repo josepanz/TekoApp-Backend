@@ -32,6 +32,7 @@
     "test:e2e:real": "ts-node scripts/e2e/cli.ts test",
     "qa:unit": "ts-node scripts/qa/report.ts unit",
     "qa:e2e": "ts-node scripts/qa/report.ts e2e",
+    "dinelco:smoke": "ts-node scripts/dinelco-smoke.ts",
     "prepare": "husky || true",
     "seed": "ts-node prisma/seed.ts",
     "seed:dummy": "ts-node prisma/seed-dummy.ts",

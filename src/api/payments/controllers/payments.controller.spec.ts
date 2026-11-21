@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaymentController } from '@api/payments/controllers/payments.controller';
+import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import { PaymentApiService } from '@api/payments/services/payments.service';
 import {
   CreatePaymentDto,
@@ -55,6 +56,9 @@ const mockUser = {
   roles: [],
 } as unknown as IUserDataOnJwt;
 
+const mockCreateCheckoutSession = jest.fn();
+const mockGetStatus = jest.fn();
+
 describe('PaymentController', () => {
   let controller: PaymentController;
 
@@ -80,6 +84,13 @@ describe('PaymentController', () => {
             deletePaymentMethod: mockDeletePaymentMethod,
           },
         },
+        {
+          provide: PaymentGatewayFlowService,
+          useValue: {
+            createCheckoutSession: mockCreateCheckoutSession,
+            getStatus: mockGetStatus,
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -90,6 +101,21 @@ describe('PaymentController', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  // ==================== pasarela ====================
+  describe('checkout-session y status', () => {
+    it('delega en el flujo de pasarela con el id del pago y el usuario autenticado', async () => {
+      const user = { id: 3 } as IUserDataOnJwt;
+      mockCreateCheckoutSession.mockResolvedValue({ sessionId: 'S' });
+      mockGetStatus.mockResolvedValue({ status: 'PENDING' });
+
+      await controller.createCheckoutSession({ id: 'p-1' }, { user });
+      await controller.getStatus({ id: 'p-1' }, { user });
+
+      expect(mockCreateCheckoutSession).toHaveBeenCalledWith('p-1', user);
+      expect(mockGetStatus).toHaveBeenCalledWith('p-1', user);
+    });
+  });
 
   // ==================== create ====================
   describe('create', () => {

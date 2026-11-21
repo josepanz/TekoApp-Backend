@@ -19,6 +19,7 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { PaymentApiService } from '../services/payments.service';
+import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import {
   CreatePaymentDto,
   UpdatePaymentDto,
@@ -33,6 +34,8 @@ import {
 } from '../dtos/request';
 import {
   PaymentDetailResponseDTO,
+  CheckoutSessionResponseDTO,
+  PaymentStatusResponseDTO,
   PaymentMethodDetailResponseDTO,
   PaymentSummaryResponseDTO,
   PaymentTrendsResponseDTO,
@@ -47,6 +50,8 @@ import {
   ApiUpdatePayment,
   ApiCancelPayment,
   ApiRefundPayment,
+  ApiCreateCheckoutSession,
+  ApiGetPaymentStatus,
   ApiGetPaymentMethods,
   ApiCreatePaymentMethod,
   ApiUpdatePaymentMethod,
@@ -57,7 +62,10 @@ import {
 @Controller('payments')
 @UseGuards(JwtAuthGuard)
 export class PaymentController {
-  constructor(private readonly apiService: PaymentApiService) {}
+  constructor(
+    private readonly apiService: PaymentApiService,
+    private readonly gatewayFlow: PaymentGatewayFlowService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -155,6 +163,25 @@ export class PaymentController {
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO> {
     return this.apiService.cancelPayment(param.id, req.user.id);
+  }
+
+  @Post(':id/checkout-session')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateCheckoutSession()
+  async createCheckoutSession(
+    @Param() param: PaymentIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<CheckoutSessionResponseDTO> {
+    return this.gatewayFlow.createCheckoutSession(param.id, req.user);
+  }
+
+  @Get(':id/status')
+  @ApiGetPaymentStatus()
+  async getStatus(
+    @Param() param: PaymentIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<PaymentStatusResponseDTO> {
+    return this.gatewayFlow.getStatus(param.id, req.user);
   }
 
   @Post(':id/refund')

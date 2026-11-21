@@ -33,6 +33,10 @@ export function mapPaymentToResponse(payment: {
 }): PaymentDetailResponseDTO {
   const rest: Record<string, unknown> = { ...payment };
   delete rest.service;
+  // Datos internos de la pasarela: no se exponen (solo gatewayProvider).
+  delete rest.gatewayOperationNumber;
+  delete rest.gatewaySessionId;
+  delete rest.gatewaySessionExpiresAt;
   rest.serviceId = payment.service?.referenceId ?? '';
   rest.tip = payment.tip ? mapTipToResponse(payment.tip) : null;
   rest.professionalNetAmount = calculateProfessionalNetAmount(payment);

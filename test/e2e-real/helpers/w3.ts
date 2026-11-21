@@ -230,3 +230,31 @@ export const methodBody = (
   externalId: `pm_test_${name}`,
   ...extra,
 });
+
+/**
+ * Cobro por el camino real de la pasarela fake: checkout-session -> "click" en el iframe fake
+ * (Aprobar/Rechazar) -> callback verificado contra getSession. Reemplaza la simulación por DB.
+ */
+export async function gatewayDecide(
+  http: Http,
+  ownerToken: string,
+  paymentRef: string,
+  decision: 'APPROVED' | 'REJECTED' = 'APPROVED',
+  extra: Record<string, unknown> = {},
+) {
+  const session = unwrap(
+    (
+      await http
+        .post(`${PREFIX}/payments/${paymentRef}/checkout-session`)
+        .set(bearer(ownerToken))
+        .expect(201)
+    ).body,
+  );
+  const res = await http
+    .post(
+      `${PREFIX}/payment-gateway/fake/sessions/${session.sessionId}/decision`,
+    )
+    .send({ token: session.integrityToken, decision, ...extra })
+    .expect(201);
+  return { session, message: unwrap(res.body) };
+}

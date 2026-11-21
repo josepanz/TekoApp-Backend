@@ -973,6 +973,12 @@ model Payments {
   isRecurring           Boolean         @default(false) @map("is_recurring")
   recurringInterval     String?         @map("recurring_interval") @db.VarChar(50)
   nextPaymentDate       DateTime?       @map("next_payment_date") @db.Timestamp
+  // Pasarela agnóstica (src/modules/payment-gateway): provider que procesó el cobro, última sesión
+  // de checkout, su vencimiento y el número de operación (necesario para reversar).
+  gatewayProvider         String?   @map("gateway_provider") @db.VarChar(30)
+  gatewaySessionId        String?   @map("gateway_session_id") @db.VarChar(255)
+  gatewaySessionExpiresAt DateTime? @map("gateway_session_expires_at")
+  gatewayOperationNumber  String?   @map("gateway_operation_number") @db.VarChar(255)
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")
@@ -992,6 +998,7 @@ model Payments {
 
   @@index([professionalId, status])
   @@index([status, createdAt])
+  @@index([gatewaySessionId])
   @@map("payments")
 }
 
