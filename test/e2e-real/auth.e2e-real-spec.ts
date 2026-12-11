@@ -9,7 +9,7 @@
  * Tipo: e2e   Prioridad: P0/P1
  * Precondiciones: pnpm e2e:up + e2e:seed (o pnpm qa:e2e); fixtures admin, cliente_a/b,
  *        pro_aprobado/pendiente y compliance. Los emails de registro son únicos por corrida.
- * Trazabilidad: M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3), openspec/specs/e2e-test-plan.md Tier 1
+ * Trazabilidad: M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3), openspec/specs/e2e-test-plan.md Tier 1
  */
 import { sign } from 'jsonwebtoken';
 import {

@@ -1,6 +1,6 @@
 # CP-UPL — Autorización de archivos S3 y auditoría de IDOR (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-UPL-001..018: autorización de archivos en S3/MinIO (`GET /uploads/presigned-url`, `GET /uploads/info/:filename`, `DELETE /uploads/:filename`) y auditoría de IDOR en `/services/:id/progress` y `/budget-options`. Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal.
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-UPL-001..018: autorización de archivos en S3/MinIO (`GET /uploads/presigned-url`, `GET /uploads/info/:filename`, `DELETE /uploads/:filename`) y auditoría de IDOR en `/services/:id/progress` y `/budget-options`. Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal.
 
 ## Regla de autorización (el dueño se resuelve desde la DB, nunca desde la key)
 

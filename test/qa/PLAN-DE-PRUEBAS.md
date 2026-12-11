@@ -1,6 +1,6 @@
 # Plan de pruebas — TekoApp Backend
 
-Referencias: `C:\workspace\QA-DOC-STANDARD.md`, `C:\workspace\TEKOAPP-E2E-MASTER-PLAN.md` (§3, módulos M0..M11).
+Referencias: `openspec/ecosystem/qa-doc-standard.md`, `openspec/ecosystem/e2e-master-plan.md` (§3, módulos M0..M11).
 
 ## 1. Alcance
 

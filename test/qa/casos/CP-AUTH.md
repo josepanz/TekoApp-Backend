@@ -10,7 +10,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Verifica Postgres, Mongo y Redis reales en `up` en el healthcheck |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. `GET /tekoapp-backend/api/healthcheck` (versión neutra, sin auth).<br>2. Leer `details`. |
 | Datos de prueba | — |
@@ -25,7 +25,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Entrega el PEM público RSA generado para el E2E |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. `GET /auth/public-key` con Basic Auth `tekoapp-web`. |
 | Datos de prueba | Basic `tekoapp-web` / `WEB_CLIENT_SECRET` |
@@ -40,7 +40,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Rechaza Basic Auth inválido o ausente con 401 |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. `GET /auth/public-key` con `tekoapp-web:nope`.<br>2. `GET /auth/public-key` sin cabecera Authorization. |
 | Datos de prueba | `tekoapp-web` / `nope` |
@@ -55,7 +55,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Autentica al admin con nonce + RSA y accede a /auth/scope |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. `GET /auth/public-key`.<br>2. `POST /auth/nonce`.<br>3. Cifrar `{password, nonce}` con RSA-OAEP sha256 y `POST /auth/login`.<br>4. `GET /auth/scope` con el Bearer devuelto. |
 | Datos de prueba | `admin@tekoapp.com.py` / `Tekoapp123!` |
@@ -70,7 +70,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Rechaza endpoint protegido sin token con 401 |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. `GET /auth/scope` sin Authorization. |
 | Datos de prueba | — |
@@ -85,7 +85,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Título | Rechaza con 403 a un cliente en un endpoint de staff |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3) |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
 | Pasos | 1. Login de `cliente_a`.<br>2. `GET /admin/ai-disclosures` con su Bearer. |
 | Datos de prueba | `cliente_a@e2e.tekoapp.local` / `E2e-Passw0rd!` |

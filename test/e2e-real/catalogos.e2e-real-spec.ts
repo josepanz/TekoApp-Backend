@@ -8,7 +8,7 @@
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin y cliente_a. Los nombres/códigos creados
  *        son únicos por corrida; las categorías se borran al final (los tipos de documento no
  *        tienen DELETE y quedan inactivos: el stack es descartable).
- * Trazabilidad: M2 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/e2e-test-plan.md Tier 2
+ * Trazabilidad: M2 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); openspec/specs/e2e-test-plan.md Tier 2
  */
 import { PrismaClient } from '@prisma/client';
 import {

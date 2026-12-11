@@ -3,7 +3,7 @@
  * Casos: CP-BE-GW-020..032 (ver test/qa/casos/CP-GW.md)
  * Tipo: unitaria   Prioridad: P0
  * Precondiciones: db, registry y provider mockeados; sin red.
- * Trazabilidad: DINELCO-CHECKOUT-SPEC.md (callback sin firma: verificar contra la API, idempotente).
+ * Trazabilidad: openspec/ecosystem/dinelco-checkout-spec.md (callback sin firma: verificar contra la API, idempotente).
  */
 import { Test } from '@nestjs/testing';
 import {

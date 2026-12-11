@@ -1,6 +1,6 @@
 # CP-CTR — M5 Contrato firmado desde el presupuesto (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-CTR-001..013 de la ola W3 (Tier 4 del plan e2e).
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-CTR-001..013 de la ola W3 (Tier 4 del plan e2e).
 
 ## Máquina de estados real
 

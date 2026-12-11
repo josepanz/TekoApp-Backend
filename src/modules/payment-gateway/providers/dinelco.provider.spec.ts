@@ -3,7 +3,7 @@
  * Casos: CP-BE-GW-001..009 (ver test/qa/casos/CP-GW.md)
  * Tipo: unitaria   Prioridad: P0
  * Precondiciones: sin red (HttpService falso); la API key del test no es real.
- * Trazabilidad: DINELCO-CHECKOUT-SPEC.md
+ * Trazabilidad: openspec/ecosystem/dinelco-checkout-spec.md
  */
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';

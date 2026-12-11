@@ -4,7 +4,7 @@
  * Casos: CP-BE-AUTH-001..006 y CP-BE-ENV-001 (beforeAll; helper de login en helpers/e2e-app.ts) (ver test/qa/casos/CP-AUTH.md y CP-ENV.md)
  * Tipo: smoke / e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed (o pnpm qa:e2e); usuarios fixture admin y cliente_a
- * Trazabilidad: M0/M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md)
+ * Trazabilidad: M0/M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md)
  */
 import {
   basic,

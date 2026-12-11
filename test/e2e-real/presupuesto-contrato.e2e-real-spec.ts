@@ -6,7 +6,7 @@
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin, cliente_a y cliente_b. Los profesionales,
  *        servicios, ofertas y presupuestos se crean por API en cada corrida (datos únicos).
- * Trazabilidad: M5 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/multi-option-quotes.md,
+ * Trazabilidad: M5 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); openspec/specs/multi-option-quotes.md,
  *        service-contracts.md y e2e-test-plan.md Tier 4. En /services/** el :id es Services.referenceId y
  *        :requestId es la oferta (ServiceRequests.referenceId).
  */

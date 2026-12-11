@@ -4,7 +4,7 @@ export type RefundMethod = 'GATEWAY' | 'MANUAL';
 
 /**
  * Razones por las que un reembolso se registra como MANUAL. Las tres primeras vienen de las
- * capacidades del provider (decisión de José, DINELCO-CHECKOUT-SPEC.md); el resto son casos del
+ * capacidades del provider (decisión de José, openspec/ecosystem/dinelco-checkout-spec.md); el resto son casos del
  * propio flujo.
  */
 export type ManualRefundReason =

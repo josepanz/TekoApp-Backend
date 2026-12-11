@@ -1,6 +1,6 @@
 # CP-PAY — M6 Pagos, promos, propinas y disputas (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-PAY-001..068 de la ola W3 (Tier 5 del plan e2e) más la ampliación del 2026-11-20 (DEF-BE-049/050/051 corregidos). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto. El flujo de la pasarela (checkout, callback, estado, conciliación, reembolsos GATEWAY/MANUAL) está en `CP-GW.md`.
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-PAY-001..068 de la ola W3 (Tier 5 del plan e2e) más la ampliación del 2026-11-20 (DEF-BE-049/050/051 corregidos). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto. El flujo de la pasarela (checkout, callback, estado, conciliación, reembolsos GATEWAY/MANUAL) está en `CP-GW.md`.
 
 ## Pasarela en e2e (leer primero)
 

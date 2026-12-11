@@ -2,7 +2,7 @@
  * Suite: decisión GATEWAY vs MANUAL de un reembolso según las capacidades del provider.
  * Casos: CP-BE-GW-010..016 (ver test/qa/casos/CP-GW.md)
  * Tipo: unitaria   Prioridad: P0
- * Trazabilidad: DINELCO-CHECKOUT-SPEC.md, sección "Reembolsos agnósticos".
+ * Trazabilidad: openspec/ecosystem/dinelco-checkout-spec.md, sección "Reembolsos agnósticos".
  */
 import { PaymentGatewayCapabilities } from '@modules/payment-gateway/interfaces/payment-gateway-provider.interface';
 import { decideRefundPlan, RefundDecisionContext } from './refund-plan.helper';

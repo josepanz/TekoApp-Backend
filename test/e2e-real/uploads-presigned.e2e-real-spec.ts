@@ -7,7 +7,7 @@
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin, cliente_a y cliente_b; MinIO real. Los profesionales,
  *        documentos, fotos y servicios se crean por API en cada corrida.
- * Trazabilidad: M3/M9 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); DEF-BE-024, DEF-BE-025;
+ * Trazabilidad: M3/M9 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); DEF-BE-024, DEF-BE-025;
  *        auditoría de IDOR de /services/:id/progress y /budget-options (sin defectos: casos de regresión).
  */
 import { PrismaClient } from '@prisma/client';
