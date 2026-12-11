@@ -214,7 +214,9 @@ describe('BudgetsDbService', () => {
         .fn()
         .mockResolvedValue({ count: 1 });
       const mockServiceRequestsUpdateTx = jest.fn().mockResolvedValue({});
-      const mockServiceRequestsUpdateManyTx = jest.fn().mockResolvedValue({});
+      const mockServiceRequestsUpdateManyTx = jest
+        .fn()
+        .mockResolvedValue({ count: 1 });
       const mockBudgetOptionsUpdateManyTx = jest.fn().mockResolvedValue({});
       const mockBudgetOptionsUpdateTx = jest.fn().mockResolvedValue({});
       mockTransaction.mockImplementation(
@@ -243,8 +245,8 @@ describe('BudgetsDbService', () => {
         where: { id: 100, status: ServiceStatus.PENDING },
         data: { status: ServiceStatus.ACCEPTED, professionalId: 5 },
       });
-      expect(mockServiceRequestsUpdateTx).toHaveBeenCalledWith({
-        where: { id: 10 },
+      expect(mockServiceRequestsUpdateManyTx).toHaveBeenNthCalledWith(1, {
+        where: { id: 10, status: RequestStatus.PENDING },
         data: { status: RequestStatus.ACCEPTED },
       });
       expect(mockBudgetOptionsUpdateManyTx).toHaveBeenCalledWith({
@@ -255,6 +257,34 @@ describe('BudgetsDbService', () => {
         where: { id: 1 },
         data: { isSelected: true },
       });
+    });
+
+    it('DEF-BE-032: devuelve 0 (y aborta la transacción) si la oferta ya no está PENDING', async () => {
+      // Arrange
+      const mockServiceRequestsUpdateManyTx = jest
+        .fn()
+        .mockResolvedValue({ count: 0 });
+      const mockBudgetOptionsUpdateTx = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            services: {
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+            serviceRequests: { updateMany: mockServiceRequestsUpdateManyTx },
+            budgetOptions: {
+              updateMany: jest.fn(),
+              update: mockBudgetOptionsUpdateTx,
+            },
+          }),
+      );
+
+      // Act
+      const result = await service.selectOptionTransaction(1, 10, 100, 5);
+
+      // Assert
+      expect(result).toBe(0);
+      expect(mockBudgetOptionsUpdateTx).not.toHaveBeenCalled();
     });
 
     it('debe devolver 0 sin tocar nada cuando el servicio ya no está PENDING', async () => {

@@ -20,6 +20,12 @@ export class ValidationExceptionFilter implements ExceptionFilter {
 
     let message = t('validation.VALIDATION_ERROR');
     let errors = [];
+    // DEF-BE-048: este filtro (el último registrado, el primero que corre para un 400) construía
+    // el envelope sin `errorCode`/`details`, así que los 400 de negocio con código máquina
+    // (PAYMENT_METHOD_EXPIRED, DELETION_BLOCKED, ...) llegaban sin él y el cliente (Mobile) no
+    // podía distinguirlos de un 400 genérico. Se propagan igual que en `HttpExceptionFilter`.
+    let errorCode: string | undefined;
+    let details: unknown;
 
     if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
       if ('message' in exceptionResponse) {
@@ -30,6 +36,15 @@ export class ValidationExceptionFilter implements ExceptionFilter {
           message = exceptionResponse.message as string;
         }
       }
+      if (
+        'errorCode' in exceptionResponse &&
+        typeof exceptionResponse.errorCode === 'string'
+      ) {
+        errorCode = exceptionResponse.errorCode;
+      }
+      if ('details' in exceptionResponse) {
+        details = exceptionResponse.details;
+      }
     }
 
     const errorResponse = {
@@ -39,6 +54,8 @@ export class ValidationExceptionFilter implements ExceptionFilter {
         message,
         error: STATUS_CODES[status] ?? 'Bad Request',
         errors,
+        ...(errorCode ? { errorCode } : {}),
+        ...(details !== undefined ? { details } : {}),
         timestamp: new Date().toISOString(),
         path: request.url,
       },

@@ -8,6 +8,9 @@ import { EmailModule } from '@modules/email/email.module';
 import { PaymentController } from './controllers/payments.controller';
 import { AdminPaymentsController } from './controllers/admin-payments.controller';
 import { PaymentApiService } from './services/payments.service';
+import { PaymentGatewayFlowService } from './services/payment-gateway-flow.service';
+import { PaymentReconciliationJob } from './jobs/payment-reconciliation.job';
+import { PaymentGatewayModule } from '@modules/payment-gateway/payment-gateway.module';
 
 @Module({
   imports: [
@@ -17,9 +20,14 @@ import { PaymentApiService } from './services/payments.service';
     NotificationsApiModule,
     UsersDBModule,
     EmailModule,
+    PaymentGatewayModule,
   ],
   controllers: [PaymentController, AdminPaymentsController],
-  providers: [PaymentApiService],
-  exports: [PaymentApiService],
+  providers: [
+    PaymentApiService,
+    PaymentGatewayFlowService,
+    PaymentReconciliationJob,
+  ],
+  exports: [PaymentApiService, PaymentGatewayFlowService],
 })
 export class PaymentsModule {}

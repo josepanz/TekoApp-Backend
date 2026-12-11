@@ -63,6 +63,35 @@ export class PromotionDetailResponseDTO {
   @ApiProperty({ example: [1, 2, 3], isArray: true, type: Number })
   specificUserIds!: number[];
 
+  @ApiProperty({
+    example: ['plomeria'],
+    isArray: true,
+    type: String,
+    description:
+      'Slugs de categoría a los que aplica; vacío = todas (DEF-BE-049)',
+  })
+  applicableCategories!: string[];
+
+  @ApiProperty({
+    example: [],
+    isArray: true,
+    type: String,
+    description: 'referenceId de servicios a los que aplica; vacío = todos',
+  })
+  applicableServices!: string[];
+
+  @ApiProperty({
+    example: false,
+    description: 'Solo primera compra del usuario',
+  })
+  isFirstTimeOnly!: boolean;
+
+  @ApiProperty({ example: false, description: 'Derivado de allowedUserTypes' })
+  isClientOnly!: boolean;
+
+  @ApiProperty({ example: false, description: 'Derivado de allowedUserTypes' })
+  isProfessionalOnly!: boolean;
+
   @ApiPropertyOptional({ example: 5 })
   createdById?: number | null;
 

@@ -11,6 +11,9 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@auth/guards/permissions.guard';
+import { Permissions } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { PromotionsService } from '../services/promotions.service';
 import { CreatePromotionRequestDTO } from '../dtos/request/create-promotion.request.dto';
@@ -35,13 +38,16 @@ import {
   ApiApplyPromotion,
 } from '../docs/promotions.docs';
 
+// DEF-BE-040: alta/edición/baja y estadísticas de promociones solo para staff. Antes bastaba un JWT
+// válido: cualquier cliente podía crear una promo del 100%, editar o desactivar las vigentes.
 @ApiTags('Promociones')
 @Controller('promotions')
 export class PromotionsController {
   constructor(private readonly promotionsService: PromotionsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.ADMIN.ALL)
   @ApiCreatePromotion()
   create(
     @Body() createPromotionDto: CreatePromotionRequestDTO,
@@ -63,7 +69,8 @@ export class PromotionsController {
   }
 
   @Get('stats')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.ADMIN.ALL, PERMISSIONS.DASHBOARD)
   @ApiGetPromotionStats()
   getStats(): Promise<PromotionStatsResponseDTO> {
     return this.promotionsService.getPromotionStats();
@@ -78,7 +85,8 @@ export class PromotionsController {
   }
 
   @Put(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.ADMIN.ALL)
   @ApiUpdatePromotion()
   update(
     @Param() param: PromotionIdParamDTO,
@@ -88,7 +96,8 @@ export class PromotionsController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.ADMIN.ALL)
   @ApiDeletePromotion()
   remove(
     @Param() param: PromotionIdParamDTO,
@@ -101,13 +110,13 @@ export class PromotionsController {
   @ApiValidatePromotion()
   validatePromotion(
     @Body() dto: ValidatePromotionRequestDTO,
-    @Request() req: { user: IUserDataOnJwt & { role?: string } },
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PromotionValidateResponseDTO> {
     return this.promotionsService.validatePromotion(
       dto.code,
       req.user.id,
-      req.user.role ?? '',
       dto.serviceAmount,
+      dto.serviceId,
     );
   }
 
@@ -116,12 +125,11 @@ export class PromotionsController {
   @ApiApplyPromotion()
   applyPromotion(
     @Body() applyPromotionDto: ApplyPromotionRequestDTO,
-    @Request() req: { user: IUserDataOnJwt & { role?: string } },
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PromotionApplyResponseDTO> {
     return this.promotionsService.applyPromotion({
       ...applyPromotionDto,
       userId: req.user.id,
-      userType: req.user.role ?? '',
     });
   }
 }

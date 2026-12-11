@@ -7,6 +7,7 @@ import {
   Min,
   Max,
   IsBoolean,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -20,7 +21,7 @@ class PaymentDetailsDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
+  @Matches(/^\d{4}$/, { message: 'cardLast4 debe tener exactamente 4 dígitos' })
   cardLast4?: string;
 
   @ApiProperty({
@@ -154,13 +155,32 @@ export class CreatePaymentDto {
   serviceId: string;
 
   @ApiProperty({
-    description: 'Monto del pago (sin comisiones ni impuestos)',
+    description:
+      'OPCIONAL y deprecado: el monto lo calcula el SERVIDOR (precio acordado del servicio — ' +
+      'finalAmount, oferta aceptada o precio fijo — menos el descuento de la promoción validada). ' +
+      'Si se envía y no coincide con el calculado se responde 409 PAYMENT_AMOUNT_MISMATCH ' +
+      '(details.expectedAmount). Nunca se usa como fuente del monto.',
     example: 100.0,
     minimum: 0.01,
+    required: false,
+    deprecated: true,
   })
+  @IsOptional()
   @IsNumber()
   @Min(0.01)
-  amount: number;
+  amount?: number;
+
+  @ApiProperty({
+    description:
+      'Código de la promoción ya aplicada con POST /promotions/apply sobre este servicio. El ' +
+      'servidor descuenta lo que esa aplicación registró; si no hubo aplicación (o el precio ' +
+      'cambió desde entonces) responde 409 PAYMENT_PROMOTION_NOT_APPLICABLE.',
+    example: 'PROMO2025',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  promotionCode?: string;
 
   @ApiProperty({
     description: 'Método de pago',

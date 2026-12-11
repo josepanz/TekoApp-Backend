@@ -186,6 +186,13 @@ export class BudgetsService {
       throw new NotFoundException(t('budgets.OPTION_NOT_FOUND'));
     }
 
+    // DEF-BE-032: una oferta ya rechazada (o aceptada) no admite que se elija una de sus opciones;
+    // antes solo se miraba el estado del servicio, así que elegir una opción de una oferta
+    // REJECTED asignaba igual al profesional que el cliente había descartado.
+    if (request.status !== RequestStatus.PENDING) {
+      throw new ConflictException(t('budgets.NO_LONGER_AVAILABLE'));
+    }
+
     const updatedCount = await this.budgetsDb.selectOptionTransaction(
       option.id,
       request.id,

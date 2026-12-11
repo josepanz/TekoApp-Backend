@@ -10,7 +10,8 @@ rama (`feat/e2e-entorno-y-blindaje-locations`): entorno E2E aislado (M0), smoke 
 (oleadas W3-W5 del plan maestro), carga/performance (k6) y accesibilidad (aplican a Web/Mobile).
 
 Oleadas posteriores sobre la misma base: W1 (M1 auth y M2 catálogos, rama `test/e2e-w1-auth-catalogos`) y W2 (M3 onboarding
-profesional y M4 marketplace, rama `test/e2e-w2-onboarding-marketplace`; casos `CP-ONB` y `CP-MKT`).
+profesional y M4 marketplace, rama `test/e2e-w2-onboarding-marketplace`; casos `CP-ONB` y `CP-MKT`) y W3 (M5 presupuesto + contrato y M6
+pagos + promos, rama `test/e2e-w3-presupuesto-contrato-pagos`; casos `CP-BUD`, `CP-CTR` y `CP-PAY`; límite de pasarela documentado en `CP-PAY`).
 
 ## 2. Niveles de prueba
 

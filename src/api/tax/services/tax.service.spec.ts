@@ -31,7 +31,7 @@ describe('TaxService', () => {
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: true,
         isActive: true,
       });
@@ -43,7 +43,7 @@ describe('TaxService', () => {
       expect(result).toEqual({
         isEnabled: true,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
       });
       expect(mockFindActiveConfig).toHaveBeenCalledWith(null);
     });
@@ -82,7 +82,7 @@ describe('TaxService', () => {
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: false,
         isActive: true,
       });
@@ -100,7 +100,7 @@ describe('TaxService', () => {
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: true,
         isActive: true,
       });

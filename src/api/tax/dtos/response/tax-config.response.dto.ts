@@ -16,9 +16,10 @@ export class TaxConfigResponseDTO {
   name!: string;
 
   @ApiProperty({
-    example: 0,
+    example: 10,
     description:
-      'Tasa expresada como fracción (0.10 = 10%), no porcentaje entero.',
+      'Tasa en PUNTOS PORCENTUALES (10 = 10 %, 0.5 = 0,5 %), misma convención que la comisión de ' +
+      'plataforma y los fees del proveedor (DEF-BE-051). No es una fracción.',
   })
   rate!: number;
 }

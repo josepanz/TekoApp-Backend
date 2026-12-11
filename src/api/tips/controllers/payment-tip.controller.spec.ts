@@ -55,11 +55,12 @@ describe('PaymentTipController', () => {
       mockGetTip.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.get(mockParam);
+      const result = await controller.get(mockParam, mockReq as never);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetTip).toHaveBeenCalledWith('pay-uuid-1');
+      // DEF-BE-043: el controller pasa el usuario autenticado para el chequeo de dueño/staff
+      expect(mockGetTip).toHaveBeenCalledWith('pay-uuid-1', mockReq.user);
     });
   });
 });

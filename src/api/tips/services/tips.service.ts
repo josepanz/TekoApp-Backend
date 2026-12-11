@@ -4,13 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, TipMode } from '@prisma/client';
+import { PaymentStatus, Prisma, TipMode } from '@prisma/client';
 import { TipsDbService } from '@modules/tips-db/services/tips-db.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { CreateTipRequestDTO } from '../dtos/request';
 import { TipConfigResponseDTO, TipResponseDTO } from '../dtos/response';
 import { mapTipToResponse } from '../helpers/tips-response.helper';
 
+import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { t } from '@common/i18n/i18n.helper';
 
 // Solo se puede dejar propina una vez el pago del servicio se resolvió a favor — nunca sobre un
@@ -86,29 +88,52 @@ export class TipsService {
           ) / 100
         : (dto.amount ?? 0);
 
-    const created = await this.tipsDb.create({
-      paymentId: payment.id,
-      userId: payment.userId,
-      professionalId: payment.professionalId,
-      mode: dto.mode,
-      percentage: dto.mode === TipMode.PERCENTAGE ? dto.percentage : undefined,
-      amount: amount,
-      currencyCode: payment.currencyCode,
-      createdBy: String(userId),
-    });
+    // DEF-BE-042: `Tips.paymentId` es único; con dos propinas simultáneas ambas pasan el chequeo
+    // `findByPaymentId` de arriba y la segunda reventaba con P2002 (500). Se traduce al mismo 400
+    // que recibe un reintento secuencial.
+    let created: Awaited<ReturnType<TipsDbService['create']>>;
+    try {
+      created = await this.tipsDb.create({
+        paymentId: payment.id,
+        userId: payment.userId,
+        professionalId: payment.professionalId,
+        mode: dto.mode,
+        percentage:
+          dto.mode === TipMode.PERCENTAGE ? dto.percentage : undefined,
+        amount: amount,
+        currencyCode: payment.currencyCode,
+        createdBy: String(userId),
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new BadRequestException(t('tips.ALREADY_TIPPED'));
+      }
+      throw error;
+    }
     return mapTipToResponse(created);
   }
 
   /**
-   * Sin chequeo de propiedad adicional a propósito — mismo criterio ya existente en
-   * `PaymentApiService.getPaymentById` (cualquier usuario logueado puede consultar un pago por su
-   * referenceId, no hay ownership check ahí tampoco). No se amplía esa laxitud acá, se mantiene
-   * consistente con lo que ya existía en el módulo de pagos.
+   * DEF-BE-043: antes cualquier usuario logueado podía leer la propina de un pago ajeno (el
+   * comentario que lo justificaba quedó viejo: `GET /payments/:id` ya verifica dueño). Ahora solo
+   * el pagador o el staff con `payments.audit:read`/`admin:all`.
    */
-  async getTip(paymentReferenceId: string): Promise<TipResponseDTO | null> {
+  async getTip(
+    paymentReferenceId: string,
+    user: IUserDataOnJwt,
+  ): Promise<TipResponseDTO | null> {
     const payment =
       await this.paymentDb.findPaymentByReferenceId(paymentReferenceId);
     if (!payment) throw new NotFoundException(t('tips.PAYMENT_NOT_FOUND'));
+    const isPrivileged =
+      user.permissions.includes(PERMISSIONS.PAYMENTS.AUDIT_VIEW) ||
+      user.permissions.includes(PERMISSIONS.ADMIN.ALL);
+    if (!isPrivileged && payment.userId !== user.id) {
+      throw new ForbiddenException(t('tips.UNAUTHORIZED_VIEW'));
+    }
     const tip = await this.tipsDb.findByPaymentId(payment.id);
     return tip ? mapTipToResponse(tip) : null;
   }

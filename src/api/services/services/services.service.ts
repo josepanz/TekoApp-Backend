@@ -529,7 +529,17 @@ export class ServicesService {
     const service = await this.getServiceEntityByRef(serviceId);
     // Las ofertas (precios, mensajes) son del cliente dueño del servicio y de admin.
     if (!this.isAdmin(viewer) && service.userId !== viewer.id) {
-      throw new ForbiddenException(t('services.UNAUTHORIZED_VIEW_REQUESTS'));
+      // DEF-BE-053: un profesional ve SOLO sus propias ofertas sobre el servicio (necesita el
+      // referenceId de su oferta para editar el presupuesto); nunca las de la competencia.
+      const professional = await this.db.findProfessionalByUserId(viewer.id);
+      if (!professional) {
+        throw new ForbiddenException(t('services.UNAUTHORIZED_VIEW_REQUESTS'));
+      }
+      const own = await this.db.findServiceRequests(
+        service.id,
+        professional.id,
+      );
+      return { data: mapServiceRequestsToResponse(own) };
     }
     const data = await this.db.findServiceRequests(service.id);
     return { data: mapServiceRequestsToResponse(data) };

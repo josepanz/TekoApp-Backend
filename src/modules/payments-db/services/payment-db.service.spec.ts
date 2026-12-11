@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   PaymentStatus,
@@ -23,6 +24,8 @@ const mockPaymentsAggregate = jest.fn();
 const mockPaymentsCount = jest.fn();
 
 const mockServicesFindUnique = jest.fn();
+const mockServiceRequestsFindFirst = jest.fn();
+const mockPromotionUsageFindFirst = jest.fn();
 const mockProfessionalsFindUnique = jest.fn();
 
 const mockPaymentMethodFindFirst = jest.fn();
@@ -47,6 +50,8 @@ const mockPrisma = {
     professionals: {
       findUnique: mockProfessionalsFindUnique,
     },
+    serviceRequests: { findFirst: mockServiceRequestsFindFirst },
+    promotionUsage: { findFirst: mockPromotionUsageFindFirst },
     payments: {
       findFirst: mockPaymentsFindFirst,
       findMany: mockPaymentsFindMany,
@@ -125,17 +130,105 @@ describe('PaymentDbService', () => {
   describe('findServiceByReferenceId', () => {
     it('debe resolver el UUID público del servicio a su PK interna', async () => {
       // Arrange
-      mockServicesFindUnique.mockResolvedValue({ id: 30 });
+      const row = {
+        id: 30,
+        userId: 7,
+        status: 'COMPLETED',
+        professionalId: 20,
+      };
+      mockServicesFindUnique.mockResolvedValue(row);
 
       // Act
       const result = await service.findServiceByReferenceId('svc-uuid-1');
 
       // Assert
-      expect(result).toEqual({ id: 30 });
+      expect(result).toEqual(row);
       expect(mockServicesFindUnique).toHaveBeenCalledWith({
         where: { referenceId: 'svc-uuid-1' },
-        select: { id: true },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          professionalId: true,
+          finalAmount: true,
+          fixedPrice: true,
+          totalAmount: true,
+        },
       });
+    });
+  });
+
+  // ── findAcceptedOfferPrice (DEF-BE-058) ──────────────────────────────────────
+  describe('findAcceptedOfferPrice', () => {
+    it('debe devolver el precio propuesto de la oferta ACEPTADA como número', async () => {
+      // Arrange
+      mockServiceRequestsFindFirst.mockResolvedValue({
+        proposedPrice: new Prisma.Decimal('150000.50'),
+      });
+
+      // Act
+      const result = await service.findAcceptedOfferPrice(30);
+
+      // Assert
+      expect(result).toBe(150000.5);
+      expect(mockServiceRequestsFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { serviceId: 30, status: 'ACCEPTED' },
+        }),
+      );
+    });
+
+    it('debe devolver null sin oferta aceptada o sin precio', async () => {
+      // Arrange
+      mockServiceRequestsFindFirst.mockResolvedValueOnce(null);
+      mockServiceRequestsFindFirst.mockResolvedValueOnce({
+        proposedPrice: null,
+      });
+
+      // Act & Assert
+      await expect(service.findAcceptedOfferPrice(30)).resolves.toBeNull();
+      await expect(service.findAcceptedOfferPrice(30)).resolves.toBeNull();
+    });
+  });
+
+  // ── findPromotionUsageForService (DEF-BE-058) ────────────────────────────────
+  describe('findPromotionUsageForService', () => {
+    it('debe buscar el último uso del usuario sobre el servicio por código de promo', async () => {
+      // Arrange
+      mockPromotionUsageFindFirst.mockResolvedValue({
+        originalAmount: new Prisma.Decimal(100000),
+        discountAmount: new Prisma.Decimal(10000),
+      });
+
+      // Act
+      const result = await service.findPromotionUsageForService(
+        10,
+        'svc-uuid-1',
+        'PROMO10',
+      );
+
+      // Assert
+      expect(result).toEqual({ originalAmount: 100000, discountAmount: 10000 });
+      expect(mockPromotionUsageFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: 10,
+            serviceId: 'svc-uuid-1',
+            promotion: { code: 'PROMO10' },
+          },
+          orderBy: { usedAt: 'desc' },
+        }),
+      );
+    });
+
+    it('debe devolver null si no hay uso registrado', async () => {
+      // Arrange
+      mockPromotionUsageFindFirst.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.findPromotionUsageForService(10, 'x', 'Y'),
+      ).resolves.toBeNull();
     });
   });
 
@@ -179,8 +272,13 @@ describe('PaymentDbService', () => {
 
       // Assert
       expect(result).toEqual(fakePayment);
+      // DEF-BE-055: los pagos FAILED/CANCELLED no cuentan como "existente"
       expect(mockPaymentsFindFirst).toHaveBeenCalledWith({
-        where: { userId: 10, serviceId: 30 },
+        where: {
+          userId: 10,
+          serviceId: 30,
+          status: { notIn: [PaymentStatus.FAILED, PaymentStatus.CANCELLED] },
+        },
       });
     });
 
@@ -203,7 +301,11 @@ describe('PaymentDbService', () => {
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
           const txClient = {
-            payments: { create: jest.fn().mockResolvedValue(fakePayment) },
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: jest.fn().mockResolvedValue(fakePayment),
+            },
             paymentTransaction: { create: jest.fn().mockResolvedValue({}) },
           };
           return callback(txClient);
@@ -236,6 +338,66 @@ describe('PaymentDbService', () => {
       // Assert
       expect(mockTransaction).toHaveBeenCalled();
       expect(result).toEqual(fakePayment);
+    });
+
+    it('DEF-BE-035: bajo el lock detecta el pago duplicado del mismo usuario/servicio y no crea nada', async () => {
+      // Arrange
+      const mockCreate = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: {
+              findFirst: jest.fn().mockResolvedValue({ id: 5 }),
+              create: mockCreate,
+            },
+            paymentTransaction: { create: jest.fn() },
+          }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createPaymentWithTransaction(
+          { userId: 10, serviceId: 30 } as unknown as Parameters<
+            typeof service.createPaymentWithTransaction
+          >[0],
+          'ext-txn-123',
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-055: bajo el lock solo busca duplicados bloqueantes (ignora FAILED/CANCELLED) y crea el pago nuevo', async () => {
+      // Arrange
+      const txFindFirst = jest.fn().mockResolvedValue(null);
+      const txCreate = jest.fn().mockResolvedValue(fakePayment);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            payments: { findFirst: txFindFirst, create: txCreate },
+            paymentTransaction: { create: jest.fn().mockResolvedValue({}) },
+          }),
+      );
+
+      // Act
+      await service.createPaymentWithTransaction(
+        { userId: 10, serviceId: 30 } as unknown as Parameters<
+          typeof service.createPaymentWithTransaction
+        >[0],
+        'ext-txn-retry',
+      );
+
+      // Assert
+      expect(txFindFirst).toHaveBeenCalledWith({
+        where: {
+          userId: 10,
+          serviceId: 30,
+          status: { notIn: [PaymentStatus.FAILED, PaymentStatus.CANCELLED] },
+        },
+        select: { id: true },
+      });
+      expect(txCreate).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -384,6 +546,7 @@ describe('PaymentDbService', () => {
   describe('setPaymentMethodAsDefault', () => {
     it('debe limpiar el default anterior y setear el nuevo dentro de la misma transacción', async () => {
       // Arrange
+      const mockLock = jest.fn().mockResolvedValue(1);
       const mockClear = jest.fn().mockResolvedValue({ count: 1 });
       const mockUpdate = jest
         .fn()
@@ -391,6 +554,7 @@ describe('PaymentDbService', () => {
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
           const txClient = {
+            $executeRaw: mockLock,
             paymentMethodEntity: { updateMany: mockClear, update: mockUpdate },
           };
           return callback(txClient);
@@ -403,6 +567,11 @@ describe('PaymentDbService', () => {
       });
 
       // Assert
+      // DEF-BE-045: toma el advisory lock del usuario antes de limpiar/marcar
+      expect(mockLock).toHaveBeenCalledTimes(1);
+      expect(mockLock.mock.invocationCallOrder[0]).toBeLessThan(
+        mockClear.mock.invocationCallOrder[0],
+      );
       expect(mockClear).toHaveBeenCalledWith({
         where: { userId: 10, isDefault: true },
         data: { isDefault: false },
@@ -439,6 +608,26 @@ describe('PaymentDbService', () => {
         where: { id: 1 },
         data: { isActive: false },
       });
+    });
+
+    it('DEF-BE-044: bloquea las filas sobre la tabla real payment_methods (no el nombre del modelo)', async () => {
+      // Arrange
+      const mockQueryRaw = jest.fn().mockResolvedValue([{ id: 1 }, { id: 2 }]);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $queryRaw: mockQueryRaw,
+            paymentMethodEntity: { update: jest.fn() },
+          }),
+      );
+
+      // Act
+      await service.deactivatePaymentMethodIfNotLast(1, 10);
+
+      // Assert
+      const sql = (mockQueryRaw.mock.calls[0][0] as string[]).join('?');
+      expect(sql).toContain('FROM payment_methods');
+      expect(sql).not.toContain('payment_method_entity');
     });
 
     it('debe devolver false sin desactivar cuando es el único método activo', async () => {
@@ -481,6 +670,39 @@ describe('PaymentDbService', () => {
       // Assert
       expect(result).toEqual(fakePaymentMethod);
       expect(mockPaymentMethodCreate).toHaveBeenCalled();
+    });
+  });
+
+  describe('createPaymentMethod con isDefault', () => {
+    it('DEF-BE-033: desmarca el default anterior dentro de la misma transacción antes de crear', async () => {
+      // Arrange
+      const mockLock = jest.fn().mockResolvedValue(1);
+      const mockClear = jest.fn().mockResolvedValue({ count: 1 });
+      const mockCreate = jest.fn().mockResolvedValue(fakePaymentMethod);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: mockLock,
+            paymentMethodEntity: { updateMany: mockClear, create: mockCreate },
+          }),
+      );
+
+      // Act
+      const result = await service.createPaymentMethod({
+        userId: 10,
+        isDefault: true,
+      } as unknown as Prisma.PaymentMethodEntityUncheckedCreateInput);
+
+      // Assert
+      expect(result).toEqual(fakePaymentMethod);
+      expect(mockClear).toHaveBeenCalledWith({
+        where: { userId: 10, isDefault: true },
+        data: { isDefault: false },
+      });
+      expect(mockClear.mock.invocationCallOrder[0]).toBeLessThan(
+        mockCreate.mock.invocationCallOrder[0],
+      );
+      expect(mockPaymentMethodCreate).not.toHaveBeenCalled();
     });
   });
 

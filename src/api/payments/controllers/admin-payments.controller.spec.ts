@@ -7,10 +7,14 @@ import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaymentStatus } from '@prisma/client';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { AdminPaymentsController } from './admin-payments.controller';
+import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import { PaymentApiService } from '../services/payments.service';
 import { PaymentListQueryDTO } from '../dtos/request';
 
 const mockExportToCsv = jest.fn();
+
+const mockConfirmManualRefund = jest.fn();
+const mockReconcile = jest.fn();
 
 describe('AdminPaymentsController', () => {
   let controller: AdminPaymentsController;
@@ -21,7 +25,14 @@ describe('AdminPaymentsController', () => {
       providers: [
         {
           provide: PaymentApiService,
-          useValue: { exportToCsv: mockExportToCsv },
+          useValue: {
+            exportToCsv: mockExportToCsv,
+            confirmManualRefund: mockConfirmManualRefund,
+          },
+        },
+        {
+          provide: PaymentGatewayFlowService,
+          useValue: { reconcilePending: mockReconcile },
         },
       ],
     })
@@ -69,5 +80,24 @@ describe('AdminPaymentsController', () => {
       expect(mockExportToCsv).toHaveBeenCalledWith(query);
       expect(result).toBe(expected);
     });
+  });
+
+  it('reconcile delega con olderThanMinutes y limit; confirm pasa nota y autor', async () => {
+    mockReconcile.mockResolvedValue({ checked: 0 });
+    await controller.reconcile({ olderThanMinutes: 5, limit: 10 });
+    expect(mockReconcile).toHaveBeenCalledWith(5, 10);
+
+    mockConfirmManualRefund.mockResolvedValue({});
+    await controller.confirmManualRefund(
+      { id: 'p', refundId: 'r' },
+      { note: 'transferencia ok' },
+      { user: { id: 9 } as never },
+    );
+    expect(mockConfirmManualRefund).toHaveBeenCalledWith(
+      'p',
+      'r',
+      'transferencia ok',
+      9,
+    );
   });
 });

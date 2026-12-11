@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PromotionsController } from '@api/promotions/controllers/promotions.controller';
 import { PromotionsService } from '@api/promotions/services/promotions.service';
 import { CreatePromotionRequestDTO } from '@api/promotions/dtos/request/create-promotion.request.dto';
@@ -70,6 +74,44 @@ describe('PromotionsController', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  // ==================== autorización (DEF-BE-040) ====================
+  describe('permisos de escritura', () => {
+    const required = (
+      method: keyof PromotionsController,
+    ): string[] | undefined =>
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        Object.getOwnPropertyDescriptor(PromotionsController.prototype, method)
+          ?.value as object,
+      ) as string[] | undefined;
+
+    it.each(['create', 'update', 'remove'] as const)(
+      'DEF-BE-040: %s exige admin:all',
+      (method) => {
+        expect(required(method)).toEqual([PERMISSIONS.ADMIN.ALL]);
+      },
+    );
+
+    it('DEF-BE-040: getStats exige admin:all o dashboard:read', () => {
+      expect(required('getStats')).toEqual([
+        PERMISSIONS.ADMIN.ALL,
+        PERMISSIONS.DASHBOARD,
+      ]);
+    });
+
+    it('las rutas de consulta pública y de uso por el cliente no exigen permisos', () => {
+      for (const method of [
+        'findAll',
+        'findActive',
+        'findOne',
+        'validatePromotion',
+        'applyPromotion',
+      ] as const) {
+        expect(required(method)).toBeUndefined();
+      }
+    });
+  });
 
   // ==================== create ====================
   describe('create', () => {
@@ -246,13 +288,13 @@ describe('PromotionsController', () => {
       expect(mockValidatePromotion).toHaveBeenCalledWith(
         dto.code,
         mockUser.id,
-        mockUser.role,
         dto.serviceAmount,
+        undefined,
       );
       expect(result).toBe(expected);
     });
 
-    it('debe pasar string vacío como userType cuando el rol del usuario no está definido', async () => {
+    it('DEF-BE-049: reenvía el serviceId para evaluar las reglas de categoría/servicio', async () => {
       // Arrange
       const userSinRol = {
         id: 2,
@@ -263,6 +305,7 @@ describe('PromotionsController', () => {
       const dto: ValidatePromotionRequestDTO = {
         code: 'PROMO10',
         serviceAmount: 100,
+        serviceId: 'svc-1',
       };
       const expected: PromotionValidateResponseDTO = {
         isValid: false,
@@ -280,8 +323,8 @@ describe('PromotionsController', () => {
       expect(mockValidatePromotion).toHaveBeenCalledWith(
         dto.code,
         userSinRol.id,
-        '',
         dto.serviceAmount,
+        'svc-1',
       );
       expect(result).toBe(expected);
     });
@@ -311,12 +354,11 @@ describe('PromotionsController', () => {
       expect(mockApplyPromotion).toHaveBeenCalledWith({
         ...dto,
         userId: mockUser.id,
-        userType: mockUser.role,
       });
       expect(result).toBe(expected);
     });
 
-    it('debe pasar string vacío como userType al aplicar cuando el usuario no tiene rol', async () => {
+    it('DEF-BE-049: aplicar ya no depende de un userType del JWT (se deriva del perfil en el servicio)', async () => {
       // Arrange
       const userSinRol = {
         id: 3,
@@ -341,7 +383,7 @@ describe('PromotionsController', () => {
 
       // Assert
       expect(mockApplyPromotion).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: userSinRol.id, userType: '' }),
+        expect.not.objectContaining({ userType: expect.anything() }),
       );
     });
   });

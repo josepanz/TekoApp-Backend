@@ -51,6 +51,63 @@ describe('PaymentDisputesDbService', () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  describe('createIfNoActive', () => {
+    const input = {
+      paymentId: 10,
+      openedByUserId: 5,
+      reason: DisputeReason.SERVICE_NOT_PROVIDED,
+      description: 'no llegó',
+      evidenceKeys: [],
+      createdBy: 'user-ref',
+    };
+
+    it('DEF-BE-047: toma el lock del pago, no crea y devuelve null si ya hay una disputa activa', async () => {
+      // Arrange
+      const mockTxCreate = jest.fn();
+      const mockLock = jest.fn().mockResolvedValue(1);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: mockLock,
+            paymentDisputes: {
+              findFirst: jest.fn().mockResolvedValue({ id: 1 }),
+              create: mockTxCreate,
+            },
+          }),
+      );
+
+      // Act
+      const result = await service.createIfNoActive(input);
+
+      // Assert
+      expect(result).toBeNull();
+      expect(mockLock).toHaveBeenCalledTimes(1);
+      expect(mockTxCreate).not.toHaveBeenCalled();
+    });
+
+    it('crea y devuelve la disputa cuando el pago no tiene ninguna activa', async () => {
+      // Arrange
+      const mockTxCreate = jest.fn().mockResolvedValue({ id: 2 });
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            paymentDisputes: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: mockTxCreate,
+            },
+          }),
+      );
+
+      // Act
+      const result = await service.createIfNoActive(input);
+
+      // Assert
+      expect(result).toEqual({ id: 2 });
+      expect(mockTxCreate).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('create', () => {
     it('debe crear la disputa con los campos recibidos', async () => {
       // Arrange

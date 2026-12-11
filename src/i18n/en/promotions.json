@@ -5,5 +5,12 @@
   "NOT_ACTIVE_OR_EXPIRED": "The promotion is not active or has expired",
   "NOT_AVAILABLE_FOR_USER_TYPE": "This promotion is not available for your user type",
   "NOT_FOUND": "Promotion not found",
-  "USER_MAX_USES_REACHED": "You have already used this promotion the maximum number of times allowed"
+  "USER_MAX_USES_REACHED": "You have already used this promotion the maximum number of times allowed",
+  "CONTRADICTORY_USER_TYPE": "A promotion cannot be client-only and professional-only at the same time",
+  "UNKNOWN_CATEGORY": "One or more of the given categories do not exist",
+  "FIRST_TIME_ONLY": "This promotion is only for your first purchase",
+  "SERVICE_REQUIRED": "This promotion applies to specific categories or services: provide a valid service",
+  "CATEGORY_NOT_APPLICABLE": "This promotion does not apply to this service category",
+  "SERVICE_NOT_APPLICABLE": "This promotion does not apply to this service",
+  "INVALID_DISCOUNT_VALUE": "The discount value is not valid for the promotion type (a percentage must be between 0 and 100)"
 }

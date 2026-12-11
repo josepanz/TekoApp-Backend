@@ -341,6 +341,24 @@ describe('BudgetsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it('DEF-BE-032: debe lanzar ConflictException sin transaccionar cuando la oferta ya no está PENDING', async () => {
+      // Arrange
+      mockFindServiceRequestByReferenceId.mockResolvedValue({
+        ...mockRequest,
+        status: RequestStatus.REJECTED,
+      });
+      mockFindByReferenceId.mockResolvedValue({
+        id: 1,
+        serviceRequestId: REQUEST_PK,
+      });
+
+      // Act & Assert
+      await expect(
+        service.selectOption(SERVICE_REF, REQUEST_REF, 'option-1', 1),
+      ).rejects.toThrow(ConflictException);
+      expect(mockSelectOptionTransaction).not.toHaveBeenCalled();
+    });
+
     it('debe lanzar ConflictException cuando el servicio ya no está disponible', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({

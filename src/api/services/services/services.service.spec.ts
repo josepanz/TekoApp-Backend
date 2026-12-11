@@ -979,10 +979,33 @@ describe('ServicesService', () => {
   });
 
   describe('getServiceRequests (autorización, DEF-BE-021)', () => {
-    it('debe rechazar con ForbiddenException a quien no es el dueño ni admin, y permitir a admin', async () => {
+    it('DEF-BE-053: un profesional ve solo sus propias ofertas (filtra por su professionalId)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(mockService);
+      mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
+      mockFindServiceRequests.mockResolvedValue([
+        {
+          id: 200,
+          referenceId: 'req-own',
+          serviceId: SERVICE_PK,
+          professionalId: 5,
+          service: { referenceId: SERVICE_REF },
+        },
+      ]);
+
+      // Act
+      const result = await service.getServiceRequests(SERVICE_REF, STRANGER);
+
+      // Assert
+      expect(mockFindServiceRequests).toHaveBeenCalledWith(SERVICE_PK, 5);
+      expect(result.data.map((r) => r.referenceId)).toEqual(['req-own']);
+    });
+
+    it('debe rechazar con ForbiddenException a quien no es el dueño ni admin ni profesional, y permitir a admin', async () => {
       // Arrange
       mockFindServiceByReferenceId.mockResolvedValue(mockService);
       mockFindServiceRequests.mockResolvedValue([]);
+      mockFindProfessionalByUserId.mockResolvedValue(null);
 
       // Act & Assert
       await expect(
