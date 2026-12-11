@@ -1,3 +1,7 @@
+## 1.0.0-develop.22 (2026-12-11)
+
+* docs: ecosistema en openspec/ecosystem, licencia propietaria y archivos de comunidad (#56) ([6f1e4c4](https://github.com/josepanz/TekoApp-Backend/commit/6f1e4c4)), closes [#56](https://github.com/josepanz/TekoApp-Backend/issues/56)
+
 ## 1.0.0-develop.21 (2026-12-11)
 
 * feat: W3 presupuesto, contrato y pagos con pasarela agnóstica, monto del servidor y corrección de 29 ([78fcc03](https://github.com/josepanz/TekoApp-Backend/commit/78fcc03)), closes [#55](https://github.com/josepanz/TekoApp-Backend/issues/55)
