@@ -1,3 +1,7 @@
+## 2.1.0-develop.2 (2026-12-11)
+
+* docs: hoja de ruta con checklist, seguridad y calidad y SIFEN (#59) ([8c39e15](https://github.com/josepanz/TekoApp-Backend/commit/8c39e15)), closes [#59](https://github.com/josepanz/TekoApp-Backend/issues/59)
+
 ## 2.1.0-develop.1 (2026-12-11)
 
 * chore(api): registrar los modulos de consentimiento legal y disclosure de ia ([58d47bd](https://github.com/josepanz/TekoApp-Backend/commit/58d47bd))
