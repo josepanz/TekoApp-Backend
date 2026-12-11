@@ -1,3 +1,7 @@
+## 1.0.0-develop.21 (2026-12-11)
+
+* feat: W3 presupuesto, contrato y pagos con pasarela agnóstica, monto del servidor y corrección de 29 ([78fcc03](https://github.com/josepanz/TekoApp-Backend/commit/78fcc03)), closes [#55](https://github.com/josepanz/TekoApp-Backend/issues/55)
+
 ## 1.0.0-develop.20 (2026-11-20)
 
 * feat: W2 onboarding y marketplace contra backend real, reactivación auditada y corrección de 17 defe ([de38f2b](https://github.com/josepanz/TekoApp-Backend/commit/de38f2b)), closes [#54](https://github.com/josepanz/TekoApp-Backend/issues/54)
