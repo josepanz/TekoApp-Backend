@@ -241,6 +241,7 @@ El backend es la fuente de verdad del contrato. Antes de mergear un cambio que l
 4. Si tocaste un flujo de negocio, corriste el e2e real y generaste el informe QA.
 5. Sin secretos, tokens ni datos personales en el diff, en los fixtures ni en los logs de prueba.
 6. PR contra `develop` con la [plantilla](PULL_REQUEST_TEMPLATE/feature.md). Se mergea con
-   **squash** y el título define la versión: `feat:` → minor, `fix:` → patch; `docs:`, `test:` y
-   `chore:` no generan versión.
+   **squash** y el título define la versión: `feat:`/`refactor:` → minor; `fix:`/`perf:`/`docs:`/`ci:` →
+   patch; `test:`/`chore:` no generan versión. Ramas, promociones y hotfixes:
+   [`gitflow.md`](../openspec/ecosystem/gitflow.md).
 7. Si el cambio afecta a Web o Mobile, enlazá sus PRs (§6).
