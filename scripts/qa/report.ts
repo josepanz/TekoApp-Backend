@@ -1,5 +1,5 @@
 /**
- * Generador de informes QA (estándar C:\workspace\QA-DOC-STANDARD.md §3).
+ * Generador de informes QA (estándar openspec/ecosystem/qa-doc-standard.md §3).
  *
  *   ts-node scripts/qa/report.ts unit            # corre jest (con cobertura) y escribe el informe
  *   ts-node scripts/qa/report.ts e2e             # e2e up/seed -> test e2e real -> informe -> down

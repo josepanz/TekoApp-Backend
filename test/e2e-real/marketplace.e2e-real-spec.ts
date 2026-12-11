@@ -7,7 +7,7 @@
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin, cliente_a y cliente_b. Los profesionales y
  *        servicios se crean por API en cada corrida (datos únicos).
- * Trazabilidad: M4 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/e2e-test-plan.md Tier 4;
+ * Trazabilidad: M4 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); openspec/specs/e2e-test-plan.md Tier 4;
  *        DEF-BE-019..022.
  */
 import {

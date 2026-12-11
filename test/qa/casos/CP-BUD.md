@@ -1,6 +1,6 @@
 # CP-BUD — M5 Presupuesto multi-opción y catálogo de materiales (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-BUD-001..017 de la ola W3 (Tier 4 del plan e2e). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto.
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-BUD-001..017 de la ola W3 (Tier 4 del plan e2e). Los marcados `(corregido)` tuvieron un `it.failing` que pasó a `it` al cerrarse el defecto.
 
 ## Ids de la ruta (recordatorio)
 

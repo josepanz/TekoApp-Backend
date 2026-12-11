@@ -67,3 +67,7 @@ multi-país ya documentado en `TekoApp-Frontend-Mobile/openspec/decisions.md` ("
 grandes pedidas 2026-08-08", ítem 4) — ese ítem sigue siendo la única fuente de verdad sobre el
 límite "no soy asesor legal ni impositivo": estas specs modelan el flujo técnico, nunca el
 contenido legal real.
+
+## Ecosistema
+
+[`ecosystem/`](ecosystem/README.md) reúne la visión, el estado actual, el plan maestro E2E, el estándar QA, la especificación del checkout Dinelco y el resumen ejecutivo en PDF. Es la misma carpeta en los tres repos; se edita en uno y se sincroniza con `ecosystem/tools/sync.mjs`.

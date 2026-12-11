@@ -1,6 +1,6 @@
 # CP-GW — Pasarela de pagos agnóstica (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001..032 (unitarios, sin red) y CP-BE-GW-040..057 (e2e real con el provider fake). Origen: `C:\workspace\DINELCO-CHECKOUT-SPEC.md` (documentación pública de Dinelco Checkout v2, leída el 2026-11-20).
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-GW-001..032 (unitarios, sin red) y CP-BE-GW-040..057 (e2e real con el provider fake). Origen: `openspec/ecosystem/dinelco-checkout-spec.md` (documentación pública de Dinelco Checkout v2, leída el 2026-11-20).
 
 ## Alcance y decisiones
 
@@ -55,7 +55,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | checkout-session: el dueño obtiene {integrityToken, sessionId, expirationDate, checkoutFormAction, checkoutOrigin} y se guarda sessionId + provider |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -70,7 +70,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | checkout-session: pago ajeno 403, inexistente 404, sin sesión 401, no PENDING 409 PAYMENT_NOT_PENDING |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -85,7 +85,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | página embed fake: HTML con Aprobar/Rechazar, embebible por el frontend (sin X-Frame-Options, frame-ancestors del targetOrigin); GET y POST de form; token inválido 400 |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -100,7 +100,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | flujo completo: Aprobar -> postMessage payment.success con receiptData -> callback verificado -> COMPLETED; propina y reembolso habilitados; comprobante por email |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -115,7 +115,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | Rechazar -> payment.failed -> FAILED con failureReason; el pago ya no admite otra sesión |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -130,7 +130,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | callback duplicado (x20 en paralelo): el pago se confirma una sola vez y nada cambia después |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -145,7 +145,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | callback con monto distinto al del pago: responde 200 pero NO confirma (queda PENDING) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -160,7 +160,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | callback de un pago inexistente, ajeno a la pasarela, de provider desconocido o sin referencia: 200 sin efectos y sin JWT |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -175,7 +175,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | un callback que afirma APPROVED para un pago cuya sesión sigue en proceso no lo confirma (el body no es confiable) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -190,7 +190,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | GET /payments/:id/status: dueño y staff; ajeno 403; inexistente 404; sin sesión 401 |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -205,7 +205,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | el polling de status verifica contra la pasarela aunque el callback nunca llegue (dev sin URL pública) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -220,7 +220,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | conciliación: POST /admin/payments/reconcile confirma los PENDING con sesión cuyo callback se perdió; solo admin |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -235,7 +235,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | reembolso total primero y dentro de la ventana -> method GATEWAY COMPLETED; un segundo reembolso ya no hay saldo (400) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -250,7 +250,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | reembolso parcial -> MANUAL PROVIDER_NO_PARTIAL (PENDING_MANUAL); el siguiente -> PROVIDER_NO_MULTIPLE; nunca se supera el total |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -265,7 +265,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | reembolso total fuera de la ventana de 24 h -> MANUAL OUTSIDE_REFUND_WINDOW |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -280,7 +280,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | confirmación manual: staff con nota -> COMPLETED con autor y fecha; doble confirmación 409; nota corta 400; sin permiso 403; aparece en la cola mientras está pendiente |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -295,7 +295,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | reembolsos concurrentes sobre un pago con pasarela: nunca se reembolsa de más (x20) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |
@@ -310,7 +310,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-GW-001
 | Título | pasarela no configurada -> 503 PAYMENT_GATEWAY_NOT_CONFIGURED; con otro provider las rutas fake no existen (404) |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | DINELCO-CHECKOUT-SPEC.md; pasarela agnóstica |
+| Trazabilidad | openspec/ecosystem/dinelco-checkout-spec.md; pasarela agnóstica |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API (ver el título).<br>Verificar el estado resultante por la API y por DB. |
 | Datos de prueba | usuarios, profesional y servicios creados por API; montos en PYG; provider fake |

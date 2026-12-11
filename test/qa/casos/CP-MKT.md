@@ -1,6 +1,6 @@
 # CP-MKT — M4 Marketplace: ciclo de vida de servicios (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-MKT-001..040 de la ola W2 (Tier 4 del plan e2e). Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal.
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-MKT-001..040 de la ola W2 (Tier 4 del plan e2e). Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal.
 
 ## Naming `serviceId` vs `serviceRequestId` (TRAMPA histórica, verificada en `schema.prisma` y controllers)
 

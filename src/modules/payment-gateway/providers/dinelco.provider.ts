@@ -48,7 +48,7 @@ export function mapDinelcoStatus(
 
 /**
  * Adaptador de Dinelco Checkout v2 (checkout embebido). Implementación propia basada en la doc
- * pública (ver DINELCO-CHECKOUT-SPEC.md). Los logs NUNCA incluyen el Bearer, el integrityToken ni
+ * pública (ver openspec/ecosystem/dinelco-checkout-spec.md). Los logs NUNCA incluyen el Bearer, el integrityToken ni
  * datos de tarjeta: solo ids de sesión, referencias propias y códigos de estado.
  */
 @Injectable()

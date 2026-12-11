@@ -8,7 +8,7 @@
  *        crean por API en cada corrida. El pago nace PENDING y se confirma por el camino real de la
  *        pasarela FAKE (checkout-session -> Aprobar -> callback verificado, helper gatewayDecide): ya no se
  *        escribe COMPLETED por DB. No se llama a ninguna red externa (ver CP-GW.md para el flujo de la pasarela).
- * Trazabilidad: M6 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3); openspec/specs/e2e-test-plan.md Tier 5;
+ * Trazabilidad: M6 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); openspec/specs/e2e-test-plan.md Tier 5;
  *        PRs #24-#27 (races de payment-methods, P2002, reembolsos parciales consecutivos).
  */
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';

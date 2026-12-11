@@ -1,6 +1,6 @@
 # CP-ONB — M3 Onboarding profesional (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-ONB-001..047 de la ola W2 (040..047: reactivación, auditoría de estados e historial) (Tier 3 del plan e2e). Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal; DEF-BE-023 también quedó corregido.
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-ONB-001..047 de la ola W2 (040..047: reactivación, auditoría de estados e historial) (Tier 3 del plan e2e). Los marcados `[DEF ...]` quedaron corregidos y su test es un `it` normal; DEF-BE-023 también quedó corregido.
 
 ## Decisiones y casos no automatizables
 

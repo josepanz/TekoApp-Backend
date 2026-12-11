@@ -6,7 +6,7 @@
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; .env.e2e con PAYMENT_GATEWAY_PROVIDER=fake. El provider fake
  *        tiene las capacidades de Dinelco (reversa total única en 24 h). No se llama a ninguna red externa.
- * Trazabilidad: DINELCO-CHECKOUT-SPEC.md; DEF-BE-052 (pasarela inexistente).
+ * Trazabilidad: openspec/ecosystem/dinelco-checkout-spec.md; DEF-BE-052 (pasarela inexistente).
  */
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import { FakeProvider } from '../../src/modules/payment-gateway/providers/fake.provider';

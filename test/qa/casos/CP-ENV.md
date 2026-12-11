@@ -1,6 +1,6 @@
 # CP-ENV — M0 Entorno E2E (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Prioridad P0 (bloquea el resto de las oleadas).
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Prioridad P0 (bloquea el resto de las oleadas).
 
 ### CP-BE-ENV-001 — Aborta el E2E si alguna conexión apunta a Supabase, a un host no local o al puerto 5432
 
@@ -10,7 +10,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Prioridad P0 (bloq
 | Título | Aborta el E2E si alguna conexión apunta a Supabase, a un host no local o al puerto 5432 |
 | Tipo / Nivel | integración · guard `assertSafeEnv` (scripts/e2e/env.ts) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3): "No apuntar nunca a Supabase" |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3): "No apuntar nunca a Supabase" |
 | Precondiciones | Repo con `.env.e2e` (o `.env.e2e.example`); la verificación manual no requiere Docker. |
 | Pasos | 1. Poner en `.env.e2e` `DATABASE_URL=postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres` y ejecutar `pnpm e2e:seed`.<br>2. Repetir con `DATABASE_URL=postgresql://u:p@localhost:5432/db` (puerto del Postgres nativo).<br>3. Repetir con `MONGODB_URI=mongodb://db.ejemplo.com:27017/x` (host no local).<br>4. Restaurar `.env.e2e` correcto y ejecutar `pnpm e2e:seed`. |
 | Datos de prueba | `DATABASE_URL` con `supabase`/`pooler`; `DATABASE_URL` con `:5432`; `MONGODB_URI` con host remoto. Valores ficticios, sin secretos. |
@@ -25,7 +25,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Prioridad P0 (bloq
 | Título | Siembra idempotente: correr el seed dos veces no duplica ni falla |
 | Tipo / Nivel | funcional · manual (CLI) |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3): "`e2e:up && e2e:seed` idempotente" |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3): "`e2e:up && e2e:seed` idempotente" |
 | Precondiciones | Stack arriba (`pnpm e2e:up`), migraciones aplicadas. |
 | Pasos | 1. Ejecutar `pnpm e2e:seed`.<br>2. Contar filas: `SELECT count(*) FROM users; SELECT count(*) FROM roles;` en `localhost:55432`.<br>3. Ejecutar `pnpm e2e:seed` por segunda vez.<br>4. Volver a contar. |
 | Datos de prueba | Fixtures: admin, cliente_a, cliente_b, pro_aprobado, pro_pendiente, compliance (ver `test/e2e-real/README.md`). |
@@ -40,7 +40,7 @@ Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Prioridad P0 (bloq
 | Título | Ignora RATE_LIMIT_MULTIPLIER cuando NODE_ENV=production |
 | Tipo / Nivel | unitaria |
 | Prioridad | P0 |
-| Trazabilidad | M0 / M1 del plan maestro (TEKOAPP-E2E-MASTER-PLAN.md §3): "Rate-limit relajado vía env solo en e2e" |
+| Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3): "Rate-limit relajado vía env solo en e2e" |
 | Precondiciones | Jest con `express-rate-limit` y el store de Redis mockeados. |
 | Pasos | 1. Crear los limitadores con `NODE_ENV=production` y `RATE_LIMIT_MULTIPLIER=1000`.<br>2. Leer el `max` de cada limitador.<br>3. Repetir con `NODE_ENV=develop` y multiplicador 10, y sin la variable. |
 | Datos de prueba | production + 1000 → [100, 5, 10, 20, 30]; develop + 10 → [1000, 50, 100, 200, 300]; sin variable → base. |

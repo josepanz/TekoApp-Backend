@@ -1,6 +1,6 @@
 # CP-CAT — M2 Catálogos (Backend)
 
-Especificación según `C:\workspace\QA-DOC-STANDARD.md` §2. Casos CP-BE-CAT-001..035 de la ola W1. Los marcados `[DEF ...]` están automatizados como `it.failing` (pasan mientras el defecto exista; hay que quitar `.failing` al corregirlo).
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-CAT-001..035 de la ola W1. Los marcados `[DEF ...]` están automatizados como `it.failing` (pasan mientras el defecto exista; hay que quitar `.failing` al corregirlo).
 
 ## Decisiones y casos no automatizables
 
