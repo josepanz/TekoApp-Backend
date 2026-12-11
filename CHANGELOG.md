@@ -1,3 +1,7 @@
+## 1.0.0-develop.23 (2026-12-11)
+
+* docs: guía de contribución, código de conducta y gitflow (#57) ([6dc491e](https://github.com/josepanz/TekoApp-Backend/commit/6dc491e)), closes [#57](https://github.com/josepanz/TekoApp-Backend/issues/57)
+
 ## 1.0.0-develop.22 (2026-12-11)
 
 * docs: ecosistema en openspec/ecosystem, licencia propietaria y archivos de comunidad (#56) ([6f1e4c4](https://github.com/josepanz/TekoApp-Backend/commit/6f1e4c4)), closes [#56](https://github.com/josepanz/TekoApp-Backend/issues/56)
