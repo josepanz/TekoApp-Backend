@@ -1,10 +1,10 @@
 {
   "name": "tekoapp-backend",
   "version": "1.0.0-develop.21",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Backend para TekoApp - Plataforma de Servicios Profesionales",
   "author": "José Panza",
   "private": true,
-  "license": "MIT",
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"
