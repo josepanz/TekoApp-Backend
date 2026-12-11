@@ -1,3 +1,7 @@
+## 2.1.0-develop.3 (2026-12-11)
+
+* docs: guía de pruebas de SIFEN en el roadmap y estado de gitflow al día (#60) ([b088862](https://github.com/josepanz/TekoApp-Backend/commit/b088862)), closes [#60](https://github.com/josepanz/TekoApp-Backend/issues/60)
+
 ## 2.1.0-develop.2 (2026-12-11)
 
 * docs: hoja de ruta con checklist, seguridad y calidad y SIFEN (#59) ([8c39e15](https://github.com/josepanz/TekoApp-Backend/commit/8c39e15)), closes [#59](https://github.com/josepanz/TekoApp-Backend/issues/59)
