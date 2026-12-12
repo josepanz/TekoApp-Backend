@@ -1,3 +1,7 @@
+## 2.1.0-develop.4 (2026-12-12)
+
+* docs: el Grupo TEKO reemplaza a holding y se generan PDF ejecutivo y PDF completo (#61) ([c262cb3](https://github.com/josepanz/TekoApp-Backend/commit/c262cb3)), closes [#61](https://github.com/josepanz/TekoApp-Backend/issues/61)
+
 ## 2.1.0-develop.3 (2026-12-11)
 
 * docs: guía de pruebas de SIFEN en el roadmap y estado de gitflow al día (#60) ([b088862](https://github.com/josepanz/TekoApp-Backend/commit/b088862)), closes [#60](https://github.com/josepanz/TekoApp-Backend/issues/60)
