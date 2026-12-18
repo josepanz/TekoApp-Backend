@@ -8,8 +8,13 @@ export class ReviewSummaryResponseDTO {
   @ApiProperty({ example: 'uuid-string' })
   id!: string;
 
-  @ApiProperty({ example: 3 })
-  userId!: number;
+  @ApiProperty({
+    example: 3,
+    nullable: true,
+    description:
+      'null cuando la reseña es anónima y quien consulta no es el autor',
+  })
+  userId!: number | null;
 
   @ApiProperty({ example: 4.5 })
   rating!: number;

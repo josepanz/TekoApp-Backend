@@ -25,7 +25,9 @@ export function mapReviewToSummary(
 
   return {
     id: rating.referenceId,
-    userId: rating.userId,
+    // Si la identidad se oculta, el id también (DEF-BE-071): `user: null` con `userId` visible era
+    // una puerta trasera de la identidad.
+    userId: hideIdentity ? null : rating.userId,
     rating: rating.rating as unknown as number,
     review: rating.review,
     type: rating.type,

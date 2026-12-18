@@ -145,31 +145,25 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     ];
 
     // CP-BE-RAT-001
-    it.failing(
-      'DEF-BE-063/071: una calificación anónima no expone la identidad del autor a un tercero en NINGÚN endpoint',
-      async () => {
-        for (const [label, url] of endpoints()) {
-          const res = await get(url, stranger.token);
-          expect([label, res.status]).toEqual([label, 200]);
-          const leaks = identityLeaks(res.body, a);
-          expect([label, leaks]).toEqual([label, []]);
-        }
-      },
-    );
+    it('DEF-BE-063/071: una calificación anónima no expone la identidad del autor a un tercero en NINGÚN endpoint', async () => {
+      for (const [label, url] of endpoints()) {
+        const res = await get(url, stranger.token);
+        expect([label, res.status]).toEqual([label, 200]);
+        const leaks = identityLeaks(res.body, a);
+        expect([label, leaks]).toEqual([label, []]);
+      }
+    });
 
     // CP-BE-RAT-002
-    it.failing(
-      'DEF-BE-063/071: tampoco se la expone al propio profesional calificado ni a otro profesional',
-      async () => {
-        for (const viewer of [pro, proOther]) {
-          for (const [label, url] of endpoints()) {
-            const res = await get(url, viewer.token);
-            expect([label, res.status]).toEqual([label, 200]);
-            expect([label, identityLeaks(res.body, a)]).toEqual([label, []]);
-          }
+    it('DEF-BE-063/071: tampoco se la expone al propio profesional calificado ni a otro profesional', async () => {
+      for (const viewer of [pro, proOther]) {
+        for (const [label, url] of endpoints()) {
+          const res = await get(url, viewer.token);
+          expect([label, res.status]).toEqual([label, 200]);
+          expect([label, identityLeaks(res.body, a)]).toEqual([label, []]);
         }
-      },
-    );
+      }
+    });
 
     // CP-BE-RAT-003
     it('DEF-BE-063: la fila anónima no filtra al autor en createdBy', async () => {
@@ -183,20 +177,17 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-003b
-    it.failing(
-      'DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor',
-      async () => {
-        const rev = list(
-          await get(
-            `/professionals/${pro.proId}/reviews?pageSize=100`,
-            stranger.token,
-          ).expect(200),
-        ).find((x) => x.id === ratingRef);
-        expect(rev).toBeDefined();
-        expect(rev.user).toBeNull();
-        expect(rev.userId).not.toBe(a.pk);
-      },
-    );
+    it('DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor', async () => {
+      const rev = list(
+        await get(
+          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          stranger.token,
+        ).expect(200),
+      ).find((x) => x.id === ratingRef);
+      expect(rev).toBeDefined();
+      expect(rev.user).toBeNull();
+      expect(rev.userId).not.toBe(a.pk);
+    });
 
     // CP-BE-RAT-004
     it('el autor SÍ ve su propia identidad, y el admin (ratings.audit:read) ve todo', async () => {
