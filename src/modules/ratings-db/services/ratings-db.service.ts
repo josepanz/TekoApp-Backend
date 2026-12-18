@@ -74,6 +74,7 @@ export class RatingsDbService {
 
   async findRecent(limit: number) {
     return this.prisma.extended.rating.findMany({
+      where: { isActive: true },
       include: {
         user: true,
         professional: { include: { user: true } },
@@ -86,7 +87,7 @@ export class RatingsDbService {
 
   async findByUser(userId: number) {
     return this.prisma.extended.rating.findMany({
-      where: { userId },
+      where: { userId, isActive: true },
       include: { professional: { include: { user: true } }, service: true },
       orderBy: { createdAt: 'desc' },
     });

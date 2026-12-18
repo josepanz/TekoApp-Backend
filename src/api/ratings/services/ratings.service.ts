@@ -65,9 +65,18 @@ export class RatingsService {
     return service.id;
   }
 
-  private async getRatingEntityByRef(referenceId: string) {
+  /**
+   * Una calificación borrada (`isActive=false`, soft-delete) deja de existir para todos salvo
+   * para el staff de auditoría que la pide explícitamente (DEF-BE-064).
+   */
+  private async getRatingEntityByRef(
+    referenceId: string,
+    allowInactive = false,
+  ) {
     const rating = await this.db.findByReferenceId(referenceId);
-    if (!rating) throw new NotFoundException(t('ratings.NOT_FOUND'));
+    if (!rating || (!rating.isActive && !allowInactive)) {
+      throw new NotFoundException(t('ratings.NOT_FOUND'));
+    }
     return rating;
   }
 
@@ -204,9 +213,12 @@ export class RatingsService {
     user: IUserDataOnJwt,
   ): Promise<RatingDetailResponseDTO> {
     const [rating, viewer] = await Promise.all([
-      this.getRatingEntityByRef(id),
+      this.getRatingEntityByRef(id, true),
       this.buildViewerContext(user),
     ]);
+    if (!rating.isActive && !viewer.isPrivileged) {
+      throw new NotFoundException(t('ratings.NOT_FOUND'));
+    }
     return mapRatingToResponse(rating, viewer);
   }
 

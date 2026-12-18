@@ -330,6 +330,37 @@ describe('RatingsService', () => {
       expect(mockFindByReferenceId).toHaveBeenCalledWith(RATING_REF);
     });
 
+    it('DEF-BE-064: debe lanzar NotFoundException si la calificación fue borrada (isActive=false) y quien consulta no es staff', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({
+        ...mockRating,
+        isActive: false,
+      });
+
+      // Act & Assert
+      await expect(service.findOne(RATING_REF, fakeUser())).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('DEF-BE-064: el staff de auditoría sí puede ver una calificación borrada', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({
+        ...mockRating,
+        isActive: false,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act
+      const result = await service.findOne(
+        RATING_REF,
+        fakeUser({ permissions: ['ratings.audit:read'] }),
+      );
+
+      // Assert
+      expect(result.referenceId).toBe(RATING_REF);
+    });
+
     it('debe lanzar NotFoundException cuando la calificación no existe', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue(null);
@@ -580,6 +611,21 @@ describe('RatingsService', () => {
       await expect(service.update(RATING_REF, fakeUser(), {})).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('DEF-BE-064: no se puede editar una calificación ya borrada (404)', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({
+        ...mockRating,
+        createdAt: new Date(),
+        isActive: false,
+      });
+
+      // Act & Assert
+      await expect(service.update(RATING_REF, fakeUser(), {})).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
 

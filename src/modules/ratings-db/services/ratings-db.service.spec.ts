@@ -214,6 +214,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
+        where: { isActive: true },
         include: {
           user: true,
           professional: { include: { user: true } },
@@ -238,7 +239,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
-        where: { userId: 10 },
+        where: { userId: 10, isActive: true },
         include: { professional: { include: { user: true } }, service: true },
         orderBy: { createdAt: 'desc' },
       });

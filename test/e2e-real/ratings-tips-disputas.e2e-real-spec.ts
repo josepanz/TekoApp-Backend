@@ -593,37 +593,34 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-023
-    it.failing(
-      'DEF-BE-064: una calificación borrada deja de ser visible en detalle, recientes y listado por usuario',
-      async () => {
-        const r = await rated();
-        const viewer = await author('Vw');
-        await http
-          .delete(`${PREFIX}/ratings/${r.rating.referenceId}`)
-          .set(bearer(r.client.token))
-          .expect(204);
-        await get(`/ratings/${r.rating.referenceId}`, viewer.token).expect(404);
-        const recent = list(
-          await get('/ratings/recent?limit=100', viewer.token).expect(200),
-        );
-        expect(recent.map((x) => x.referenceId)).not.toContain(
-          r.rating.referenceId,
-        );
-        const byUser = list(
-          await get(`/ratings/user/${r.client.pk}`, r.client.token).expect(200),
-        );
-        expect(byUser.map((x) => x.referenceId)).not.toContain(
-          r.rating.referenceId,
-        );
-        const reviews = list(
-          await get(
-            `/professionals/${pro.proId}/reviews?pageSize=100`,
-            viewer.token,
-          ).expect(200),
-        );
-        expect(reviews.map((x) => x.id)).not.toContain(r.rating.referenceId);
-      },
-    );
+    it('DEF-BE-064: una calificación borrada deja de ser visible en detalle, recientes y listado por usuario', async () => {
+      const r = await rated();
+      const viewer = await author('Vw');
+      await http
+        .delete(`${PREFIX}/ratings/${r.rating.referenceId}`)
+        .set(bearer(r.client.token))
+        .expect(204);
+      await get(`/ratings/${r.rating.referenceId}`, viewer.token).expect(404);
+      const recent = list(
+        await get('/ratings/recent?limit=100', viewer.token).expect(200),
+      );
+      expect(recent.map((x) => x.referenceId)).not.toContain(
+        r.rating.referenceId,
+      );
+      const byUser = list(
+        await get(`/ratings/user/${r.client.pk}`, r.client.token).expect(200),
+      );
+      expect(byUser.map((x) => x.referenceId)).not.toContain(
+        r.rating.referenceId,
+      );
+      const reviews = list(
+        await get(
+          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          viewer.token,
+        ).expect(200),
+      );
+      expect(reviews.map((x) => x.id)).not.toContain(r.rating.referenceId);
+    });
 
     // CP-BE-RAT-024
     it('agregados (average, top-professionals, stats) responden 200 sin identidades y con listas vacías para quien no tiene datos', async () => {
