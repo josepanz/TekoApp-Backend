@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { Prisma, RatingType } from '@prisma/client';
@@ -142,7 +143,7 @@ describe('RatingsService', () => {
       expect(result.serviceId).toBe(SERVICE_REF);
     });
 
-    it('debe lanzar BadRequestException cuando ya existe una calificación para el mismo servicio y profesional', async () => {
+    it('DEF-BE-061: debe lanzar ConflictException (409) cuando ya existe una calificación para el mismo servicio y profesional', async () => {
       // Arrange
       const dto = {
         professionalId: 5,
@@ -152,11 +153,11 @@ describe('RatingsService', () => {
       mockFindDuplicate.mockResolvedValue(mockRating);
 
       // Act & Assert
-      await expect(service.create(1, dto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(1, dto)).rejects.toThrow(ConflictException);
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('debe traducir la colisión del unique constraint (carrera entre dos altas concurrentes) al mismo BadRequestException', async () => {
+    it('debe traducir la colisión del unique constraint (carrera entre dos altas concurrentes) al mismo ConflictException (409)', async () => {
       // Arrange
       const dto = {
         professionalId: 5,
@@ -174,7 +175,7 @@ describe('RatingsService', () => {
       mockCreate.mockRejectedValue(prismaUniqueError);
 
       // Act & Assert
-      await expect(service.create(1, dto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(1, dto)).rejects.toThrow(ConflictException);
     });
 
     it('debe resolver el professionalId desde referenceId cuando se pasa como string', async () => {
@@ -265,7 +266,7 @@ describe('RatingsService', () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('debe lanzar BadRequestException cuando ya existe una calificación para el mismo servicio', async () => {
+    it('DEF-BE-061: debe lanzar ConflictException (409) cuando ya existe una calificación para el mismo servicio', async () => {
       // Arrange
       mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
       mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
@@ -275,7 +276,7 @@ describe('RatingsService', () => {
       // Act & Assert
       await expect(
         service.createProfessionalToClientRating(10, dto),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ConflictException);
       expect(mockCreate).not.toHaveBeenCalled();
     });
   });

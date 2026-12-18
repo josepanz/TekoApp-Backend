@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { Prisma, RatingType } from '@prisma/client';
@@ -74,7 +75,7 @@ export class RatingsService {
    * Crea el rating atrapando la colisión del `@@unique([userId, professionalId, serviceId,
    * type])` — el chequeo `findDuplicate` de más arriba tiene una ventana de carrera real (dos
    * altas concurrentes pueden pasarlo ambas); sin esto, la segunda terminaría en el 409 genérico
-   * del filtro global de Prisma en vez del mismo 400 `ALREADY_RATED` que ya usa el chequeo
+   * del filtro global de Prisma en vez del mismo 409 `ALREADY_RATED` que ya usa el chequeo
    * no-concurrente.
    */
   private async createRatingSafely(data: Prisma.RatingUncheckedCreateInput) {
@@ -85,7 +86,7 @@ export class RatingsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === (PrismaErrorCodes.UniqueConstraintFailed as string)
       ) {
-        throw new BadRequestException(t('ratings.ALREADY_RATED'));
+        throw new ConflictException(t('ratings.ALREADY_RATED'));
       }
       throw error;
     }
@@ -116,7 +117,7 @@ export class RatingsService {
       serviceId,
       dto.type,
     );
-    if (existing) throw new BadRequestException(t('ratings.ALREADY_RATED'));
+    if (existing) throw new ConflictException(t('ratings.ALREADY_RATED'));
 
     const created = await this.createRatingSafely({
       userId,
@@ -167,7 +168,7 @@ export class RatingsService {
       serviceId,
       RatingType.PROFESSIONAL_TO_CLIENT,
     );
-    if (existing) throw new BadRequestException(t('ratings.ALREADY_RATED'));
+    if (existing) throw new ConflictException(t('ratings.ALREADY_RATED'));
 
     const created = await this.createRatingSafely({
       userId: client.id,

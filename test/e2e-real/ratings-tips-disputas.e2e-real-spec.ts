@@ -319,42 +319,33 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-009
-    it.failing(
-      'DEF-BE-061: calificar dos veces el mismo servicio -> 409 (no 400) y queda una sola',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        await rate(c.token, rateBody(svc.referenceId)).expect(201);
-        const dup = await rate(
-          c.token,
-          rateBody(svc.referenceId, { rating: 1 }),
-        );
-        expect(dup.status).toBe(409);
-        assertEnvelope(dup);
-        const mine = list(
-          await get(`/ratings/service/${svc.referenceId}`, c.token).expect(200),
-        );
-        expect(mine).toHaveLength(1);
-      },
-    );
+    it('DEF-BE-061: calificar dos veces el mismo servicio -> 409 (no 400) y queda una sola', async () => {
+      const c = await author();
+      const svc = await done(c);
+      await rate(c.token, rateBody(svc.referenceId)).expect(201);
+      const dup = await rate(c.token, rateBody(svc.referenceId, { rating: 1 }));
+      expect(dup.status).toBe(409);
+      assertEnvelope(dup);
+      const mine = list(
+        await get(`/ratings/service/${svc.referenceId}`, c.token).expect(200),
+      );
+      expect(mine).toHaveLength(1);
+    });
 
     // CP-BE-RAT-010
-    it.failing(
-      'DEF-BE-061: 10 altas simultáneas del mismo servicio -> una 201, el resto 409, nunca 500',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        const results = await Promise.all(
-          Array.from({ length: 10 }, () =>
-            rate(c.token, rateBody(svc.referenceId)),
-          ),
-        );
-        const codes = results.map((r) => r.status).sort();
-        expect(codes.filter((s) => s === 201)).toHaveLength(1);
-        expect(codes.filter((s) => s >= 500)).toHaveLength(0);
-        expect(codes.filter((s) => s === 409)).toHaveLength(9);
-      },
-    );
+    it('DEF-BE-061: 10 altas simultáneas del mismo servicio -> una 201, el resto 409, nunca 500', async () => {
+      const c = await author();
+      const svc = await done(c);
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          rate(c.token, rateBody(svc.referenceId)),
+        ),
+      );
+      const codes = results.map((r) => r.status).sort();
+      expect(codes.filter((s) => s === 201)).toHaveLength(1);
+      expect(codes.filter((s) => s >= 500)).toHaveLength(0);
+      expect(codes.filter((s) => s === 409)).toHaveLength(9);
+    });
 
     // CP-BE-RAT-011
     it('validación: rating fuera de 1..5, UUID inválido, tipo inválido y campos faltantes -> 400 con el campo', async () => {
