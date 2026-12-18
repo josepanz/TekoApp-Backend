@@ -632,8 +632,33 @@ describe('RatingsService', () => {
       const result = await service.update(RATING_REF, fakeUser(), dto);
 
       // Assert
-      expect(mockUpdate).toHaveBeenCalledWith(RATING_PK, dto);
+      expect(mockUpdate).toHaveBeenCalledWith(RATING_PK, { rating: 3 });
       expect(result).toBeDefined();
+    });
+
+    it('DEF-BE-065: debe mapear comment a la columna review y descartar campos que no son columnas', async () => {
+      // Arrange
+      const recentRating = { ...mockRating, createdAt: new Date() };
+      mockFindByReferenceId.mockResolvedValue(recentRating);
+      mockUpdate.mockResolvedValue(recentRating);
+      const dto = {
+        rating: 2,
+        comment: 'Cambié de opinión',
+        isAnonymous: true,
+        criteria: { quality: 2 },
+        metadata: { origen: 'app' },
+      } as never;
+
+      // Act
+      await service.update(RATING_REF, fakeUser(), dto);
+
+      // Assert
+      expect(mockUpdate).toHaveBeenCalledWith(RATING_PK, {
+        rating: 2,
+        review: 'Cambié de opinión',
+        isAnonymous: true,
+        criteria: { quality: 2 },
+      });
     });
 
     it('debe lanzar ForbiddenException cuando el userId no es el autor de la calificación', async () => {

@@ -311,7 +311,7 @@ export class RatingsService {
   async update(
     id: string,
     user: IUserDataOnJwt,
-    dto: UpdateRatingRequestDTO | Partial<Prisma.RatingUpdateInput>,
+    dto: UpdateRatingRequestDTO,
   ): Promise<RatingDetailResponseDTO> {
     const [rating, viewer] = await Promise.all([
       this.getRatingEntityByRef(id),
@@ -324,10 +324,16 @@ export class RatingsService {
     if (age > EDIT_WINDOW_MS) {
       throw new BadRequestException(t('ratings.CANNOT_EDIT_AFTER_24H'));
     }
-    const updated = await this.db.update(
-      rating.id,
-      dto as Prisma.RatingUpdateInput,
-    );
+    // Mapeo explícito DTO -> columnas: pasar el DTO tal cual hacía que `comment` y `metadata`
+    // (que no son columnas de Rating) reventaran en Prisma con un 500 (DEF-BE-065).
+    const data: Prisma.RatingUpdateInput = {};
+    if (dto.rating !== undefined) data.rating = dto.rating;
+    if (dto.comment !== undefined) data.review = dto.comment;
+    if (dto.criteria !== undefined) {
+      data.criteria = dto.criteria as unknown as Prisma.InputJsonValue;
+    }
+    if (dto.isAnonymous !== undefined) data.isAnonymous = dto.isAnonymous;
+    const updated = await this.db.update(rating.id, data);
     return mapRatingToResponse(updated, viewer);
   }
 

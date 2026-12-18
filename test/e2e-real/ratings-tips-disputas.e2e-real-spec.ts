@@ -537,19 +537,16 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-020b
-    it.failing(
-      'DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200',
-      async () => {
-        const r = await rated();
-        const ok = await http
-          .patch(`${PREFIX}/ratings/${r.rating.referenceId}`)
-          .set(bearer(r.client.token))
-          .send({ rating: 3, comment: 'Corrijo mi opinión' });
-        expect(ok.status).toBe(200);
-        expect(unwrap(ok.body).rating).toBe(3);
-        expect(unwrap(ok.body).review).toBe('Corrijo mi opinión');
-      },
-    );
+    it('DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200', async () => {
+      const r = await rated();
+      const ok = await http
+        .patch(`${PREFIX}/ratings/${r.rating.referenceId}`)
+        .set(bearer(r.client.token))
+        .send({ rating: 3, comment: 'Corrijo mi opinión' });
+      expect(ok.status).toBe(200);
+      expect(unwrap(ok.body).rating).toBe(3);
+      expect(unwrap(ok.body).review).toBe('Corrijo mi opinión');
+    });
 
     // CP-BE-RAT-021
     it('editar con valores inválidos o campos no editables -> 400', async () => {
