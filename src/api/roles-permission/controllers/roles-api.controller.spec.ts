@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { RolesApiController } from './roles-api.controller';
 import { RolesApiService } from '../services/roles-permission-api.service';
 import { JwtAuthGuard } from '../../../modules/auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../../modules/auth/guards/permissions.guard';
 import { GetRoleListQueryDTO } from '@api/roles-permission/dtos/request';
 
 const mockCreateRole = jest.fn();
@@ -28,6 +29,8 @@ describe('RolesApiController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(PermissionsGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 

@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import * as RequestDTO from '@api/roles-permission/dtos/request';
 import * as ResponseDTO from '@api/roles-permission/dtos/response';
 
-import { JwtAuthGuard } from '@modules/auth/guards';
+import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
 
 import { RolesApiService } from '@api/roles-permission/services/roles-permission-api.service';
 import { RolesDocs } from '@api/roles-permission/docs';
@@ -24,7 +24,7 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 @ApiTags('Roles')
 @Controller('roles')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class RolesApiController {
   constructor(private readonly rolesApiService: RolesApiService) {}
 

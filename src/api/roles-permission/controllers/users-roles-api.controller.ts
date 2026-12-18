@@ -6,14 +6,14 @@ import * as ResponseDTO from '@api/roles-permission/dtos/response';
 
 import { RolesApiService } from '@api/roles-permission/services/roles-permission-api.service';
 import { UserRolesDocs } from '@api/roles-permission/docs';
-import { JwtAuthGuard } from '@modules/auth/guards';
+import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('User Roles & Permissions')
 @Controller('users')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class UsersRolesApiController {
   constructor(private readonly rolesApiService: RolesApiService) {}
 

@@ -44,63 +44,53 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   });
 
   // CP-BE-SEC-001
-  it.failing(
-    'DEF-BE-067: un cliente común recibe 403 en TODOS los endpoints de roles y de asignación de permisos',
-    async () => {
-      const c = await registerUser(http, 'sec', 'Comun');
-      const calls: Array<[string, string, object?]> = [
-        ['post', '/roles', { name: `Hack${Date.now()}` }],
-        ['get', '/roles'],
-        ['get', '/roles/1'],
-        ['put', '/roles/1', { name: 'x' }],
-        ['post', '/users/1/roles', { roleIds: [1] }],
-        ['get', '/users/1/roles'],
-        ['post', '/users/1/permissions', { permissionIds: [1] }],
-      ];
-      for (const [m, url, body] of calls) {
-        const res = await (http as any)
-          [m](`${PREFIX}${url}`)
-          .set(bearer(c.token))
-          .send(body);
-        expect([m, url, res.status]).toEqual([m, url, 403]);
-      }
-    },
-  );
+  it('DEF-BE-067: un cliente común recibe 403 en TODOS los endpoints de roles y de asignación de permisos', async () => {
+    const c = await registerUser(http, 'sec', 'Comun');
+    const calls: Array<[string, string, object?]> = [
+      ['post', '/roles', { name: `Hack${Date.now()}` }],
+      ['get', '/roles'],
+      ['get', '/roles/1'],
+      ['put', '/roles/1', { name: 'x' }],
+      ['post', '/users/1/roles', { roleIds: [1] }],
+      ['get', '/users/1/roles'],
+      ['post', '/users/1/permissions', { permissionIds: [1] }],
+    ];
+    for (const [m, url, body] of calls) {
+      const res = await (http as any)
+        [m](`${PREFIX}${url}`)
+        .set(bearer(c.token))
+        .send(body);
+      expect([m, url, res.status]).toEqual([m, url, 403]);
+    }
+  });
 
   // CP-BE-SEC-002
-  it.failing(
-    'DEF-BE-067: el admin conserva el acceso (2xx) y un cliente no puede asignarse un rol',
-    async () => {
-      const c = await registerUser(http, 'sec', 'Comun');
-      const me = await db.extended.users.findFirstOrThrow({
-        where: { email: c.email },
-        select: { id: true },
-      });
-      const adminRole = await db.extended.roles.findFirstOrThrow({
-        where: { name: 'ADMIN' },
-        select: { id: true },
-      });
-      await http
-        .post(`${PREFIX}/users/${me.id}/roles`)
-        .set(bearer(c.token))
-        .send({ roleIds: [adminRole.id] })
-        .expect(403);
-      const roles = await http
-        .get(`${PREFIX}/roles`)
-        .set(bearer(admin))
-        .expect(200);
-      expect(unwrap(roles.body)).toBeDefined();
-      const scope = unwrap(
-        (
-          await http
-            .get(`${PREFIX}/auth/scope`)
-            .set(bearer(c.token))
-            .expect(200)
-        ).body,
-      );
-      expect(JSON.stringify(scope)).not.toContain('admin:all');
-    },
-  );
+  it('DEF-BE-067: el admin conserva el acceso (2xx) y un cliente no puede asignarse un rol', async () => {
+    const c = await registerUser(http, 'sec', 'Comun');
+    const me = await db.extended.users.findFirstOrThrow({
+      where: { email: c.email },
+      select: { id: true },
+    });
+    const adminRole = await db.extended.roles.findFirstOrThrow({
+      where: { name: 'ADMIN' },
+      select: { id: true },
+    });
+    await http
+      .post(`${PREFIX}/users/${me.id}/roles`)
+      .set(bearer(c.token))
+      .send({ roleIds: [adminRole.id] })
+      .expect(403);
+    const roles = await http
+      .get(`${PREFIX}/roles`)
+      .set(bearer(admin))
+      .expect(200);
+    expect(unwrap(roles.body)).toBeDefined();
+    const scope = unwrap(
+      (await http.get(`${PREFIX}/auth/scope`).set(bearer(c.token)).expect(200))
+        .body,
+    );
+    expect(JSON.stringify(scope)).not.toContain('admin:all');
+  });
 
   // CP-BE-SEC-003
   it.failing(
