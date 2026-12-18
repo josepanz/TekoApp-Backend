@@ -92,6 +92,42 @@ export class LocationsGateway
     }
   }
 
+  /**
+   * La autorización de la sala se evalúa al suscribirse, pero el servicio puede terminar (o la
+   * cuenta perder acceso) mientras el socket sigue dentro: antes de cada emisión exacta se
+   * reevalúa a los suscriptores que no son el propio profesional y se expulsa a quien ya no
+   * cumple la regla (DEF-BE-075).
+   */
+  private async revokeUnauthorizedSubscribers(
+    professionalId: number,
+  ): Promise<void> {
+    const room = `professional:${professionalId}`;
+    const members = await this.server.in(room).fetchSockets();
+    await Promise.all(
+      members.map(async (member) => {
+        const data = member.data as {
+          professionalId?: number;
+          user?: { sub?: string };
+        };
+        if (data.professionalId === professionalId) return;
+        const sub = data.user?.sub;
+        const allowed = sub
+          ? await this.locationsService.canViewExactLocation(
+              sub,
+              professionalId,
+            )
+          : false;
+        if (!allowed) {
+          member.leave(room);
+          member.emit('subscriptionRevoked', {
+            professionalId: String(professionalId),
+            error: t('locations.EXACT_LOCATION_FORBIDDEN'),
+          });
+        }
+      }),
+    );
+  }
+
   @SubscribeMessage('updateLocation')
   @UseGuards(WsJwtGuard)
   async handleUpdateLocation(
@@ -149,6 +185,7 @@ export class LocationsGateway
         });
       }
       // Canal exacto: solo la sala del profesional (él mismo + suscriptores autorizados).
+      await this.revokeUnauthorizedSubscribers(professionalId);
       this.server
         .to(`professional:${professionalId}`)
         .emit('exactLocationUpdated', {

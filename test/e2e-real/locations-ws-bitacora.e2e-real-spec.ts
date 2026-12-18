@@ -636,31 +636,28 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     });
 
     // CP-BE-LOC-030
-    it.failing(
-      'DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto',
-      async () => {
-        const c = await registerUser(http, 'ws', 'Cliente');
-        const svc = await acceptedService(c);
-        const s = await connectAs(c.token);
-        const log = record(s, ['exactLocationUpdated']);
-        const sub = await ask(s, 'subscribeToProfessional', {
-          professionalId: String(pro.proId),
-        });
-        expect(sub.ok).toBe(true);
-        await http
-          .post(`${PREFIX}/services/${svc.referenceId}/start`)
-          .set(bearer(pro.token))
-          .expect(201);
-        await http
-          .post(`${PREFIX}/services/${svc.referenceId}/complete`)
-          .set(bearer(pro.token))
-          .expect(201);
-        const emitter = await connectAs(pro.token);
-        emitUpdate(emitter, EXACT.latitude + 0.0003, EXACT.longitude);
-        await sleep(1200);
-        expect(log).toHaveLength(0);
-      },
-    );
+    it('DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto', async () => {
+      const c = await registerUser(http, 'ws', 'Cliente');
+      const svc = await acceptedService(c);
+      const s = await connectAs(c.token);
+      const log = record(s, ['exactLocationUpdated']);
+      const sub = await ask(s, 'subscribeToProfessional', {
+        professionalId: String(pro.proId),
+      });
+      expect(sub.ok).toBe(true);
+      await http
+        .post(`${PREFIX}/services/${svc.referenceId}/start`)
+        .set(bearer(pro.token))
+        .expect(201);
+      await http
+        .post(`${PREFIX}/services/${svc.referenceId}/complete`)
+        .set(bearer(pro.token))
+        .expect(201);
+      const emitter = await connectAs(pro.token);
+      emitUpdate(emitter, EXACT.latitude + 0.0003, EXACT.longitude);
+      await sleep(1200);
+      expect(log).toHaveLength(0);
+    });
   });
 
   // ======================= BITÁCORA =======================

@@ -17,6 +17,7 @@ const mockUpdateLocation = jest.fn();
 const mockCanViewExactLocation = jest.fn();
 const mockApproximate = jest.fn();
 const mockIsUserActive = jest.fn();
+const mockFetchSockets = jest.fn();
 
 function buildClient(overrides: Record<string, unknown> = {}) {
   return {
@@ -57,9 +58,11 @@ describe('LocationsGateway', () => {
     mockIsUserActive.mockResolvedValue(true);
     toEmit = jest.fn();
     serverEmit = jest.fn();
+    mockFetchSockets.mockResolvedValue([]);
     gateway.server = {
       emit: serverEmit,
       to: jest.fn().mockReturnValue({ emit: toEmit }),
+      in: jest.fn().mockReturnValue({ fetchSockets: mockFetchSockets }),
     } as never;
   });
 
@@ -257,6 +260,68 @@ describe('LocationsGateway', () => {
       // Assert
       expect(result).toEqual({ success: true });
       expect(mockUpdateLocation).toHaveBeenCalled();
+    });
+
+    it('DEF-BE-075: debe expulsar de la sala exacta al suscriptor que ya no está autorizado, sin tocar al propio profesional ni a los autorizados', async () => {
+      // Arrange
+      const owner = {
+        data: { professionalId: 42 },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      const revoked = {
+        data: { user: { sub: 'cliente-viejo' } },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      const allowed = {
+        data: { user: { sub: 'cliente-activo' } },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      mockFetchSockets.mockResolvedValue([owner, revoked, allowed]);
+      mockCanViewExactLocation.mockImplementation((sub: string) =>
+        Promise.resolve(sub === 'cliente-activo'),
+      );
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+      const client = buildClient({ data: { professionalId: 42 } });
+
+      // Act
+      await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6 } },
+        client,
+      );
+
+      // Assert
+      expect(revoked.leave).toHaveBeenCalledWith('professional:42');
+      expect(revoked.emit).toHaveBeenCalledWith(
+        'subscriptionRevoked',
+        expect.anything(),
+      );
+      expect(owner.leave).not.toHaveBeenCalled();
+      expect(allowed.leave).not.toHaveBeenCalled();
+      expect(mockCanViewExactLocation).toHaveBeenCalledTimes(2);
+      expect(toEmit).toHaveBeenCalledWith(
+        'exactLocationUpdated',
+        expect.anything(),
+      );
+    });
+
+    it('DEF-BE-075: un socket sin usuario en la sala se expulsa', async () => {
+      // Arrange
+      const anon = { data: {}, leave: jest.fn(), emit: jest.fn() };
+      mockFetchSockets.mockResolvedValue([anon]);
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+
+      // Act
+      await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6 } },
+        buildClient({ data: { professionalId: 42 } }),
+      );
+
+      // Assert
+      expect(anon.leave).toHaveBeenCalledWith('professional:42');
+      expect(mockCanViewExactLocation).not.toHaveBeenCalled();
     });
 
     it('debe rechazar la actualización si el socket no resolvió un professionalId propio', async () => {
