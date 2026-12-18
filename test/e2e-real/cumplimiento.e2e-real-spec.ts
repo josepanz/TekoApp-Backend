@@ -529,44 +529,36 @@ describe('M9 Cumplimiento (e2e real)', () => {
     );
 
     // CP-BE-CMP-015
-    it.failing(
-      'DEF-BE-079: solicitar (200, PENDING_DELETION con fecha de gracia) -> cancelar (200, ACTIVE) -> cancelar otra vez 400 DELETION_NOT_REQUESTED',
-      async () => {
-        const u = await activeUser('Baja');
-        const before = Date.now();
-        const r = unwrap((await request(u.token).expect(200)).body);
-        expect(r.status).toBe('PENDING_DELETION');
-        expect(new Date(r.deletionScheduledAt).getTime()).toBeGreaterThan(
-          before,
-        );
-        const row = await userRow(u.email);
-        expect(row.status).toBe('PENDING_DELETION');
-        const c = unwrap((await cancel(u.token).expect(200)).body);
-        expect(c.status).toBe('ACTIVE');
-        const after = await userRow(u.email);
-        expect(after.status).toBe('ACTIVE');
-        expect(after.deletionScheduledAt).toBeNull();
-        const again = await cancel(u.token).expect(400);
-        expect(again.body.error.errorCode).toBe('DELETION_NOT_REQUESTED');
-      },
-    );
+    it('DEF-BE-079: solicitar (200, PENDING_DELETION con fecha de gracia) -> cancelar (200, ACTIVE) -> cancelar otra vez 400 DELETION_NOT_REQUESTED', async () => {
+      const u = await activeUser('Baja');
+      const before = Date.now();
+      const r = unwrap((await request(u.token).expect(200)).body);
+      expect(r.status).toBe('PENDING_DELETION');
+      expect(new Date(r.deletionScheduledAt).getTime()).toBeGreaterThan(before);
+      const row = await userRow(u.email);
+      expect(row.status).toBe('PENDING_DELETION');
+      const c = unwrap((await cancel(u.token).expect(200)).body);
+      expect(c.status).toBe('ACTIVE');
+      const after = await userRow(u.email);
+      expect(after.status).toBe('ACTIVE');
+      expect(after.deletionScheduledAt).toBeNull();
+      const again = await cancel(u.token).expect(400);
+      expect(again.body.error.errorCode).toBe('DELETION_NOT_REQUESTED');
+    });
 
     // CP-BE-CMP-016
-    it.failing(
-      'DEF-BE-079: durante la ventana de gracia el usuario puede iniciar sesión, usar su token y cancelar el pedido',
-      async () => {
-        const u = await activeUser('Gracia');
-        await request(u.token).expect(200);
-        // un login nuevo funciona (la política documenta "login permitido, cancelable")
-        const s = await login(http, u.email, E2E_PASSWORD);
-        // y el token (el vigente y el nuevo) sigue sirviendo para consultar y cancelar
-        await get('/auth/scope', s.accessToken).expect(200);
-        const second = await request(s.accessToken);
-        expect(second.status).toBe(409);
-        expect(second.body.error.errorCode).toBe('DELETION_ALREADY_REQUESTED');
-        await cancel(s.accessToken).expect(200);
-      },
-    );
+    it('DEF-BE-079: durante la ventana de gracia el usuario puede iniciar sesión, usar su token y cancelar el pedido', async () => {
+      const u = await activeUser('Gracia');
+      await request(u.token).expect(200);
+      // un login nuevo funciona (la política documenta "login permitido, cancelable")
+      const s = await login(http, u.email, E2E_PASSWORD);
+      // y el token (el vigente y el nuevo) sigue sirviendo para consultar y cancelar
+      await get('/auth/scope', s.accessToken).expect(200);
+      const second = await request(s.accessToken);
+      expect(second.status).toBe(409);
+      expect(second.body.error.errorCode).toBe('DELETION_ALREADY_REQUESTED');
+      await cancel(s.accessToken).expect(200);
+    });
 
     // CP-BE-CMP-017
     it('bloqueantes: un servicio activo (PENDING) impide la baja con 409 DELETION_BLOCKED y detalle ACTIVE_SERVICE; completado no bloquea', async () => {
@@ -616,36 +608,30 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-019
-    it.failing(
-      'DEF-BE-079: pedido y cancelación de OTRO usuario no afectan a terceros: cada endpoint opera solo sobre el JWT',
-      async () => {
-        const a = await activeUser('A');
-        const b = await activeUser('B');
-        await request(a.token).expect(200);
-        expect((await userRow(b.email)).status).toBe('ACTIVE');
-        const noop = await cancel(b.token).expect(400);
-        expect(noop.body.error.errorCode).toBe('DELETION_NOT_REQUESTED');
-        expect((await userRow(a.email)).status).toBe('PENDING_DELETION');
-        await cancel(a.token).expect(200);
-      },
-    );
+    it('DEF-BE-079: pedido y cancelación de OTRO usuario no afectan a terceros: cada endpoint opera solo sobre el JWT', async () => {
+      const a = await activeUser('A');
+      const b = await activeUser('B');
+      await request(a.token).expect(200);
+      expect((await userRow(b.email)).status).toBe('ACTIVE');
+      const noop = await cancel(b.token).expect(400);
+      expect(noop.body.error.errorCode).toBe('DELETION_NOT_REQUESTED');
+      expect((await userRow(a.email)).status).toBe('PENDING_DELETION');
+      await cancel(a.token).expect(200);
+    });
 
     // CP-BE-CMP-020
-    it.failing(
-      'DEF-BE-079: el job no toca a quien sigue dentro de la ventana de gracia ni a quien canceló',
-      async () => {
-        const inGrace = await activeUser('Gracia');
-        const cancelled = await activeUser('Cancela');
-        await request(inGrace.token).expect(200);
-        await request(cancelled.token).expect(200);
-        await cancel(cancelled.token).expect(200);
-        await runJob();
-        expect((await userRow(inGrace.email)).status).toBe('PENDING_DELETION');
-        expect((await userRow(cancelled.email)).status).toBe('ACTIVE');
-        expect((await userRow(inGrace.email)).email).toBe(inGrace.email);
-        await cancel(inGrace.token).expect(200);
-      },
-    );
+    it('DEF-BE-079: el job no toca a quien sigue dentro de la ventana de gracia ni a quien canceló', async () => {
+      const inGrace = await activeUser('Gracia');
+      const cancelled = await activeUser('Cancela');
+      await request(inGrace.token).expect(200);
+      await request(cancelled.token).expect(200);
+      await cancel(cancelled.token).expect(200);
+      await runJob();
+      expect((await userRow(inGrace.email)).status).toBe('PENDING_DELETION');
+      expect((await userRow(cancelled.email)).status).toBe('ACTIVE');
+      expect((await userRow(inGrace.email)).email).toBe(inGrace.email);
+      await cancel(inGrace.token).expect(200);
+    });
 
     // CP-BE-CMP-021
     it('anonimización completa de un cliente: el job vacía sus datos personales y la cuenta deja de existir para el login, el token y el refresh', async () => {

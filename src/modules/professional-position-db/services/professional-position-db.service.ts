@@ -58,7 +58,13 @@ export class ProfessionalPositionDbService {
     const count = await this.prisma.extended.users.count({
       where: {
         referenceId: userReferenceId,
-        status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
+        status: {
+          in: [
+            UserStatus.ACTIVE,
+            UserStatus.PENDING_VERIFICATION,
+            UserStatus.PENDING_DELETION,
+          ],
+        },
       },
     });
     return count > 0;

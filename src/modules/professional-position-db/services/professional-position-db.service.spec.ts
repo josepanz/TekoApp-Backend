@@ -101,7 +101,9 @@ describe('ProfessionalPositionDbService', () => {
         expect(mockUsersCount).toHaveBeenCalledWith({
           where: {
             referenceId: 'user-ref-1',
-            status: { in: ['ACTIVE', 'PENDING_VERIFICATION'] },
+            status: {
+              in: ['ACTIVE', 'PENDING_VERIFICATION', 'PENDING_DELETION'],
+            },
           },
         });
       },

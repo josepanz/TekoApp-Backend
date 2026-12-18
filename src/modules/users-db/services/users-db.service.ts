@@ -20,6 +20,17 @@ import { RoleDTO, PermissionDTO } from '../interfaces/users-db.interface';
 import { UserWithDetail, userDetailInclude } from '../types/users-db.type';
 
 import { t } from '@common/i18n/i18n.helper';
+/**
+ * Estados con sesión válida (JwtStrategy y refresh). PENDING_DELETION incluido a propósito: durante
+ * la ventana de gracia de borrado el usuario debe poder usar su sesión para cancelar el pedido
+ * (DEF-BE-079); BLOCKED, INACTIVE y DELETED quedan afuera.
+ */
+const SESSION_USER_STATUSES: UserStatus[] = [
+  UserStatus.ACTIVE,
+  UserStatus.PENDING_VERIFICATION,
+  UserStatus.PENDING_DELETION,
+];
+
 @Injectable()
 export class UsersDBService {
   private readonly logger = new Logger(UsersDBService.name);
@@ -281,7 +292,7 @@ export class UsersDBService {
     return await this.prisma.extended.users.findFirst({
       where: {
         referenceId,
-        status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
+        status: { in: SESSION_USER_STATUSES },
       },
       include: {
         roles: true,
@@ -323,7 +334,7 @@ export class UsersDBService {
     return await this.prisma.extended.users.findFirst({
       where: {
         email,
-        status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
+        status: { in: SESSION_USER_STATUSES },
       },
       include: userWithSecuritiesExtended.include,
     });

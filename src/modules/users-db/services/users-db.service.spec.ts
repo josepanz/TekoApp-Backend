@@ -476,6 +476,68 @@ describe('UsersDBService', () => {
     );
   });
 
+  // ── sesión durante la ventana de gracia de borrado ───────────────────────────
+  describe('estados con sesión válida (DEF-BE-079)', () => {
+    const expected = {
+      in: [
+        UserStatus.ACTIVE,
+        UserStatus.PENDING_VERIFICATION,
+        UserStatus.PENDING_DELETION,
+      ],
+    };
+
+    it('findActiveUserByEmailWithPermissions debe incluir PENDING_DELETION para poder cancelar el pedido', async () => {
+      // Arrange
+      mockUsersFindFirst.mockClear();
+      mockUsersFindFirst.mockResolvedValue(null);
+
+      // Act
+      await service.findActiveUserByEmailWithPermissions('a@b.c');
+
+      // Assert
+      expect(mockUsersFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { email: 'a@b.c', status: expected },
+        }),
+      );
+    });
+
+    it('findActiveUserByReferenceId (refresh token) debe incluir PENDING_DELETION', async () => {
+      // Arrange
+      mockUsersFindFirst.mockClear();
+      mockUsersFindFirst.mockResolvedValue(null);
+
+      // Act
+      await service.findActiveUserByReferenceId('ref-1');
+
+      // Assert
+      expect(mockUsersFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { referenceId: 'ref-1', status: expected },
+        }),
+      );
+    });
+
+    it.each([UserStatus.BLOCKED, UserStatus.DELETED, UserStatus.INACTIVE])(
+      'ningún lookup de sesión debe aceptar el estado %s',
+      async (status) => {
+        // Arrange
+        mockUsersFindFirst.mockClear();
+        mockUsersFindFirst.mockResolvedValue(null);
+
+        // Act
+        await service.findActiveUserByEmailWithPermissions('a@b.c');
+
+        // Assert
+        const [arg] = mockUsersFindFirst.mock.calls[0] as [
+          { where: { status: { in: UserStatus[] } } },
+        ];
+        const where = arg.where;
+        expect(where.status.in).not.toContain(status);
+      },
+    );
+  });
+
   // ── findActiveUserById ───────────────────────────────────────────────────────
   describe('findActiveUserById', () => {
     it('debe retornar null cuando el usuario existe pero está bloqueado', async () => {
