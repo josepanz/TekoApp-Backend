@@ -93,36 +93,30 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   });
 
   // CP-BE-SEC-003
-  it.failing(
-    'DEF-BE-068: un refresh token usado como Bearer se rechaza con 401 (no suplanta a nadie)',
-    async () => {
-      const res = await http
-        .get(`${PREFIX}/auth/scope`)
-        .set(bearer(adminRefresh));
-      expect(res.status).toBe(401);
-      const roles = await http.get(`${PREFIX}/roles`).set(bearer(adminRefresh));
-      expect(roles.status).toBe(401);
-      const q = await http.get(
-        `${PREFIX}/auth/scope?access_token=${adminRefresh}`,
-      );
-      expect(q.status).toBe(401);
-    },
-  );
+  it('DEF-BE-068: un refresh token usado como Bearer se rechaza con 401 (no suplanta a nadie)', async () => {
+    const res = await http
+      .get(`${PREFIX}/auth/scope`)
+      .set(bearer(adminRefresh));
+    expect(res.status).toBe(401);
+    const roles = await http.get(`${PREFIX}/roles`).set(bearer(adminRefresh));
+    expect(roles.status).toBe(401);
+    const q = await http.get(
+      `${PREFIX}/auth/scope?access_token=${adminRefresh}`,
+    );
+    expect(q.status).toBe(401);
+  });
 
   // CP-BE-SEC-004
-  it.failing(
-    'DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer',
-    async () => {
-      const temp = CryptoHelper.generateToken(
-        'tempToken',
-        { sub: 'cualquiera', email: FIXTURE.admin.email },
-        'RS256',
-        '10m',
-      );
-      const res = await http.get(`${PREFIX}/auth/scope`).set(bearer(temp));
-      expect(res.status).toBe(401);
-    },
-  );
+  it('DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer', async () => {
+    const temp = CryptoHelper.generateToken(
+      'tempToken',
+      { sub: 'cualquiera', email: FIXTURE.admin.email },
+      'RS256',
+      '10m',
+    );
+    const res = await http.get(`${PREFIX}/auth/scope`).set(bearer(temp));
+    expect(res.status).toBe(401);
+  });
 
   // CP-BE-SEC-005
   it.failing(

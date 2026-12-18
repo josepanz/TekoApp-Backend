@@ -457,6 +457,25 @@ describe('UsersDBService', () => {
     });
   });
 
+  // ── findActiveUserByEmailWithPermissions ─────────────────────────────────────
+  describe('findActiveUserByEmailWithPermissions', () => {
+    it.each([undefined, null, '', '   '])(
+      'DEF-BE-068: rechaza email vacío (%p) sin consultar la BD',
+      async (email) => {
+        // Arrange
+        mockUsersFindFirst.mockClear();
+
+        // Act
+        const result =
+          await service.findActiveUserByEmailWithPermissions(email);
+
+        // Assert
+        expect(result).toBeNull();
+        expect(mockUsersFindFirst).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   // ── findActiveUserById ───────────────────────────────────────────────────────
   describe('findActiveUserById', () => {
     it('debe retornar null cuando el usuario existe pero está bloqueado', async () => {

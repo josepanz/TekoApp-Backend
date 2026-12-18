@@ -316,6 +316,10 @@ export class UsersDBService {
   async findActiveUserByEmailWithPermissions(
     email: string,
   ): Promise<UserWithSecuritiesExtended | null> {
+    // Defensa en profundidad (misma que findActiveUserByEmail): Prisma ignora `email: undefined`.
+    if (typeof email !== 'string' || email.trim() === '') {
+      return null;
+    }
     return await this.prisma.extended.users.findFirst({
       where: {
         email,
