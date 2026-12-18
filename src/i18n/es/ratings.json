@@ -4,8 +4,13 @@
   "CANNOT_EDIT_AFTER_24H": "No se puede editar la calificación después de 24 horas",
   "CANNOT_REPORT_OWN": "No puedes reportar tu propia calificación",
   "CLIENT_NOT_FOUND": "Cliente no encontrado",
+  "INVALID_RATING_TYPE": "Este endpoint solo admite calificaciones de cliente a profesional",
   "NOT_FOUND": "Calificación no encontrada",
+  "NOT_SERVICE_PARTICIPANT": "No participaste en este servicio",
   "ONLY_PROFESSIONAL_CAN_RATE_CLIENT": "Solo un profesional puede calificar a un cliente",
+  "PROFESSIONAL_NOT_ASSIGNED": "El profesional indicado no atendió este servicio",
+  "PROFESSIONAL_NOT_FOUND": "Profesional no encontrado",
+  "SERVICE_NOT_COMPLETED": "Solo se puede calificar un servicio completado",
   "SERVICE_NOT_FOUND": "Servicio no encontrado",
   "UNAUTHORIZED_DELETE": "No puedes eliminar esta calificación",
   "UNAUTHORIZED_EDIT": "No puedes editar esta calificación"

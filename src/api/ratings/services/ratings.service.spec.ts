@@ -5,7 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { Prisma, RatingType } from '@prisma/client';
+import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { RatingsService } from './ratings.service';
 import { RatingsDbService } from '@modules/ratings-db/services/ratings-db.service';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
@@ -14,6 +14,7 @@ const mockFindProfessionalByUserRef = jest.fn();
 const mockFindProfessionalByUserId = jest.fn();
 const mockFindUserByReferenceId = jest.fn();
 const mockFindServiceByReferenceId = jest.fn();
+const mockFindServiceForRating = jest.fn();
 const mockFindDuplicate = jest.fn();
 const mockCreate = jest.fn();
 const mockFindAll = jest.fn();
@@ -83,6 +84,7 @@ describe('RatingsService', () => {
             findProfessionalByUserId: mockFindProfessionalByUserId,
             findUserByReferenceId: mockFindUserByReferenceId,
             findServiceByReferenceId: mockFindServiceByReferenceId,
+            findServiceForRating: mockFindServiceForRating,
             findDuplicate: mockFindDuplicate,
             create: mockCreate,
             findAll: mockFindAll,
@@ -110,25 +112,38 @@ describe('RatingsService', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('create', () => {
-    it('debe crear la calificación resolviendo el servicio (UUID→PK) cuando no existe una previa', async () => {
-      // Arrange
-      const dto = {
-        professionalId: 5,
-        type: RatingType.CLIENT_TO_PROFESSIONAL,
-        rating: 4.5,
-        review: 'Excelente',
-        isAnonymous: false,
-        serviceId: SERVICE_REF,
-      } as never;
-      mockFindServiceByReferenceId.mockResolvedValue({ id: SERVICE_PK });
+    const PRO_REF = 'pro-user-ref-001';
+    const dto = {
+      professionalId: PRO_REF,
+      serviceRequestId: SERVICE_REF,
+      type: RatingType.CLIENT_TO_PROFESSIONAL,
+      rating: 4.5,
+      comment: 'Excelente',
+      isAnonymous: false,
+    } as never;
+    const completedService = {
+      id: SERVICE_PK,
+      userId: 1,
+      professionalId: 5,
+      status: ServiceStatus.COMPLETED,
+    };
+
+    beforeEach(() => {
+      mockFindProfessionalByUserRef.mockResolvedValue({ id: 5 });
+      mockFindServiceForRating.mockResolvedValue(completedService);
       mockFindDuplicate.mockResolvedValue(null);
+    });
+
+    it('debe crear la calificación resolviendo profesional y servicio (UUID→PK) cuando no existe una previa', async () => {
+      // Arrange
       mockCreate.mockResolvedValue(mockRating);
 
       // Act
       const result = await service.create(1, dto);
 
       // Assert
-      expect(mockFindServiceByReferenceId).toHaveBeenCalledWith(SERVICE_REF);
+      expect(mockFindProfessionalByUserRef).toHaveBeenCalledWith(PRO_REF);
+      expect(mockFindServiceForRating).toHaveBeenCalledWith(SERVICE_REF);
       expect(mockFindDuplicate).toHaveBeenCalledWith(
         1,
         5,
@@ -136,20 +151,18 @@ describe('RatingsService', () => {
         RatingType.CLIENT_TO_PROFESSIONAL,
       );
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ serviceId: SERVICE_PK }),
+        expect.objectContaining({
+          serviceId: SERVICE_PK,
+          professionalId: 5,
+          review: 'Excelente',
+        }),
       );
-      expect(result.id).toBe(RATING_PK);
       expect(result.referenceId).toBe(RATING_REF);
       expect(result.serviceId).toBe(SERVICE_REF);
     });
 
     it('DEF-BE-061: debe lanzar ConflictException (409) cuando ya existe una calificación para el mismo servicio y profesional', async () => {
       // Arrange
-      const dto = {
-        professionalId: 5,
-        type: RatingType.CLIENT_TO_PROFESSIONAL,
-        rating: 3,
-      } as never;
       mockFindDuplicate.mockResolvedValue(mockRating);
 
       // Act & Assert
@@ -157,13 +170,8 @@ describe('RatingsService', () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('debe traducir la colisión del unique constraint (carrera entre dos altas concurrentes) al mismo ConflictException (409)', async () => {
+    it('DEF-BE-061: debe traducir la colisión del unique constraint (carrera entre dos altas concurrentes) al mismo ConflictException (409)', async () => {
       // Arrange
-      const dto = {
-        professionalId: 5,
-        type: RatingType.CLIENT_TO_PROFESSIONAL,
-        rating: 4,
-      } as never;
       const prismaUniqueError = new Prisma.PrismaClientKnownRequestError(
         'Unique constraint failed',
         {
@@ -171,32 +179,78 @@ describe('RatingsService', () => {
           clientVersion: '5.0.0',
         },
       );
-      mockFindDuplicate.mockResolvedValue(null);
       mockCreate.mockRejectedValue(prismaUniqueError);
 
       // Act & Assert
       await expect(service.create(1, dto)).rejects.toThrow(ConflictException);
     });
 
-    it('debe resolver el professionalId desde referenceId cuando se pasa como string', async () => {
+    it('DEF-BE-062: debe rechazar con 400 el tipo PROFESSIONAL_TO_CLIENT por este endpoint', async () => {
       // Arrange
-      const dto = {
-        professionalId: 'ref-prof-001',
-        type: RatingType.CLIENT_TO_PROFESSIONAL,
-        rating: 5,
-      } as never;
-      mockFindProfessionalByUserRef.mockResolvedValue({ id: 5 });
-      mockFindDuplicate.mockResolvedValue(null);
-      mockCreate.mockResolvedValue(mockRating);
+      const spoof = {
+        ...(dto as object),
+        type: RatingType.PROFESSIONAL_TO_CLIENT,
+      };
 
-      // Act
-      await service.create(1, dto);
-
-      // Assert
-      expect(mockFindProfessionalByUserRef).toHaveBeenCalledWith(
-        'ref-prof-001',
+      // Act & Assert
+      await expect(service.create(1, spoof as never)).rejects.toThrow(
+        BadRequestException,
       );
+      expect(mockCreate).not.toHaveBeenCalled();
     });
+
+    it('DEF-BE-062: debe lanzar NotFoundException si el profesional no existe', async () => {
+      // Arrange
+      mockFindProfessionalByUserRef.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.create(1, dto)).rejects.toThrow(NotFoundException);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-062: debe lanzar NotFoundException si el servicio no existe', async () => {
+      // Arrange
+      mockFindServiceForRating.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.create(1, dto)).rejects.toThrow(NotFoundException);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-062: debe lanzar ForbiddenException si el servicio es de otro cliente', async () => {
+      // Act & Assert
+      await expect(service.create(99, dto)).rejects.toThrow(ForbiddenException);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-062: debe lanzar ForbiddenException si el profesional indicado no atendió el servicio', async () => {
+      // Arrange
+      mockFindProfessionalByUserRef.mockResolvedValue({ id: 6 });
+
+      // Act & Assert
+      await expect(service.create(1, dto)).rejects.toThrow(ForbiddenException);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ServiceStatus.PENDING,
+      ServiceStatus.ACCEPTED,
+      ServiceStatus.IN_PROGRESS,
+      ServiceStatus.CANCELLED,
+    ])(
+      'DEF-BE-062: debe lanzar ConflictException si el servicio está %s (no completado)',
+      async (status) => {
+        // Arrange
+        mockFindServiceForRating.mockResolvedValue({
+          ...completedService,
+          status,
+        });
+
+        // Act & Assert
+        await expect(service.create(1, dto)).rejects.toThrow(ConflictException);
+        expect(mockCreate).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('createProfessionalToClientRating', () => {
@@ -206,12 +260,18 @@ describe('RatingsService', () => {
       rating: 5,
       comment: 'Cliente puntual',
     } as never;
+    const completedService = {
+      id: SERVICE_PK,
+      userId: 1,
+      professionalId: 5,
+      status: ServiceStatus.COMPLETED,
+    };
 
     it('debe crear la calificación profesional→cliente cuando no existe una previa', async () => {
       // Arrange
       mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
       mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: SERVICE_PK });
+      mockFindServiceForRating.mockResolvedValue(completedService);
       mockFindDuplicate.mockResolvedValue(null);
       mockCreate.mockResolvedValue({
         ...mockRating,
@@ -270,7 +330,7 @@ describe('RatingsService', () => {
       // Arrange
       mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
       mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: SERVICE_PK });
+      mockFindServiceForRating.mockResolvedValue(completedService);
       mockFindDuplicate.mockResolvedValue(mockRating);
 
       // Act & Assert
@@ -278,6 +338,43 @@ describe('RatingsService', () => {
         service.createProfessionalToClientRating(10, dto),
       ).rejects.toThrow(ConflictException);
       expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['otro profesional atendió el servicio', { professionalId: 9 }],
+      ['el cliente indicado no es el dueño del servicio', { userId: 77 }],
+    ])(
+      'DEF-BE-062: debe lanzar ForbiddenException si %s',
+      async (_n, override) => {
+        // Arrange
+        mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
+        mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
+        mockFindServiceForRating.mockResolvedValue({
+          ...completedService,
+          ...override,
+        });
+
+        // Act & Assert
+        await expect(
+          service.createProfessionalToClientRating(10, dto),
+        ).rejects.toThrow(ForbiddenException);
+        expect(mockCreate).not.toHaveBeenCalled();
+      },
+    );
+
+    it('DEF-BE-062: debe lanzar ConflictException si el servicio no está completado', async () => {
+      // Arrange
+      mockFindProfessionalByUserId.mockResolvedValue({ id: 5 });
+      mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
+      mockFindServiceForRating.mockResolvedValue({
+        ...completedService,
+        status: ServiceStatus.IN_PROGRESS,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createProfessionalToClientRating(10, dto),
+      ).rejects.toThrow(ConflictException);
     });
   });
 

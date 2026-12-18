@@ -395,117 +395,99 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
   // ======================= IDOR / AUTORIZACIÓN DEL ALTA =======================
   describe('IDOR negativo en el alta de calificaciones', () => {
     // CP-BE-RAT-014
-    it.failing(
-      'DEF-BE-062: otro cliente NO puede calificar un servicio ajeno -> 403/404 y no se crea',
-      async () => {
-        const owner = await author();
-        const attacker = await author('Atk');
-        const svc = await done(owner);
-        const res = await rate(attacker.token, rateBody(svc.referenceId));
-        expect([403, 404]).toContain(res.status);
-        const rows = await db.extended.rating.count({
-          where: { service: { referenceId: svc.referenceId } },
-        });
-        expect(rows).toBe(0);
-      },
-    );
+    it('DEF-BE-062: otro cliente NO puede calificar un servicio ajeno -> 403/404 y no se crea', async () => {
+      const owner = await author();
+      const attacker = await author('Atk');
+      const svc = await done(owner);
+      const res = await rate(attacker.token, rateBody(svc.referenceId));
+      expect([403, 404]).toContain(res.status);
+      const rows = await db.extended.rating.count({
+        where: { service: { referenceId: svc.referenceId } },
+      });
+      expect(rows).toBe(0);
+    });
 
     // CP-BE-RAT-015
-    it.failing(
-      'DEF-BE-062: no se califica a un profesional que no atendió el servicio -> 403/404/409',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        const res = await rate(
-          c.token,
-          rateBody(svc.referenceId, { professionalId: proOther.referenceId }),
-        );
-        expect([403, 404, 409, 422]).toContain(res.status);
-      },
-    );
+    it('DEF-BE-062: no se califica a un profesional que no atendió el servicio -> 403/404/409', async () => {
+      const c = await author();
+      const svc = await done(c);
+      const res = await rate(
+        c.token,
+        rateBody(svc.referenceId, { professionalId: proOther.referenceId }),
+      );
+      expect([403, 404, 409, 422]).toContain(res.status);
+    });
 
     // CP-BE-RAT-016
-    it.failing(
-      'DEF-BE-062: no se califica un servicio que no está COMPLETED -> 409/422',
-      async () => {
-        const c = await author();
-        const pending = unwrap(
-          (
-            await http
-              .post(`${PREFIX}/services`)
-              .set(bearer(c.token))
-              .send({
-                title: 'Servicio pendiente',
-                description: 'Todavía sin profesional',
-                categoryId,
-                serviceTypeId,
-                latitude: -25.2637,
-                longitude: -57.5759,
-                address: 'Av. España 1234',
-                fixedPrice: 50000,
-              })
-              .expect(201)
-          ).body,
-        );
-        const res = await rate(c.token, rateBody(pending.referenceId));
-        expect([403, 409, 422]).toContain(res.status);
-      },
-    );
+    it('DEF-BE-062: no se califica un servicio que no está COMPLETED -> 409/422', async () => {
+      const c = await author();
+      const pending = unwrap(
+        (
+          await http
+            .post(`${PREFIX}/services`)
+            .set(bearer(c.token))
+            .send({
+              title: 'Servicio pendiente',
+              description: 'Todavía sin profesional',
+              categoryId,
+              serviceTypeId,
+              latitude: -25.2637,
+              longitude: -57.5759,
+              address: 'Av. España 1234',
+              fixedPrice: 50000,
+            })
+            .expect(201)
+        ).body,
+      );
+      const res = await rate(c.token, rateBody(pending.referenceId));
+      expect([403, 409, 422]).toContain(res.status);
+    });
 
     // CP-BE-RAT-017
-    it.failing(
-      'DEF-BE-062: un cliente no puede falsificar una calificación PROFESSIONAL_TO_CLIENT por POST /ratings',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        const res = await rate(
-          c.token,
-          rateBody(svc.referenceId, { type: 'PROFESSIONAL_TO_CLIENT' }),
-        );
-        expect([400, 403, 409, 422]).toContain(res.status);
-      },
-    );
+    it('DEF-BE-062: un cliente no puede falsificar una calificación PROFESSIONAL_TO_CLIENT por POST /ratings', async () => {
+      const c = await author();
+      const svc = await done(c);
+      const res = await rate(
+        c.token,
+        rateBody(svc.referenceId, { type: 'PROFESSIONAL_TO_CLIENT' }),
+      );
+      expect([400, 403, 409, 422]).toContain(res.status);
+    });
 
     // CP-BE-RAT-018
-    it.failing(
-      'DEF-BE-062: profesional inexistente o servicio inexistente -> 404 (no 500)',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        const noPro = await rate(
-          c.token,
-          rateBody(svc.referenceId, { professionalId: UNKNOWN_UUID }),
-        );
-        expect(noPro.status).toBe(404);
-        const noSvc = await rate(c.token, rateBody(UNKNOWN_UUID));
-        expect(noSvc.status).toBe(404);
-        assertEnvelope(noSvc);
-      },
-    );
+    it('DEF-BE-062: profesional inexistente o servicio inexistente -> 404 (no 500)', async () => {
+      const c = await author();
+      const svc = await done(c);
+      const noPro = await rate(
+        c.token,
+        rateBody(svc.referenceId, { professionalId: UNKNOWN_UUID }),
+      );
+      expect(noPro.status).toBe(404);
+      const noSvc = await rate(c.token, rateBody(UNKNOWN_UUID));
+      expect(noSvc.status).toBe(404);
+      assertEnvelope(noSvc);
+    });
 
     // CP-BE-RAT-019
-    it.failing(
-      'DEF-BE-062: el profesional califica al cliente solo del servicio que atendió (otro profesional 403/404) y una vez (409)',
-      async () => {
-        const c = await author();
-        const svc = await done(c);
-        const body = {
-          clientId: c.referenceId,
-          serviceRequestId: svc.referenceId,
-          rating: 5,
-          comment: 'Buen cliente',
-        };
-        const post = (token: string) =>
-          http
-            .post(`${PREFIX}/ratings/professional-to-client`)
-            .set(bearer(token))
-            .send(body);
-        expect([403, 404, 409]).toContain((await post(proOther.token)).status);
-        await post(c.token).expect(403);
-        await post(pro.token).expect(201);
-        expect((await post(pro.token)).status).toBe(409);
-      },
-    );
+    it('DEF-BE-062: el profesional califica al cliente solo del servicio que atendió (otro profesional 403/404) y una vez (409)', async () => {
+      const c = await author();
+      const svc = await done(c);
+      const body = {
+        clientId: c.referenceId,
+        serviceRequestId: svc.referenceId,
+        rating: 5,
+        comment: 'Buen cliente',
+      };
+      const post = (token: string) =>
+        http
+          .post(`${PREFIX}/ratings/professional-to-client`)
+          .set(bearer(token))
+          .send(body);
+      expect([403, 404, 409]).toContain((await post(proOther.token)).status);
+      await post(c.token).expect(403);
+      await post(pro.token).expect(201);
+      expect((await post(pro.token)).status).toBe(409);
+    });
   });
 
   // ======================= CICLO DE VIDA =======================

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, RatingType } from '@prisma/client';
+import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 
 @Injectable()
@@ -40,6 +40,19 @@ export class RatingsDbService {
     return this.prisma.extended.services.findUnique({
       where: { referenceId },
       select: { id: true },
+    });
+  }
+
+  /** Servicio con lo necesario para validar quién puede calificarlo (dueño, profesional, estado). */
+  async findServiceForRating(referenceId: string): Promise<{
+    id: number;
+    userId: number;
+    professionalId: number | null;
+    status: ServiceStatus;
+  } | null> {
+    return this.prisma.extended.services.findUnique({
+      where: { referenceId },
+      select: { id: true, userId: true, professionalId: true, status: true },
     });
   }
 
