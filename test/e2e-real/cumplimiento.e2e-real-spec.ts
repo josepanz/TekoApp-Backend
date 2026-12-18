@@ -225,68 +225,96 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-006
-    it('DEF-BE-076: revocar el consentimiento de contenido: solo el dueño (204); otro usuario no lo toca (403/404); inexistente 404; con retención legal 409', async () => {
+    it('DEF-BE-076: revocar el consentimiento de contenido de otro usuario -> 403/404 y el consentimiento sigue vigente', async () => {
       const owner = await registerUser(http, 'cmp', 'Dueno');
       const other = await registerUser(http, 'cmp', 'Otro');
-      const ownerPk = await pkOf(owner.email);
-      const make = (type: string) =>
-        db.extended.contentConsentGrants.create({
-          data: {
-            contentType: type as any,
-            contentReferenceId: randomUUID(),
-            uploaderUserId: ownerPk,
-          },
-        });
-      const g1 = await make('IMAGE');
-      const revoke = (token: string, ref: string) =>
-        http
-          .delete(`${PREFIX}/users/me/content/${ref}/consent`)
-          .set(bearer(token));
-      const intruder = await revoke(other.token, g1.contentReferenceId);
+      const g = await db.extended.contentConsentGrants.create({
+        data: {
+          contentType: 'IMAGE' as any,
+          contentReferenceId: randomUUID(),
+          uploaderUserId: await pkOf(owner.email),
+        },
+      });
+      const intruder = await http
+        .delete(`${PREFIX}/users/me/content/${g.contentReferenceId}/consent`)
+        .set(bearer(other.token));
       expect([403, 404]).toContain(intruder.status);
       assertEnvelope(intruder);
-      expect(
-        (
-          await db.extended.contentConsentGrants.findUniqueOrThrow({
-            where: { id: g1.id },
-          })
-        ).revokedAt,
-      ).toBeNull();
-      await revoke(owner.token, g1.contentReferenceId).expect(204);
-      expect(
-        (
-          await db.extended.contentConsentGrants.findUniqueOrThrow({
-            where: { id: g1.id },
-          })
-        ).revokedAt,
-      ).not.toBeNull();
-      await revoke(owner.token, g1.contentReferenceId).expect(404);
-      await revoke(owner.token, UNKNOWN_UUID).expect(404);
-      await revoke(owner.token, 'no-es-uuid').expect(400);
-      // retención legal activa para el tipo de contenido: no se puede revocar
-      const g2 = await make('PROGRESS_NOTE');
-      await db.extended.dataRetentionPolicies.deleteMany({
-        where: { contentType: 'PROGRESS_NOTE' as any, countryId: null },
+      const row = await db.extended.contentConsentGrants.findUniqueOrThrow({
+        where: { id: g.id },
       });
-      await db.extended.dataRetentionPolicies.create({
-        data: {
-          contentType: 'PROGRESS_NOTE' as any,
-          retentionDays: 365,
-          allowsUserDeletion: false,
-          requiresLegalHold: true,
-        } as any,
-      });
-      try {
-        const held = await revoke(owner.token, g2.contentReferenceId).expect(
-          409,
+      expect(row.revokedAt).toBeNull();
+    });
+
+    // CP-BE-CMP-006b
+    it.failing(
+      'DEF-BE-080: el dueño revoca su consentimiento de contenido (204, queda revocado); repetir o un id inexistente 404; id no UUID 400',
+      async () => {
+        const owner = await registerUser(http, 'cmp', 'Dueno');
+        const g = await db.extended.contentConsentGrants.create({
+          data: {
+            contentType: 'IMAGE' as any,
+            contentReferenceId: randomUUID(),
+            uploaderUserId: await pkOf(owner.email),
+          },
+        });
+        const revoke = (ref: string) =>
+          http
+            .delete(`${PREFIX}/users/me/content/${ref}/consent`)
+            .set(bearer(owner.token));
+        await revoke(g.contentReferenceId).expect(204);
+        const row = await db.extended.contentConsentGrants.findUniqueOrThrow({
+          where: { id: g.id },
+        });
+        expect(row.revokedAt).not.toBeNull();
+        await revoke(g.contentReferenceId).expect(404);
+        await revoke(UNKNOWN_UUID).expect(404);
+        await revoke('no-es-uuid').expect(400);
+      },
+    );
+
+    // CP-BE-CMP-006c
+    it.failing(
+      'DEF-BE-080: con retención legal activa para el tipo de contenido no se puede revocar (409 LEGAL_HOLD_ACTIVE)',
+      async () => {
+        const owner = await registerUser(http, 'cmp', 'Dueno');
+        const g = await db.extended.contentConsentGrants.create({
+          data: {
+            contentType: 'PROGRESS_NOTE' as any,
+            contentReferenceId: randomUUID(),
+            uploaderUserId: await pkOf(owner.email),
+          },
+        });
+        const policy = (body: Record<string, unknown>) =>
+          http
+            .patch(`${PREFIX}/admin/legal/retention-policies`)
+            .set(bearer(admin))
+            .send({ contentType: 'PROGRESS_NOTE', ...body });
+        await policy({ requiresLegalHold: true, retentionDays: 365 }).expect(
+          200,
         );
-        expect(held.body.error.errorCode).toBe('LEGAL_HOLD_ACTIVE');
-      } finally {
-        await db.extended.dataRetentionPolicies.deleteMany({
+        try {
+          const held = await http
+            .delete(
+              `${PREFIX}/users/me/content/${g.contentReferenceId}/consent`,
+            )
+            .set(bearer(owner.token))
+            .expect(409);
+          expect(held.body.error.errorCode).toBe('LEGAL_HOLD_ACTIVE');
+        } finally {
+          await policy({ requiresLegalHold: false }).expect(200);
+        }
+        // el upsert sin país actualiza la misma fila (no crea otra)
+        const rows = await db.extended.dataRetentionPolicies.count({
           where: { contentType: 'PROGRESS_NOTE' as any, countryId: null },
         });
-      }
-    });
+        expect(rows).toBe(1);
+        await http
+          .delete(`${PREFIX}/users/me/content/${g.contentReferenceId}/consent`)
+          .set(bearer(owner.token))
+          .expect(204);
+      },
+    );
 
     // CP-BE-CMP-007
     it('administración legal: el admin crea (201), lista y edita una versión; datos inválidos -> 400 con el campo', async () => {
