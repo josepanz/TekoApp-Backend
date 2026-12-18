@@ -220,8 +220,10 @@ export class LegalConsentsDbService {
     contentType: AiDisclosureEntityType,
     countryId: number | null = null,
   ): Promise<DataRetentionPolicies | null> {
-    return this.prisma.extended.dataRetentionPolicies.findUnique({
-      where: { countryId_contentType: { countryId, contentType } },
+    // `countryId` es nullable: Prisma no admite null en la clave única compuesta
+    // `countryId_contentType` (revienta con 500), así que se busca con findFirst (DEF-BE-080).
+    return this.prisma.extended.dataRetentionPolicies.findFirst({
+      where: { countryId, contentType },
     });
   }
 
@@ -248,10 +250,21 @@ export class LegalConsentsDbService {
       requiresLegalHold?: boolean;
     },
   ): Promise<DataRetentionPolicies> {
-    return this.prisma.extended.dataRetentionPolicies.upsert({
-      where: { countryId_contentType: { countryId, contentType } },
-      create: { countryId, contentType, ...data },
-      update: data,
+    // Mismo motivo que `findRetentionPolicy`: upsert con clave compuesta no acepta countryId null.
+    return this.prisma.extended.$transaction(async (tx) => {
+      const existing = await tx.dataRetentionPolicies.findFirst({
+        where: { countryId, contentType },
+        select: { id: true },
+      });
+      if (existing) {
+        return tx.dataRetentionPolicies.update({
+          where: { id: existing.id },
+          data,
+        });
+      }
+      return tx.dataRetentionPolicies.create({
+        data: { countryId, contentType, ...data },
+      });
     });
   }
 

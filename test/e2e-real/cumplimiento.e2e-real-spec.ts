@@ -247,7 +247,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-006b
-    it.failing('DEF-BE-080: el dueño revoca su consentimiento de contenido (204, queda revocado); repetir o un id inexistente 404; id no UUID 400', async () => {
+    it('DEF-BE-080: el dueño revoca su consentimiento de contenido (204, queda revocado); repetir o un id inexistente 404; id no UUID 400', async () => {
       const owner = await registerUser(http, 'cmp', 'Dueno');
       const g = await db.extended.contentConsentGrants.create({
         data: {
@@ -271,7 +271,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-006c
-    it.failing('DEF-BE-080: con retención legal activa para el tipo de contenido no se puede revocar (409 LEGAL_HOLD_ACTIVE)', async () => {
+    it('DEF-BE-080: con retención legal activa para el tipo de contenido no se puede revocar (409 LEGAL_HOLD_ACTIVE)', async () => {
       const owner = await registerUser(http, 'cmp', 'Dueno');
       const g = await db.extended.contentConsentGrants.create({
         data: {
@@ -731,60 +731,55 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-023
-    it(
-      'DEF-BE-078: tras la anonimización el profesional queda fuera de nearby, offline y sin su última ubicación guardada',
-      async () => {
-        const p = await createApprovedPro(http, admin, categoryId);
-        await activate(p);
-        await http
-          .post(`${PREFIX}/professionals/${p.proId}/availability`)
-          .set(bearer(p.token))
-          .send({ isAvailable: true })
-          .expect(201);
-        await http
-          .patch(`${PREFIX}/locations/online`)
-          .set(bearer(p.token))
-          .send({ isOnline: true })
-          .expect(200);
-        await http
-          .post(`${PREFIX}/locations/update`)
-          .set(bearer(p.token))
-          .send({ latitude: -25.2637, longitude: -57.5759 })
-          .expect(200);
-        await request(p.token).expect(200);
-        const pk = await pkOf(p.email);
-        await db.extended.users.update({
-          where: { id: pk },
-          data: { deletionScheduledAt: new Date(Date.now() - 60_000) },
-        });
-        await runJob();
-        const viewer = await activeUser('Viewer');
-        const near = unwrap(
-          (
-            await get(
-              '/locations/nearby?latitude=-25.2637&longitude=-57.5759&radius=5&limit=100',
-              viewer.token,
-            ).expect(200)
-          ).body,
-        ) as any[];
-        expect(near.some((x) => x.referenceId === p.proReferenceId)).toBe(
-          false,
-        );
-        const row = await db.extended.professionals.findUniqueOrThrow({
-          where: { id: p.proId },
-          select: {
-            isOnline: true,
-            isAvailable: true,
-            currentLatitude: true,
-            currentLongitude: true,
-          },
-        });
-        expect(row.isOnline).toBe(false);
-        expect(row.isAvailable).toBe(false);
-        expect(row.currentLatitude).toBeNull();
-        expect(row.currentLongitude).toBeNull();
-      },
-    );
+    it('DEF-BE-078: tras la anonimización el profesional queda fuera de nearby, offline y sin su última ubicación guardada', async () => {
+      const p = await createApprovedPro(http, admin, categoryId);
+      await activate(p);
+      await http
+        .post(`${PREFIX}/professionals/${p.proId}/availability`)
+        .set(bearer(p.token))
+        .send({ isAvailable: true })
+        .expect(201);
+      await http
+        .patch(`${PREFIX}/locations/online`)
+        .set(bearer(p.token))
+        .send({ isOnline: true })
+        .expect(200);
+      await http
+        .post(`${PREFIX}/locations/update`)
+        .set(bearer(p.token))
+        .send({ latitude: -25.2637, longitude: -57.5759 })
+        .expect(200);
+      await request(p.token).expect(200);
+      const pk = await pkOf(p.email);
+      await db.extended.users.update({
+        where: { id: pk },
+        data: { deletionScheduledAt: new Date(Date.now() - 60_000) },
+      });
+      await runJob();
+      const viewer = await activeUser('Viewer');
+      const near = unwrap(
+        (
+          await get(
+            '/locations/nearby?latitude=-25.2637&longitude=-57.5759&radius=5&limit=100',
+            viewer.token,
+          ).expect(200)
+        ).body,
+      ) as any[];
+      expect(near.some((x) => x.referenceId === p.proReferenceId)).toBe(false);
+      const row = await db.extended.professionals.findUniqueOrThrow({
+        where: { id: p.proId },
+        select: {
+          isOnline: true,
+          isAvailable: true,
+          currentLatitude: true,
+          currentLongitude: true,
+        },
+      });
+      expect(row.isOnline).toBe(false);
+      expect(row.isAvailable).toBe(false);
+      expect(row.currentLatitude).toBeNull();
+      expect(row.currentLongitude).toBeNull();
+    });
 
     // CP-BE-CMP-024
     it('las calificaciones de una cuenta eliminada muestran el nombre anonimizado y no el original', async () => {
