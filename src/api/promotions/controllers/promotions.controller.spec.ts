@@ -383,7 +383,9 @@ describe('PromotionsController', () => {
 
       // Assert
       expect(mockApplyPromotion).toHaveBeenCalledWith(
-        expect.not.objectContaining({ userType: expect.anything() }),
+        expect.not.objectContaining({
+          userType: expect.anything() as unknown,
+        }),
       );
     });
   });

@@ -625,7 +625,7 @@ describe('PaymentDbService', () => {
       await service.deactivatePaymentMethodIfNotLast(1, 10);
 
       // Assert
-      const sql = (mockQueryRaw.mock.calls[0][0] as string[]).join('?');
+      const sql = (mockQueryRaw.mock.calls[0] as [string[]])[0].join('?');
       expect(sql).toContain('FROM payment_methods');
       expect(sql).not.toContain('payment_method_entity');
     });

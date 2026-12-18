@@ -10,6 +10,7 @@ import {
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { FeeCalculatorService } from '@modules/payments-db/services/fee-calculator.service';
 import { TaxService } from '@api/tax/services/tax.service';
+import { PaymentGatewayCapabilities } from '@modules/payment-gateway/interfaces/payment-gateway-provider.interface';
 import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
 import {
   decideRefundPlan,
@@ -496,7 +497,7 @@ export class PaymentApiService {
 
   /** Capacidades del provider que cobró el pago (o null si no pasó por una pasarela). */
   private decideRefund(ctx: RefundDecisionContext): RefundPlan {
-    let capabilities = null;
+    let capabilities: PaymentGatewayCapabilities | null = null;
     if (ctx.gatewayProvider) {
       try {
         capabilities = this.gatewayRegistry.byName(

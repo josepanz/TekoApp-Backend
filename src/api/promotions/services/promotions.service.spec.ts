@@ -122,7 +122,10 @@ describe('PromotionsService', () => {
       await service.create(dto, 1);
 
       // Assert
-      const data = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+      const data = (mockCreate.mock.calls[0] as unknown[])[0] as Record<
+        string,
+        unknown
+      >;
       expect(data.discountPercentage).toBe(10);
       expect(data.validFrom).toEqual(new Date('2026-01-01T00:00:00.000Z'));
       expect(data).not.toHaveProperty('discountValue');
@@ -149,7 +152,7 @@ describe('PromotionsService', () => {
       );
 
       // Assert
-      expect(mockCreate.mock.calls[0][0]).toMatchObject({
+      expect((mockCreate.mock.calls[0] as unknown[])[0]).toMatchObject({
         discountAmount: 5000,
       });
       await expect(
@@ -363,7 +366,7 @@ describe('PromotionsService', () => {
         } as never,
         1,
       );
-      expect(mockCreate.mock.calls[0][0]).toMatchObject({
+      expect((mockCreate.mock.calls[0] as unknown[])[0]).toMatchObject({
         isFirstTimeOnly: true,
         allowedUserTypes: ['PROFESSIONAL'],
         applicableServices: ['a', 'b'],

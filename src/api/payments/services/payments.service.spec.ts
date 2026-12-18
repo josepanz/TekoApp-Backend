@@ -1166,7 +1166,7 @@ describe('PaymentApiService', () => {
         BASE_PAYMENT_PK,
         50,
         dto.reason,
-        { decide: expect.any(Function) },
+        { decide: expect.any(Function) as unknown },
       );
     });
 
@@ -1198,7 +1198,7 @@ describe('PaymentApiService', () => {
         BASE_PAYMENT_PK,
         50,
         dto.reason,
-        { decide: expect.any(Function) },
+        { decide: expect.any(Function) as unknown },
       );
       expect(result.status).toBe(PaymentStatus.PARTIAL_REFUNDED);
       // Pago sin pasarela -> reembolso MANUAL pendiente, con method y reason en la respuesta
