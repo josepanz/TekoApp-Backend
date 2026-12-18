@@ -37,14 +37,27 @@ export class LocationsGateway
 
   async handleConnection(client: Socket) {
     try {
-      const token = (client.handshake.auth.token ||
-        client.handshake.headers.authorization) as string | undefined;
+      const token = (
+        (client.handshake.auth.token ||
+          client.handshake.headers.authorization) as string | undefined
+      )?.replace(/^Bearer /, '');
       if (!token) {
         client.disconnect();
         return;
       }
 
-      const payload = await this.jwtService.verifyAsync<{ sub: string }>(token);
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        tokenType?: string;
+      }>(token);
+      // DEF-BE-073: solo tokens de acceso de cuentas activas (JwtStrategy hace lo mismo en HTTP).
+      if (
+        payload.tokenType !== 'accessToken' ||
+        !(await this.locationsService.isUserActive(payload.sub))
+      ) {
+        client.disconnect();
+        return;
+      }
       (client.data as Record<string, unknown>).user = payload;
 
       // El JWT nunca trae `professionalId` — se resuelve contra la DB. Un cliente (no

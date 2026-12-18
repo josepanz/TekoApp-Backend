@@ -22,6 +22,7 @@ const mockSetOnlineStatus = jest.fn();
 const mockConfigGet = jest.fn();
 const mockHasActiveServiceWith = jest.fn();
 const mockUserHasPermission = jest.fn();
+const mockIsUserActive = jest.fn();
 
 const mockProfessional = {
   id: 1,
@@ -52,6 +53,7 @@ describe('LocationsService', () => {
             setOnlineStatus: mockSetOnlineStatus,
             hasActiveServiceWith: mockHasActiveServiceWith,
             userHasPermission: mockUserHasPermission,
+            isUserActive: mockIsUserActive,
           },
         },
         {
@@ -440,6 +442,20 @@ describe('LocationsService', () => {
       await expect(
         service.resolveProfessionalIdByUserRef('user-ref-1'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('isUserActive', () => {
+    it('debe delegar en la capa de datos y devolver su resultado', async () => {
+      // Arrange
+      mockIsUserActive.mockResolvedValue(false);
+
+      // Act
+      const result = await service.isUserActive('user-ref-1');
+
+      // Assert
+      expect(result).toBe(false);
+      expect(mockIsUserActive).toHaveBeenCalledWith('user-ref-1');
     });
   });
 

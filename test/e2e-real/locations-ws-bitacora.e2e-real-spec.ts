@@ -417,38 +417,32 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     });
 
     // CP-BE-LOC-019
-    it.failing(
-      'DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket',
-      async () => {
-        const refresh = (
-          await login(http, pro.email, 'E2e-Passw0rd!')
-        ).refreshCookie!.replace('refreshToken=', '');
-        const temp = CryptoHelper.generateToken(
-          'tempToken',
-          { sub: await userRef(pro.email), email: pro.email },
-          'RS256',
-          '10m',
-        );
-        for (const token of [refresh, temp]) {
-          const s = await connectAs(token);
-          expect(await closedWithin(s)).toBe(true);
-        }
-      },
-    );
+    it('DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket', async () => {
+      const refresh = (
+        await login(http, pro.email, 'E2e-Passw0rd!')
+      ).refreshCookie!.replace('refreshToken=', '');
+      const temp = CryptoHelper.generateToken(
+        'tempToken',
+        { sub: await userRef(pro.email), email: pro.email },
+        'RS256',
+        '10m',
+      );
+      for (const token of [refresh, temp]) {
+        const s = await connectAs(token);
+        expect(await closedWithin(s)).toBe(true);
+      }
+    });
 
     // CP-BE-LOC-020
-    it.failing(
-      'DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket',
-      async () => {
-        const u = await registerUser(http, 'ws', 'Bloq');
-        await db.extended.users.updateMany({
-          where: { email: u.email },
-          data: { status: 'BLOCKED' },
-        });
-        const s = await connectAs(u.token);
-        expect(await closedWithin(s)).toBe(true);
-      },
-    );
+    it('DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket', async () => {
+      const u = await registerUser(http, 'ws', 'Bloq');
+      await db.extended.users.updateMany({
+        where: { email: u.email },
+        data: { status: 'BLOCKED' },
+      });
+      const s = await connectAs(u.token);
+      expect(await closedWithin(s)).toBe(true);
+    });
   });
 
   // ======================= WEBSOCKET: EMISIÓN, SALAS Y LATENCIA =======================

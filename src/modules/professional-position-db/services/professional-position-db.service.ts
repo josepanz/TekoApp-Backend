@@ -5,6 +5,7 @@ import {
   Professionals,
   ProfessionalStatus,
   ServiceStatus,
+  UserStatus,
   VerificationStatus,
 } from '@prisma/client';
 import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-query.dto';
@@ -44,6 +45,20 @@ export class ProfessionalPositionDbService {
         professionalId,
         status: { in: [ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS] },
         users: { referenceId: clientUserReferenceId },
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Cuenta que puede operar: mismos estados que acepta `JwtStrategy` para HTTP. Un token firmado
+   * y vigente de una cuenta bloqueada, inactiva o eliminada no debe abrir el WebSocket.
+   */
+  async isUserActive(userReferenceId: string): Promise<boolean> {
+    const count = await this.prisma.extended.users.count({
+      where: {
+        referenceId: userReferenceId,
+        status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
       },
     });
     return count > 0;

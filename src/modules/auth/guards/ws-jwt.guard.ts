@@ -18,6 +18,11 @@ export class WsJwtGuard implements CanActivate {
 
       const payload =
         await this.jwtService.verifyAsync<Record<string, unknown>>(token);
+      // Solo los tokens de acceso autentican: un refresh token o un token temporal firmados y
+      // vigentes no deben servir (DEF-BE-073).
+      if (payload.tokenType !== 'accessToken') {
+        throw new WsException('Token inválido');
+      }
       // Asignar el usuario al socket para uso posterior
       (client.data as Record<string, unknown>).user = payload;
 
