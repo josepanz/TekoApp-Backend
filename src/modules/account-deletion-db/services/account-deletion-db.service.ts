@@ -107,7 +107,17 @@ export class AccountDeletionDbService {
       if (professional) {
         await tx.professionals.update({
           where: { id: professional.id },
-          data: { status: ProfessionalStatus.SUSPENDED, isActive: false },
+          data: {
+            status: ProfessionalStatus.SUSPENDED,
+            isActive: false,
+            // La última ubicación es un dato personal: se borra y el perfil queda fuera del mapa
+            // (DEF-BE-078).
+            isOnline: false,
+            isAvailable: false,
+            currentLatitude: null,
+            currentLongitude: null,
+            lastLocationUpdate: null,
+          },
         });
         await tx.professionalDocuments.updateMany({
           where: { professionalId: professional.id },

@@ -248,7 +248,15 @@ describe('AccountDeletionDbService', () => {
       expect(result).toEqual(['avatars/9.jpg', 'docs/9/a.pdf', 'docs/9/b.pdf']);
       expect(mockProfessionalsUpdate).toHaveBeenCalledWith({
         where: { id: 42 },
-        data: { status: ProfessionalStatus.SUSPENDED, isActive: false },
+        data: {
+          status: ProfessionalStatus.SUSPENDED,
+          isActive: false,
+          isOnline: false,
+          isAvailable: false,
+          currentLatitude: null,
+          currentLongitude: null,
+          lastLocationUpdate: null,
+        },
       });
       expect(mockDocsUpdateMany).toHaveBeenCalledWith({
         where: { professionalId: 42 },
