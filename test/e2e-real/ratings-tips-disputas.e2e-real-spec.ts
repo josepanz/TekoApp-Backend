@@ -205,21 +205,16 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-005
-    it.failing(
-      'DEF-BE-066: listar por usuario (GET /ratings/user/:userId) no permite des-anonimizar por filtro',
-      async () => {
-        const res = await get(`/ratings/user/${a.pk}`, stranger.token).expect(
-          200,
-        );
-        const refs = list(res).map((x) => x.referenceId);
-        expect(refs).not.toContain(ratingRef);
-        // el propio autor sí ve sus calificaciones
-        const own = list(
-          await get(`/ratings/user/${a.pk}`, a.token).expect(200),
-        );
-        expect(own.map((x) => x.referenceId)).toContain(ratingRef);
-      },
-    );
+    it('DEF-BE-066: listar por usuario (GET /ratings/user/:userId) no permite des-anonimizar por filtro', async () => {
+      const res = await get(`/ratings/user/${a.pk}`, stranger.token).expect(
+        200,
+      );
+      const refs = list(res).map((x) => x.referenceId);
+      expect(refs).not.toContain(ratingRef);
+      // el propio autor sí ve sus calificaciones
+      const own = list(await get(`/ratings/user/${a.pk}`, a.token).expect(200));
+      expect(own.map((x) => x.referenceId)).toContain(ratingRef);
+    });
 
     // CP-BE-RAT-006
     it('una calificación NO anónima sí muestra el nombre del autor (contraste del control)', async () => {

@@ -230,7 +230,18 @@ export class RatingsService {
       this.db.findByUser(userId),
       this.buildViewerContext(user),
     ]);
-    return mapRatingsToResponse(ratings, viewer);
+    // Listar "las calificaciones del usuario X" incluiría las que X escribió de forma anónima y
+    // revelaría que X es su autor aunque se enmascaren los campos (DEF-BE-066): solo el propio
+    // X y el staff las ven.
+    const canSeeAnonymousAuthored =
+      viewer.isPrivileged || viewer.userId === userId;
+    const visible = canSeeAnonymousAuthored
+      ? ratings
+      : ratings.filter(
+          (r) =>
+            !(r.isAnonymous && r.type === RatingType.CLIENT_TO_PROFESSIONAL),
+        );
+    return mapRatingsToResponse(visible, viewer);
   }
 
   async findByProfessional(

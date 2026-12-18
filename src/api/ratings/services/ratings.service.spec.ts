@@ -466,6 +466,54 @@ describe('RatingsService', () => {
       expect(result).toHaveLength(1);
       expect(mockFindByUser).toHaveBeenCalledWith(1);
     });
+
+    it('DEF-BE-066: un tercero no ve las calificaciones anónimas que escribió el usuario consultado', async () => {
+      // Arrange
+      const anonymous = {
+        ...mockRating,
+        referenceId: 'anon',
+        isAnonymous: true,
+      };
+      const received = {
+        ...mockRating,
+        referenceId: 'recibida',
+        type: RatingType.PROFESSIONAL_TO_CLIENT,
+        isAnonymous: true,
+      };
+      mockFindByUser.mockResolvedValue([mockRating, anonymous, received]);
+
+      // Act
+      const result = await service.findByUser(1, fakeUser({ id: 42 }));
+
+      // Assert
+      expect(result.map((r) => r.referenceId)).toEqual([
+        RATING_REF,
+        'recibida',
+      ]);
+    });
+
+    it.each([
+      ['el propio autor', { id: 1 }],
+      [
+        'el staff de auditoría',
+        { id: 42, permissions: ['ratings.audit:read'] },
+      ],
+    ])('DEF-BE-066: %s sí ve sus calificaciones anónimas', async (_n, who) => {
+      // Arrange
+      const anonymous = {
+        ...mockRating,
+        referenceId: 'anon',
+        isAnonymous: true,
+      };
+      mockFindByUser.mockResolvedValue([anonymous]);
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act
+      const result = await service.findByUser(1, fakeUser(who));
+
+      // Assert
+      expect(result.map((r) => r.referenceId)).toEqual(['anon']);
+    });
   });
 
   describe('findByProfessional', () => {
