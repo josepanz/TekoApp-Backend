@@ -172,18 +172,15 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     );
 
     // CP-BE-RAT-003
-    it.failing(
-      'DEF-BE-063: la fila anónima no filtra al autor en createdBy',
-      async () => {
-        const res = await get(`/ratings/${ratingRef}`, stranger.token).expect(
-          200,
-        );
-        const r = unwrap(res.body);
-        expect(r.userId).toBeNull();
-        expect(r.userName).toBeNull();
-        expect(r.createdBy).not.toBe(String(a.pk));
-      },
-    );
+    it('DEF-BE-063: la fila anónima no filtra al autor en createdBy', async () => {
+      const res = await get(`/ratings/${ratingRef}`, stranger.token).expect(
+        200,
+      );
+      const r = unwrap(res.body);
+      expect(r.userId).toBeNull();
+      expect(r.userName).toBeNull();
+      expect(r.createdBy).not.toBe(String(a.pk));
+    });
 
     // CP-BE-RAT-003b
     it.failing(
@@ -243,61 +240,54 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-007
-    it.failing(
-      'DEF-BE-063: PROFESSIONAL_TO_CLIENT anónima: el cliente calificado y un tercero no ven al profesional autor',
-      async () => {
-        const client = await author('Cal');
-        const svc = await done(client);
-        const created = unwrap(
-          (
-            await http
-              .post(`${PREFIX}/ratings/professional-to-client`)
-              .set(bearer(pro.token))
-              .send({
-                clientId: client.referenceId,
-                serviceRequestId: svc.referenceId,
-                rating: 4,
-                comment: 'Cliente puntual',
-                isAnonymous: true,
-              })
-              .expect(201)
-          ).body,
+    it('DEF-BE-063: PROFESSIONAL_TO_CLIENT anónima: el cliente calificado y un tercero no ven al profesional autor', async () => {
+      const client = await author('Cal');
+      const svc = await done(client);
+      const created = unwrap(
+        (
+          await http
+            .post(`${PREFIX}/ratings/professional-to-client`)
+            .set(bearer(pro.token))
+            .send({
+              clientId: client.referenceId,
+              serviceRequestId: svc.referenceId,
+              rating: 4,
+              comment: 'Cliente puntual',
+              isAnonymous: true,
+            })
+            .expect(201)
+        ).body,
+      );
+      const proUser = await db.extended.users.findFirstOrThrow({
+        where: { email: pro.email },
+        select: { id: true, referenceId: true, firstName: true },
+      });
+      const who = {
+        email: pro.email,
+        firstName: proUser.firstName,
+        referenceId: proUser.referenceId,
+        pk: proUser.id,
+      };
+      // el firstName de los pros de prueba es genérico: se afirma por id/createdBy/email/referenceId
+      for (const viewer of [client.token, stranger.token]) {
+        const res = await get(`/ratings/${created.referenceId}`, viewer).expect(
+          200,
         );
-        const proUser = await db.extended.users.findFirstOrThrow({
-          where: { email: pro.email },
-          select: { id: true, referenceId: true, firstName: true },
-        });
-        const who = {
-          email: pro.email,
-          firstName: proUser.firstName,
-          referenceId: proUser.referenceId,
-          pk: proUser.id,
-        };
-        // el firstName de los pros de prueba es genérico: se afirma por id/createdBy/email/referenceId
-        for (const viewer of [client.token, stranger.token]) {
-          const res = await get(
-            `/ratings/${created.referenceId}`,
-            viewer,
-          ).expect(200);
-          const b = unwrap(res.body);
-          expect(b.professionalId).toBeNull();
-          expect(b.professionalName).toBeNull();
-          expect(b.createdBy).not.toBe(String(who.pk));
-          expect(JSON.stringify(res.body)).not.toContain(who.email);
-          expect(JSON.stringify(res.body)).not.toContain(who.referenceId);
-        }
-        const byService = list(
-          await get(
-            `/ratings/service/${svc.referenceId}`,
-            stranger.token,
-          ).expect(200),
-        );
-        expect(JSON.stringify(byService)).not.toContain(String(who.pk) + '"');
-        expect(byService.every((x) => x.createdBy !== String(who.pk))).toBe(
-          true,
-        );
-      },
-    );
+        const b = unwrap(res.body);
+        expect(b.professionalId).toBeNull();
+        expect(b.professionalName).toBeNull();
+        expect(b.createdBy).not.toBe(String(who.pk));
+        expect(JSON.stringify(res.body)).not.toContain(who.email);
+        expect(JSON.stringify(res.body)).not.toContain(who.referenceId);
+      }
+      const byService = list(
+        await get(`/ratings/service/${svc.referenceId}`, stranger.token).expect(
+          200,
+        ),
+      );
+      expect(JSON.stringify(byService)).not.toContain(String(who.pk) + '"');
+      expect(byService.every((x) => x.createdBy !== String(who.pk))).toBe(true);
+    });
   });
 
   // ======================= ALTA, DOBLE RATING, VALIDACIÓN =======================
