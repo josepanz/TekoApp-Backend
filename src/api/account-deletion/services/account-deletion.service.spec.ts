@@ -13,6 +13,7 @@ import { AccountDeletionService } from './account-deletion.service';
 
 const mockRequestDeletion = jest.fn();
 const mockCancelDeletion = jest.fn();
+const mockFindStatus = jest.fn();
 const mockFindProfessionalIdByUserId = jest.fn();
 const mockCountServices = jest.fn();
 const mockCountPayments = jest.fn();
@@ -32,6 +33,7 @@ describe('AccountDeletionService', () => {
           useValue: {
             requestDeletion: mockRequestDeletion,
             cancelDeletion: mockCancelDeletion,
+            findStatus: mockFindStatus,
           },
         },
         {
@@ -198,12 +200,32 @@ describe('AccountDeletionService', () => {
       mockCountContracts.mockResolvedValue(0);
       mockCountOpenDisputesForUser.mockResolvedValue(0);
       mockRequestDeletion.mockResolvedValue(0);
+      mockFindStatus.mockResolvedValue('PENDING_DELETION');
 
       // Act & Assert
       await expect(service.requestDeletion(1)).rejects.toMatchObject({
         response: { errorCode: 'DELETION_ALREADY_REQUESTED' },
       });
     });
+
+    it.each(['PENDING_VERIFICATION', 'BLOCKED', null])(
+      'DEF-BE-077: debe lanzar DELETION_NOT_AVAILABLE (no ALREADY_REQUESTED) si la cuenta está en estado %s',
+      async (status) => {
+        // Arrange
+        mockFindProfessionalIdByUserId.mockResolvedValue(null);
+        mockCountServices.mockResolvedValue(0);
+        mockCountPayments.mockResolvedValue(0);
+        mockCountContracts.mockResolvedValue(0);
+        mockCountOpenDisputesForUser.mockResolvedValue(0);
+        mockRequestDeletion.mockResolvedValue(0);
+        mockFindStatus.mockResolvedValue(status);
+
+        // Act & Assert
+        await expect(service.requestDeletion(1)).rejects.toMatchObject({
+          response: { errorCode: 'DELETION_NOT_AVAILABLE' },
+        });
+      },
+    );
   });
 
   describe('cancelDeletion', () => {

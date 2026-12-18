@@ -35,6 +35,15 @@ export class AccountDeletionDbService {
     return result.count;
   }
 
+  /** Estado actual de la cuenta (para explicar por qué no se pudo escribir el pedido). */
+  async findStatus(userId: number): Promise<UserStatus | null> {
+    const user = await this.prisma.extended.users.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    return user?.status ?? null;
+  }
+
   /** Solo escribe si el usuario sigue `PENDING_DELETION` — mismo criterio que `requestDeletion`. */
   async cancelDeletion(userId: number): Promise<number> {
     const result = await this.prisma.extended.users.updateMany({

@@ -8,6 +8,7 @@ import {
 
 const mockUsersUpdateMany = jest.fn();
 const mockUsersFindMany = jest.fn();
+const mockUsersFindUnique = jest.fn();
 const mockTransaction = jest.fn();
 
 const mockPrisma = {
@@ -15,6 +16,7 @@ const mockPrisma = {
     users: {
       updateMany: mockUsersUpdateMany,
       findMany: mockUsersFindMany,
+      findUnique: mockUsersFindUnique,
     },
     $transaction: mockTransaction,
   },
@@ -78,6 +80,28 @@ describe('AccountDeletionDbService', () => {
 
       // Assert
       expect(result).toBe(0);
+    });
+  });
+
+  describe('findStatus', () => {
+    it('DEF-BE-077: debe devolver el estado actual de la cuenta o null si no existe', async () => {
+      // Arrange
+      mockUsersFindUnique.mockResolvedValueOnce({
+        status: 'PENDING_VERIFICATION',
+      });
+      mockUsersFindUnique.mockResolvedValueOnce(null);
+
+      // Act
+      const found = await service.findStatus(1);
+      const missing = await service.findStatus(2);
+
+      // Assert
+      expect(found).toBe('PENDING_VERIFICATION');
+      expect(missing).toBeNull();
+      expect(mockUsersFindUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: { status: true },
+      });
     });
   });
 

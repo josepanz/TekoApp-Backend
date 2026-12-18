@@ -514,16 +514,13 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-014b
-    it.failing(
-      'DEF-BE-077: una cuenta sin verificar (PENDING_VERIFICATION) que pide la baja no recibe DELETION_ALREADY_REQUESTED',
-      async () => {
-        const u = await registerUser(http, 'del', 'SinVerificar');
-        const res = await request(u.token);
-        expect(res.status).toBe(409);
-        expect(res.body.error.errorCode).not.toBe('DELETION_ALREADY_REQUESTED');
-        expect((await userRow(u.email)).status).toBe('PENDING_VERIFICATION');
-      },
-    );
+    it('DEF-BE-077: una cuenta sin verificar (PENDING_VERIFICATION) que pide la baja no recibe DELETION_ALREADY_REQUESTED', async () => {
+      const u = await registerUser(http, 'del', 'SinVerificar');
+      const res = await request(u.token);
+      expect(res.status).toBe(409);
+      expect(res.body.error.errorCode).not.toBe('DELETION_ALREADY_REQUESTED');
+      expect((await userRow(u.email)).status).toBe('PENDING_VERIFICATION');
+    });
 
     // CP-BE-CMP-015
     it('DEF-BE-079: solicitar (200, PENDING_DELETION con fecha de gracia) -> cancelar (200, ACTIVE) -> cancelar otra vez 400 DELETION_NOT_REQUESTED', async () => {
