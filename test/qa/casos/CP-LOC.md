@@ -1,6 +1,6 @@
 # CP-LOC — Blindaje de /locations (Backend)
 
-Aplica a REST `/locations/*` y al gateway WS. Todos son tests unitarios con mocks (sin infraestructura).
+Aplica a REST `/locations/*`, al gateway WS `/locations` y a la bitácora del servicio. CP-BE-LOC-001..007 son unitarios con mocks (sin infraestructura); CP-BE-LOC-008..030 y CP-BE-LOG-001..006 son e2e reales de la ola W4 (WebSocket con clientes socket.io reales, latencia emisión->recepción < 2 s medida en cada corrida). DEF asociados: DEF-BE-073..075 (corregidos).
 
 ### CP-BE-LOC-001 — Exige JWT en todos los endpoints de /locations
 
@@ -107,3 +107,454 @@ Aplica a REST `/locations/*` y al gateway WS. Todos son tests unitarios con mock
 | Resultado esperado | Se usa el id de la conexión; el canal global `locationUpdated` lleva solo la aproximada; la sala del profesional recibe `exactLocationUpdated`; offline no difunde globalmente; sin id propio → `success:false`. |
 | Automatizado en | `src/api/locations/gateway/locations.gateway.spec.ts` — `nunca confía en un professionalId mandado por el cliente — usa el resuelto en la conexión`; `no difunde por el canal global si el profesional no esta en linea`; `debe rechazar la actualización si el socket no resolvió un professionalId propio` |
 
+### CP-BE-LOC-031 — Unitarios de la ola W4 en el gateway y el guard del WebSocket
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-031 |
+| Título | Gateway y WsJwtGuard: solo tokens de acceso de cuentas activas, payload validado y revocación de la sala exacta |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | DEF-BE-073 (token de acceso y cuenta activa), DEF-BE-074 (validación del payload WS), DEF-BE-075 (revocación de suscriptores) |
+| Precondiciones | Jest; JwtService, LocationsService y socket mockeados. |
+| Pasos | 1. Conectar con refresh/temp token y con cuenta inactiva.<br>2. Emitir updateLocation con payloads inválidos.<br>3. Emitir con un suscriptor que dejó de estar autorizado. |
+| Datos de prueba | Payloads `{latitude: 999}`, `{latitude: 'abc'}`, `{}`; sockets mock en la sala `professional:42`. |
+| Resultado esperado | Desconexión, `locationUpdateError` sin persistir ni difundir, y el suscriptor revocado sale de la sala (`subscriptionRevoked`). |
+| Automatizado en | `src/api/locations/gateway/locations.gateway.spec.ts`, `src/modules/auth/guards/ws-jwt.guard.spec.ts`, `src/modules/professional-position-db/services/professional-position-db.service.spec.ts` — `DEF-BE-073`, `DEF-BE-074`, `DEF-BE-075` |
+
+## Ola W4: e2e real de locations, WebSocket y bitácora
+
+CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-008 |
+| Título | sin token -> 401 en TODOS los endpoints de locations |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | sin token -> 401 en TODOS los endpoints de locations |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `sin token -> 401 en TODOS los endpoints de locations` |
+
+### CP-BE-LOC-009 — un cliente sin perfil profesional no puede actualizar su ubicación ni cambiar el estado online (404)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-009 |
+| Título | un cliente sin perfil profesional no puede actualizar su ubicación ni cambiar el estado online (404) |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un cliente sin perfil profesional no puede actualizar su ubicación ni cambiar el estado online (404) |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un cliente sin perfil profesional no puede actualizar su ubicación ni cambiar el estado online (404)` |
+
+### CP-BE-LOC-010 — validación de update: latitud/longitud fuera de rango o no numéricas y datos negativos -> 400 con el campo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-010 |
+| Título | validación de update: latitud/longitud fuera de rango o no numéricas y datos negativos -> 400 con el campo |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | validación de update: latitud/longitud fuera de rango o no numéricas y datos negativos -> 400 con el campo |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `validación de update: latitud/longitud fuera de rango o no numéricas y datos negativos -> 400 con el campo` |
+
+### CP-BE-LOC-011 — nearby, area y distance validan sus parámetros (400) y online-count responde un entero
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-011 |
+| Título | nearby, area y distance validan sus parámetros (400) y online-count responde un entero |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | nearby, area y distance validan sus parámetros (400) y online-count responde un entero |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `nearby, area y distance validan sus parámetros (400) y online-count responde un entero` |
+
+### CP-BE-LOC-012 — el profesional actualiza su ubicación (200) y nearby/area la devuelven APROXIMADA, nunca la exacta
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-012 |
+| Título | el profesional actualiza su ubicación (200) y nearby/area la devuelven APROXIMADA, nunca la exacta |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | el profesional actualiza su ubicación (200) y nearby/area la devuelven APROXIMADA, nunca la exacta |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el profesional actualiza su ubicación (200) y nearby/area la devuelven APROXIMADA, nunca la exacta` |
+
+### CP-BE-LOC-013 — un profesional que se pone offline desaparece de nearby
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-013 |
+| Título | un profesional que se pone offline desaparece de nearby |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un profesional que se pone offline desaparece de nearby |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un profesional que se pone offline desaparece de nearby` |
+
+### CP-BE-LOC-014 — coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-014 |
+| Título | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400 |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400 |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400` |
+
+### CP-BE-LOC-015 — la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-015 |
+| Título | la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse` |
+
+### CP-BE-LOC-016 — sin token el servidor cierra el socket y no recibe difusiones
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-016 |
+| Título | sin token el servidor cierra el socket y no recibe difusiones |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | sin token el servidor cierra el socket y no recibe difusiones |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `sin token el servidor cierra el socket y no recibe difusiones` |
+
+### CP-BE-LOC-017 — token basura
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-017 |
+| Título | token basura |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | token basura |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `token basura` |
+
+### CP-BE-LOC-018 — un token válido de profesional mantiene la conexión (por auth.token y por cabecera Authorization)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-018 |
+| Título | un token válido de profesional mantiene la conexión (por auth.token y por cabecera Authorization) |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un token válido de profesional mantiene la conexión (por auth.token y por cabecera Authorization) |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un token válido de profesional mantiene la conexión (por auth.token y por cabecera Authorization)` |
+
+### CP-BE-LOC-019 — DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-019 |
+| Título | DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `DEF-BE-073: un refresh token o un token temporal NO sirven para abrir el WebSocket` |
+
+### CP-BE-LOC-020 — DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-020 |
+| Título | DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `DEF-BE-073: un token válido de una cuenta bloqueada no abre el WebSocket` |
+
+### CP-BE-LOC-021 — un cliente sin servicio recibe locationUpdated (aproximada) < 2 s y NUNCA exactLocationUpdated
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-021 |
+| Título | un cliente sin servicio recibe locationUpdated (aproximada) < 2 s y NUNCA exactLocationUpdated |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un cliente sin servicio recibe locationUpdated (aproximada) < 2 s y NUNCA exactLocationUpdated |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un cliente sin servicio recibe locationUpdated (aproximada) < 2 s y NUNCA exactLocationUpdated` |
+
+### CP-BE-LOC-022 — un usuario sin el servicio asignado no puede suscribirse a la sala y no recibe la exacta
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-022 |
+| Título | un usuario sin el servicio asignado no puede suscribirse a la sala y no recibe la exacta |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un usuario sin el servicio asignado no puede suscribirse a la sala y no recibe la exacta |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un usuario sin el servicio asignado no puede suscribirse a la sala y no recibe la exacta` |
+
+### CP-BE-LOC-023 — el cliente con servicio ACCEPTED se suscribe, recibe la exacta < 2 s y deja de recibirla al desuscribirse
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-023 |
+| Título | el cliente con servicio ACCEPTED se suscribe, recibe la exacta < 2 s y deja de recibirla al desuscribirse |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | el cliente con servicio ACCEPTED se suscribe, recibe la exacta < 2 s y deja de recibirla al desuscribirse |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el cliente con servicio ACCEPTED se suscribe, recibe la exacta < 2 s y deja de recibirla al desuscribirse` |
+
+### CP-BE-LOC-024 — el admin puede suscribirse a la sala de cualquier profesional
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-024 |
+| Título | el admin puede suscribirse a la sala de cualquier profesional |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | el admin puede suscribirse a la sala de cualquier profesional |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el admin puede suscribirse a la sala de cualquier profesional` |
+
+### CP-BE-LOC-025 — subscribe con professionalId inválido o inexistente -> subscriptionError
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-025 |
+| Título | subscribe con professionalId inválido o inexistente -> subscriptionError |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | subscribe con professionalId inválido o inexistente -> subscriptionError |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `subscribe con professionalId inválido o inexistente -> subscriptionError` |
+
+### CP-BE-LOC-026 — un cliente (sin perfil profesional) no puede emitir updateLocation: recibe locationUpdateError y nadie recibe difusión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-026 |
+| Título | un cliente (sin perfil profesional) no puede emitir updateLocation: recibe locationUpdateError y nadie recibe difusión |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un cliente (sin perfil profesional) no puede emitir updateLocation: recibe locationUpdateError y nadie recibe difusión |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un cliente (sin perfil profesional) no puede emitir updateLocation: recibe locationUpdateError y nadie recibe difusión` |
+
+### CP-BE-LOC-027 — un professionalId enviado en el payload se ignora: solo se actualiza el profesional del JWT
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-027 |
+| Título | un professionalId enviado en el payload se ignora: solo se actualiza el profesional del JWT |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un professionalId enviado en el payload se ignora: solo se actualiza el profesional del JWT |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un professionalId enviado en el payload se ignora: solo se actualiza el profesional del JWT` |
+
+### CP-BE-LOC-028 — DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-028 |
+| Título | DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde) |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde) |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde)` |
+
+### CP-BE-LOC-029 — un profesional offline no difunde la posición global pero sí la exacta a su sala
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-029 |
+| Título | un profesional offline no difunde la posición global pero sí la exacta a su sala |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | un profesional offline no difunde la posición global pero sí la exacta a su sala |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un profesional offline no difunde la posición global pero sí la exacta a su sala` |
+
+### CP-BE-LOC-030 — DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-030 |
+| Título | DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `DEF-BE-075: al completarse el servicio el cliente deja de recibir la ubicación exacta aunque siga suscripto` |
+
+### CP-BE-LOG-001 — una entrada de texto no exige consentimiento; con foto y sin IMAGE_USAGE_CONSENT -> 403 CONSENT_REQUIRED; con consentimiento -> 201
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-001 |
+| Título | una entrada de texto no exige consentimiento; con foto y sin IMAGE_USAGE_CONSENT -> 403 CONSENT_REQUIRED; con consentimiento -> 201 |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | una entrada de texto no exige consentimiento; con foto y sin IMAGE_USAGE_CONSENT -> 403 CONSENT_REQUIRED; con consentimiento -> 201 |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `una entrada de texto no exige consentimiento; con foto y sin IMAGE_USAGE_CONSENT -> 403 CONSENT_REQUIRED; con consentimiento -> 201` |
+
+### CP-BE-LOG-002 — IDOR: ni otro cliente, ni otro profesional, ni el cliente dueño crean entradas; leen solo las partes y el admin
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-002 |
+| Título | IDOR: ni otro cliente, ni otro profesional, ni el cliente dueño crean entradas; leen solo las partes y el admin |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | IDOR: ni otro cliente, ni otro profesional, ni el cliente dueño crean entradas; leen solo las partes y el admin |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `IDOR: ni otro cliente, ni otro profesional, ni el cliente dueño crean entradas; leen solo las partes y el admin` |
+
+### CP-BE-LOG-003 — servicio inexistente 404; id no UUID 400; profesional sin asignar 403; servicio completado 409 al crear
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-003 |
+| Título | servicio inexistente 404; id no UUID 400; profesional sin asignar 403; servicio completado 409 al crear |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | servicio inexistente 404; id no UUID 400; profesional sin asignar 403; servicio completado 409 al crear |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `servicio inexistente 404; id no UUID 400; profesional sin asignar 403; servicio completado 409 al crear` |
+
+### CP-BE-LOG-004 — validación: sin nota ni foto 400; nota > 2000 caracteres 400; demasiadas fotos 400
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-004 |
+| Título | validación: sin nota ni foto 400; nota > 2000 caracteres 400; demasiadas fotos 400 |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | validación: sin nota ni foto 400; nota > 2000 caracteres 400; demasiadas fotos 400 |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `validación: sin nota ni foto 400; nota > 2000 caracteres 400; demasiadas fotos 400` |
+
+### CP-BE-LOG-005 — borrar una entrada: solo su autor (otro 403); desconocida 404; después ya no se lista
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-005 |
+| Título | borrar una entrada: solo su autor (otro 403); desconocida 404; después ya no se lista |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | borrar una entrada: solo su autor (otro 403); desconocida 404; después ya no se lista |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `borrar una entrada: solo su autor (otro 403); desconocida 404; después ya no se lista` |
+
+### CP-BE-LOG-006 — el consentimiento de fotos de OTRO profesional no habilita al primero
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOG-006 |
+| Título | el consentimiento de fotos de OTRO profesional no habilita al primero |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | el consentimiento de fotos de OTRO profesional no habilita al primero |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el consentimiento de fotos de OTRO profesional no habilita al primero` |

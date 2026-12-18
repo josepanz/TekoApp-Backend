@@ -23,7 +23,12 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-MKT.md` | M4 Marketplace (ciclo de vida, concurrencia, IDOR, tabla serviceId vs serviceRequestId) | CP-BE-MKT-001..038 |
 | `casos/CP-PAY.md` | M6 Pagos, promos, propinas y disputas | CP-BE-PAY-001..059 |
 | `casos/CP-GW.md` | Pasarela de pagos agnóstica (Dinelco, fake, callback, reembolsos GATEWAY/MANUAL) | CP-BE-GW-001..032, 040..057 |
-| `casos/CP-LOC.md` | Blindaje de `/locations` | CP-BE-LOC-001..007 |
+| `casos/CP-LOC.md` | M8: blindaje de `/locations` (unitarios) y e2e real de REST, WebSocket (latencia) y bitácora | CP-BE-LOC-001..031, CP-BE-LOG-001..006 |
+| `casos/CP-RAT.md` | M7 Calificaciones (anonimato, doble rating, IDOR, ciclo de vida) | CP-BE-RAT-001..024 |
+| `casos/CP-TIP.md` | M7 Propinas PERCENTAGE/FREE e IDOR | CP-BE-TIP-001..007 |
+| `casos/CP-DIS.md` | M7 Disputas: transiciones, IDs y permisos | CP-BE-DIS-001..007 |
+| `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..027 |
+| `casos/CP-SEC.md` | Seguridad W4 (roles, tipos de token, analytics, lockout) | CP-BE-SEC-001..006 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
 
 ## Cómo correr cada tipo de prueba
