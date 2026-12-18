@@ -592,36 +592,33 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     });
 
     // CP-BE-LOC-028
-    it.failing(
-      'DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde)',
-      async () => {
-        await update(pro.token, EXACT).expect(200);
-        const s = await connectAs(pro.token);
-        const elog = record(s, [
-          'locationUpdateError',
-          'locationUpdateConfirmed',
-        ]);
-        const observer = await connectAs(proOther.token);
-        const olog = record(observer, ['locationUpdated']);
-        for (const location of [
-          { latitude: 999, longitude: 0 },
-          { latitude: 'abc', longitude: 0 },
-          { latitude: null, longitude: null },
-          {},
-        ]) {
-          elog.length = 0;
-          s.emit('updateLocation', { location });
-          expect(await waitFor(elog, 'locationUpdateError')).toBeDefined();
-        }
-        await sleep(500);
-        expect(olog).toHaveLength(0);
-        const row = await db.extended.professionals.findUniqueOrThrow({
-          where: { id: pro.proId },
-          select: { currentLatitude: true },
-        });
-        expect(Number(row.currentLatitude)).toBeCloseTo(EXACT.latitude, 4);
-      },
-    );
+    it('DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde)', async () => {
+      await update(pro.token, EXACT).expect(200);
+      const s = await connectAs(pro.token);
+      const elog = record(s, [
+        'locationUpdateError',
+        'locationUpdateConfirmed',
+      ]);
+      const observer = await connectAs(proOther.token);
+      const olog = record(observer, ['locationUpdated']);
+      for (const location of [
+        { latitude: 999, longitude: 0 },
+        { latitude: 'abc', longitude: 0 },
+        { latitude: null, longitude: null },
+        {},
+      ]) {
+        elog.length = 0;
+        s.emit('updateLocation', { location });
+        expect(await waitFor(elog, 'locationUpdateError')).toBeDefined();
+      }
+      await sleep(500);
+      expect(olog).toHaveLength(0);
+      const row = await db.extended.professionals.findUniqueOrThrow({
+        where: { id: pro.proId },
+        select: { currentLatitude: true },
+      });
+      expect(Number(row.currentLatitude)).toBeCloseTo(EXACT.latitude, 4);
+    });
 
     // CP-BE-LOC-029
     it('un profesional offline no difunde la posición global pero sí la exacta a su sala', async () => {

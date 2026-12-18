@@ -214,6 +214,51 @@ describe('LocationsGateway', () => {
       expect(serverEmit).not.toHaveBeenCalled();
     });
 
+    it.each([
+      [{ latitude: 999, longitude: 0 }],
+      [{ latitude: 'abc', longitude: 0 }],
+      [{ latitude: null, longitude: null }],
+      [{}],
+    ])(
+      'DEF-BE-074: debe rechazar el payload inválido %j sin guardar ni difundir',
+      async (location) => {
+        // Arrange
+        const client = buildClient({ data: { professionalId: 42 } });
+
+        // Act
+        const result = await gateway.handleUpdateLocation(
+          { location } as never,
+          client,
+        );
+
+        // Assert
+        expect(result.success).toBe(false);
+        expect(mockUpdateLocation).not.toHaveBeenCalled();
+        expect(serverEmit).not.toHaveBeenCalled();
+        expect(toEmit).not.toHaveBeenCalled();
+        expect(client.emit).toHaveBeenCalledWith(
+          'locationUpdateError',
+          expect.objectContaining({ success: false }),
+        );
+      },
+    );
+
+    it('DEF-BE-074: debe aceptar coordenadas numéricas válidas con campos opcionales', async () => {
+      // Arrange
+      const client = buildClient({ data: { professionalId: 42 } });
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+
+      // Act
+      const result = await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6, accuracy: 5 } },
+        client,
+      );
+
+      // Assert
+      expect(result).toEqual({ success: true });
+      expect(mockUpdateLocation).toHaveBeenCalled();
+    });
+
     it('debe rechazar la actualización si el socket no resolvió un professionalId propio', async () => {
       // Arrange
       const client = buildClient({ data: {} });

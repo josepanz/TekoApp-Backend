@@ -13,6 +13,8 @@ import { WsJwtGuard } from '@auth/guards/ws-jwt.guard';
 import { LocationsService } from '../services/locations.service';
 import { UpdateLocationRequestDTO } from '../dtos/request/update-location-request.dto';
 import { JwtService } from '@nestjs/jwt';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 import { t } from '@common/i18n/i18n.helper';
 @WebSocketGateway({
@@ -106,7 +108,24 @@ export class LocationsGateway
       if (!professionalId) {
         throw new Error(t('locations.PROFESSIONAL_NOT_FOUND'));
       }
-      const { location } = data;
+      // El ValidationPipe global no aplica a los gateways: se valida el payload a mano con el
+      // mismo DTO que el endpoint REST (DEF-BE-074).
+      const location = plainToInstance(
+        UpdateLocationRequestDTO,
+        (data as { location?: unknown } | undefined)?.location ?? {},
+        { enableImplicitConversion: false },
+      );
+      const errors = await validate(location, {
+        whitelist: true,
+        forbidUnknownValues: true,
+      });
+      if (errors.length > 0) {
+        throw new Error(
+          errors
+            .flatMap((e) => Object.values(e.constraints ?? {}))
+            .join('; ') || t('locations.INVALID_LOCATION'),
+        );
+      }
 
       const updatedProfessional = await this.locationsService.updateLocation(
         professionalId,
