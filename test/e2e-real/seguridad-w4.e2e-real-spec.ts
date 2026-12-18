@@ -119,24 +119,21 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   });
 
   // CP-BE-SEC-005
-  it.failing(
-    'DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede',
-    async () => {
-      const c = await registerUser(http, 'sec', 'Comun');
-      for (const url of ['/analytics/dashboard', '/analytics/categories']) {
-        expect([url, (await http.get(`${PREFIX}${url}`)).status]).toEqual([
-          url,
-          401,
-        ]);
-        expect([
-          url,
-          (await http.get(`${PREFIX}${url}`).set(bearer(c.token))).status,
-        ]).toEqual([url, 403]);
-        const ok = await http.get(`${PREFIX}${url}`).set(bearer(admin));
-        expect([url, ok.status]).toEqual([url, 200]);
-      }
-    },
-  );
+  it('DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede', async () => {
+    const c = await registerUser(http, 'sec', 'Comun');
+    for (const url of ['/analytics/dashboard', '/analytics/categories']) {
+      expect([url, (await http.get(`${PREFIX}${url}`)).status]).toEqual([
+        url,
+        401,
+      ]);
+      expect([
+        url,
+        (await http.get(`${PREFIX}${url}`).set(bearer(c.token))).status,
+      ]).toEqual([url, 403]);
+      const ok = await http.get(`${PREFIX}${url}`).set(bearer(admin));
+      expect([url, ok.status]).toEqual([url, 200]);
+    }
+  });
 
   // CP-BE-SEC-006
   it.failing(

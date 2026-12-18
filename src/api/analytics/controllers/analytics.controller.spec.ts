@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsApiService } from '../services/analytics.service';
 import { AnalyticsQueryRequestDTO } from '../dtos/request/analytics-query.request.dto';
@@ -24,7 +25,12 @@ describe('AnalyticsController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(PermissionsGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .compile();
 
     controller = module.get<AnalyticsController>(AnalyticsController);
   });
