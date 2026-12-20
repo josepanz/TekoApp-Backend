@@ -36,7 +36,8 @@ export class AccountDeletionController {
     summary: 'Solicitar el borrado de la propia cuenta',
     description:
       'Valida bloqueantes (servicio activo, pago pendiente, contrato sin firmar). Si no hay ' +
-      'ninguno, inicia la ventana de gracia configurada.',
+      'ninguno, inicia la ventana de gracia configurada. Una cuenta sin verificar se borra de ' +
+      'inmediato (borrado lógico, status DELETED).',
   })
   @ApiResponse({ status: 200, type: DeletionRequestResponseDTO })
   async requestDeletion(

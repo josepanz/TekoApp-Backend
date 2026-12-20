@@ -79,6 +79,29 @@ export class AccountDeletionDbService {
    * array (posiblemente vacío), la anonimización sí se aplicó y esas son las keys a borrar.
    */
   async anonymizeUser(user: UserDueForAnonymization): Promise<string[] | null> {
+    return this.applyAnonymization(user, UserStatus.PENDING_DELETION);
+  }
+
+  /**
+   * DEF-BE-077: borrado lógico de una cuenta que nunca se verificó (`PENDING_VERIFICATION`).
+   * No tiene ventana de gracia (nunca operó: sin servicios, pagos ni contratos) y reutiliza la
+   * misma anonimización que una cuenta verificada, así que el correo queda libre para volver a
+   * registrarse y no sobrevive ningún dato personal ni hash de contraseña. Devuelve `null` si la
+   * cuenta ya no está `PENDING_VERIFICATION` (se verificó o cambió de estado en el medio).
+   */
+  async deleteUnverifiedUser(userId: number): Promise<string[] | null> {
+    const user = await this.prisma.extended.users.findFirst({
+      where: { id: userId, status: UserStatus.PENDING_VERIFICATION },
+      include: userDueForAnonymizationInclude,
+    });
+    if (!user) return null;
+    return this.applyAnonymization(user, UserStatus.PENDING_VERIFICATION);
+  }
+
+  private async applyAnonymization(
+    user: UserDueForAnonymization,
+    fromStatus: UserStatus,
+  ): Promise<string[] | null> {
     const professional = user.professionals;
     const s3KeysToDelete: string[] = [];
     if (user.avatarKey) s3KeysToDelete.push(user.avatarKey);
@@ -90,7 +113,7 @@ export class AccountDeletionDbService {
 
     const applied = await this.prisma.extended.$transaction(async (tx) => {
       const updated = await tx.users.updateMany({
-        where: { id: user.id, status: UserStatus.PENDING_DELETION },
+        where: { id: user.id, status: fromStatus },
         data: {
           email: `deleted-user-${user.id}@deleted.tekoapp.internal`,
           firstName: 'Usuario',
