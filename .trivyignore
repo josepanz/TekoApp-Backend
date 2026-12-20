@@ -1,0 +1,3 @@
+# Excepciones de Trivy (imagen y filesystem). Una línea por CVE/ID, cada una con su motivo
+# y fecha de revisión. Vacío = sin excepciones. Por defecto Trivy corre con --ignore-unfixed:
+# solo se listan aquí hallazgos CON corrección disponible que no se puedan aplicar todavía.

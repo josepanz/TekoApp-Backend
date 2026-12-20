@@ -1,0 +1,215 @@
+name: Security
+
+# Fase S1 — herramientas automáticas de seguridad (SAST, secretos, dependencias, IaC).
+# Resultados SARIF van a la pestaña Security → Code scanning del repo.
+# El escaneo de la imagen Docker vive en pipeline.yml (job "Security Scan"), porque necesita
+# el build de la imagen.
+
+on:
+  push:
+    branches: [develop, qa, master]
+  pull_request:
+    branches: [develop, qa, master]
+    types: [opened, synchronize, reopened]
+  schedule:
+    # Lunes 07:00 UTC: detecta CVE nuevos aunque no haya cambios en el repo.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Mínimo por defecto; cada job declara lo que necesita.
+permissions:
+  contents: read
+
+env:
+  SEMGREP_VERSION: '1.190.0'
+  TRIVY_VERSION: '0.77.0'
+  GITLEAKS_VERSION: 'v8.30.1'
+  HADOLINT_VERSION: 'v2.17.0'
+  KUBE_LINTER_VERSION: 'v0.8.3'
+
+jobs:
+  # ---------------------------------------------------------------
+  # CodeQL — SAST de GitHub (javascript-typescript, queries extendidas)
+  # ---------------------------------------------------------------
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:javascript-typescript
+
+  # ---------------------------------------------------------------
+  # Semgrep — SAST con reglas OWASP/Node/TS/secretos/JWT. Falla en severidad ERROR.
+  # Corre la imagen oficial fijada por versión (sin cuenta ni token: reglas del registro público).
+  # ---------------------------------------------------------------
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep scan (SARIF)
+        run: |
+          # safe.directory: el contenedor corre como root y el checkout es del usuario del runner.
+          docker run --rm -v "$PWD:/src" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            "semgrep/semgrep:${SEMGREP_VERSION}" \
+            semgrep scan --metrics=off \
+              --config p/owasp-top-ten --config p/nodejs --config p/typescript \
+              --config p/secrets --config p/jwt \
+              --exclude node_modules --exclude docs --exclude graphify-out --exclude dist \
+              --sarif --output semgrep.sarif .
+          sudo chown "$(id -u):$(id -g)" semgrep.sarif
+
+      - name: Subir SARIF a code scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Fallar si hay hallazgos de severidad ERROR
+        # En el SARIF de Semgrep la severidad vive en la regla (defaultConfiguration.level).
+        run: |
+          jq -r '.runs[] | (.tool.driver.rules | map({(.id): .defaultConfiguration.level}) | add // {}) as $lv
+            | .results[] | select(($lv[.ruleId] // .level) == "error")
+            | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"' \
+            semgrep.sarif > semgrep-errors.txt
+          echo "Hallazgos Semgrep con severidad ERROR: $(wc -l < semgrep-errors.txt)"
+          if [ -s semgrep-errors.txt ]; then cat semgrep-errors.txt; exit 1; fi
+
+  # ---------------------------------------------------------------
+  # gitleaks — secretos en TODA la historia (fetch-depth 0)
+  # ---------------------------------------------------------------
+  gitleaks:
+    name: Gitleaks (historia completa)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: gitleaks detect
+        run: |
+          docker run --rm -v "$PWD:/repo" "zricethezav/gitleaks:${GITLEAKS_VERSION}" \
+            detect --source /repo --redact --verbose --exit-code 1
+
+  # ---------------------------------------------------------------
+  # Trivy fs (lockfile + IaC) y SBOM CycloneDX
+  # ---------------------------------------------------------------
+  trivy-fs:
+    name: Trivy (dependencias e IaC) + SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Dependencias (pnpm-lock.yaml) y misconfig de Dockerfile/manifiestos.
+      # `.trivyignore` lleva cada excepción con motivo y fecha de revisión.
+      - name: Trivy fs — SARIF (informe completo)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "aquasec/trivy:${TRIVY_VERSION}" \
+            fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed --timeout 10m \
+            --skip-dirs node_modules --skip-dirs docs --skip-dirs graphify-out \
+            --format sarif --output trivy-fs.sarif --exit-code 0 .
+          sudo chown "$(id -u):$(id -g)" trivy-fs.sarif
+
+      - name: Subir SARIF a code scanning
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Trivy fs — falla en HIGH/CRITICAL
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "aquasec/trivy:${TRIVY_VERSION}" \
+            fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed --timeout 10m \
+            --skip-dirs node_modules --skip-dirs docs --skip-dirs graphify-out \
+            --exit-code 1 .
+
+      - name: SBOM CycloneDX
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "aquasec/trivy:${TRIVY_VERSION}" \
+            fs --format cyclonedx --output sbom.cdx.json .
+          sudo chown "$(id -u):$(id -g)" sbom.cdx.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 90
+
+  # ---------------------------------------------------------------
+  # Dependencias de producción (pnpm audit) — falla en HIGH o superior
+  # ---------------------------------------------------------------
+  dependencias:
+    name: pnpm audit (producción)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: pnpm audit --prod --audit-level high
+        run: pnpm audit --prod --audit-level high
+
+  # ---------------------------------------------------------------
+  # Infra como código: Dockerfile (hadolint) y manifiestos K8s (kube-linter)
+  # ---------------------------------------------------------------
+  infra:
+    name: Hadolint + kube-linter
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Hadolint (Dockerfile)
+        run: |
+          docker run --rm -i "hadolint/hadolint:${HADOLINT_VERSION}" \
+            hadolint --failure-threshold warning - < Dockerfile
+
+      - name: kube-linter (ci/*/1_deployment.yml)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "ghcr.io/stackrox/kube-linter:${KUBE_LINTER_VERSION}" \
+            lint ci/develop ci/qa ci/master
