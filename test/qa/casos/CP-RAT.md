@@ -62,6 +62,21 @@ Anonimato en todas las respuestas, doble calificación, IDOR en el alta, ciclo d
 | Resultado esperado | DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor |
 | Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor` |
 
+### CP-BE-RAT-003c — DEF-BE-081: el perfil público muestra solo el nombre del autor de una reseña visible
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-RAT-003c |
+| Título | DEF-BE-081: el perfil público muestra solo el nombre del autor de una reseña visible |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | M7 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (IDOR en ratings, propinas y disputas); DEF-BE-061..066, 071 y 081 (esta ola); hallazgo de Web W4 (CP-WEB-RAT-307). |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes, profesionales, servicios y pagos se crean por API en cada corrida (nombre único por autor para detectar fugas de identidad por texto). Los pagos se confirman por el camino real de la pasarela FAKE (helper gatewayDecide). |
+| Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
+| Resultado esperado | `GET /professionals/:id/reviews` de una reseña no anónima expone del autor solo `firstName` y `lastName`, sin email, teléfono ni id. |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `DEF-BE-081: el perfil público muestra solo el nombre del autor de una reseña visible` |
+
 ### CP-BE-RAT-004 — el autor SÍ ve su propia identidad, y el admin (ratings.audit:read) ve todo
 
 | Campo | Contenido |

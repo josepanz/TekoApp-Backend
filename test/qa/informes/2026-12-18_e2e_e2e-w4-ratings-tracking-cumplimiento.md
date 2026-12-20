@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 15 (0 con fallo) | 449 | 449 | 0 | 0 | 7 min 54 s |
+| 15 (0 con fallo) | 453 | 453 | 0 | 0 | 6 min 4 s |
 
 ## 2. Resultados por caso
 
@@ -403,6 +403,7 @@
 | CP-BE-RAT-002 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) DEF-BE-063/071: tampoco se la expone al propio profesional calificado ni a otro profesional | passed |
 | CP-BE-RAT-003 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) DEF-BE-063: la fila anónima no filtra al autor en createdBy | passed |
 | CP-BE-RAT-003 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor | passed |
+| CP-BE-RAT-003c | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) DEF-BE-081: el perfil público muestra solo el nombre del autor de una reseña visible | passed |
 | CP-BE-RAT-004 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) el autor SÍ ve su propia identidad, y el admin (ratings.audit:read) ve todo | passed |
 | CP-BE-RAT-005 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) DEF-BE-066: listar por usuario (GET /ratings/user/:userId) no permite des-anonimizar por filtro | passed |
 | CP-BE-RAT-006 | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` | M7 Ratings, propinas y disputas (e2e real) Anonimato de la calificación (CLIENT_TO_PROFESSIONAL, isAnonymous) una calificación NO anónima sí muestra el nombre del autor (contraste del control) | passed |
@@ -444,7 +445,10 @@
 | CP-BE-SEC-003 | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-068: un refresh token usado como Bearer se rechaza con 401 (no suplanta a nadie) | passed |
 | CP-BE-SEC-004 | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer | passed |
 | CP-BE-SEC-005 | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede | passed |
-| CP-BE-SEC-006 | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-070 (ABIERTO, decisión de José): 4 intentos fallidos NO deben dejar la cuenta BLOQUEADA de forma permanente | passed |
+| CP-BE-SEC-006 | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-070: bloqueo temporal con backoff exponencial 4 fallos bloquean el login 5 min con 429 + Retry-After; nunca queda BLOCKED; aviso por email | passed |
+| CP-BE-SEC-006b | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-070: bloqueo temporal con backoff exponencial durante el bloqueo, aun con la contraseña correcta, se rechaza con 429 y sin contar intentos | passed |
+| CP-BE-SEC-006c | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-070: bloqueo temporal con backoff exponencial al expirar el bloqueo el login correcto entra y resetea intentos, lockedUntil y lockCount | passed |
+| CP-BE-SEC-006d | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` | Seguridad W4: autorización y tipos de token (e2e real) DEF-BE-070: bloqueo temporal con backoff exponencial un segundo bloqueo sin login correcto en el medio dura el doble (10 min) | passed |
 | CP-BE-AUTH-001 | `test/e2e-real/smoke.e2e-real-spec.ts` | Smoke E2E real healthcheck (version-neutral): Postgres, Mongo y Redis reales en up | passed |
 | CP-BE-AUTH-002 | `test/e2e-real/smoke.e2e-real-spec.ts` | Smoke E2E real GET /auth/public-key devuelve el PEM publico generado para el E2E | passed |
 | CP-BE-AUTH-003 | `test/e2e-real/smoke.e2e-real-spec.ts` | Smoke E2E real Basic Auth invalido -> 401 | passed |
@@ -490,7 +494,7 @@ Hallazgos de la ola W4 (numeración correlativa desde DEF-BE-061). Todos con e2e
 | DEF-BE-067 | Crítica | CP-BE-SEC-001/002 | Escalada de privilegios: roles y asignación de permisos solo con JwtAuthGuard (`@Permissions` sin PermissionsGuard). Hallazgo del orquestador. | Corregido |
 | DEF-BE-068 | Crítica | CP-BE-SEC-003/004 | Un refresh token o token temporal como Bearer suplantaba a otro usuario (email undefined ignorado por Prisma). Hallazgo del orquestador. | Corregido |
 | DEF-BE-069 | Alta | CP-BE-SEC-005 | `/analytics/dashboard` y `/analytics/categories` sin guard. Hallazgo del orquestador. | Corregido |
-| DEF-BE-070 | Alta | CP-BE-SEC-006 | Bloqueo permanente (`BLOCKED`) tras 4 intentos fallidos: permite bloquear cuentas ajenas con el Basic Auth embebido en la app. | **ABIERTO** (decisión de José). Propuesta: bloqueo temporal con backoff exponencial (`lockedUntil`), reset al login correcto y alerta al dueño; test `it.failing` en `seguridad-w4`. |
+| DEF-BE-070 | Alta | CP-BE-SEC-006..006d | Bloqueo permanente (`BLOCKED`) tras 4 intentos fallidos: permitía bloquear cuentas ajenas con el Basic Auth embebido en la app. | Corregido (2026-12-20, aprobado por José): bloqueo temporal del login con backoff exponencial (`lockedUntil`/`lockCount`; 5, 10, 20... min, tope 24 h), 429 `ACCOUNT_TEMPORARILY_LOCKED` con `Retry-After`, reset al login correcto, aviso por email al dueño y `BLOCKED` solo administrativo. El `it.failing` pasó a 4 tests normales. |
 | DEF-BE-072 | Alta | CP-BE-CMP-008 | `USER_CONTENT_LIABILITY_DISCLAIMER` no se exige en ninguna operación de contenido. | **ABIERTO** (decisión legal); `it.failing`, no se corrige. |
 | DEF-BE-073 | Alta | CP-BE-LOC-019/020 | El WebSocket aceptaba refresh tokens, tokens temporales y tokens de cuentas bloqueadas. | Corregido |
 | DEF-BE-074 | Media | CP-BE-LOC-028 | `updateLocation` por WS sin validación (el ValidationPipe no aplica a gateways). | Corregido |
@@ -500,13 +504,14 @@ Hallazgos de la ola W4 (numeración correlativa desde DEF-BE-061). Todos con e2e
 | DEF-BE-078 | Media | CP-BE-CMP-023 | La anonimización de un profesional dejaba `isOnline`, `isAvailable` y la última coordenada (dato personal). | Corregido |
 | DEF-BE-079 | Alta | CP-BE-CMP-015/016/019/020 | Durante la ventana de gracia el token y el refresh daban 401 (JwtStrategy no aceptaba PENDING_DELETION): el usuario no podía cancelar la baja. | Corregido |
 | DEF-BE-080 | Alta | CP-BE-CMP-006b/006c | Revocar un consentimiento de contenido y `PATCH /admin/legal/retention-policies` sin país daban siempre 500 (clave única compuesta con `countryId` null). | Corregido |
+| DEF-BE-081 | Alta | CP-BE-RAT-003c | `GET /professionals/:id/reviews` exponía email, teléfono e id del autor de una reseña visible. Origen: hallazgo de Web W4 (CP-WEB-RAT-307). | Corregido (solo `firstName`/`lastName`; unitario + e2e). |
 
 ## 4. Desvíos y observaciones
 
-- **Corridas:** 3 corridas consecutivas de `pnpm qa:e2e` (stack nuevo en cada una), las tres 15 suites / 449 casos en verde (los `it.failing` abiertos —DEF-BE-070 y DEF-BE-072— cuentan como esperados). Última corrida: 7 min 54 s.
+- **Corridas:** 3 corridas consecutivas válidas de `pnpm qa:e2e` (stack nuevo en cada una), las tres 15 suites / 453 casos en verde; el único `it.failing` abierto es DEF-BE-072 (cuenta como esperado). Una cuarta ejecución intermedia no cuenta: `prisma migrate deploy` no alcanzó Postgres (`P1001`, infraestructura Docker local) antes de correr ningún test, y se repitió. Última corrida: 6 min 4 s.
 - **OBS-W4-01:** la segunda propina sobre el mismo pago responde 400 `ALREADY_TIPPED` (decisión documentada de DEF-BE-042); el plan maestro pide 409 para conflictos. No se cambió: queda a decisión de José (el contrato lo consume Mobile).
 - **OBS-W4-02:** `handleConnection` del WebSocket resuelve al profesional de forma asíncrona; un `updateLocation` emitido en el mismo instante de la conexión se pierde (`locationUpdateError`). Los tests esperan 350 ms tras conectar. Mejora sugerida: autenticar en un middleware de socket.io antes de aceptar la conexión.
-- **OBS-W4-03:** al anonimizar una cuenta se conservan las credenciales (hash de contraseña) en `UserCredentials`; la cuenta no puede iniciar sesión (status DELETED y email cambiado), pero convendría purgarlas. No se cambió (política de retención).
+- **OBS-W4-03 (CORREGIDO 2026-12-20):** la anonimización conservaba el hash de contraseña en `UserCredentials`. Ahora purga todas las credenciales del usuario (activa e histórico) en la misma transacción; unitario + verificación e2e por DB en CP-BE-CMP-021.
 - **OBS-W4-04:** los logs de la app registran cuerpos de respuesta con `accessToken`/`refreshToken` (ver `app.log`); relacionado con S2-A09 (no loguear secretos). Solo en el stack e2e, pero el logger es el mismo en producción.
 - **OBS-W4-05:** `createContentGrant` no tiene ningún llamador HTTP: los consentimientos de contenido solo existen si algún flujo futuro los crea; los tests los siembran por DB.
 - **Latencia WS (M8):** emisión->recepción medida en cada corrida: 11 a 20 ms para `locationUpdated` y `exactLocationUpdated` (presupuesto 2000 ms). Se imprime `[M8] latencias ...` en la salida de la suite.
@@ -522,7 +527,7 @@ Hallazgos de la ola W4 (numeración correlativa desde DEF-BE-061). Todos con e2e
 
 ## 6. Veredicto
 
-**APROBADO CON OBSERVACIONES.** 449/449 en verde en 3 corridas consecutivas con stack limpio; 18 defectos corregidos con e2e + unitario de regresión; 2 defectos abiertos por decisión ajena (DEF-BE-070 lockout, DEF-BE-072 USER_CONTENT_LIABILITY) con su `it.failing`; observaciones OBS-W4-01..05.
+**APROBADO CON OBSERVACIONES.** 453/453 en verde en 3 corridas consecutivas con stack limpio; 20 defectos corregidos con e2e + unitario de regresión (incluye DEF-BE-070 y DEF-BE-081); 1 defecto abierto por decisión ajena (DEF-BE-072 USER_CONTENT_LIABILITY) con su `it.failing`; observaciones OBS-W4-01..05 (la 03 ya corregida).
 
 ## 7. Logs de servicios
 

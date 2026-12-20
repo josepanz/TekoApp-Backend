@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 160 (0 con fallo) | 1910 | 1910 | 0 | 0 | 24.0 s |
+| 161 (0 con fallo) | 1936 | 1936 | 0 | 0 | — |
 
 ### Cobertura
 
@@ -656,12 +656,14 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-Los defectos de la ola W4 (DEF-BE-061..080) se detallan en el informe e2e `2026-12-18_e2e_e2e-w4-ratings-tracking-cumplimiento.md`; cada corrección trae su test unitario de regresión (ratings, professionals, locations, auth, legal-consents, account-deletion, roles, analytics).
+Los defectos de la ola W4 (DEF-BE-061..081) se detallan en el informe e2e `2026-12-18_e2e_e2e-w4-ratings-tracking-cumplimiento.md`; cada corrección trae su test unitario de regresión (ratings, professionals, locations, auth, legal-consents, account-deletion, roles, analytics).
 
 ## 4. Desvíos y observaciones
 
 - Cobertura: statements 82,13 % y lines 82,12 % cumplen; **branches 67,73 % (umbral 70) y functions 75,47 % (umbral 80) incumplen** (preexistente: 67,39 % / 75,01 % al cierre de W3; mejoró levemente). `pnpm qa:unit` sale con exit 1 por esos umbrales aunque los 1910 tests pasan.
 - Lint: 0 errores y 0 warnings (se corrigieron 14 preexistentes). `prettier --check "test/**/*.ts"` limpio. `pnpm run build` OK.
+
+- **Actualización 2026-12-20:** se suman unitarios de regresión de DEF-BE-070 (backoff 5/10/20/40 min con tope de 24 h, atomicidad del conteo, bloqueo vigente que no cuenta intentos, reset al login correcto, `Retry-After`, aviso por email y que nunca se usa `BLOCKED`), de DEF-BE-081 (perfil público sin email/teléfono/id) y de OBS-W4-03 (purga de `UserCredentials` en la anonimización). Totales actualizados (161 suites, 1936 tests) con `pnpm exec jest` en verde; las tablas por dominio de la sección 2 son las de la corrida original. Lint 0/0, prettier y build OK.
 
 ## 5. Evidencia
 
@@ -669,4 +671,4 @@ Los defectos de la ola W4 (DEF-BE-061..080) se detallan en el informe e2e `2026-
 
 ## 6. Veredicto
 
-**APROBADO CON OBSERVACIONES.** 1910/1910 en verde (160 suites); observación: umbrales globales de cobertura de functions y branches incumplidos (preexistente).
+**APROBADO CON OBSERVACIONES.** 1936/1936 en verde (161 suites); observación: umbrales globales de cobertura de functions y branches incumplidos (preexistente).

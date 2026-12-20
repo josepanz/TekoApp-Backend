@@ -359,7 +359,7 @@ Consentimientos legales, administración legal, disclosure de IA, hallazgo USER_
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Usuarios, servicios y profesionales se crean por API. El job de anonimización (AccountDeletionAnonymizationJob) se ejecuta directo desde el contenedor de Nest. |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | anonimización completa de un cliente: el job vacía sus datos personales y la cuenta deja de existir para el login, el token y el refresh |
+| Resultado esperado | El job vacía los datos personales, la cuenta deja de existir para el login, el token y el refresh, y (OBS-W4-03) no queda ninguna fila en `UserCredentials` del usuario: ni el hash activo ni el histórico de contraseñas. |
 | Automatizado en | `test/e2e-real/cumplimiento.e2e-real-spec.ts` — `anonimización completa de un cliente: el job vacía sus datos personales y la cuenta deja de existir para el login, el token y el refresh` |
 
 ### CP-BE-CMP-022 — anonimización de un profesional: queda SUSPENDED e inactivo, sus documentos pierden la key de archivo y sale de las búsquedas

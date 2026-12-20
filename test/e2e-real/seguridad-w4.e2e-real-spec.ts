@@ -135,7 +135,6 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
     }
   });
 
-  // CP-BE-SEC-006
   describe('DEF-BE-070: bloqueo temporal con backoff exponencial', () => {
     const forceUnlock = (email: string) =>
       db.extended.userCredentials.updateMany({
@@ -163,6 +162,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       return [];
     };
 
+    // CP-BE-SEC-006
     it('4 fallos bloquean el login 5 min con 429 + Retry-After; nunca queda BLOCKED; aviso por email', async () => {
       const c = await registerUser(http, 'lock', 'Lock');
       const codes: number[] = [];
@@ -192,6 +192,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect(subjects.some((x) => x.includes('Bloqueamos'))).toBe(true);
     });
 
+    // CP-BE-SEC-006b
     it('durante el bloqueo, aun con la contraseña correcta, se rechaza con 429 y sin contar intentos', async () => {
       const c = await registerUser(http, 'lock2', 'LockDos');
       for (let i = 0; i < 4; i++) {
@@ -211,6 +212,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect(after.lockedUntil!.getTime()).toBe(before.lockedUntil!.getTime());
     });
 
+    // CP-BE-SEC-006c
     it('al expirar el bloqueo el login correcto entra y resetea intentos, lockedUntil y lockCount', async () => {
       const c = await registerUser(http, 'lock3', 'LockTres');
       for (let i = 0; i < 4; i++) {
@@ -225,6 +227,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect(cred).toEqual({ attempts: 0, lockCount: 0, lockedUntil: null });
     });
 
+    // CP-BE-SEC-006d
     it('un segundo bloqueo sin login correcto en el medio dura el doble (10 min)', async () => {
       const c = await registerUser(http, 'lock4', 'LockCuatro');
       for (let i = 0; i < 4; i++) {
