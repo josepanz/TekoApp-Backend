@@ -29,6 +29,7 @@ export async function registerUser(
   http: Http,
   prefix = 'w2',
   firstName = 'W2',
+  options: { acceptContentLiability?: boolean } = {},
 ): Promise<NewUser> {
   const pem = await getPublicKey(http);
   const email = `${prefix}_${uniqueSuffix()}@e2e.tekoapp.local`;
@@ -45,6 +46,15 @@ export async function registerUser(
     .expect(201);
   const referenceId = unwrap(res.body).referenceId as string;
   const s = await login(http, email, E2E_PASSWORD);
+  // Desde 2026-12-21 el deslinde de contenido de usuario se exige por defecto para crear servicios
+  // y calificaciones: los usuarios de prueba lo aceptan salvo que el caso pida lo contrario.
+  if (options.acceptContentLiability ?? true) {
+    await acceptConsent(
+      http,
+      s.accessToken,
+      'USER_CONTENT_LIABILITY_DISCLAIMER',
+    );
+  }
   return { email, token: s.accessToken, referenceId };
 }
 

@@ -305,8 +305,8 @@ async function main() {
 
   // ─── Documentos legales con consentimiento activo ───────────────────────────
   // Sembrar solo los `LegalDocumentType` que algún guard exige de verdad hoy
-  // (`grep -rn "RequiresActiveConsent(" src/`): `professional-documents` y
-  // `professional-portfolio`. No sembrar el enum completo — el resto no bloquea ningún flujo.
+  // (`grep -rn "RequiresActiveConsent(" src/`): `professional-documents`,
+  // `professional-portfolio`, `services` (crear) y `ratings` (crear). No sembrar el enum completo — el resto no bloquea ningún flujo.
   // Contenido: placeholder honesto marcado como tal, no texto legal real (lo redacta José con
   // asesoría legal).
   // `countryId: null`: `LegalConsentsDbService` (pendientes, `hasActiveConsent`, versión vigente) solo
@@ -315,6 +315,9 @@ async function main() {
   const legalDocumentTypesRequiredByGuards = [
     LegalDocumentType.DATA_PROCESSING_CONSENT,
     LegalDocumentType.IMAGE_USAGE_CONSENT,
+    // Decisión de José (2026-12-21): se exige por defecto al crear servicios y calificaciones
+    // (desactivable con CONSENT_USER_CONTENT_LIABILITY_REQUIRED=false).
+    LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER,
   ];
 
   for (const documentType of legalDocumentTypesRequiredByGuards) {

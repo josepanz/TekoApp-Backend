@@ -160,6 +160,15 @@ export const APP_CONFIG = registerAs('config', () => {
         ? parseInt(process.env.ACCOUNT_DELETION_GRACE_PERIOD_DAYS)
         : 14,
     },
+    consents: {
+      // Decisión de José (2026-12-21): el deslinde de contenido de usuario se exige por defecto
+      // (`403 CONSENT_REQUIRED` al crear servicios y calificaciones). Desactivable con
+      // `CONSENT_USER_CONTENT_LIABILITY_REQUIRED=false`. No se usa una tabla editable por admin:
+      // no existe una tabla genérica de parámetros del sistema (`TipConfig`/`TaxConfig` son
+      // específicas de dominio) y esto es un interruptor de despliegue, no un dato de negocio.
+      userContentLiabilityRequired:
+        process.env.CONSENT_USER_CONTENT_LIABILITY_REQUIRED !== 'false',
+    },
     notifications: {
       // Tarea 5 (I-05, platform-hardening-2026-09): reintentos del job `send-notification` de
       // la cola `notifications` — decisión de José, "hasta N, 3 por defecto, configurable".

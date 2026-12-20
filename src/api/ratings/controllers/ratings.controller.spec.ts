@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { RatingsController } from './ratings.controller';
 import { RatingsService } from '../services/ratings.service';
@@ -72,6 +73,8 @@ describe('RatingsController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(RequiresActiveConsentGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
