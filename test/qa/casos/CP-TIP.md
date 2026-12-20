@@ -1,6 +1,6 @@
 # CP-TIP — M7 Propinas (Backend)
 
-Propinas PERCENTAGE y FREE, IDOR y validaciones (complementa CP-PAY-0xx de W3). OBS-W4-01: la segunda propina responde 400 (decisión de DEF-BE-042) y no 409.
+Propinas PERCENTAGE y FREE, IDOR y validaciones (complementa CP-PAY-0xx de W3). OBS-W4-01 (CERRADO 2026-12-21, decisión de José): una propina inválida o repetida responde 400 (decisión de DEF-BE-042) y no 409; se mantiene.
 
 ### CP-BE-TIP-001 — PERCENTAGE: el monto sale del pago (server-side) y FREE usa el monto enviado
 

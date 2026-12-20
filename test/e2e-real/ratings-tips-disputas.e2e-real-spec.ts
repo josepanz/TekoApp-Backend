@@ -543,6 +543,9 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       expect(ok.status).toBe(200);
       expect(unwrap(ok.body).rating).toBe(3);
       expect(unwrap(ok.body).review).toBe('Corrijo mi opinión');
+      // OBS-BE-W4-01: la respuesta del PATCH trae los nombres resueltos, no null
+      expect(unwrap(ok.body).userName).toContain(r.client.firstName);
+      expect(unwrap(ok.body).professionalName).toEqual(expect.any(String));
     });
 
     // CP-BE-RAT-021

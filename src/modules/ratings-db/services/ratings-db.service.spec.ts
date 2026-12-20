@@ -42,6 +42,13 @@ const mockPrisma = {
   },
 };
 
+// Include esperado en crear/editar/reportar (OBS-BE-W4-01: resuelve userName/professionalName).
+const ratingWithNames = {
+  user: true,
+  professional: { include: { user: true } },
+  service: true,
+};
+
 describe('RatingsDbService', () => {
   let service: RatingsDbService;
 
@@ -189,7 +196,7 @@ describe('RatingsDbService', () => {
       expect(result).toEqual(created);
       expect(mockRatingCreate).toHaveBeenCalledWith({
         data,
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });
@@ -445,7 +452,7 @@ describe('RatingsDbService', () => {
       expect(mockRatingUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { rating: 3 },
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });
@@ -482,7 +489,7 @@ describe('RatingsDbService', () => {
       expect(mockRatingUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isReported: true, reportReason: 'ofensivo' },
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });
