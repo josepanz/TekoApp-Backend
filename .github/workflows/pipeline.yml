@@ -22,6 +22,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Mínimo por defecto; el job `release` declara los permisos extra que necesita.
+permissions:
+  contents: read
+
 jobs:
   # ================================================================
   # PR ONLY — Valida calidad antes del merge
@@ -32,13 +36,13 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -64,13 +68,13 @@ jobs:
     needs: lint
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -90,12 +94,12 @@ jobs:
     needs: test
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build image (sin push)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -103,39 +107,21 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # `.claude/rules/infra.md` define el estándar lint → test → build → scan → deploy y anotaba
-  # el `scan` como "pendiente real" — ver WORKPLAN platform-hardening-2026-09, H-02.
-  # Primera corrida DELIBERADAMENTE permisiva (reporta, no bloquea): un scan que rompe el
-  # pipeline el día uno con hallazgos heredados se termina desactivando. Subir a bloqueante
-  # (quitar `continue-on-error`/`exit-code: '0'`) una vez triageados los hallazgos existentes.
+  # Escaneo de la imagen (Trivy). Bloqueante: falla con HIGH/CRITICAL que tengan corrección
+  # disponible. Las excepciones puntuales van en `.trivyignore`, cada una con motivo y fecha de
+  # revisión. SAST, secretos, dependencias e IaC corren en `security.yml`.
   scan:
     name: Security Scan
     runs-on: ubuntu-latest
     needs: docker-validate
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: pnpm audit (dependencias vulnerables)
-        run: pnpm audit --audit-level=high
-        continue-on-error: true
-
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build image para escanear
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -145,16 +131,27 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy (vulnerabilidades de la imagen)
-        uses: aquasecurity/trivy-action@v0.24.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: tekoapp-backend:scan
           severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore
+
+      - name: SBOM CycloneDX de la imagen
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: tekoapp-backend:scan
+          format: cyclonedx
+          output: sbom-image.cdx.json
           exit-code: '0'
 
-      - name: Gitleaks (secretos en el repo)
-        run: |
-          docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:v8.21.2 \
-            detect --source /repo --no-git -v || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-image-cyclonedx
+          path: sbom-image.cdx.json
+          retention-days: 90
 
   # ================================================================
   # PUSH ONLY — Versioning + Docker + Deploy (post-merge)
@@ -173,7 +170,7 @@ jobs:
       new_version: ${{ steps.version.outputs.new_version }}
       released: ${{ steps.version.outputs.released }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
@@ -188,11 +185,11 @@ jobs:
           git fetch origin develop:develop qa:qa master:master --update-head-ok 2>/dev/null || true
           git fetch origin --tags --force
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -231,12 +228,12 @@ jobs:
 
       # Docker build + push a ghcr.io (GitHub Container Registry — gratis, sin secrets extra)
       # Solo si semantic-release generó una nueva versión
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.version.outputs.released == 'true'
 
       - name: Login to ghcr.io
         if: steps.version.outputs.released == 'true'
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -244,7 +241,7 @@ jobs:
 
       - name: Build & Push image
         if: steps.version.outputs.released == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -254,6 +251,17 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/tekoapp-backend:${{ github.ref_name }}-latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # SBOM CycloneDX (dependencias del lockfile) adjunto al release de GitHub.
+      - name: SBOM CycloneDX adjunto al release
+        if: steps.version.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TAG: ${{ steps.version.outputs.new_version }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work aquasec/trivy:0.77.0 \
+            fs --format cyclonedx --output sbom.cdx.json --skip-dirs node_modules .
+          gh release upload "$TAG" sbom.cdx.json --clobber
 
   # ================================================================
   # DEPLOY — GitOps hacia K3s via ArgoCD
@@ -268,10 +276,12 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.release.outputs.released == 'true'
     # GitHub Environments: permite requerir aprobación manual en master (producción).
     # Crear los environments en: Settings → Environments → New environment
+    permissions:
+      contents: read
     environment:
       name: ${{ github.event_name == 'workflow_dispatch' && inputs.ambiente || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # TODO(deploy-activate): Cuando tengas ArgoCD/K3s listos:
       #   1. Comenta o elimina el step "Simulación" de abajo
@@ -282,11 +292,15 @@ jobs:
 
       # ── SIMULACIÓN (activo hasta configurar ArgoCD/K3s) ──────────────
       - name: GitOps — simulación (pendiente ArgoCD/K3s)
+        env:
+          AMBIENTE: ${{ github.ref_name }}
+          VERSION: ${{ needs.release.outputs.new_version }}
+          OWNER: ${{ github.repository_owner }}
         run: |
-          echo "  Ambiente  : ${{ github.ref_name }}"
-          echo "  Versión   : ${{ needs.release.outputs.new_version }}"
-          echo "  Imagen    : ghcr.io/${{ github.repository_owner }}/tekoapp-backend:${{ needs.release.outputs.new_version }}"
-          echo "  Manifiesto: ci/${{ github.ref_name }}/1_deployment.yml (ya actualizado en commit de release)"
+          echo "  Ambiente  : $AMBIENTE"
+          echo "  Versión   : $VERSION"
+          echo "  Imagen    : ghcr.io/$OWNER/tekoapp-backend:$VERSION"
+          echo "  Manifiesto: ci/$AMBIENTE/1_deployment.yml (ya actualizado en commit de release)"
           echo "  ⏳ Deploy real pendiente — ver TODO(deploy-activate) en este archivo."
 
       # ── GITOPS REAL (descomentar cuando tengas ArgoCD/K3s) ───────────
