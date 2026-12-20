@@ -1,3 +1,7 @@
+## 2.1.0-develop.5 (2026-12-20)
+
+* feat: pruebas e2e reales W4 de calificaciones, seguimiento y cumplimiento con bloqueo temporal de lo ([f0fed91](https://github.com/josepanz/TekoApp-Backend/commit/f0fed91)), closes [#62](https://github.com/josepanz/TekoApp-Backend/issues/62)
+
 ## 2.1.0-develop.4 (2026-12-12)
 
 * docs: el Grupo TEKO reemplaza a holding y se generan PDF ejecutivo y PDF completo (#61) ([c262cb3](https://github.com/josepanz/TekoApp-Backend/commit/c262cb3)), closes [#61](https://github.com/josepanz/TekoApp-Backend/issues/61)
