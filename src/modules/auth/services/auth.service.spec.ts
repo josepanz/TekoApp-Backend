@@ -393,6 +393,18 @@ describe('AuthService', () => {
       );
     });
 
+    // DEF-BE-082
+    it('debe informar errorCode USER_BLOCKED cuando el usuario está bloqueado por un admin', async () => {
+      // Arrange
+      const credentials = buildCredentials(UserStatus.BLOCKED);
+      mockFindCredentialsByEmail.mockResolvedValue(credentials);
+
+      // Act & Assert
+      await expect(service.login(loginPayload)).rejects.toMatchObject({
+        response: { errorCode: 'USER_BLOCKED' },
+      });
+    });
+
     it('debe lanzar UnauthorizedException cuando el usuario está eliminado', async () => {
       // Arrange
       const credentials = buildCredentials(UserStatus.DELETED);

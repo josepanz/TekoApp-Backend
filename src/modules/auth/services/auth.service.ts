@@ -334,7 +334,11 @@ export class AuthService {
   private validateUserStatus(status: UserStatus): void {
     switch (status) {
       case UserStatus.BLOCKED:
-        throw new UnauthorizedException(t('auth.USER_BLOCKED'));
+        // errorCode estable para que los clientes distingan el bloqueo administrativo (DEF-BE-082).
+        throw new UnauthorizedException({
+          message: t('auth.USER_BLOCKED'),
+          errorCode: 'USER_BLOCKED',
+        });
       case UserStatus.INACTIVE:
         throw new UnauthorizedException(t('auth.USER_NOT_ACTIVE'));
       case UserStatus.DELETED:
