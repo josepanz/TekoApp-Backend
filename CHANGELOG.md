@@ -1,3 +1,7 @@
+## 2.1.0-develop.6 (2026-12-20)
+
+* docs: cierre de W4 en el estado del ecosistema y el roadmap (#63) ([b00d4a0](https://github.com/josepanz/TekoApp-Backend/commit/b00d4a0)), closes [#63](https://github.com/josepanz/TekoApp-Backend/issues/63)
+
 ## 2.1.0-develop.5 (2026-12-20)
 
 * feat: pruebas e2e reales W4 de calificaciones, seguimiento y cumplimiento con bloqueo temporal de lo ([f0fed91](https://github.com/josepanz/TekoApp-Backend/commit/f0fed91)), closes [#62](https://github.com/josepanz/TekoApp-Backend/issues/62)
