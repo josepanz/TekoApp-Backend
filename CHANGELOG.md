@@ -1,3 +1,7 @@
+## 2.1.0-develop.7 (2026-12-20)
+
+* feat: decisiones posteriores a w4 y observaciones de la oleada (#64) ([ed757a5](https://github.com/josepanz/TekoApp-Backend/commit/ed757a5)), closes [#64](https://github.com/josepanz/TekoApp-Backend/issues/64)
+
 ## 2.1.0-develop.6 (2026-12-20)
 
 * docs: cierre de W4 en el estado del ecosistema y el roadmap (#63) ([b00d4a0](https://github.com/josepanz/TekoApp-Backend/commit/b00d4a0)), closes [#63](https://github.com/josepanz/TekoApp-Backend/issues/63)
