@@ -650,6 +650,17 @@ describe('M9 Cumplimiento (e2e real)', () => {
       const u = await activeUser('Eliminar');
       const pk = await pkOf(u.email);
       const s = await login(http, u.email, E2E_PASSWORD);
+      // genera historial de contraseñas (fila inactiva + fila activa) para verificar su purga
+      await db.extended.userCredentials.create({
+        data: {
+          userId: pk,
+          passwordHash: 'hash-historico-e2e',
+          isActive: false,
+        },
+      });
+      expect(
+        await db.extended.userCredentials.count({ where: { userId: pk } }),
+      ).toBeGreaterThanOrEqual(2);
       await db.extended.users.update({
         where: { id: pk },
         data: { phoneNumber: '0981123456', documentNumber: '1234567' },
@@ -672,6 +683,10 @@ describe('M9 Cumplimiento (e2e real)', () => {
       expect(row.documentNumber).toBeNull();
       expect(row.unverifiedEmail).toBeNull();
       expect(row.avatarKey).toBeNull();
+      // OBS-W4-03: no queda ningún hash de contraseña (ni el activo ni el histórico)
+      expect(
+        await db.extended.userCredentials.count({ where: { userId: pk } }),
+      ).toBe(0);
       // login con el email original: rechazado
       const relogin = await rawLogin(http, u.email, E2E_PASSWORD);
       expect(relogin.status).toBe(401);

@@ -175,12 +175,16 @@ describe('AccountDeletionDbService', () => {
       const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
       const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
       const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 0 });
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
           callback({
             users: { updateMany: mockUsersTxUpdateMany },
             pushSubscriptions: { deleteMany: mockPushDeleteMany },
             fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
           }),
       );
       const user = buildUserDue({
@@ -211,6 +215,58 @@ describe('AccountDeletionDbService', () => {
       expect(mockFcmDeleteMany).toHaveBeenCalledWith({ where: { userId: 7 } });
     });
 
+    it('debe purgar todas las credenciales (hash activo e histórico) del usuario dentro de la misma transacción', async () => {
+      // Arrange
+      const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 3 });
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            users: { updateMany: mockUsersTxUpdateMany },
+            pushSubscriptions: { deleteMany: mockPushDeleteMany },
+            fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
+          }),
+      );
+      const user = buildUserDue({
+        id: 11,
+        avatarKey: null,
+        professionals: null,
+      });
+
+      // Act
+      await service.anonymizeUser(user);
+
+      // Assert
+      expect(mockCredentialsDeleteMany).toHaveBeenCalledWith({
+        where: { userId: 11 },
+      });
+      expect(mockTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('no debe purgar credenciales si el usuario ya no está PENDING_DELETION', async () => {
+      // Arrange
+      const mockCredentialsDeleteMany = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            users: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
+          }),
+      );
+
+      // Act
+      const result = await service.anonymizeUser(buildUserDue({ id: 12 }));
+
+      // Assert
+      expect(result).toBeNull();
+      expect(mockCredentialsDeleteMany).not.toHaveBeenCalled();
+    });
+
     it('debe suspender el perfil profesional, anular los fileKey y devolver todas las keys de S3 a borrar', async () => {
       // Arrange
       const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -218,6 +274,9 @@ describe('AccountDeletionDbService', () => {
       const mockDocsUpdateMany = jest.fn().mockResolvedValue({ count: 2 });
       const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
       const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 0 });
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
           callback({
@@ -226,6 +285,7 @@ describe('AccountDeletionDbService', () => {
             professionalDocuments: { updateMany: mockDocsUpdateMany },
             pushSubscriptions: { deleteMany: mockPushDeleteMany },
             fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
           }),
       );
       const user = buildUserDue({

@@ -69,7 +69,7 @@ export class AccountDeletionDbService {
 
   /**
    * Anonimiza una cuenta vencida en una sola transacción (Users + Professionals +
-   * ProfessionalDocuments + PushSubscriptions + FcmTokens). Cruza varias tablas que en el resto
+   * ProfessionalDocuments + PushSubscriptions + FcmTokens + UserCredentials). Cruza varias tablas que en el resto
    * del repo cada una vive en su propio módulo `-db` — acá se hace directo porque es una
    * operación atómica única de este feature, no una consulta de rutina de otro dominio (partir
    * la transacción entre servicios distintos no es practicable con Prisma).
@@ -127,6 +127,10 @@ export class AccountDeletionDbService {
 
       await tx.pushSubscriptions.deleteMany({ where: { userId: user.id } });
       await tx.fcmTokens.deleteMany({ where: { userId: user.id } });
+      // OBS-W4-03: se purgan TODAS las credenciales del usuario (activa + histórico de
+      // contraseñas): ningún hash de contraseña sobrevive a la anonimización, así que la cuenta
+      // no puede loguear ni recuperar contraseña.
+      await tx.userCredentials.deleteMany({ where: { userId: user.id } });
 
       return true;
     });
