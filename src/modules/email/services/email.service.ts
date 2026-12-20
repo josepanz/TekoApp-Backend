@@ -13,6 +13,7 @@ import { CryptoHelper } from '@common/helpers/crypto-helpers';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { ConfigType } from '@nestjs/config';
 import { Users } from '@prisma/client';
+import { formatInTimeZone } from 'date-fns-tz';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -240,6 +241,32 @@ export class EmailService {
             `${user.firstName} ${user.lastName}`,
             'Tu contraseña fue restablecida',
             'Tu contraseña se restableció correctamente. Si no fuiste vos, contactanos de inmediato.',
+          ),
+        });
+        break;
+      }
+
+      case EmailTypeEnum.ACCOUNT_LOCKED: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        const rawLockedUntil = extraData?.dto?.lockedUntil;
+        const until =
+          typeof rawLockedUntil === 'string'
+            ? formatInTimeZone(
+                new Date(rawLockedUntil),
+                'Etc/GMT+3',
+                "dd/MM/yyyy 'a las' HH:mm",
+              )
+            : null;
+        await this.send({
+          to,
+          subject: 'Bloqueamos tu acceso temporalmente',
+          content: EmailHelper.createGenericNotificationTemplate(
+            `${user.firstName} ${user.lastName}`,
+            'Acceso bloqueado temporalmente',
+            `Por varios intentos fallidos de inicio de sesión bloqueamos el acceso a tu cuenta temporalmente${until ? ` hasta el ${until} (hora de Paraguay)` : ''}. Si no fuiste vos, cambiá tu contraseña desde "Olvidé mi contraseña".`,
           ),
         });
         break;

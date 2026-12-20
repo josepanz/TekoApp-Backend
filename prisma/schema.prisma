@@ -289,6 +289,10 @@ model UserCredentials {
   createdAt    DateTime  @default(now()) @map("created_at")
   expiredAt    DateTime? @map("expired_at")
   attempts     Int       @default(0) @map("attempts")
+  // DEF-BE-070: bloqueo TEMPORAL del login (backoff exponencial). `lockedUntil` null = sin bloqueo;
+  // `lockCount` cuenta bloqueos sucesivos sin un login correcto en el medio.
+  lockedUntil  DateTime? @map("locked_until")
+  lockCount    Int       @default(0) @map("lock_count")
 
   lastChangedAt   DateTime? @map("last_changed_at")
   createdBy       String?   @map("created_by")

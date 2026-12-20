@@ -6,6 +6,7 @@ import * as DTO from '@api/auth/dtos';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthService } from '@modules/auth/services/auth.service';
+import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -36,10 +37,21 @@ export class AuthApiService {
     to: string,
     emailType: EmailTypeEnum,
     user: Users,
+    extraData?: { dto: Record<string, unknown>; description: string },
   ): void {
     void (async () => {
       try {
-        await this.emailService.sendEmailByType(to, emailType, user);
+        if (extraData) {
+          await this.emailService.sendEmailByType(
+            to,
+            emailType,
+            user,
+            undefined,
+            extraData,
+          );
+        } else {
+          await this.emailService.sendEmailByType(to, emailType, user);
+        }
       } catch (error) {
         this.logger.error(
           `Error enviando el aviso de seguridad ${emailType} a ${to}: ${String(error)}`,
@@ -69,12 +81,29 @@ export class AuthApiService {
     dto: DTO.LoginUserDTO,
     userAgent?: string,
   ): Promise<DTO.LoginUserResponseDTO> {
-    const loginResult = await this.authService.login({
-      email: dto.email,
-      encryptedPassword: dto.encryptedPassword,
-      userAgent,
-      rembemberMe: dto.rememberMe,
-    });
+    let loginResult: Awaited<ReturnType<AuthService['login']>>;
+    try {
+      loginResult = await this.authService.login({
+        email: dto.email,
+        encryptedPassword: dto.encryptedPassword,
+        userAgent,
+        rembemberMe: dto.rememberMe,
+      });
+    } catch (error) {
+      // DEF-BE-070: aviso al dueño solo en el intento que dispara el bloqueo temporal.
+      if (error instanceof AccountLockedException && error.newlyLocked) {
+        this.sendSecurityEmail(
+          error.user.email,
+          EmailTypeEnum.ACCOUNT_LOCKED,
+          error.user,
+          {
+            dto: { lockedUntil: error.lockedUntil.toISOString() },
+            description: 'Bloqueo temporal de login',
+          },
+        );
+      }
+      throw error;
+    }
 
     if (loginResult.success) {
       // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del

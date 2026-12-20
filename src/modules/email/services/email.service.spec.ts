@@ -428,6 +428,54 @@ describe('EmailService', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────────
+  // sendEmailByType — ACCOUNT_LOCKED (DEF-BE-070)
+  // ──────────────────────────────────────────────────────────────────────────
+
+  describe('sendEmailByType — ACCOUNT_LOCKED', () => {
+    it('debe avisar el bloqueo temporal con la hora de Paraguay (UTC-3) y el pedido de cambiar la contraseña', async () => {
+      // Arrange
+      mockSendMail.mockResolvedValue({ messageId: 'id-locked' });
+      const user = buildUser();
+
+      // Act
+      await service.sendEmailByType(
+        'usuario@test.com',
+        EmailTypeEnum.ACCOUNT_LOCKED,
+        user,
+        undefined,
+        {
+          dto: { lockedUntil: '2026-12-20T15:30:00.000Z' },
+          description: 'test',
+        },
+      );
+
+      // Assert
+      expect(genericTemplateMock).toHaveBeenCalledWith(
+        'Maria Perez',
+        'Acceso bloqueado temporalmente',
+        expect.stringContaining('20/12/2026 a las 12:30'),
+      );
+      expect(genericTemplateMock).toHaveBeenCalledWith(
+        'Maria Perez',
+        'Acceso bloqueado temporalmente',
+        expect.stringContaining('cambiá tu contraseña'),
+      );
+      expect(mockSendMail).toHaveBeenCalled();
+    });
+
+    it('debe lanzar NotFoundException cuando no se proporciona usuario en ACCOUNT_LOCKED', async () => {
+      // Act & Assert
+      await expect(
+        service.sendEmailByType(
+          'usuario@test.com',
+          EmailTypeEnum.ACCOUNT_LOCKED,
+          undefined,
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────
   // sendEmailByType — PASSWORD_RESET (tarea 6)
   // ──────────────────────────────────────────────────────────────────────────
 

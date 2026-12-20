@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { UserProfileStatus, UserStatus, Users } from '@prisma/client';
 
 import { AuthApiService } from './auth-api.service';
@@ -197,6 +198,77 @@ describe('AuthApiService', () => {
         EmailTypeEnum.LOGIN,
         mockUser,
       );
+    });
+
+    it('avisa por email al dueño solo cuando el intento dispara el bloqueo temporal y propaga el 429', async () => {
+      // Arrange
+      const lockedUntil = new Date('2026-12-20T15:00:00.000Z');
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(lockedUntil, 300, true, mockUser),
+      );
+      mockSendEmailByType.mockResolvedValue(undefined);
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect(mockSendEmailByType).toHaveBeenCalledWith(
+        mockUser.email,
+        EmailTypeEnum.ACCOUNT_LOCKED,
+        mockUser,
+        undefined,
+        expect.objectContaining({
+          dto: { lockedUntil: lockedUntil.toISOString() },
+        }),
+      );
+    });
+
+    it('no envía email cuando el login se rechaza por un bloqueo ya vigente', async () => {
+      // Arrange
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(
+          new Date(Date.now() + 1000),
+          1,
+          false,
+          mockUser,
+        ),
+      );
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+    });
+
+    it('no rompe el login si falla el envío del aviso de bloqueo', async () => {
+      // Arrange
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(
+          new Date(Date.now() + 1000),
+          1,
+          true,
+          mockUser,
+        ),
+      );
+      mockSendEmailByType.mockRejectedValue(new Error('smtp caído'));
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
     });
 
     it('propaga el userAgent al AuthService cuando es proporcionado', async () => {

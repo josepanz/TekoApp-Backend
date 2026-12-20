@@ -11,7 +11,11 @@ import { AuthPasswordService } from '@modules/auth/services/auth-password.servic
 import { NonceService } from '@modules/auth/services/nonce.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserCredentialsWithUser } from '@/modules/auth/types';
-import { PasswordExpirationHelper } from '@modules/auth/helpers';
+import {
+  LoginLockoutHelper,
+  PasswordExpirationHelper,
+} from '@modules/auth/helpers';
+import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 
 import { t } from '@common/i18n/i18n.helper';
 /**
@@ -72,6 +76,9 @@ export class AuthService {
     // Validar estado
     this.validateUserStatus(userCredentials.user.status);
 
+    // DEF-BE-070: bloqueo temporal vigente => se rechaza SIN mirar la contraseña ni contar el intento.
+    this.assertNotLocked(userCredentials);
+
     // Desencriptar y parsear el payload: { password, nonce }
     const { password, nonce } = this.authPasswordService.decryptLoginPayload(
       payload.encryptedPassword,
@@ -92,8 +99,7 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
-      await this.authPasswordService.handleFailedAttempt(userCredentials);
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      await this.rejectFailedPassword(userCredentials);
     }
 
     // Rechazar el login si la contraseña de la credencial activa expiró
@@ -366,10 +372,45 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
-      await this.authPasswordService.handleFailedAttempt(userCredential);
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      await this.rejectFailedPassword(userCredential);
     }
 
     return userCredential;
+  }
+
+  /**
+   * Lanza 429 si la credencial tiene un bloqueo temporal vigente (DEF-BE-070).
+   */
+  private assertNotLocked(userCredentials: UserCredentialsWithUser): void {
+    const now = new Date();
+    const { lockedUntil } = userCredentials;
+    if (lockedUntil && LoginLockoutHelper.isLocked(lockedUntil, now)) {
+      throw new AccountLockedException(
+        lockedUntil,
+        LoginLockoutHelper.retryAfterSeconds(lockedUntil, now),
+        false,
+        userCredentials.user,
+      );
+    }
+  }
+
+  /**
+   * Registra el fallo (atómico) y lanza 429 si ese intento dejó la cuenta bloqueada, o el 401
+   * genérico en caso contrario.
+   */
+  private async rejectFailedPassword(
+    userCredentials: UserCredentialsWithUser,
+  ): Promise<never> {
+    const result =
+      await this.authPasswordService.handleFailedAttempt(userCredentials);
+    if (result.locked && result.lockedUntil) {
+      throw new AccountLockedException(
+        result.lockedUntil,
+        result.retryAfterSeconds,
+        result.newlyLocked,
+        userCredentials.user,
+      );
+    }
+    throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
   }
 }

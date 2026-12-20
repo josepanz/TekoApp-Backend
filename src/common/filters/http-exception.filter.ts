@@ -58,6 +58,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     }
 
+    // DEF-BE-070: `details.retryAfter` (segundos) => header estándar Retry-After.
+    if (
+      typeof details === 'object' &&
+      details !== null &&
+      'retryAfter' in details &&
+      typeof details.retryAfter === 'number'
+    ) {
+      response.setHeader('Retry-After', String(details.retryAfter));
+    }
+
     const errorResponse = {
       success: false,
       error: {

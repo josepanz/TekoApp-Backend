@@ -7,7 +7,7 @@
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin y cliente_a. Usuarios nuevos por API.
  * Trazabilidad: DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics),
- *        DEF-BE-070 (lockout permanente, ABIERTO: decisión de José).
+ *        DEF-BE-070 (bloqueo temporal con backoff, CORREGIDO).
  */
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import { CryptoHelper } from '../../src/common/helpers/crypto-helpers';
@@ -136,19 +136,110 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   });
 
   // CP-BE-SEC-006
-  it.failing(
-    'DEF-BE-070 (ABIERTO, decisión de José): 4 intentos fallidos NO deben dejar la cuenta BLOQUEADA de forma permanente',
-    async () => {
-      const c = await registerUser(http, 'lock', 'Lock');
-      for (let i = 0; i < 4; i++) {
-        await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+  describe('DEF-BE-070: bloqueo temporal con backoff exponencial', () => {
+    const forceUnlock = (email: string) =>
+      db.extended.userCredentials.updateMany({
+        where: { isActive: true, user: { email } },
+        data: { lockedUntil: new Date(Date.now() - 1000) },
+      });
+
+    const credOf = (email: string) =>
+      db.extended.userCredentials.findFirstOrThrow({
+        where: { isActive: true, user: { email } },
+        select: { attempts: true, lockCount: true, lockedUntil: true },
+      });
+
+    const mailsFor = async (email: string): Promise<string[]> => {
+      for (let i = 0; i < 20; i++) {
+        const m = await fetch(
+          `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`,
+        ).then((r) => r.json() as Promise<{ items: any[] }>);
+        const subjects = m.items.map((it) =>
+          JSON.stringify(it.Content.Headers.Subject ?? ''),
+        );
+        if (subjects.some((x) => x.includes('Bloqueamos'))) return subjects;
+        await new Promise((r) => setTimeout(r, 300));
       }
+      return [];
+    };
+
+    it('4 fallos bloquean el login 5 min con 429 + Retry-After; nunca queda BLOCKED; aviso por email', async () => {
+      const c = await registerUser(http, 'lock', 'Lock');
+      const codes: number[] = [];
+      let last!: Awaited<ReturnType<typeof rawLogin>>;
+      for (let i = 0; i < 4; i++) {
+        last = await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+        codes.push(last.status);
+      }
+      expect(codes).toEqual([401, 401, 401, 429]);
+      expect(last.body.error.errorCode).toBe('ACCOUNT_TEMPORARILY_LOCKED');
+      const retryAfter = Number(last.headers['retry-after']);
+      expect(retryAfter).toBeGreaterThan(290);
+      expect(retryAfter).toBeLessThanOrEqual(300);
+      expect(last.body.error.details.retryAfter).toBe(retryAfter);
+
       const u = await db.extended.users.findFirstOrThrow({
         where: { email: c.email },
         select: { status: true },
       });
-      // Propuesta: bloqueo temporal con backoff (lockedUntil), no status BLOCKED irreversible.
       expect(u.status).not.toBe('BLOCKED');
-    },
-  );
+      const cred = await credOf(c.email);
+      expect(cred.lockCount).toBe(1);
+      expect(cred.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
+
+      const subjects = await mailsFor(c.email);
+      expect(subjects.some((x) => x.includes('Bloqueamos'))).toBe(true);
+    });
+
+    it('durante el bloqueo, aun con la contraseña correcta, se rechaza con 429 y sin contar intentos', async () => {
+      const c = await registerUser(http, 'lock2', 'LockDos');
+      for (let i = 0; i < 4; i++) {
+        await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+      }
+      const before = await credOf(c.email);
+
+      const ok = await rawLogin(http, c.email, E2E_PASSWORD);
+      const bad = await rawLogin(http, c.email, `${E2E_PASSWORD}-otra`);
+
+      expect(ok.status).toBe(429);
+      expect(bad.status).toBe(429);
+      expect(ok.headers['retry-after']).toBeDefined();
+      const after = await credOf(c.email);
+      expect(after.attempts).toBe(before.attempts);
+      expect(after.lockCount).toBe(before.lockCount);
+      expect(after.lockedUntil!.getTime()).toBe(before.lockedUntil!.getTime());
+    });
+
+    it('al expirar el bloqueo el login correcto entra y resetea intentos, lockedUntil y lockCount', async () => {
+      const c = await registerUser(http, 'lock3', 'LockTres');
+      for (let i = 0; i < 4; i++) {
+        await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+      }
+      await forceUnlock(c.email);
+
+      const s = await login(http, c.email, E2E_PASSWORD);
+
+      expect(s.accessToken).toBeTruthy();
+      const cred = await credOf(c.email);
+      expect(cred).toEqual({ attempts: 0, lockCount: 0, lockedUntil: null });
+    });
+
+    it('un segundo bloqueo sin login correcto en el medio dura el doble (10 min)', async () => {
+      const c = await registerUser(http, 'lock4', 'LockCuatro');
+      for (let i = 0; i < 4; i++) {
+        await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+      }
+      await forceUnlock(c.email);
+      let last!: Awaited<ReturnType<typeof rawLogin>>;
+      for (let i = 0; i < 4; i++) {
+        last = await rawLogin(http, c.email, `${E2E_PASSWORD}-mala${i}`);
+      }
+
+      expect(last.status).toBe(429);
+      const retryAfter = Number(last.headers['retry-after']);
+      expect(retryAfter).toBeGreaterThan(590);
+      expect(retryAfter).toBeLessThanOrEqual(600);
+      expect((await credOf(c.email)).lockCount).toBe(2);
+    });
+  });
 });

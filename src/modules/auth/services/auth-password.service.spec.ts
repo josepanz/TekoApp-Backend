@@ -5,7 +5,6 @@ import { UserProfileStatus, UserStatus } from '@prisma/client';
 import { AuthPasswordService } from './auth-password.service';
 import { CryptoHelper } from '@common/helpers/crypto-helpers';
 import { CredentialsRepository } from '@modules/auth/repositories';
-import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserCredentialsWithUser } from '@modules/auth/types';
 import { APP_CONFIG } from '@core/config/config-loader';
 
@@ -19,13 +18,13 @@ const HISTORY_LIMIT = 5;
 // ─── Mocks de dependencias ────────────────────────────────────────────────────
 
 const mockUpdateAttempts = jest.fn();
+const mockRegisterFailedAttempt = jest.fn();
+const mockClearLockout = jest.fn();
 const mockFindByUserId = jest.fn();
 const mockFindRecentByUserId = jest.fn();
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 const mockRotatePassword = jest.fn();
-
-const mockUpdateStatus = jest.fn();
 
 // Config mockeada: expiración indefinida (0) e histórico de 5 por defecto.
 const mockConfig = {
@@ -56,6 +55,8 @@ function buildCredentials(
     userId: 10,
     passwordHash: 'hashed_pass',
     attempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -106,17 +107,13 @@ describe('AuthPasswordService', () => {
           provide: CredentialsRepository,
           useValue: {
             updateAttempts: mockUpdateAttempts,
+            registerFailedAttempt: mockRegisterFailedAttempt,
+            clearLockout: mockClearLockout,
             findByUserId: mockFindByUserId,
             findRecentByUserId: mockFindRecentByUserId,
             create: mockCreate,
             update: mockUpdate,
             rotatePassword: mockRotatePassword,
-          },
-        },
-        {
-          provide: UsersDBService,
-          useValue: {
-            updateStatus: mockUpdateStatus,
           },
         },
         {
@@ -261,32 +258,86 @@ describe('AuthPasswordService', () => {
   // ──────────────────────────────────────────────────────────────────────────
 
   describe('handleFailedAttempt', () => {
-    it('debe incrementar los intentos y no bloquear si son 3 o menos', async () => {
+    it('debe delegar al repositorio el conteo atómico con umbral 4 y no bloquear bajo el umbral', async () => {
       // Arrange
       const credentials = buildCredentials({ attempts: 2 });
-      mockUpdateAttempts.mockResolvedValue(undefined);
+      mockRegisterFailedAttempt.mockResolvedValue({
+        lockedUntil: null,
+        newlyLocked: false,
+      });
 
       // Act
       const result = await service.handleFailedAttempt(credentials);
 
       // Assert
-      expect(result.shouldBlock).toBe(false);
-      expect(mockUpdateAttempts).toHaveBeenCalledWith(1, 3);
-      expect(mockUpdateStatus).not.toHaveBeenCalled();
+      expect(mockRegisterFailedAttempt).toHaveBeenCalledWith(
+        1,
+        4,
+        expect.any(Function),
+        expect.any(Date),
+      );
+      expect(result).toEqual({
+        locked: false,
+        newlyLocked: false,
+        lockedUntil: null,
+        retryAfterSeconds: 0,
+      });
     });
 
-    it('debe bloquear al usuario cuando los intentos superan 3', async () => {
+    it('debe informar el bloqueo temporal con retryAfter y sin tocar el status del usuario', async () => {
       // Arrange
       const credentials = buildCredentials({ attempts: 3 });
-      mockUpdateAttempts.mockResolvedValue(undefined);
-      mockUpdateStatus.mockResolvedValue(undefined);
+      const lockedUntil = new Date(Date.now() + 300_000);
+      mockRegisterFailedAttempt.mockResolvedValue({
+        lockedUntil,
+        newlyLocked: true,
+      });
 
       // Act
       const result = await service.handleFailedAttempt(credentials);
 
       // Assert
-      expect(result.shouldBlock).toBe(true);
-      expect(mockUpdateStatus).toHaveBeenCalledWith(10, UserStatus.BLOCKED);
+      expect(result.locked).toBe(true);
+      expect(result.newlyLocked).toBe(true);
+      expect(result.lockedUntil).toBe(lockedUntil);
+      expect(result.retryAfterSeconds).toBeGreaterThan(295);
+      expect(result.retryAfterSeconds).toBeLessThanOrEqual(300);
+    });
+
+    it('debe informar bloqueo vigente sin marcarlo como nuevo cuando el intento no se contó', async () => {
+      // Arrange
+      const credentials = buildCredentials();
+      mockRegisterFailedAttempt.mockResolvedValue({
+        lockedUntil: new Date(Date.now() + 60_000),
+        newlyLocked: false,
+      });
+
+      // Act
+      const result = await service.handleFailedAttempt(credentials);
+
+      // Assert
+      expect(result.locked).toBe(true);
+      expect(result.newlyLocked).toBe(false);
+    });
+
+    it('debe usar backoff exponencial 5, 10, 20 min con tope de 24 h', async () => {
+      // Arrange
+      const credentials = buildCredentials();
+      mockRegisterFailedAttempt.mockResolvedValue({
+        lockedUntil: null,
+        newlyLocked: false,
+      });
+
+      // Act
+      await service.handleFailedAttempt(credentials);
+      const calls = mockRegisterFailedAttempt.mock.calls as unknown[][];
+      const computeLockMs = calls[0][2] as (lockCount: number) => number;
+
+      // Assert
+      const minutes = [1, 2, 3, 4].map((n) => computeLockMs(n) / 60_000);
+      expect(minutes).toEqual([5, 10, 20, 40]);
+      expect(computeLockMs(20)).toBe(24 * 60 * 60 * 1000);
+      expect(computeLockMs(1000)).toBe(24 * 60 * 60 * 1000);
     });
   });
 
@@ -295,19 +346,35 @@ describe('AuthPasswordService', () => {
   // ──────────────────────────────────────────────────────────────────────────
 
   describe('resetFailedAttempts', () => {
-    it('debe resetear los intentos a 0 cuando hay intentos fallidos previos', async () => {
+    it('debe limpiar intentos, bloqueo y contador cuando hay intentos fallidos previos', async () => {
       // Arrange
       const credentials = buildCredentials({ attempts: 2 });
-      mockUpdateAttempts.mockResolvedValue(undefined);
+      mockClearLockout.mockResolvedValue(undefined);
 
       // Act
       await service.resetFailedAttempts(credentials);
 
       // Assert
-      expect(mockUpdateAttempts).toHaveBeenCalledWith(1, 0);
+      expect(mockClearLockout).toHaveBeenCalledWith(1);
     });
 
-    it('no debe llamar a updateAttempts si los intentos ya son 0', async () => {
+    it('debe limpiar el contador de bloqueos aunque los intentos ya sean 0', async () => {
+      // Arrange
+      const credentials = buildCredentials({
+        attempts: 0,
+        lockCount: 2,
+        lockedUntil: new Date(Date.now() - 1000),
+      });
+      mockClearLockout.mockResolvedValue(undefined);
+
+      // Act
+      await service.resetFailedAttempts(credentials);
+
+      // Assert
+      expect(mockClearLockout).toHaveBeenCalledWith(1);
+    });
+
+    it('no debe escribir si no hay intentos, bloqueos ni contador', async () => {
       // Arrange
       const credentials = buildCredentials({ attempts: 0 });
 
@@ -315,7 +382,7 @@ describe('AuthPasswordService', () => {
       await service.resetFailedAttempts(credentials);
 
       // Assert
-      expect(mockUpdateAttempts).not.toHaveBeenCalled();
+      expect(mockClearLockout).not.toHaveBeenCalled();
     });
   });
 
