@@ -37,6 +37,9 @@ describe('Smoke E2E real', () => {
     (await login(http, email, password)).accessToken;
 
   it('healthcheck (version-neutral): Postgres, Mongo y Redis reales en up', async () => {
+    // Calentamiento: la primera consulta abre la conexión de Prisma y, con la máquina cargada,
+    // puede pasar del 1 s que tiene el indicador de Postgres (falso `down` intermitente).
+    await http.get('/tekoapp-backend/api/healthcheck');
     const res = await http.get('/tekoapp-backend/api/healthcheck');
     // 503 es válido si SOLO falla `storage_disk` (umbral de disco del host de desarrollo, ajeno a
     // la app); lo que se verifica es que la infraestructura Docker del E2E esté realmente arriba.

@@ -347,6 +347,21 @@ Anonimato en todas las respuestas, doble calificación, IDOR en el alta, ciclo d
 | Resultado esperado | DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos |
 | Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos` |
 
+### CP-BE-RAT-020c — decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-RAT-020c |
+| Título | decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403) |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | Decisión de José (2026-12-21): no se habilita el borrado de calificaciones por admin. |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Cliente, profesional, servicio y calificación creados por API. |
+| Pasos | Reproducir las llamadas del test indicado en «Automatizado en». |
+| Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | DELETE /ratings/:id con el token del admin responde 403 y la calificación sigue visible para su autor. |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403)` |
+
 ### CP-BE-RAT-021 — editar con valores inválidos o campos no editables -> 400
 
 | Campo | Contenido |

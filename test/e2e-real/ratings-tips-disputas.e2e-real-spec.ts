@@ -534,7 +534,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-020b
-    it('DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200', async () => {
+    it('DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos', async () => {
       const r = await rated();
       const ok = await http
         .patch(`${PREFIX}/ratings/${r.rating.referenceId}`)
@@ -546,6 +546,16 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       // OBS-BE-W4-01: la respuesta del PATCH trae los nombres resueltos, no null
       expect(unwrap(ok.body).userName).toContain(r.client.firstName);
       expect(unwrap(ok.body).professionalName).toEqual(expect.any(String));
+    });
+
+    // CP-BE-RAT-020c
+    it('decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403)', async () => {
+      const r = await rated();
+      await http
+        .delete(`${PREFIX}/ratings/${r.rating.referenceId}`)
+        .set(bearer(admin))
+        .expect(403);
+      await get(`/ratings/${r.rating.referenceId}`, r.client.token).expect(200);
     });
 
     // CP-BE-RAT-021
