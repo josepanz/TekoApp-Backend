@@ -19,6 +19,13 @@ export class ProfessionalPositionDbService {
     return this.prisma.extended.professionals.findUnique({ where: { id } });
   }
 
+  async findByReferenceId(referenceId: string): Promise<{ id: number } | null> {
+    return this.prisma.extended.professionals.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+  }
+
   async setOnlineStatus(id: number, isOnline: boolean): Promise<Professionals> {
     return this.prisma.extended.professionals.update({
       where: { id },

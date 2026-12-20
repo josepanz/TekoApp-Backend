@@ -18,6 +18,7 @@ const mockFindNearby = jest.fn();
 const mockCountOnline = jest.fn();
 const mockFindMany = jest.fn();
 const mockFindByUserReferenceId = jest.fn();
+const mockFindByReferenceId = jest.fn();
 const mockSetOnlineStatus = jest.fn();
 const mockConfigGet = jest.fn();
 const mockHasActiveServiceWith = jest.fn();
@@ -50,6 +51,7 @@ describe('LocationsService', () => {
             countOnline: mockCountOnline,
             findMany: mockFindMany,
             findByUserReferenceId: mockFindByUserReferenceId,
+            findByReferenceId: mockFindByReferenceId,
             setOnlineStatus: mockSetOnlineStatus,
             hasActiveServiceWith: mockHasActiveServiceWith,
             userHasPermission: mockUserHasPermission,
@@ -442,6 +444,33 @@ describe('LocationsService', () => {
       await expect(
         service.resolveProfessionalIdByUserRef('user-ref-1'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('resolveProfessionalIdByReferenceId', () => {
+    it('debe retornar el id interno del profesional a partir de su referenceId público', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({ id: 42 });
+
+      // Act
+      const result =
+        await service.resolveProfessionalIdByReferenceId('pro-ref');
+
+      // Assert
+      expect(result).toBe(42);
+      expect(mockFindByReferenceId).toHaveBeenCalledWith('pro-ref');
+    });
+
+    it('debe retornar null si no existe un profesional con ese referenceId', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue(null);
+
+      // Act
+      const result =
+        await service.resolveProfessionalIdByReferenceId('pro-ref');
+
+      // Assert
+      expect(result).toBeNull();
     });
   });
 
