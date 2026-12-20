@@ -89,4 +89,8 @@ export const configSchema = Joi.object({
   ACCOUNT_DELETION_GRACE_PERIOD_DAYS: Joi.number().integer().min(1).default(14),
 
   NOTIFICATIONS_MAX_RETRY_ATTEMPTS: Joi.number().integer().min(1).default(3),
+
+  // Exige el deslinde de contenido de usuario (USER_CONTENT_LIABILITY_DISCLAIMER) al crear
+  // servicios y calificaciones. Por defecto activo; `false` lo desactiva sin tocar código.
+  CONSENT_USER_CONTENT_LIABILITY_REQUIRED: Joi.boolean().default(true),
 });

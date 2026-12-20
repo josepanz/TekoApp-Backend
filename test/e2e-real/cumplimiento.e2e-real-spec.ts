@@ -369,24 +369,33 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-008
-    it.failing(
-      'DEF-BE-072 (ABIERTO, decisión legal): crear contenido de usuario exige USER_CONTENT_LIABILITY_DISCLAIMER',
-      async () => {
-        const u = await registerUser(http, 'cmp', 'Cliente');
-        const res = await createService(
-          http,
-          u.token,
-          categoryId,
-          serviceTypeId,
-          {
-            fixedPrice: 50000,
-          },
-        );
-        // Hallazgo conocido: hoy la creación pasa (201) sin haber aceptado el deslinde.
-        expect(res.status).toBe(403);
-        expect(res.body?.error?.errorCode).toBe('CONSENT_REQUIRED');
-      },
-    );
+    it('DEF-BE-072: crear contenido de usuario (servicio y calificación) exige USER_CONTENT_LIABILITY_DISCLAIMER; tras aceptarlo la creación pasa', async () => {
+      const u = await registerUser(http, 'cmp', 'Cliente', {
+        acceptContentLiability: false,
+      });
+      const blocked = await createService(
+        http,
+        u.token,
+        categoryId,
+        serviceTypeId,
+        { fixedPrice: 50000 },
+      );
+      expect(blocked.status).toBe(403);
+      expect(blocked.body?.error?.errorCode).toBe('CONSENT_REQUIRED');
+      const blockedRating = await http
+        .post(`${PREFIX}/ratings`)
+        .set(bearer(u.token))
+        .send({});
+      expect(blockedRating.status).toBe(403);
+      expect(blockedRating.body?.error?.errorCode).toBe('CONSENT_REQUIRED');
+
+      await acceptConsent(http, u.token, 'USER_CONTENT_LIABILITY_DISCLAIMER');
+
+      const ok = await createService(http, u.token, categoryId, serviceTypeId, {
+        fixedPrice: 50000,
+      });
+      expect(ok.status).toBe(201);
+    });
   });
 
   // ======================= DISCLOSURE DE IA =======================
@@ -532,12 +541,27 @@ describe('M9 Cumplimiento (e2e real)', () => {
     });
 
     // CP-BE-CMP-014b
-    it('DEF-BE-077: una cuenta sin verificar (PENDING_VERIFICATION) que pide la baja no recibe DELETION_ALREADY_REQUESTED', async () => {
+    it('DEF-BE-077: una cuenta sin verificar (PENDING_VERIFICATION) que pide la baja se borra de inmediato (borrado lógico) y ya no puede entrar', async () => {
       const u = await registerUser(http, 'del', 'SinVerificar');
-      const res = await request(u.token);
-      expect(res.status).toBe(409);
-      expect(res.body.error.errorCode).not.toBe('DELETION_ALREADY_REQUESTED');
+      const pk = (await userRow(u.email)).id;
       expect((await userRow(u.email)).status).toBe('PENDING_VERIFICATION');
+
+      const res = await request(u.token).expect(200);
+
+      const body = unwrap(res.body);
+      expect(body.status).toBe('DELETED');
+      const row = await db.extended.users.findUniqueOrThrow({
+        where: { id: pk },
+      });
+      expect(row.status).toBe('DELETED');
+      expect(row.email).toBe(`deleted-user-${pk}@deleted.tekoapp.internal`);
+      expect(row.firstName).toBe('Usuario');
+      expect(
+        await db.extended.userCredentials.count({ where: { userId: pk } }),
+      ).toBe(0);
+      expect((await rawLogin(http, u.email, E2E_PASSWORD)).status).toBe(401);
+      // pedirlo otra vez ya no es posible: la cuenta no existe para el login
+      await get('/auth/scope', u.token).expect(401);
     });
 
     // CP-BE-CMP-015

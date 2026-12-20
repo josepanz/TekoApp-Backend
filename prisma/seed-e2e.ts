@@ -136,6 +136,46 @@ async function main(): Promise<void> {
     }
   }
 
+  // Desde 2026-12-21 crear servicios y calificaciones exige haber aceptado el deslinde de contenido
+  // de usuario (USER_CONTENT_LIABILITY_DISCLAIMER). Los usuarios fixture y el admin ya lo aceptaron:
+  // las olas que los reutilizan para crear contenido no repiten el paso. Los usuarios que crea cada
+  // test por API (`registerUser`) lo aceptan por API, y el caso DEF-BE-072 verifica el bloqueo.
+  const liabilityVersion = await prisma.legalDocumentVersions.findFirst({
+    where: {
+      documentType: 'USER_CONTENT_LIABILITY_DISCLAIMER',
+      countryId: null,
+      isActive: true,
+    },
+  });
+  if (liabilityVersion) {
+    const accepters = await prisma.users.findMany({
+      where: {
+        email: {
+          in: [...FIXTURES.map((fx) => fx.email), 'admin@tekoapp.com.py'],
+        },
+      },
+      select: { id: true },
+    });
+    for (const accepter of accepters) {
+      await prisma.userConsents.upsert({
+        where: {
+          userId_legalDocumentVersionId: {
+            userId: accepter.id,
+            legalDocumentVersionId: liabilityVersion.id,
+          },
+        },
+        update: {},
+        create: {
+          userId: accepter.id,
+          legalDocumentVersionId: liabilityVersion.id,
+          ipAddress: '127.0.0.1',
+          userAgent: 'seed-e2e',
+          acceptanceHash: `seed-e2e-${accepter.id}-${liabilityVersion.id}`,
+        },
+      });
+    }
+  }
+
   console.log(
     `Seed E2E completo. ${FIXTURES.length} usuarios fixture (password: ${E2E_PASSWORD}).`,
   );

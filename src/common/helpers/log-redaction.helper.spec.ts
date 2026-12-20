@@ -1,0 +1,155 @@
+/**
+ * Suite: redacción centralizada de datos sensibles en logs (OBS-W4-04)
+ * Casos: CP-BE-SEC-LOG-001 (ver test/qa/casos/CP-SEC.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: ninguna (funciones puras)
+ * Trazabilidad: OBS-W4-04 (logs que incluían tokens)
+ */
+import {
+  REDACTED,
+  isSensitiveKey,
+  redactHeaders,
+  redactSensitive,
+  redactString,
+  redactUrl,
+} from './log-redaction.helper';
+
+const FAKE_JWT =
+  'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJlLWZhbHNhLWRlLXRlc3Q';
+
+describe('log-redaction.helper', () => {
+  describe('redactSensitive', () => {
+    it('debe tapar contraseñas, access/refresh tokens y tokens de reset en cualquier nivel', () => {
+      // Arrange
+      const payload = {
+        email: 'a@b.com',
+        password: 'Secreta123',
+        data: {
+          accessToken: 'abc',
+          refresh_token: 'def',
+          resetToken: 'ghi',
+          nested: [{ newPassword: 'x' }],
+        },
+      };
+
+      // Act
+      const result = redactSensitive(payload) as typeof payload;
+
+      // Assert
+      expect(result.email).toBe('a@b.com');
+      expect(result.password).toBe(REDACTED);
+      expect(result.data.accessToken).toBe(REDACTED);
+      expect(result.data.refresh_token).toBe(REDACTED);
+      expect(result.data.resetToken).toBe(REDACTED);
+      expect(result.data.nested[0].newPassword).toBe(REDACTED);
+    });
+
+    it('no debe mutar el objeto original', () => {
+      // Arrange
+      const payload = { token: 'abc' };
+
+      // Act
+      redactSensitive(payload);
+
+      // Assert
+      expect(payload.token).toBe('abc');
+    });
+
+    it('debe tapar un JWT o un Bearer aunque viaje en un campo con otro nombre', () => {
+      // Arrange
+      const payload = {
+        note: `usa ${FAKE_JWT}`,
+        header: 'Bearer abcdef123456',
+      };
+
+      // Act
+      const result = redactSensitive(payload) as typeof payload;
+
+      // Assert
+      expect(result.note).not.toContain('eyJ');
+      expect(result.header).toBe(`Bearer ${REDACTED}`);
+    });
+
+    it('no debe tapar campos inofensivos que contienen la palabra code como errorCode', () => {
+      // Arrange
+      const payload = {
+        errorCode: 'CONSENT_REQUIRED',
+        countryCode: 'PY',
+        code: 'VERANO10',
+      };
+
+      // Act
+      const result = redactSensitive(payload);
+
+      // Assert
+      expect(result).toEqual(payload);
+    });
+  });
+
+  describe('isSensitiveKey', () => {
+    it.each(['Authorization', 'set-cookie', 'x_api_key', 'otp', 'cvv'])(
+      'debe considerar sensible la clave %s',
+      (key) => {
+        expect(isSensitiveKey(key)).toBe(true);
+      },
+    );
+  });
+
+  describe('redactUrl', () => {
+    it('debe tapar los parámetros sensibles de la query string y conservar el resto', () => {
+      // Arrange
+      const url = '/api/v1/auth/verify?token=abc123&lang=es&otp=999999#fin';
+
+      // Act
+      const result = redactUrl(url);
+
+      // Assert
+      expect(result).toBe(
+        `/api/v1/auth/verify?token=${REDACTED}&lang=es&otp=${REDACTED}#fin`,
+      );
+    });
+
+    it('debe devolver la URL intacta si no hay nada sensible', () => {
+      // Arrange
+      const url = '/api/v1/services?page=1&pageSize=10';
+
+      // Act & Assert
+      expect(redactUrl(url)).toBe(url);
+      expect(redactUrl(undefined)).toBeUndefined();
+    });
+
+    it('debe tapar un JWT embebido en la ruta', () => {
+      // Act
+      const result = redactUrl(`/api/v1/x/${FAKE_JWT}`);
+
+      // Assert
+      expect(result).toBe(`/api/v1/x/${REDACTED}`);
+    });
+  });
+
+  describe('redactHeaders y redactString', () => {
+    it('debe tapar Authorization y Cookie y dejar el user-agent', () => {
+      // Act
+      const result = redactHeaders({
+        authorization: 'Bearer abcdefgh12345',
+        cookie: 'refreshToken=zzz',
+        'user-agent': 'jest',
+      });
+
+      // Assert
+      expect(result).toEqual({
+        authorization: REDACTED,
+        cookie: REDACTED,
+        'user-agent': 'jest',
+      });
+    });
+
+    it('debe tapar un Basic con credenciales en un mensaje de error', () => {
+      // Act
+      const result = redactString('fallo con Basic dXNlcjpwYXNzd29yZA==');
+
+      // Assert
+      expect(result).toBe(`fallo con Basic ${REDACTED}`);
+    });
+  });
+});

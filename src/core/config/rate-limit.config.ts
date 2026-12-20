@@ -7,6 +7,7 @@ import rateLimit, {
 import RedisStore, { RedisReply } from 'rate-limit-redis';
 import Redis from 'ioredis';
 import { Request } from 'express';
+import { redactUrl } from '@common/helpers/log-redaction.helper';
 
 interface RateLimitConfigReturn {
   general: RateLimitRequestHandler;
@@ -35,7 +36,7 @@ export class RateLimitConfig {
   ): RateLimitExceededEventHandler {
     return (req, res, _next, optionsUsed) => {
       this.logger.warn(
-        `Rechazo por rate limit — limiter=${limiterName} method=${req.method} path=${req.originalUrl} ip=${req.ip}`,
+        `Rechazo por rate limit — limiter=${limiterName} method=${req.method} path=${redactUrl(req.originalUrl)} ip=${req.ip}`,
       );
       // DEF-BE-005: mismo envelope que el resto de errores de la API
       // ({success:false, error:{code,message,error,timestamp,path}}). `retryAfter` (segundos) se

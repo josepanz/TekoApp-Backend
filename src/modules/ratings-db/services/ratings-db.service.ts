@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 
+// Relaciones que `mapRatingToResponse` necesita para resolver `userName`/`professionalName`
+// (OBS-BE-W4-01: sin ellas, la respuesta de crear/editar/reportar devolvía los nombres en null).
+const ratingWithNamesInclude = {
+  user: true,
+  professional: { include: { user: true } },
+  service: true,
+} satisfies Prisma.RatingInclude;
+
 @Injectable()
 export class RatingsDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -70,7 +78,7 @@ export class RatingsDbService {
   async create(data: Prisma.RatingUncheckedCreateInput) {
     return this.prisma.extended.rating.create({
       data,
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 
@@ -179,7 +187,7 @@ export class RatingsDbService {
     return this.prisma.extended.rating.update({
       where: { id },
       data,
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 
@@ -194,7 +202,7 @@ export class RatingsDbService {
     return this.prisma.extended.rating.update({
       where: { id },
       data: { isReported: true, reportReason: reason },
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 

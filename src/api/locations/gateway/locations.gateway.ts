@@ -6,6 +6,7 @@ import {
   ConnectedSocket,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
 } from '@nestjs/websockets';
 import { UseGuards } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
@@ -17,6 +18,10 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 import { t } from '@common/i18n/i18n.helper';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @WebSocketGateway({
   cors: {
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
@@ -25,7 +30,7 @@ import { t } from '@common/i18n/i18n.helper';
   namespace: '/locations',
 })
 export class LocationsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server!: Server;
@@ -37,16 +42,30 @@ export class LocationsGateway
     private readonly jwtService: JwtService,
   ) {}
 
-  async handleConnection(client: Socket) {
+  /**
+   * OBS-W4-02: la autenticación corre como middleware de socket.io, ANTES de que la conexión se
+   * establezca. Así ningún evento del cliente (`updateLocation`, `subscribeToProfessional`…) puede
+   * llegar antes de que `client.data.user`/`client.data.professionalId` estén resueltos — con la
+   * autenticación dentro de `handleConnection` (asíncrono) esa ventana existía.
+   */
+  afterInit(server: Server): void {
+    server.use((client: Socket, next: (err?: Error) => void) => {
+      this.authenticateHandshake(client).then(
+        (authenticated) =>
+          next(authenticated ? undefined : new Error('unauthorized')),
+        () => next(new Error('unauthorized')),
+      );
+    });
+  }
+
+  /** Verifica el JWT del handshake y deja el usuario (y su profesional, si lo es) en `client.data`. */
+  async authenticateHandshake(client: Socket): Promise<boolean> {
     try {
       const token = (
         (client.handshake.auth.token ||
           client.handshake.headers.authorization) as string | undefined
       )?.replace(/^Bearer /, '');
-      if (!token) {
-        client.disconnect();
-        return;
-      }
+      if (!token) return false;
 
       const payload = await this.jwtService.verifyAsync<{
         sub: string;
@@ -57,29 +76,39 @@ export class LocationsGateway
         payload.tokenType !== 'accessToken' ||
         !(await this.locationsService.isUserActive(payload.sub))
       ) {
-        client.disconnect();
-        return;
+        return false;
       }
-      (client.data as Record<string, unknown>).user = payload;
+      const data = client.data as Record<string, unknown>;
+      data.user = payload;
 
       // El JWT nunca trae `professionalId` — se resuelve contra la DB. Un cliente (no
       // profesional) también puede conectarse (ej. para ver profesionales cercanos en el mapa),
-      // así que no encontrar un Professional para este User no es motivo de desconexión.
+      // así que no encontrar un Professional para este User no es motivo de rechazo.
       try {
-        const professionalId =
+        data.professionalId =
           await this.locationsService.resolveProfessionalIdByUserRef(
             payload.sub,
           );
-        this.connectedClients.set(String(professionalId), client);
-        (client.data as Record<string, unknown>).professionalId =
-          professionalId;
-        await client.join(`professional:${professionalId}`);
       } catch {
-        // No es profesional (o sin perfil profesional todavía) — conexión válida igual, solo sin
-        // sala de emisión propia.
+        // No es profesional (o sin perfil profesional todavía): conexión válida, sin sala propia.
       }
+      return true;
     } catch {
+      return false;
+    }
+  }
+
+  async handleConnection(client: Socket) {
+    const data = client.data as { user?: unknown; professionalId?: number };
+    if (!data.user) {
+      // Defensa en profundidad: el middleware de `afterInit` ya rechazó cualquier handshake sin
+      // autenticar, así que esto no debería ocurrir.
       client.disconnect();
+      return;
+    }
+    if (data.professionalId !== undefined) {
+      this.connectedClients.set(String(data.professionalId), client);
+      await client.join(`professional:${data.professionalId}`);
     }
   }
 
@@ -125,6 +154,18 @@ export class LocationsGateway
           });
         }
       }),
+    );
+  }
+
+  /** referenceId público (UUID) -> id interno; `null` si no es un UUID o no existe. */
+  private async resolveProfessionalId(
+    referenceId: unknown,
+  ): Promise<number | null> {
+    if (typeof referenceId !== 'string' || !UUID_PATTERN.test(referenceId)) {
+      return null;
+    }
+    return this.locationsService.resolveProfessionalIdByReferenceId(
+      referenceId,
     );
   }
 
@@ -220,12 +261,16 @@ export class LocationsGateway
     @MessageBody() data: { professionalId: string },
     @ConnectedSocket() client: Socket,
   ) {
+    // OBS-BE-W4-04: `professionalId` es el `referenceId` público (UUID) del profesional; el id
+    // numérico es interno y nunca se expone ni se acepta acá.
     // Misma regla que GET /locations/professional/:id (propio, admin o servicio activo).
-    const professionalId = Number(data?.professionalId);
+    const professionalId = await this.resolveProfessionalId(
+      data?.professionalId,
+    );
     const user = (client.data as Record<string, unknown>).user as
       | { sub?: string }
       | undefined;
-    if (!Number.isInteger(professionalId) || !user?.sub) {
+    if (professionalId === null || !user?.sub) {
       client.emit('subscriptionError', {
         professionalId: data?.professionalId,
         error: t('locations.INVALID_PROFESSIONAL_ID'),
@@ -256,7 +301,12 @@ export class LocationsGateway
     @MessageBody() data: { professionalId: string },
     @ConnectedSocket() client: Socket,
   ) {
-    await client.leave(`professional:${data.professionalId}`);
+    const professionalId = await this.resolveProfessionalId(
+      data?.professionalId,
+    );
+    if (professionalId !== null) {
+      await client.leave(`professional:${professionalId}`);
+    }
     client.emit('unsubscriptionConfirmed', {
       professionalId: data.professionalId,
       message: t('locations.UNSUBSCRIBED'),

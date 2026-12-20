@@ -13,6 +13,9 @@ import {
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { LegalDocumentType } from '@prisma/client';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
+import { RequiresActiveConsent } from '@common/decorators/requires-active-consent.decorator';
 import { ServicesService } from '../services/services.service';
 import {
   CreateServiceRequestDTO,
@@ -58,6 +61,8 @@ export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   @Post()
+  @UseGuards(RequiresActiveConsentGuard)
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateServiceDocs()
   async createService(
     @Body() dto: CreateServiceRequestDTO,

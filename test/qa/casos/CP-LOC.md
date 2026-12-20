@@ -379,20 +379,50 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Resultado esperado | el admin puede suscribirse a la sala de cualquier profesional |
 | Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el admin puede suscribirse a la sala de cualquier profesional` |
 
-### CP-BE-LOC-025 — subscribe con professionalId inválido o inexistente -> subscriptionError
+### CP-BE-LOC-025 — subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-LOC-025 |
-| Título | subscribe con professionalId inválido o inexistente -> subscriptionError |
+| Título | subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
 | Tipo / Nivel | e2e |
 | Prioridad | P2 |
 | Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | subscribe con professionalId inválido o inexistente -> subscriptionError |
-| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `subscribe con professionalId inválido o inexistente -> subscriptionError` |
+| Resultado esperado | subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)` |
+
+### CP-BE-LOC-025b — OBS-W4-02: un updateLocation emitido en el mismo instante de conectar ya se procesa con el profesional resuelto
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-025b |
+| Título | OBS-W4-02: un updateLocation emitido en el mismo instante de conectar ya se procesa con el profesional resuelto |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | OBS-W4-02 (carrera de autenticación del WebSocket); el middleware del handshake autentica antes de aceptar eventos. |
+| Precondiciones | Stack e2e; la app escucha en puerto efímero; cliente socket.io real. |
+| Pasos | Reproducir las llamadas del test indicado en «Automatizado en»; el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | El `updateLocation` emitido en el evento `connect` recibe `locationUpdateConfirmed` (nunca `locationUpdateError`). |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `OBS-W4-02: un updateLocation emitido en el mismo instante de conectar ya se procesa con el profesional resuelto` |
+
+### CP-BE-LOC-025c — OBS-W4-02: un handshake sin token o con token inválido se rechaza antes de conectar (connect_error)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-025c |
+| Título | OBS-W4-02: un handshake sin token o con token inválido se rechaza antes de conectar (connect_error) |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | OBS-W4-02; DEF-BE-073. |
+| Precondiciones | Stack e2e; cliente socket.io real. |
+| Pasos | Reproducir las llamadas del test indicado en «Automatizado en»; el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | El cliente recibe `connect_error` con mensaje `unauthorized` y nunca llega a conectarse. |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `OBS-W4-02: un handshake sin token o con token inválido se rechaza antes de conectar (connect_error)` |
 
 ### CP-BE-LOC-026 — un cliente (sin perfil profesional) no puede emitir updateLocation: recibe locationUpdateError y nadie recibe difusión
 

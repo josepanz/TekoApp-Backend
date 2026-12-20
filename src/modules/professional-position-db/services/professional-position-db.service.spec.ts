@@ -436,6 +436,23 @@ describe('ProfessionalPositionDbService', () => {
     });
   });
 
+  describe('findByReferenceId', () => {
+    it('debe buscar el profesional por su referenceId público y devolver solo el id interno', async () => {
+      // Arrange
+      mockFindUnique.mockResolvedValue({ id: 42 });
+
+      // Act
+      const result = await service.findByReferenceId('pro-ref');
+
+      // Assert
+      expect(result).toEqual({ id: 42 });
+      expect(mockFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: 'pro-ref' },
+        select: { id: true },
+      });
+    });
+  });
+
   describe('findByUserReferenceId', () => {
     it('debe retornar el id del profesional asociado al referenceId del usuario', async () => {
       // Arrange

@@ -486,7 +486,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(stranger.token);
       const log = record(s, ['exactLocationUpdated']);
       const res = await ask(s, 'subscribeToProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(res.ok).toBe(false);
       expect(res.error).toBeDefined();
@@ -499,7 +499,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       await acceptedService(c2, proOther);
       const s2 = await connectAs(c2.token);
       const res2 = await ask(s2, 'subscribeToProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(res2.ok).toBe(false);
     });
@@ -511,7 +511,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(c.token);
       const log = record(s, ['exactLocationUpdated']);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
       const emitter = await connectAs(pro.token);
@@ -523,7 +523,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       expect(hit!.at - t0).toBeLessThan(LATENCY_BUDGET_MS);
       expect(hit!.data.location.latitude).toBeCloseTo(EXACT.latitude, 5);
       const unsub = await ask(s, 'unsubscribeFromProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(unsub.ok).toBe(true);
       log.length = 0;
@@ -536,16 +536,62 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     it('el admin puede suscribirse a la sala de cualquier profesional', async () => {
       const s = await connectAs(admin);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
+    });
+
+    // CP-BE-LOC-025b
+    it('OBS-W4-02: un updateLocation emitido en el mismo instante de conectar ya se procesa con el profesional resuelto', async () => {
+      const s = io(wsUrl, {
+        auth: { token: pro.token },
+        transports: ['websocket'],
+        reconnection: false,
+        forceNew: true,
+      });
+      sockets.push(s);
+      const confirmed = new Promise<any>((resolve) => {
+        s.once('locationUpdateConfirmed', (d) => resolve({ ok: true, ...d }));
+        s.once('locationUpdateError', (d) => resolve({ ok: false, ...d }));
+        setTimeout(() => resolve({ ok: false, timeout: true }), 3000);
+      });
+      // sin ninguna espera: se emite apenas el socket queda conectado
+      s.once('connect', () => emitUpdate(s, EXACT.latitude, EXACT.longitude));
+      const res = await confirmed;
+      expect(res.ok).toBe(true);
+    });
+
+    // CP-BE-LOC-025c
+    it('OBS-W4-02: un handshake sin token o con token inválido se rechaza antes de conectar (connect_error)', async () => {
+      for (const auth of [undefined, { token: 'no-es-un-jwt' }]) {
+        const s = io(wsUrl, {
+          auth,
+          transports: ['websocket'],
+          reconnection: false,
+          forceNew: true,
+        });
+        sockets.push(s);
+        const outcome = await new Promise<string>((resolve) => {
+          s.once('connect', () => resolve('connected'));
+          s.once('connect_error', (e) => resolve(e.message));
+          setTimeout(() => resolve('timeout'), 3000);
+        });
+        expect(outcome).toBe('unauthorized');
+      }
     });
 
     // CP-BE-LOC-025
     it('subscribe con professionalId inválido o inexistente -> subscriptionError', async () => {
       const c = await registerUser(http, 'ws', 'Cliente');
       const s = await connectAs(c.token);
-      for (const professionalId of ['abc', '', '9999999', undefined as any]) {
+      for (const professionalId of [
+        'abc',
+        '',
+        '9999999',
+        String(pro.proId), // el id numérico interno ya no se acepta (OBS-BE-W4-04)
+        UNKNOWN_UUID,
+        undefined as any,
+      ]) {
         const res = await ask(s, 'subscribeToProfessional', { professionalId });
         expect([professionalId, res.ok]).toEqual([professionalId, false]);
       }
@@ -642,7 +688,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(c.token);
       const log = record(s, ['exactLocationUpdated']);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: String(pro.proId),
+        professionalId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
       await http

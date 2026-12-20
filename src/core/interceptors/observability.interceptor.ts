@@ -11,6 +11,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Request } from 'express';
 import { TRACE_ID_HEADER } from '@core/middlewares/trace-id.middleware';
 import { formatPayload } from '@modules/observability/observability.module';
+import { redactUrl } from '@common/helpers/log-redaction.helper';
 
 const SERVER_ERROR_MIN: number = HttpStatus.INTERNAL_SERVER_ERROR;
 
@@ -26,11 +27,13 @@ export class ObservabilityInterceptor implements NestInterceptor {
     const now = Date.now();
     const ctx = context.switchToHttp();
     const req = ctx.getRequest<Request>();
+    // La query string puede traer tokens: la URL siempre se registra redactada (OBS-W4-04).
+    const url = redactUrl(req.url);
     this.logger.info(
       {
         request: req?.body ? formatPayload(req?.body) : undefined,
       },
-      `Incoming | ${req.method} ${req.url} | Trace ID: ${req[TRACE_ID_HEADER]}`,
+      `Incoming | ${req.method} ${url} | Trace ID: ${req[TRACE_ID_HEADER]}`,
     );
 
     return next.handle().pipe(
@@ -51,7 +54,7 @@ export class ObservabilityInterceptor implements NestInterceptor {
                   : undefined,
               latencyMs: latency,
             },
-            `Success | ${req.method} ${req.url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
+            `Success | ${req.method} ${url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
           );
         } else {
           this.logger[levelFor(statusCode)](
@@ -62,7 +65,7 @@ export class ObservabilityInterceptor implements NestInterceptor {
                   : undefined,
               latencyMs: latency,
             },
-            `Not OK | ${req.method} ${req.url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
+            `Not OK | ${req.method} ${url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
           );
         }
       }),
@@ -89,7 +92,7 @@ export class ObservabilityInterceptor implements NestInterceptor {
               isServerError && error instanceof Error ? error.stack : undefined,
             latencyMs: latency,
           },
-          `Error | ${req.method} ${req.url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
+          `Error | ${req.method} ${url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
         );
         return throwError(() => error);
       }),

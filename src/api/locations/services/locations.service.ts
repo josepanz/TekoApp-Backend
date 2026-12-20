@@ -45,6 +45,14 @@ export class LocationsService {
     return this.locationsDb.isUserActive(userReferenceId);
   }
 
+  /** referenceId público del profesional -> id interno (`null` si no existe). */
+  async resolveProfessionalIdByReferenceId(
+    referenceId: string,
+  ): Promise<number | null> {
+    const professional = await this.locationsDb.findByReferenceId(referenceId);
+    return professional?.id ?? null;
+  }
+
   async setOnlineStatus(
     userReferenceId: string,
     isOnline: boolean,

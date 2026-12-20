@@ -10,7 +10,8 @@ export class DeletionRequestResponseDTO {
 
   @ApiProperty({
     description:
-      'Fecha en la que se anonimizará la cuenta si no se cancela antes.',
+      'Fecha en la que se anonimizará la cuenta si no se cancela antes. En una cuenta sin ' +
+      'verificar (status DELETED) el borrado es inmediato y coincide con deletionRequestedAt.',
   })
   deletionScheduledAt!: Date;
 }

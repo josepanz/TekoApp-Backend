@@ -9,6 +9,7 @@ import {
 const mockUsersUpdateMany = jest.fn();
 const mockUsersFindMany = jest.fn();
 const mockUsersFindUnique = jest.fn();
+const mockUsersFindFirst = jest.fn();
 const mockTransaction = jest.fn();
 
 const mockPrisma = {
@@ -17,6 +18,7 @@ const mockPrisma = {
       updateMany: mockUsersUpdateMany,
       findMany: mockUsersFindMany,
       findUnique: mockUsersFindUnique,
+      findFirst: mockUsersFindFirst,
     },
     $transaction: mockTransaction,
   },
@@ -145,6 +147,63 @@ describe('AccountDeletionDbService', () => {
           }) as unknown,
         }),
       );
+    });
+  });
+
+  describe('deleteUnverifiedUser', () => {
+    it('debe devolver null sin abrir transacción si la cuenta ya no está PENDING_VERIFICATION', async () => {
+      // Arrange
+      mockUsersFindFirst.mockResolvedValue(null);
+
+      // Act
+      const result = await service.deleteUnverifiedUser(9);
+
+      // Assert
+      expect(result).toBeNull();
+      expect(mockUsersFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 9, status: UserStatus.PENDING_VERIFICATION },
+        }),
+      );
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe anonimizar (borrado lógico) y purgar credenciales de una cuenta sin verificar en una transacción', async () => {
+      // Arrange
+      mockUsersFindFirst.mockResolvedValue(
+        buildUserDue({ id: 9, avatarKey: 'avatars/9.png' }),
+      );
+      const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 1 });
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            users: { updateMany: mockUsersTxUpdateMany },
+            pushSubscriptions: { deleteMany: mockPushDeleteMany },
+            fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
+          }),
+      );
+
+      // Act
+      const result = await service.deleteUnverifiedUser(9);
+
+      // Assert
+      expect(result).toEqual(['avatars/9.png']);
+      expect(mockUsersTxUpdateMany).toHaveBeenCalledWith({
+        where: { id: 9, status: UserStatus.PENDING_VERIFICATION },
+        data: expect.objectContaining({
+          email: 'deleted-user-9@deleted.tekoapp.internal',
+          status: UserStatus.DELETED,
+        }) as unknown,
+      });
+      expect(mockCredentialsDeleteMany).toHaveBeenCalledWith({
+        where: { userId: 9 },
+      });
     });
   });
 

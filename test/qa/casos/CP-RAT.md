@@ -332,20 +332,35 @@ Anonimato en todas las respuestas, doble calificación, IDOR en el alta, ciclo d
 | Resultado esperado | solo el autor edita y borra (otro cliente, el profesional y un desconocido: 403); 404 si no existe; 400 si el id no es UUID |
 | Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `solo el autor edita y borra (otro cliente, el profesional y un desconocido: 403); 404 si no existe; 400 si el id no es UUID` |
 
-### CP-BE-RAT-020b — DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200
+### CP-BE-RAT-020b — DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-RAT-020b |
-| Título | DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 |
+| Título | DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos |
 | Tipo / Nivel | e2e |
 | Prioridad | P2 |
 | Trazabilidad | M7 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (IDOR en ratings, propinas y disputas); DEF-BE-061..066 y 071 (esta ola). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes, profesionales, servicios y pagos se crean por API en cada corrida (nombre único por autor para detectar fugas de identidad por texto). Los pagos se confirman por el camino real de la pasarela FAKE (helper gatewayDecide). |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 |
-| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `DEF-BE-065: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200` |
+| Resultado esperado | DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `DEF-BE-065 / OBS-BE-W4-01: el autor edita su calificación (rating y comment) dentro de la ventana de 24 h -> 200 con userName y professionalName resueltos` |
+
+### CP-BE-RAT-020c — decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-RAT-020c |
+| Título | decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403) |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | Decisión de José (2026-12-21): no se habilita el borrado de calificaciones por admin. |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Cliente, profesional, servicio y calificación creados por API. |
+| Pasos | Reproducir las llamadas del test indicado en «Automatizado en». |
+| Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | DELETE /ratings/:id con el token del admin responde 403 y la calificación sigue visible para su autor. |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `decisión 2026-12-21: el admin NO puede borrar calificaciones ajenas (solo el autor, DELETE -> 403)` |
 
 ### CP-BE-RAT-021 — editar con valores inválidos o campos no editables -> 400
 

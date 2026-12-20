@@ -55,6 +55,9 @@ import {
   RemoveRatingDocs,
   ReportRatingDocs,
 } from '../docs/ratings.docs';
+import { LegalDocumentType } from '@prisma/client';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
+import { RequiresActiveConsent } from '@common/decorators/requires-active-consent.decorator';
 
 interface RequestWithUser {
   user: IUserDataOnJwt;
@@ -68,6 +71,8 @@ export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
 
   @Post()
+  @UseGuards(RequiresActiveConsentGuard)
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateRatingDocs()
   async create(
     @Request() req: { user: { id: number } },
@@ -77,6 +82,8 @@ export class RatingsController {
   }
 
   @Post('professional-to-client')
+  @UseGuards(RequiresActiveConsentGuard)
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateProfessionalToClientRatingDocs()
   async createProfessionalToClientRating(
     @Request() req: { user: { id: number } },

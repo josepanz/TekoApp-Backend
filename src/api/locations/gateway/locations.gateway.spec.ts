@@ -17,6 +17,8 @@ const mockUpdateLocation = jest.fn();
 const mockCanViewExactLocation = jest.fn();
 const mockApproximate = jest.fn();
 const mockIsUserActive = jest.fn();
+const mockResolveProfessionalIdByReferenceId = jest.fn();
+const PRO_REF = '3f2b8a54-6c1d-4e0a-9d7b-1a2b3c4d5e6f';
 const mockFetchSockets = jest.fn();
 
 function buildClient(overrides: Record<string, unknown> = {}) {
@@ -48,6 +50,8 @@ describe('LocationsGateway', () => {
             canViewExactLocation: mockCanViewExactLocation,
             approximate: mockApproximate,
             isUserActive: mockIsUserActive,
+            resolveProfessionalIdByReferenceId:
+              mockResolveProfessionalIdByReferenceId,
           },
         },
         { provide: JwtService, useValue: { verifyAsync: mockVerifyAsync } },
@@ -56,6 +60,7 @@ describe('LocationsGateway', () => {
 
     gateway = module.get<LocationsGateway>(LocationsGateway);
     mockIsUserActive.mockResolvedValue(true);
+    mockResolveProfessionalIdByReferenceId.mockResolvedValue(5);
     toEmit = jest.fn();
     serverEmit = jest.fn();
     mockFetchSockets.mockResolvedValue([]);
@@ -68,8 +73,8 @@ describe('LocationsGateway', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  describe('handleConnection', () => {
-    it('debe resolver el professionalId del usuario conectado y unirlo a su sala', async () => {
+  describe('autenticación del handshake (OBS-W4-02)', () => {
+    it('debe resolver el professionalId del usuario y dejarlo en client.data antes de aceptar la conexión', async () => {
       // Arrange
       mockVerifyAsync.mockResolvedValue({
         sub: 'user-ref-1',
@@ -79,14 +84,17 @@ describe('LocationsGateway', () => {
       const client = buildClient();
 
       // Act
-      await gateway.handleConnection(client);
+      const authenticated = await gateway.authenticateHandshake(client);
 
       // Assert
+      expect(authenticated).toBe(true);
       expect((client.data as Record<string, unknown>).professionalId).toBe(42);
-      expect(client.join).toHaveBeenCalledWith('professional:42');
+      expect((client.data as Record<string, unknown>).user).toEqual(
+        expect.objectContaining({ sub: 'user-ref-1' }),
+      );
     });
 
-    it('debe permitir la conexión de un usuario sin perfil profesional, sin sala propia', async () => {
+    it('debe permitir a un usuario sin perfil profesional, sin professionalId', async () => {
       // Arrange
       mockVerifyAsync.mockResolvedValue({
         sub: 'user-ref-1',
@@ -98,32 +106,32 @@ describe('LocationsGateway', () => {
       const client = buildClient();
 
       // Act
-      await gateway.handleConnection(client);
+      const authenticated = await gateway.authenticateHandshake(client);
 
       // Assert
-      expect(client.disconnect).not.toHaveBeenCalled();
+      expect(authenticated).toBe(true);
       expect(
         (client.data as Record<string, unknown>).professionalId,
       ).toBeUndefined();
     });
 
     it.each(['refreshToken', 'tempToken', undefined])(
-      'DEF-BE-073: debe desconectar un token de tipo %s aunque la firma sea válida',
+      'DEF-BE-073: debe rechazar un token de tipo %s aunque la firma sea válida',
       async (tokenType) => {
         // Arrange
         mockVerifyAsync.mockResolvedValue({ sub: 'user-ref-1', tokenType });
         const client = buildClient();
 
         // Act
-        await gateway.handleConnection(client);
+        const authenticated = await gateway.authenticateHandshake(client);
 
         // Assert
-        expect(client.disconnect).toHaveBeenCalled();
-        expect(client.join).not.toHaveBeenCalled();
+        expect(authenticated).toBe(false);
+        expect((client.data as Record<string, unknown>).user).toBeUndefined();
       },
     );
 
-    it('DEF-BE-073: debe desconectar un token válido de una cuenta que ya no está activa', async () => {
+    it('DEF-BE-073: debe rechazar un token válido de una cuenta que ya no está activa', async () => {
       // Arrange
       mockVerifyAsync.mockResolvedValue({
         sub: 'user-ref-1',
@@ -133,10 +141,10 @@ describe('LocationsGateway', () => {
       const client = buildClient();
 
       // Act
-      await gateway.handleConnection(client);
+      const authenticated = await gateway.authenticateHandshake(client);
 
       // Assert
-      expect(client.disconnect).toHaveBeenCalled();
+      expect(authenticated).toBe(false);
       expect(mockResolveProfessionalIdByUserRef).not.toHaveBeenCalled();
     });
 
@@ -152,16 +160,65 @@ describe('LocationsGateway', () => {
       });
 
       // Act
-      await gateway.handleConnection(client);
+      const authenticated = await gateway.authenticateHandshake(client);
 
       // Assert
       expect(mockVerifyAsync).toHaveBeenCalledWith('abc.def');
+      expect(authenticated).toBe(true);
+    });
+
+    it('debe rechazar si el token es inválido o falta', async () => {
+      // Arrange
+      mockVerifyAsync.mockRejectedValue(new Error('token inválido'));
+      const invalid = buildClient();
+      const missing = buildClient({ handshake: { auth: {}, headers: {} } });
+
+      // Act
+      const invalidResult = await gateway.authenticateHandshake(invalid);
+      const missingResult = await gateway.authenticateHandshake(missing);
+
+      // Assert
+      expect(invalidResult).toBe(false);
+      expect(missingResult).toBe(false);
+    });
+
+    it('afterInit debe registrar un middleware que rechaza el handshake no autenticado con el error unauthorized', async () => {
+      // Arrange
+      mockVerifyAsync.mockRejectedValue(new Error('token inválido'));
+      const mockUse = jest.fn<
+        void,
+        [(c: unknown, n: (e?: Error) => void) => void]
+      >();
+      gateway.afterInit({ use: mockUse } as never);
+      const middleware = mockUse.mock.calls[0][0];
+      const next = jest.fn();
+
+      // Act
+      middleware(buildClient(), next);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      // Assert
+      expect(next).toHaveBeenCalledWith(expect.any(Error));
+    });
+  });
+
+  describe('handleConnection', () => {
+    it('debe unir al profesional a su sala propia usando lo resuelto por el middleware', async () => {
+      // Arrange
+      const client = buildClient({
+        data: { user: { sub: 'user-ref-1' }, professionalId: 42 },
+      });
+
+      // Act
+      await gateway.handleConnection(client);
+
+      // Assert
+      expect(client.join).toHaveBeenCalledWith('professional:42');
       expect(client.disconnect).not.toHaveBeenCalled();
     });
 
-    it('debe desconectar si el token es inválido', async () => {
+    it('debe desconectar un socket que llegó sin autenticar (defensa en profundidad)', async () => {
       // Arrange
-      mockVerifyAsync.mockRejectedValue(new Error('token inválido'));
       const client = buildClient();
 
       // Act
@@ -169,6 +226,7 @@ describe('LocationsGateway', () => {
 
       // Assert
       expect(client.disconnect).toHaveBeenCalled();
+      expect(client.join).not.toHaveBeenCalled();
     });
   });
 
@@ -348,7 +406,7 @@ describe('LocationsGateway', () => {
       mockCanViewExactLocation.mockResolvedValue(true);
       const client = clientWithUser();
       await gateway.handleSubscribeToProfessional(
-        { professionalId: '5' },
+        { professionalId: PRO_REF },
         client,
       );
       expect(mockCanViewExactLocation).toHaveBeenCalledWith('user-ref-1', 5);
@@ -363,7 +421,7 @@ describe('LocationsGateway', () => {
       mockCanViewExactLocation.mockResolvedValue(false);
       const client = clientWithUser();
       await gateway.handleSubscribeToProfessional(
-        { professionalId: '5' },
+        { professionalId: PRO_REF },
         client,
       );
       expect(client.join).not.toHaveBeenCalled();
@@ -373,10 +431,25 @@ describe('LocationsGateway', () => {
       );
     });
 
-    it('rechaza un professionalId no numerico sin consultar permisos', async () => {
+    it('emite subscriptionError y NO hace join si el referenceId no corresponde a ningún profesional', async () => {
+      mockResolveProfessionalIdByReferenceId.mockResolvedValue(null);
       const client = clientWithUser();
       await gateway.handleSubscribeToProfessional(
-        { professionalId: 'abc' },
+        { professionalId: PRO_REF },
+        client,
+      );
+      expect(mockCanViewExactLocation).not.toHaveBeenCalled();
+      expect(client.join).not.toHaveBeenCalled();
+      expect(client.emit).toHaveBeenCalledWith(
+        'subscriptionError',
+        expect.anything(),
+      );
+    });
+
+    it('rechaza un professionalId que no es un referenceId (UUID) sin consultar permisos', async () => {
+      const client = clientWithUser();
+      await gateway.handleSubscribeToProfessional(
+        { professionalId: '5' },
         client,
       );
       expect(mockCanViewExactLocation).not.toHaveBeenCalled();

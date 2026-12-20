@@ -6,5 +6,5 @@
   "NOTIFICATION_REQUESTED_MESSAGE": "We registered your deletion request. Your account will be deleted on {scheduledAt} unless you cancel it from the app before then.",
   "NOTIFICATION_CANCELLED_TITLE": "Account deletion cancelled",
   "NOTIFICATION_CANCELLED_MESSAGE": "We cancelled your deletion request. Your account remains active.",
-  "DELETION_NOT_AVAILABLE": "Only an active account (with a verified email) can request deletion"
+  "DELETION_NOT_AVAILABLE": "Only an active or unverified account can request deletion"
 }

@@ -125,11 +125,11 @@ describe('SentryReporterService', () => {
         requestId: 'trace-1',
         userId: 42,
         body: {
-          password: '***SANITIZED***',
-          token: '***SANITIZED***',
+          password: '***REDACTED***',
+          token: '***REDACTED***',
           amount: 100,
         },
-        query: { secretKey: '***SANITIZED***', page: 1 },
+        query: { secretKey: '***REDACTED***', page: 1 },
       });
     });
 
