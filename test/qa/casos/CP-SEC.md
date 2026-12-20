@@ -136,3 +136,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Tras expirar el primer bloqueo, 4 nuevos fallos dan 429 con Retry-After ≈600 s y `lockCount` = 2 (backoff exponencial 5, 10, 20... min con tope de 24 h). |
 | Automatizado en | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` — `un segundo bloqueo sin login correcto en el medio dura el doble (10 min)` |
+
+### CP-BE-SEC-LOG-001 — OBS-W4-04: ningún token, contraseña ni cabecera de credenciales llega a los logs
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-LOG-001 |
+| Título | OBS-W4-04: ningún token, contraseña ni cabecera de credenciales llega a los logs |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | OBS-W4-04 (logs que incluían tokens). Helper centralizado `src/common/helpers/log-redaction.helper.ts`, usado por el interceptor de observabilidad, nestjs-pino, rate-limit, Sentry y los mensajes de error. |
+| Precondiciones | Ninguna (funciones puras). |
+| Pasos | Reproducir las llamadas del test indicado en «Automatizado en»; el código del spec es el procedimiento de referencia. |
+| Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. |
+| Automatizado en | `src/common/helpers/log-redaction.helper.spec.ts` (suite completa) |
+

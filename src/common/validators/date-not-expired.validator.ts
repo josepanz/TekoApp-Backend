@@ -10,9 +10,7 @@ import { t } from '@common/i18n/i18n.helper';
 
 @ValidatorConstraint({ name: 'notExpired', async: false })
 export class NotExpiredConstraint implements ValidatorConstraintInterface {
-  validate(value: string, args: ValidationArguments) {
-    console.debug(`Argumentos de la validación ${JSON.stringify(args)}`);
-
+  validate(value: string) {
     if (!value) return true; // Permitir nulos si el campo es opcional
     const date = new Date(value);
     const now = new Date();
