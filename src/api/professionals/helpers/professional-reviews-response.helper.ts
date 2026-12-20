@@ -35,12 +35,10 @@ export function mapReviewToSummary(
     createdAt: rating.createdAt,
     user: hideIdentity
       ? null
-      : {
-          id: rating.user.id,
-          email: rating.user.email,
+      : // DEF-BE-081: solo el nombre; email, teléfono e id interno del autor no son públicos.
+        {
           firstName: rating.user.firstName,
           lastName: rating.user.lastName,
-          phoneNumber: rating.user.phoneNumber,
         },
   };
 }

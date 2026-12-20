@@ -1,9 +1,10 @@
 /**
  * Suite: mapReviewToSummary (anonimato de las reseñas del perfil público)
- * Casos: CP-BE-RAT-003b (ver test/qa/casos/CP-RAT.md)
+ * Casos: CP-BE-RAT-003b, CP-BE-RAT-003c (ver test/qa/casos/CP-RAT.md)
  * Tipo: unitaria   Prioridad: P2
  * Precondiciones: sin mocks, función pura
- * Trazabilidad: DEF-BE-071 (userId del autor anónimo expuesto en las reseñas del profesional)
+ * Trazabilidad: DEF-BE-071 (userId del autor anónimo expuesto en las reseñas del profesional),
+ *   DEF-BE-081 (email, teléfono e id del autor visible expuestos en el perfil público)
  */
 import { RatingType } from '@prisma/client';
 import { RatingViewerContext } from '@api/ratings/helpers/ratings-response.helper';
@@ -67,6 +68,21 @@ describe('mapReviewToSummary', () => {
 
     // Assert
     expect(result.userId).toBe(7);
-    expect(result.user?.id).toBe(7);
+    expect(result.user).toEqual({
+      firstName: 'Autor',
+      lastName: 'Secreto',
+    });
+  });
+
+  // CP-BE-RAT-003c
+  it('DEF-BE-081: el autor visible de una reseña solo expone su nombre, sin email, teléfono ni id', () => {
+    // Act
+    const result = mapReviewToSummary(buildReview(false), stranger);
+
+    // Assert
+    expect(Object.keys(result.user ?? {}).sort()).toEqual([
+      'firstName',
+      'lastName',
+    ]);
   });
 });

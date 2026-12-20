@@ -225,6 +225,21 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       expect(body.userName).toContain(r.client.firstName);
     });
 
+    // CP-BE-RAT-003c
+    it('DEF-BE-081: el perfil público muestra solo el nombre del autor de una reseña visible', async () => {
+      const r = await rated({ isAnonymous: false }, 'Contacto');
+      const rev = list(
+        await get(
+          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          stranger.token,
+        ).expect(200),
+      ).find((x) => x.id === r.rating.referenceId);
+      expect(rev).toBeDefined();
+      expect(rev.user.firstName).toBe(r.client.firstName);
+      expect(Object.keys(rev.user).sort()).toEqual(['firstName', 'lastName']);
+      expect(JSON.stringify(rev)).not.toContain(r.client.email);
+    });
+
     // CP-BE-RAT-007
     it('DEF-BE-063: PROFESSIONAL_TO_CLIENT anónima: el cliente calificado y un tercero no ven al profesional autor', async () => {
       const client = await author('Cal');

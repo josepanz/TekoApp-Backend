@@ -610,13 +610,7 @@ describe('ProfessionalsService', () => {
         type: 'CLIENT_TO_PROFESSIONAL',
         isAnonymous: false,
         createdAt: new Date('2026-01-01'),
-        user: {
-          id: 3,
-          email: 'cliente@example.com',
-          firstName: 'Juan',
-          lastName: 'Pérez',
-          phoneNumber: null,
-        },
+        user: { firstName: 'Juan', lastName: 'Pérez' },
       });
     });
 
