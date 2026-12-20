@@ -397,13 +397,13 @@ describe('NotificationsService', () => {
       const created: NotificationDocument[] = [
         {
           _id: new Types.ObjectId(),
-          userId: new Types.ObjectId(userId1),
+          userId: Types.ObjectId.createFromTime(userId1),
           type: 'SERVICE_REQUEST',
           channels: ['push'],
         } as unknown as NotificationDocument,
         {
           _id: new Types.ObjectId(),
-          userId: new Types.ObjectId(userId2),
+          userId: Types.ObjectId.createFromTime(userId2),
           type: 'PAYMENT',
           channels: ['in_app'],
         } as unknown as NotificationDocument,
@@ -438,7 +438,7 @@ describe('NotificationsService', () => {
       const created: NotificationDocument[] = [
         {
           _id: new Types.ObjectId(),
-          userId: new Types.ObjectId(userId),
+          userId: Types.ObjectId.createFromTime(userId),
           type: 'ALERT',
           channels: undefined,
         } as unknown as NotificationDocument,
@@ -481,7 +481,7 @@ describe('NotificationsService', () => {
       const created: NotificationDocument[] = [
         {
           _id: new Types.ObjectId(),
-          userId: new Types.ObjectId(userId1),
+          userId: Types.ObjectId.createFromTime(userId1),
           type: 'SERVICE_REQUEST',
           channels: undefined,
         } as unknown as NotificationDocument,
