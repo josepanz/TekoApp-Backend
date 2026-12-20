@@ -177,6 +177,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect(retryAfter).toBeGreaterThan(290);
       expect(retryAfter).toBeLessThanOrEqual(300);
       expect(last.body.error.details.retryAfter).toBe(retryAfter);
+      expect(last.body.error.retryAfter).toBe(retryAfter);
 
       const u = await db.extended.users.findFirstOrThrow({
         where: { email: c.email },

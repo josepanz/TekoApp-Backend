@@ -102,6 +102,7 @@ describe('HttpExceptionFilter', () => {
 
     // Assert
     expect(mockSetHeader).toHaveBeenCalledWith('Retry-After', '300');
+    expect(extractJsonBody().error.retryAfter).toBe(300);
     expect(mockStatus).toHaveBeenCalledWith(429);
   });
 
