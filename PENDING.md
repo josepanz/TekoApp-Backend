@@ -19,11 +19,12 @@ falta cargar el dato real cuando exista.
   definida por asesoría fiscal (por país), cargar una fila de `TaxConfig` — no hace falta tocar
   código.
 - **`USER_CONTENT_LIABILITY_DISCLAIMER`** (nuevo tipo de `LegalDocumentType`, Fase 0011): la
-  infraestructura de consentimiento (versión + aceptación + guard) está lista y reusa el 100% de
-  lo existente, pero **ninguna ruta la exige todavía** (`@RequiresActiveConsent(...)` no está
-  puesto en ningún controller). Falta decidir: ¿qué acción de contenido generado por el usuario
-  (¿publicar una reseña? ¿subir una foto de un servicio?) debe bloquear si no se aceptó este
-  documento? Es una decisión de producto/legal, no técnica.
+  infraestructura de consentimiento (versión + aceptación + guard) reusa el 100% de lo existente.
+  **Desde 2026-12-21 se exige por defecto** (decisión de José) en `POST /services`, `POST /ratings` y
+  `POST /ratings/professional-to-client` (`403 CONSENT_REQUIRED`). Se desactiva con
+  `CONSENT_USER_CONTENT_LIABILITY_REQUIRED=false` y, para no bloquear a todos, no se exige mientras
+  staff no haya publicado una versión activa. Pendiente: que legal provea el texto real y staff lo
+  publique vía `/admin/legal/document-versions`.
 - **`Category.requiresProfessionalSignature`**: no implementado — para contratos donde el
   profesional no debería firmar (caso no pedido explícitamente todavía). Ver
   `openspec/specs/service-contracts.md`.

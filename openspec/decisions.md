@@ -1293,3 +1293,41 @@ dominio, fuera de alcance, riesgos.
 
 Commit: `5892ac5`. Verificado: 140 suites / 1535 tests en verde (sin cambios, cero código
 tocado); format/lint/build limpios.
+
+## Backlog posterior a W4 — decisiones de José (2026-12-21)
+
+Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código antes de tocarlo.
+
+- **OBS-W4-01 (propina inválida):** se mantiene `400` (decisión de DEF-BE-042). Sin cambios de código;
+  CP-TIP queda anotado como decisión cerrada.
+- **DEF-BE-077 (cuenta sin verificar):** `POST /auth/me/deletion-request` sobre una cuenta
+  `PENDING_VERIFICATION` la borra **de inmediato** como borrado lógico: reutiliza la misma
+  transacción de anonimización que una cuenta verificada (`AccountDeletionDbService.applyAnonymization`,
+  Users + Professionals + documentos + push/FCM + `UserCredentials`), pero sin ventana de gracia (nunca
+  operó). Responde `200` con `status: DELETED` (`deletionRequestedAt == deletionScheduledAt`). El correo
+  anonimizado (`deleted-user-<id>@deleted.tekoapp.internal`) deja libre el original para re-registrarse.
+- **USER_CONTENT_LIABILITY:** se exige por defecto vía `@RequiresActiveConsent` en `POST /services`,
+  `POST /ratings` y `POST /ratings/professional-to-client` (`403`, `errorCode: CONSENT_REQUIRED`).
+  Flag `CONSENT_USER_CONTENT_LIABILITY_REQUIRED` (Joi boolean, default `true`, expuesto en
+  `APP_CONFIG.consents.userContentLiabilityRequired`). Se eligió env y no una tabla de parámetros porque
+  no existe una tabla genérica de parámetros del sistema editable por admin (`TipConfig`/`TaxConfig` son
+  de dominio) y esto es un interruptor de despliegue. Si no hay versión activa publicada, no se exige
+  (si no, nadie podría aceptarlo). El seed siembra una versión placeholder para dev/e2e.
+- **OBS-BE-W4-01:** el include de crear/editar/reportar calificación trae `user` y `professional.user`;
+  `userName`/`professionalName` ya no vuelven en `null`.
+- **OBS-BE-W4-04:** `subscribeToProfessional`/`unsubscribeFromProfessional` reciben el `referenceId` (UUID)
+  público del profesional; el id numérico ya no se acepta (sin shim: el proyecto no tiene usuarios reales,
+  mismo criterio que la Fase 0008). Los eventos emitidos (`locationUpdated`, `exactLocationUpdated`,
+  `subscriptionRevoked`) siguen llevando el `professionalId` numérico: queda pendiente decidir si pasan
+  a `referenceId`.
+- **OBS-W4-02:** la autenticación del WebSocket de `/locations` corre como middleware de socket.io
+  (`afterInit`) antes de aceptar la conexión; un handshake inválido recibe `connect_error: unauthorized`.
+  `handleConnection` solo une a la sala propia usando lo ya resuelto.
+- **OBS-W4-04:** redacción centralizada en `src/common/helpers/log-redaction.helper.ts` (claves sensibles
+  a cualquier profundidad, JWT/Bearer/Basic embebidos, query string de las URLs, cabeceras). La usan
+  `formatPayload` (cuerpos de request/response en logs y Sentry), los mensajes de nestjs-pino y del
+  interceptor, el log de rate-limit y la ruta enviada a GlitchTip. Se quitó el prefijo de token FCM del
+  log y un `console.debug` de validator que volcaba los argumentos.
+- **Admin borrar calificaciones:** NO se habilita. Verificado: no existe ningún endpoint de borrado de
+  calificaciones para admin (`DELETE /ratings/:id` es solo del autor dentro de 24 h; `isReported` +
+  `deactivate` son los únicos caminos de moderación). No se agrega el endpoint.
