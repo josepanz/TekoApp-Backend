@@ -107,8 +107,12 @@ export class LegalConsentsService {
         t('legal-consents.CONTENT_CONSENT_NOT_FOUND'),
       );
     }
+    // Para quien no es el dueño el contenido "no existe": 404 en vez de 409, que además
+    // confirmaba que ese contenido tiene un consentimiento (DEF-BE-076).
     if (grant.uploaderUserId !== uploaderUserId) {
-      throw new ConflictException(t('legal-consents.NOT_CONTENT_OWNER'));
+      throw new NotFoundException(
+        t('legal-consents.CONTENT_CONSENT_NOT_FOUND'),
+      );
     }
 
     const policy = await this.legalConsentsDb.findRetentionPolicy(

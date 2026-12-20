@@ -16,7 +16,10 @@ const mockUserConsentsCreate = jest.fn();
 const mockContentConsentGrantsFindFirst = jest.fn();
 const mockContentConsentGrantsUpdate = jest.fn();
 const mockContentConsentGrantsFindMany = jest.fn();
-const mockDataRetentionPoliciesFindUnique = jest.fn();
+const mockDataRetentionPoliciesFindFirst = jest.fn();
+const mockDataRetentionPoliciesUpdate = jest.fn();
+const mockDataRetentionPoliciesCreate = jest.fn();
+const mockTransaction = jest.fn();
 
 const mockPrisma = {
   extended: {
@@ -35,7 +38,9 @@ const mockPrisma = {
       findMany: mockContentConsentGrantsFindMany,
     },
     dataRetentionPolicies: {
-      findUnique: mockDataRetentionPoliciesFindUnique,
+      findFirst: mockDataRetentionPoliciesFindFirst,
+      update: mockDataRetentionPoliciesUpdate,
+      create: mockDataRetentionPoliciesCreate,
     },
   },
 };
@@ -159,22 +164,74 @@ describe('LegalConsentsDbService', () => {
   });
 
   describe('findRetentionPolicy', () => {
-    it('debe buscar por (countryId=null, contentType) por default', async () => {
+    it('DEF-BE-080: debe buscar con findFirst por (countryId=null, contentType) por default (la clave compuesta no admite null)', async () => {
       // Arrange
-      mockDataRetentionPoliciesFindUnique.mockResolvedValue(null);
+      mockDataRetentionPoliciesFindFirst.mockResolvedValue(null);
 
       // Act
       await service.findRetentionPolicy(AiDisclosureEntityType.IMAGE);
 
       // Assert
-      expect(mockDataRetentionPoliciesFindUnique).toHaveBeenCalledWith({
-        where: {
-          countryId_contentType: {
-            countryId: null,
-            contentType: AiDisclosureEntityType.IMAGE,
-          },
+      expect(mockDataRetentionPoliciesFindFirst).toHaveBeenCalledWith({
+        where: { countryId: null, contentType: AiDisclosureEntityType.IMAGE },
+      });
+    });
+  });
+
+  describe('upsertRetentionPolicy', () => {
+    const tx = {
+      dataRetentionPolicies: {
+        findFirst: mockDataRetentionPoliciesFindFirst,
+        update: mockDataRetentionPoliciesUpdate,
+        create: mockDataRetentionPoliciesCreate,
+      },
+    };
+
+    beforeEach(() => {
+      mockTransaction.mockImplementation((fn: (t: typeof tx) => unknown) =>
+        Promise.resolve(fn(tx)),
+      );
+      (mockPrisma.extended as Record<string, unknown>).$transaction =
+        mockTransaction;
+    });
+
+    it('DEF-BE-080: debe actualizar la fila existente sin país en vez de crear otra', async () => {
+      // Arrange
+      mockDataRetentionPoliciesFindFirst.mockResolvedValue({ id: 7 });
+      mockDataRetentionPoliciesUpdate.mockResolvedValue({ id: 7 });
+
+      // Act
+      await service.upsertRetentionPolicy(null, AiDisclosureEntityType.IMAGE, {
+        retentionDays: 30,
+      });
+
+      // Assert
+      expect(mockDataRetentionPoliciesUpdate).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: { retentionDays: 30 },
+      });
+      expect(mockDataRetentionPoliciesCreate).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-080: debe crear la política cuando no existe una para ese país y tipo', async () => {
+      // Arrange
+      mockDataRetentionPoliciesFindFirst.mockResolvedValue(null);
+      mockDataRetentionPoliciesCreate.mockResolvedValue({ id: 8 });
+
+      // Act
+      await service.upsertRetentionPolicy(null, AiDisclosureEntityType.IMAGE, {
+        requiresLegalHold: true,
+      });
+
+      // Assert
+      expect(mockDataRetentionPoliciesCreate).toHaveBeenCalledWith({
+        data: {
+          countryId: null,
+          contentType: AiDisclosureEntityType.IMAGE,
+          requiresLegalHold: true,
         },
       });
+      expect(mockDataRetentionPoliciesUpdate).not.toHaveBeenCalled();
     });
   });
 

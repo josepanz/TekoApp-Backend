@@ -141,9 +141,18 @@ export class AccountDeletionService {
       scheduledAt,
     );
     if (updatedCount === 0) {
+      // 0 filas no siempre significa "ya pedido": una cuenta sin verificar (o bloqueada) tampoco
+      // está ACTIVE y recibía este mismo mensaje, que era falso (DEF-BE-077).
+      const status = await this.accountDeletionDb.findStatus(userId);
+      if (status === UserStatus.PENDING_DELETION) {
+        throw new ConflictException({
+          message: t('account-deletion.DELETION_ALREADY_REQUESTED'),
+          errorCode: 'DELETION_ALREADY_REQUESTED',
+        });
+      }
       throw new ConflictException({
-        message: t('account-deletion.DELETION_ALREADY_REQUESTED'),
-        errorCode: 'DELETION_ALREADY_REQUESTED',
+        message: t('account-deletion.DELETION_NOT_AVAILABLE'),
+        errorCode: 'DELETION_NOT_AVAILABLE',
       });
     }
 

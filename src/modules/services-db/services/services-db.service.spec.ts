@@ -496,7 +496,13 @@ describe('ServicesDbService', () => {
       await service.findServiceRequests(1);
 
       // Assert
-      const arg = mockServiceRequestsFindMany.mock.calls[0][0];
+      const [arg] = mockServiceRequestsFindMany.mock.calls[0] as [
+        {
+          include: {
+            professional: { include: { user: { select: unknown } } };
+          };
+        },
+      ];
       expect(arg.include.professional.include.user.select).toEqual({
         id: true,
         referenceId: true,

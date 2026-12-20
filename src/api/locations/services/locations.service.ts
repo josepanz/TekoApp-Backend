@@ -40,6 +40,11 @@ export class LocationsService {
     );
   }
 
+  /** ¿La cuenta del JWT sigue activa? (el socket no pasa por JwtStrategy). */
+  async isUserActive(userReferenceId: string): Promise<boolean> {
+    return this.locationsDb.isUserActive(userReferenceId);
+  }
+
   async setOnlineStatus(
     userReferenceId: string,
     isOnline: boolean,

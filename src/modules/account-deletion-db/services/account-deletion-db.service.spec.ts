@@ -8,6 +8,7 @@ import {
 
 const mockUsersUpdateMany = jest.fn();
 const mockUsersFindMany = jest.fn();
+const mockUsersFindUnique = jest.fn();
 const mockTransaction = jest.fn();
 
 const mockPrisma = {
@@ -15,6 +16,7 @@ const mockPrisma = {
     users: {
       updateMany: mockUsersUpdateMany,
       findMany: mockUsersFindMany,
+      findUnique: mockUsersFindUnique,
     },
     $transaction: mockTransaction,
   },
@@ -78,6 +80,28 @@ describe('AccountDeletionDbService', () => {
 
       // Assert
       expect(result).toBe(0);
+    });
+  });
+
+  describe('findStatus', () => {
+    it('DEF-BE-077: debe devolver el estado actual de la cuenta o null si no existe', async () => {
+      // Arrange
+      mockUsersFindUnique.mockResolvedValueOnce({
+        status: 'PENDING_VERIFICATION',
+      });
+      mockUsersFindUnique.mockResolvedValueOnce(null);
+
+      // Act
+      const found = await service.findStatus(1);
+      const missing = await service.findStatus(2);
+
+      // Assert
+      expect(found).toBe('PENDING_VERIFICATION');
+      expect(missing).toBeNull();
+      expect(mockUsersFindUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: { status: true },
+      });
     });
   });
 
@@ -151,12 +175,16 @@ describe('AccountDeletionDbService', () => {
       const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
       const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
       const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 0 });
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
           callback({
             users: { updateMany: mockUsersTxUpdateMany },
             pushSubscriptions: { deleteMany: mockPushDeleteMany },
             fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
           }),
       );
       const user = buildUserDue({
@@ -187,6 +215,58 @@ describe('AccountDeletionDbService', () => {
       expect(mockFcmDeleteMany).toHaveBeenCalledWith({ where: { userId: 7 } });
     });
 
+    it('debe purgar todas las credenciales (hash activo e histórico) del usuario dentro de la misma transacción', async () => {
+      // Arrange
+      const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 3 });
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            users: { updateMany: mockUsersTxUpdateMany },
+            pushSubscriptions: { deleteMany: mockPushDeleteMany },
+            fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
+          }),
+      );
+      const user = buildUserDue({
+        id: 11,
+        avatarKey: null,
+        professionals: null,
+      });
+
+      // Act
+      await service.anonymizeUser(user);
+
+      // Assert
+      expect(mockCredentialsDeleteMany).toHaveBeenCalledWith({
+        where: { userId: 11 },
+      });
+      expect(mockTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('no debe purgar credenciales si el usuario ya no está PENDING_DELETION', async () => {
+      // Arrange
+      const mockCredentialsDeleteMany = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            users: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
+          }),
+      );
+
+      // Act
+      const result = await service.anonymizeUser(buildUserDue({ id: 12 }));
+
+      // Assert
+      expect(result).toBeNull();
+      expect(mockCredentialsDeleteMany).not.toHaveBeenCalled();
+    });
+
     it('debe suspender el perfil profesional, anular los fileKey y devolver todas las keys de S3 a borrar', async () => {
       // Arrange
       const mockUsersTxUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -194,6 +274,9 @@ describe('AccountDeletionDbService', () => {
       const mockDocsUpdateMany = jest.fn().mockResolvedValue({ count: 2 });
       const mockPushDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
       const mockFcmDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const mockCredentialsDeleteMany = jest
+        .fn()
+        .mockResolvedValue({ count: 0 });
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
           callback({
@@ -202,6 +285,7 @@ describe('AccountDeletionDbService', () => {
             professionalDocuments: { updateMany: mockDocsUpdateMany },
             pushSubscriptions: { deleteMany: mockPushDeleteMany },
             fcmTokens: { deleteMany: mockFcmDeleteMany },
+            userCredentials: { deleteMany: mockCredentialsDeleteMany },
           }),
       );
       const user = buildUserDue({
@@ -224,7 +308,15 @@ describe('AccountDeletionDbService', () => {
       expect(result).toEqual(['avatars/9.jpg', 'docs/9/a.pdf', 'docs/9/b.pdf']);
       expect(mockProfessionalsUpdate).toHaveBeenCalledWith({
         where: { id: 42 },
-        data: { status: ProfessionalStatus.SUSPENDED, isActive: false },
+        data: {
+          status: ProfessionalStatus.SUSPENDED,
+          isActive: false,
+          isOnline: false,
+          isAvailable: false,
+          currentLatitude: null,
+          currentLongitude: null,
+          lastLocationUpdate: null,
+        },
       });
       expect(mockDocsUpdateMany).toHaveBeenCalledWith({
         where: { professionalId: 42 },

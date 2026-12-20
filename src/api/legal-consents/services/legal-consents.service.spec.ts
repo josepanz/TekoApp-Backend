@@ -149,14 +149,14 @@ describe('LegalConsentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('debe lanzar ConflictException si quien revoca no es el dueño del contenido', async () => {
+    it('DEF-BE-076: debe lanzar NotFoundException (no 409) si quien revoca no es el dueño del contenido', async () => {
       // Arrange
       mockFindActiveContentGrantByReferenceId.mockResolvedValue(grant);
 
       // Act & Assert
       await expect(
         service.revokeContentConsent(999, 'content-ref'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(NotFoundException);
       expect(mockRevokeContentGrant).not.toHaveBeenCalled();
     });
 

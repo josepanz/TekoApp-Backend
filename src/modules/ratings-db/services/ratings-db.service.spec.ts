@@ -106,6 +106,25 @@ describe('RatingsDbService', () => {
     });
   });
 
+  // ─── findServiceForRating ────────────────────────────────────────────────
+  describe('findServiceForRating', () => {
+    it('debe seleccionar dueño, profesional y estado del servicio por su UUID público', async () => {
+      // Arrange
+      const row = { id: 30, userId: 1, professionalId: 5, status: 'COMPLETED' };
+      mockServicesFindUnique.mockResolvedValue(row);
+
+      // Act
+      const result = await service.findServiceForRating('svc-uuid-1');
+
+      // Assert
+      expect(result).toEqual(row);
+      expect(mockServicesFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: 'svc-uuid-1' },
+        select: { id: true, userId: true, professionalId: true, status: true },
+      });
+    });
+  });
+
   // ─── findDuplicate ───────────────────────────────────────────────────────
   describe('findDuplicate', () => {
     it('debe retornar la calificación existente cuando ya fue creada para esa combinación', async () => {
@@ -214,6 +233,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
+        where: { isActive: true },
         include: {
           user: true,
           professional: { include: { user: true } },
@@ -238,7 +258,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
-        where: { userId: 10 },
+        where: { userId: 10, isActive: true },
         include: { professional: { include: { user: true } }, service: true },
         orderBy: { createdAt: 'desc' },
       });

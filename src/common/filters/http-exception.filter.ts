@@ -58,6 +58,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     }
 
+    // DEF-BE-070: `details.retryAfter` (segundos) => header estándar Retry-After y, además,
+    // `error.retryAfter` (misma convención del 429 del rate limit, que Web ya consume).
+    let retryAfter: number | undefined;
+    if (
+      typeof details === 'object' &&
+      details !== null &&
+      'retryAfter' in details &&
+      typeof details.retryAfter === 'number'
+    ) {
+      retryAfter = details.retryAfter;
+      response.setHeader('Retry-After', String(retryAfter));
+    }
+
     const errorResponse = {
       success: false,
       error: {
@@ -66,6 +79,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         error,
         ...(errorCode ? { errorCode } : {}),
         ...(details !== undefined ? { details } : {}),
+        ...(retryAfter !== undefined ? { retryAfter } : {}),
         timestamp: new Date().toISOString(),
         path: request.url,
       },

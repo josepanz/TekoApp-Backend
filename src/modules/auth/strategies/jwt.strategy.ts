@@ -29,6 +29,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   async validate(payload: IJwtPayload): Promise<IUserDataOnJwt> {
+    // Solo los tokens de acceso autentican peticiones: un refresh token o un token temporal
+    // (verificación de correo, recuperación de contraseña) válidos y firmados NO sirven de Bearer.
+    if (payload.tokenType !== 'accessToken') {
+      throw new UnauthorizedException();
+    }
     const user: UserWithSecuritiesExtended | null =
       await this.usersService.findActiveUserByEmailWithPermissions(
         payload.email,

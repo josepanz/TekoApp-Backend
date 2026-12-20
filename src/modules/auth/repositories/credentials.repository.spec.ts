@@ -6,6 +6,8 @@ import { PrismaDatasource } from '@core/database/services/prisma.service';
 
 const mockTxUpdateMany = jest.fn();
 const mockTxCreate = jest.fn();
+const mockTxFindUniqueOrThrow = jest.fn();
+const mockTxUpdate = jest.fn();
 const mockFindFirst = jest.fn();
 const mockFindMany = jest.fn();
 const mockUpdate = jest.fn();
@@ -14,6 +16,8 @@ const mockTx = {
   userCredentials: {
     updateMany: mockTxUpdateMany,
     create: mockTxCreate,
+    findUniqueOrThrow: mockTxFindUniqueOrThrow,
+    update: mockTxUpdate,
   },
 };
 
@@ -138,6 +142,120 @@ describe('CredentialsRepository', () => {
       expect(mockFindFirst).toHaveBeenCalledWith({
         where: { userId: 10, isActive: true },
         orderBy: { createdAt: 'desc' },
+      });
+    });
+  });
+
+  describe('registerFailedAttempt', () => {
+    const NOW = new Date('2026-12-20T12:00:00.000Z');
+    const durationMs = (lockCount: number): number => lockCount * 5 * 60_000;
+
+    it('debe sumar el intento y no bloquear mientras no llegue al umbral', async () => {
+      // Arrange
+      mockTxUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxFindUniqueOrThrow.mockResolvedValue({
+        attempts: 3,
+        lockCount: 0,
+        lockedUntil: null,
+      });
+
+      // Act
+      const result = await repository.registerFailedAttempt(
+        1,
+        4,
+        durationMs,
+        NOW,
+      );
+
+      // Assert
+      expect(result).toEqual({ lockedUntil: null, newlyLocked: false });
+      expect(mockTxUpdate).not.toHaveBeenCalled();
+    });
+
+    it('debe fijar lockedUntil, subir lockCount y reiniciar attempts al llegar al umbral', async () => {
+      // Arrange
+      mockTxUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxFindUniqueOrThrow.mockResolvedValue({
+        attempts: 4,
+        lockCount: 1,
+        lockedUntil: null,
+      });
+
+      // Act
+      const result = await repository.registerFailedAttempt(
+        1,
+        4,
+        durationMs,
+        NOW,
+      );
+
+      // Assert
+      const expected = new Date(NOW.getTime() + 10 * 60_000);
+      expect(result).toEqual({ lockedUntil: expected, newlyLocked: true });
+      expect(mockTxUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { attempts: 0, lockCount: 2, lockedUntil: expected },
+      });
+    });
+
+    it('debe condicionar el incremento a que no haya un bloqueo vigente', async () => {
+      // Arrange
+      mockTxUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxFindUniqueOrThrow.mockResolvedValue({
+        attempts: 1,
+        lockCount: 0,
+        lockedUntil: null,
+      });
+
+      // Act
+      await repository.registerFailedAttempt(1, 4, durationMs, NOW);
+
+      // Assert
+      expect(mockTxUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          OR: [{ lockedUntil: null }, { lockedUntil: { lte: NOW } }],
+        },
+        data: { attempts: { increment: 1 } },
+      });
+    });
+
+    it('no debe contar el intento ni renovar el bloqueo cuando ya hay uno vigente', async () => {
+      // Arrange
+      const lockedUntil = new Date(NOW.getTime() + 60_000);
+      mockTxUpdateMany.mockResolvedValue({ count: 0 });
+      mockTxFindUniqueOrThrow.mockResolvedValue({
+        attempts: 0,
+        lockCount: 1,
+        lockedUntil,
+      });
+
+      // Act
+      const result = await repository.registerFailedAttempt(
+        1,
+        4,
+        durationMs,
+        NOW,
+      );
+
+      // Assert
+      expect(result).toEqual({ lockedUntil, newlyLocked: false });
+      expect(mockTxUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('clearLockout', () => {
+    it('debe poner attempts y lockCount en 0 y lockedUntil en null', async () => {
+      // Arrange
+      mockUpdate.mockResolvedValue({});
+
+      // Act
+      await repository.clearLockout(7);
+
+      // Assert
+      expect(mockUpdate).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: { attempts: 0, lockedUntil: null, lockCount: 0 },
       });
     });
   });

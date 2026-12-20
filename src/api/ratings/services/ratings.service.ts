@@ -2,9 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { Prisma, RatingType } from '@prisma/client';
+import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -64,9 +65,18 @@ export class RatingsService {
     return service.id;
   }
 
-  private async getRatingEntityByRef(referenceId: string) {
+  /**
+   * Una calificación borrada (`isActive=false`, soft-delete) deja de existir para todos salvo
+   * para el staff de auditoría que la pide explícitamente (DEF-BE-064).
+   */
+  private async getRatingEntityByRef(
+    referenceId: string,
+    allowInactive = false,
+  ) {
     const rating = await this.db.findByReferenceId(referenceId);
-    if (!rating) throw new NotFoundException(t('ratings.NOT_FOUND'));
+    if (!rating || (!rating.isActive && !allowInactive)) {
+      throw new NotFoundException(t('ratings.NOT_FOUND'));
+    }
     return rating;
   }
 
@@ -74,7 +84,7 @@ export class RatingsService {
    * Crea el rating atrapando la colisión del `@@unique([userId, professionalId, serviceId,
    * type])` — el chequeo `findDuplicate` de más arriba tiene una ventana de carrera real (dos
    * altas concurrentes pueden pasarlo ambas); sin esto, la segunda terminaría en el 409 genérico
-   * del filtro global de Prisma en vez del mismo 400 `ALREADY_RATED` que ya usa el chequeo
+   * del filtro global de Prisma en vez del mismo 409 `ALREADY_RATED` que ya usa el chequeo
    * no-concurrente.
    */
   private async createRatingSafely(data: Prisma.RatingUncheckedCreateInput) {
@@ -85,9 +95,25 @@ export class RatingsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === (PrismaErrorCodes.UniqueConstraintFailed as string)
       ) {
-        throw new BadRequestException(t('ratings.ALREADY_RATED'));
+        throw new ConflictException(t('ratings.ALREADY_RATED'));
       }
       throw error;
+    }
+  }
+
+  /**
+   * Solo se califica un servicio COMPLETED entre las partes reales del servicio (DEF-BE-062):
+   * antes cualquier usuario podía calificar cualquier servicio/profesional.
+   */
+  private async resolveRatableService(serviceRef: string) {
+    const service = await this.db.findServiceForRating(serviceRef);
+    if (!service) throw new NotFoundException(t('ratings.SERVICE_NOT_FOUND'));
+    return service;
+  }
+
+  private assertServiceCompleted(status: ServiceStatus): void {
+    if (status !== ServiceStatus.COMPLETED) {
+      throw new ConflictException(t('ratings.SERVICE_NOT_COMPLETED'));
     }
   }
 
@@ -95,38 +121,41 @@ export class RatingsService {
     userId: number,
     dto: CreateRatingRequestDTO,
   ): Promise<RatingDetailResponseDTO> {
-    const professionalId =
-      typeof dto.professionalId === 'string'
-        ? ((await this.db.findProfessionalByUserRef(dto.professionalId))?.id ??
-          0)
-        : Number(dto.professionalId);
-
-    const serviceRef =
-      ((dto as unknown as Record<string, unknown>).serviceId as
-        | string
-        | undefined) ??
-      ((dto as unknown as Record<string, unknown>).serviceRequestId as
-        | string
-        | undefined);
-    const serviceId = await this.resolveServiceId(serviceRef);
+    // La dirección profesional→cliente tiene su propio endpoint: por acá un cliente podría
+    // falsificar una calificación "escrita" por el profesional.
+    if (dto.type !== RatingType.CLIENT_TO_PROFESSIONAL) {
+      throw new BadRequestException(t('ratings.INVALID_RATING_TYPE'));
+    }
+    const professional = await this.db.findProfessionalByUserRef(
+      dto.professionalId,
+    );
+    if (!professional) {
+      throw new NotFoundException(t('ratings.PROFESSIONAL_NOT_FOUND'));
+    }
+    const service = await this.resolveRatableService(dto.serviceRequestId);
+    if (service.userId !== userId) {
+      throw new ForbiddenException(t('ratings.NOT_SERVICE_PARTICIPANT'));
+    }
+    if (service.professionalId !== professional.id) {
+      throw new ForbiddenException(t('ratings.PROFESSIONAL_NOT_ASSIGNED'));
+    }
+    this.assertServiceCompleted(service.status);
 
     const existing = await this.db.findDuplicate(
       userId,
-      professionalId,
-      serviceId,
+      professional.id,
+      service.id,
       dto.type,
     );
-    if (existing) throw new BadRequestException(t('ratings.ALREADY_RATED'));
+    if (existing) throw new ConflictException(t('ratings.ALREADY_RATED'));
 
     const created = await this.createRatingSafely({
       userId,
-      professionalId,
-      serviceId,
+      professionalId: professional.id,
+      serviceId: service.id,
       type: dto.type,
       rating: dto.rating,
-      review:
-        ((dto as unknown as Record<string, unknown>).comment as string) ??
-        ((dto as unknown as Record<string, unknown>).review as string),
+      review: dto.comment,
       criteria: dto.criteria
         ? (dto.criteria as unknown as Prisma.InputJsonValue)
         : undefined,
@@ -159,20 +188,27 @@ export class RatingsService {
     const client = await this.db.findUserByReferenceId(dto.clientId);
     if (!client) throw new NotFoundException(t('ratings.CLIENT_NOT_FOUND'));
 
-    const serviceId = await this.resolveServiceId(dto.serviceRequestId);
+    const service = await this.resolveRatableService(dto.serviceRequestId);
+    if (
+      service.professionalId !== professional.id ||
+      service.userId !== client.id
+    ) {
+      throw new ForbiddenException(t('ratings.NOT_SERVICE_PARTICIPANT'));
+    }
+    this.assertServiceCompleted(service.status);
 
     const existing = await this.db.findDuplicate(
       client.id,
       professional.id,
-      serviceId,
+      service.id,
       RatingType.PROFESSIONAL_TO_CLIENT,
     );
-    if (existing) throw new BadRequestException(t('ratings.ALREADY_RATED'));
+    if (existing) throw new ConflictException(t('ratings.ALREADY_RATED'));
 
     const created = await this.createRatingSafely({
       userId: client.id,
       professionalId: professional.id,
-      serviceId,
+      serviceId: service.id,
       type: RatingType.PROFESSIONAL_TO_CLIENT,
       rating: dto.rating,
       review: dto.comment,
@@ -203,9 +239,12 @@ export class RatingsService {
     user: IUserDataOnJwt,
   ): Promise<RatingDetailResponseDTO> {
     const [rating, viewer] = await Promise.all([
-      this.getRatingEntityByRef(id),
+      this.getRatingEntityByRef(id, true),
       this.buildViewerContext(user),
     ]);
+    if (!rating.isActive && !viewer.isPrivileged) {
+      throw new NotFoundException(t('ratings.NOT_FOUND'));
+    }
     return mapRatingToResponse(rating, viewer);
   }
 
@@ -217,7 +256,18 @@ export class RatingsService {
       this.db.findByUser(userId),
       this.buildViewerContext(user),
     ]);
-    return mapRatingsToResponse(ratings, viewer);
+    // Listar "las calificaciones del usuario X" incluiría las que X escribió de forma anónima y
+    // revelaría que X es su autor aunque se enmascaren los campos (DEF-BE-066): solo el propio
+    // X y el staff las ven.
+    const canSeeAnonymousAuthored =
+      viewer.isPrivileged || viewer.userId === userId;
+    const visible = canSeeAnonymousAuthored
+      ? ratings
+      : ratings.filter(
+          (r) =>
+            !(r.isAnonymous && r.type === RatingType.CLIENT_TO_PROFESSIONAL),
+        );
+    return mapRatingsToResponse(visible, viewer);
   }
 
   async findByProfessional(
@@ -287,7 +337,7 @@ export class RatingsService {
   async update(
     id: string,
     user: IUserDataOnJwt,
-    dto: UpdateRatingRequestDTO | Partial<Prisma.RatingUpdateInput>,
+    dto: UpdateRatingRequestDTO,
   ): Promise<RatingDetailResponseDTO> {
     const [rating, viewer] = await Promise.all([
       this.getRatingEntityByRef(id),
@@ -300,10 +350,16 @@ export class RatingsService {
     if (age > EDIT_WINDOW_MS) {
       throw new BadRequestException(t('ratings.CANNOT_EDIT_AFTER_24H'));
     }
-    const updated = await this.db.update(
-      rating.id,
-      dto as Prisma.RatingUpdateInput,
-    );
+    // Mapeo explícito DTO -> columnas: pasar el DTO tal cual hacía que `comment` y `metadata`
+    // (que no son columnas de Rating) reventaran en Prisma con un 500 (DEF-BE-065).
+    const data: Prisma.RatingUpdateInput = {};
+    if (dto.rating !== undefined) data.rating = dto.rating;
+    if (dto.comment !== undefined) data.review = dto.comment;
+    if (dto.criteria !== undefined) {
+      data.criteria = dto.criteria as unknown as Prisma.InputJsonValue;
+    }
+    if (dto.isAnonymous !== undefined) data.isAnonymous = dto.isAnonymous;
+    const updated = await this.db.update(rating.id, data);
     return mapRatingToResponse(updated, viewer);
   }
 

@@ -9,6 +9,7 @@ import { AuthPasswordService } from './auth-password.service';
 import { NonceService } from './nonce.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserCredentialsWithUser } from '@/modules/auth/types';
+import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 
 // ─── Mocks de UsersDBService ──────────────────────────────────────────────────
 
@@ -43,6 +44,13 @@ const mockGenerateAccessTokenFromRefresh = jest.fn();
 const mockNonceIssue = jest.fn();
 const mockNonceConsume = jest.fn();
 
+const NOT_LOCKED = {
+  locked: false,
+  newlyLocked: false,
+  lockedUntil: null,
+  retryAfterSeconds: 0,
+};
+
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
 function buildCredentials(
@@ -54,6 +62,8 @@ function buildCredentials(
     userId: 10,
     passwordHash: 'hashed',
     attempts: attemptsOverride,
+    lockedUntil: null,
+    lockCount: 0,
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -272,13 +282,85 @@ describe('AuthService', () => {
       });
       mockNonceConsume.mockResolvedValue(true);
       mockValidatePassword.mockReturnValue(false);
-      mockHandleFailedAttempt.mockResolvedValue({ shouldBlock: false });
+      mockHandleFailedAttempt.mockResolvedValue(NOT_LOCKED);
 
       // Act & Assert
       await expect(service.login(loginPayload)).rejects.toThrow(
         UnauthorizedException,
       );
       expect(mockHandleFailedAttempt).toHaveBeenCalledWith(credentials);
+    });
+
+    it('debe lanzar 429 AccountLockedException cuando el intento fallido dispara el bloqueo temporal', async () => {
+      // Arrange
+      const credentials = buildCredentials();
+      const lockedUntil = new Date(Date.now() + 300_000);
+      mockFindCredentialsByEmail.mockResolvedValue(credentials);
+      mockDecryptLoginPayload.mockReturnValue({
+        password: 'plain',
+        nonce: 'nonce-123',
+      });
+      mockNonceConsume.mockResolvedValue(true);
+      mockValidatePassword.mockReturnValue(false);
+      mockHandleFailedAttempt.mockResolvedValue({
+        locked: true,
+        newlyLocked: true,
+        lockedUntil,
+        retryAfterSeconds: 300,
+      });
+
+      // Act
+      const error = await service.login(loginPayload).catch((e: unknown) => e);
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect((error as AccountLockedException).getStatus()).toBe(429);
+      expect((error as AccountLockedException).newlyLocked).toBe(true);
+    });
+
+    it('debe rechazar con 429 un login con contraseña correcta durante el bloqueo, sin validarla ni contar el intento', async () => {
+      // Arrange
+      const credentials = buildCredentials();
+      credentials.lockedUntil = new Date(Date.now() + 120_000);
+      mockFindCredentialsByEmail.mockResolvedValue(credentials);
+
+      // Act
+      const error = await service.login(loginPayload).catch((e: unknown) => e);
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect((error as AccountLockedException).newlyLocked).toBe(false);
+      expect(
+        (error as AccountLockedException).retryAfterSeconds,
+      ).toBeGreaterThan(110);
+      expect(mockValidatePassword).not.toHaveBeenCalled();
+      expect(mockNonceConsume).not.toHaveBeenCalled();
+      expect(mockHandleFailedAttempt).not.toHaveBeenCalled();
+    });
+
+    it('debe permitir el login y resetear el bloqueo cuando lockedUntil ya expiró', async () => {
+      // Arrange
+      const credentials = buildCredentials();
+      credentials.lockedUntil = new Date(Date.now() - 1000);
+      credentials.lockCount = 2;
+      mockFindCredentialsByEmail.mockResolvedValue(credentials);
+      mockDecryptLoginPayload.mockReturnValue({
+        password: 'plain',
+        nonce: 'nonce-123',
+      });
+      mockNonceConsume.mockResolvedValue(true);
+      mockValidatePassword.mockReturnValue(true);
+      mockGenerateTokens.mockReturnValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+      });
+
+      // Act
+      const result = await service.login(loginPayload);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockResetFailedAttempts).toHaveBeenCalledWith(credentials);
     });
 
     it('debe lanzar PASSWORD_EXPIRED cuando la contraseña activa expiró', async () => {
@@ -309,6 +391,18 @@ describe('AuthService', () => {
       await expect(service.login(loginPayload)).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+
+    // DEF-BE-082
+    it('debe informar errorCode USER_BLOCKED cuando el usuario está bloqueado por un admin', async () => {
+      // Arrange
+      const credentials = buildCredentials(UserStatus.BLOCKED);
+      mockFindCredentialsByEmail.mockResolvedValue(credentials);
+
+      // Act & Assert
+      await expect(service.login(loginPayload)).rejects.toMatchObject({
+        response: { errorCode: 'USER_BLOCKED' },
+      });
     });
 
     it('debe lanzar UnauthorizedException cuando el usuario está eliminado', async () => {
@@ -722,7 +816,7 @@ describe('AuthService', () => {
       const credentials = buildCredentials();
       mockFindCredentialsByEmail.mockResolvedValue(credentials);
       mockValidateEncryptedPassword.mockReturnValue(false);
-      mockHandleFailedAttempt.mockResolvedValue({ shouldBlock: false });
+      mockHandleFailedAttempt.mockResolvedValue(NOT_LOCKED);
 
       // Act & Assert
       await expect(

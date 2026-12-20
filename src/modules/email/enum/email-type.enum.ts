@@ -8,4 +8,6 @@ export enum EmailTypeEnum {
   PASSWORD_CHANGED = 'PASSWORD-CHANGED',
   PASSWORD_RESET = 'PASSWORD-RESET',
   PAYMENT_METHOD_CREATED = 'PAYMENT-METHOD-CREATED',
+  // DEF-BE-070: aviso de bloqueo temporal del login por intentos fallidos.
+  ACCOUNT_LOCKED = 'ACCOUNT-LOCKED',
 }

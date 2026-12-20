@@ -16,6 +16,8 @@ const mockResolveProfessionalIdByUserRef = jest.fn();
 const mockUpdateLocation = jest.fn();
 const mockCanViewExactLocation = jest.fn();
 const mockApproximate = jest.fn();
+const mockIsUserActive = jest.fn();
+const mockFetchSockets = jest.fn();
 
 function buildClient(overrides: Record<string, unknown> = {}) {
   return {
@@ -45,6 +47,7 @@ describe('LocationsGateway', () => {
             updateLocation: mockUpdateLocation,
             canViewExactLocation: mockCanViewExactLocation,
             approximate: mockApproximate,
+            isUserActive: mockIsUserActive,
           },
         },
         { provide: JwtService, useValue: { verifyAsync: mockVerifyAsync } },
@@ -52,11 +55,14 @@ describe('LocationsGateway', () => {
     }).compile();
 
     gateway = module.get<LocationsGateway>(LocationsGateway);
+    mockIsUserActive.mockResolvedValue(true);
     toEmit = jest.fn();
     serverEmit = jest.fn();
+    mockFetchSockets.mockResolvedValue([]);
     gateway.server = {
       emit: serverEmit,
       to: jest.fn().mockReturnValue({ emit: toEmit }),
+      in: jest.fn().mockReturnValue({ fetchSockets: mockFetchSockets }),
     } as never;
   });
 
@@ -65,7 +71,10 @@ describe('LocationsGateway', () => {
   describe('handleConnection', () => {
     it('debe resolver el professionalId del usuario conectado y unirlo a su sala', async () => {
       // Arrange
-      mockVerifyAsync.mockResolvedValue({ sub: 'user-ref-1' });
+      mockVerifyAsync.mockResolvedValue({
+        sub: 'user-ref-1',
+        tokenType: 'accessToken',
+      });
       mockResolveProfessionalIdByUserRef.mockResolvedValue(42);
       const client = buildClient();
 
@@ -79,7 +88,10 @@ describe('LocationsGateway', () => {
 
     it('debe permitir la conexión de un usuario sin perfil profesional, sin sala propia', async () => {
       // Arrange
-      mockVerifyAsync.mockResolvedValue({ sub: 'user-ref-1' });
+      mockVerifyAsync.mockResolvedValue({
+        sub: 'user-ref-1',
+        tokenType: 'accessToken',
+      });
       mockResolveProfessionalIdByUserRef.mockRejectedValue(
         new Error('sin perfil'),
       );
@@ -93,6 +105,58 @@ describe('LocationsGateway', () => {
       expect(
         (client.data as Record<string, unknown>).professionalId,
       ).toBeUndefined();
+    });
+
+    it.each(['refreshToken', 'tempToken', undefined])(
+      'DEF-BE-073: debe desconectar un token de tipo %s aunque la firma sea válida',
+      async (tokenType) => {
+        // Arrange
+        mockVerifyAsync.mockResolvedValue({ sub: 'user-ref-1', tokenType });
+        const client = buildClient();
+
+        // Act
+        await gateway.handleConnection(client);
+
+        // Assert
+        expect(client.disconnect).toHaveBeenCalled();
+        expect(client.join).not.toHaveBeenCalled();
+      },
+    );
+
+    it('DEF-BE-073: debe desconectar un token válido de una cuenta que ya no está activa', async () => {
+      // Arrange
+      mockVerifyAsync.mockResolvedValue({
+        sub: 'user-ref-1',
+        tokenType: 'accessToken',
+      });
+      mockIsUserActive.mockResolvedValue(false);
+      const client = buildClient();
+
+      // Act
+      await gateway.handleConnection(client);
+
+      // Assert
+      expect(client.disconnect).toHaveBeenCalled();
+      expect(mockResolveProfessionalIdByUserRef).not.toHaveBeenCalled();
+    });
+
+    it('debe aceptar el token de la cabecera Authorization con el prefijo Bearer', async () => {
+      // Arrange
+      mockVerifyAsync.mockResolvedValue({
+        sub: 'user-ref-1',
+        tokenType: 'accessToken',
+      });
+      mockResolveProfessionalIdByUserRef.mockResolvedValue(42);
+      const client = buildClient({
+        handshake: { auth: {}, headers: { authorization: 'Bearer abc.def' } },
+      });
+
+      // Act
+      await gateway.handleConnection(client);
+
+      // Assert
+      expect(mockVerifyAsync).toHaveBeenCalledWith('abc.def');
+      expect(client.disconnect).not.toHaveBeenCalled();
     });
 
     it('debe desconectar si el token es inválido', async () => {
@@ -151,6 +215,113 @@ describe('LocationsGateway', () => {
         client,
       );
       expect(serverEmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ latitude: 999, longitude: 0 }],
+      [{ latitude: 'abc', longitude: 0 }],
+      [{ latitude: null, longitude: null }],
+      [{}],
+    ])(
+      'DEF-BE-074: debe rechazar el payload inválido %j sin guardar ni difundir',
+      async (location) => {
+        // Arrange
+        const client = buildClient({ data: { professionalId: 42 } });
+
+        // Act
+        const result = await gateway.handleUpdateLocation(
+          { location } as never,
+          client,
+        );
+
+        // Assert
+        expect(result.success).toBe(false);
+        expect(mockUpdateLocation).not.toHaveBeenCalled();
+        expect(serverEmit).not.toHaveBeenCalled();
+        expect(toEmit).not.toHaveBeenCalled();
+        expect(client.emit).toHaveBeenCalledWith(
+          'locationUpdateError',
+          expect.objectContaining({ success: false }),
+        );
+      },
+    );
+
+    it('DEF-BE-074: debe aceptar coordenadas numéricas válidas con campos opcionales', async () => {
+      // Arrange
+      const client = buildClient({ data: { professionalId: 42 } });
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+
+      // Act
+      const result = await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6, accuracy: 5 } },
+        client,
+      );
+
+      // Assert
+      expect(result).toEqual({ success: true });
+      expect(mockUpdateLocation).toHaveBeenCalled();
+    });
+
+    it('DEF-BE-075: debe expulsar de la sala exacta al suscriptor que ya no está autorizado, sin tocar al propio profesional ni a los autorizados', async () => {
+      // Arrange
+      const owner = {
+        data: { professionalId: 42 },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      const revoked = {
+        data: { user: { sub: 'cliente-viejo' } },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      const allowed = {
+        data: { user: { sub: 'cliente-activo' } },
+        leave: jest.fn(),
+        emit: jest.fn(),
+      };
+      mockFetchSockets.mockResolvedValue([owner, revoked, allowed]);
+      mockCanViewExactLocation.mockImplementation((sub: string) =>
+        Promise.resolve(sub === 'cliente-activo'),
+      );
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+      const client = buildClient({ data: { professionalId: 42 } });
+
+      // Act
+      await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6 } },
+        client,
+      );
+
+      // Assert
+      expect(revoked.leave).toHaveBeenCalledWith('professional:42');
+      expect(revoked.emit).toHaveBeenCalledWith(
+        'subscriptionRevoked',
+        expect.anything(),
+      );
+      expect(owner.leave).not.toHaveBeenCalled();
+      expect(allowed.leave).not.toHaveBeenCalled();
+      expect(mockCanViewExactLocation).toHaveBeenCalledTimes(2);
+      expect(toEmit).toHaveBeenCalledWith(
+        'exactLocationUpdated',
+        expect.anything(),
+      );
+    });
+
+    it('DEF-BE-075: un socket sin usuario en la sala se expulsa', async () => {
+      // Arrange
+      const anon = { data: {}, leave: jest.fn(), emit: jest.fn() };
+      mockFetchSockets.mockResolvedValue([anon]);
+      mockUpdateLocation.mockResolvedValue({ id: 42, isOnline: false });
+
+      // Act
+      await gateway.handleUpdateLocation(
+        { location: { latitude: -25.3, longitude: -57.6 } },
+        buildClient({ data: { professionalId: 42 } }),
+      );
+
+      // Assert
+      expect(anon.leave).toHaveBeenCalledWith('professional:42');
+      expect(mockCanViewExactLocation).not.toHaveBeenCalled();
     });
 
     it('debe rechazar la actualización si el socket no resolvió un professionalId propio', async () => {

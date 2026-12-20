@@ -8,6 +8,7 @@ import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-que
 const mockFindUnique = jest.fn();
 const mockFindFirst = jest.fn();
 const mockCount = jest.fn();
+const mockUsersCount = jest.fn();
 const mockFindMany = jest.fn();
 const mockUpdate = jest.fn();
 const mockQueryRaw = jest.fn();
@@ -21,6 +22,7 @@ const mockPrisma = {
       findMany: mockFindMany,
       update: mockUpdate,
     },
+    users: { count: mockUsersCount },
     $queryRaw: mockQueryRaw,
   },
 };
@@ -78,6 +80,34 @@ describe('ProfessionalPositionDbService', () => {
       // Assert
       expect(result).toBeNull();
     });
+  });
+
+  // ── isUserActive ───────────────────────────────────────────────────────
+  describe('isUserActive', () => {
+    it.each([
+      [1, true],
+      [0, false],
+    ])(
+      'DEF-BE-073: con %i cuentas activas debe retornar %s',
+      async (count, expected) => {
+        // Arrange
+        mockUsersCount.mockResolvedValue(count);
+
+        // Act
+        const result = await service.isUserActive('user-ref-1');
+
+        // Assert
+        expect(result).toBe(expected);
+        expect(mockUsersCount).toHaveBeenCalledWith({
+          where: {
+            referenceId: 'user-ref-1',
+            status: {
+              in: ['ACTIVE', 'PENDING_VERIFICATION', 'PENDING_DELETION'],
+            },
+          },
+        });
+      },
+    );
   });
 
   // ── countOnline ────────────────────────────────────────────────────────

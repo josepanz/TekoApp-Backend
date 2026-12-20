@@ -112,4 +112,59 @@ export class CredentialsRepository {
       data: { attempts },
     });
   }
+
+  /**
+   * Registra un intento fallido y decide el bloqueo de forma ATÓMICA (sin TOCTOU):
+   * dentro de una transacción, el `updateMany` condicional (solo si no hay bloqueo vigente)
+   * toma el lock de fila, así que dos fallos concurrentes se serializan. Si ya había un
+   * bloqueo vigente el intento NO se cuenta. Al llegar a `threshold` fallos se fija
+   * `lockedUntil` (duración según `lockCount` nuevo, vía `computeLockMs`) y se reinicia `attempts`.
+   */
+  async registerFailedAttempt(
+    id: number,
+    threshold: number,
+    computeLockMs: (lockCount: number) => number,
+    now: Date,
+  ): Promise<{ lockedUntil: Date | null; newlyLocked: boolean }> {
+    return await this.prisma.extended.$transaction(async (tx) => {
+      const counted = await tx.userCredentials.updateMany({
+        where: {
+          id,
+          OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+        },
+        data: { attempts: { increment: 1 } },
+      });
+
+      const current = await tx.userCredentials.findUniqueOrThrow({
+        where: { id },
+        select: { attempts: true, lockCount: true, lockedUntil: true },
+      });
+
+      if (counted.count === 0) {
+        return { lockedUntil: current.lockedUntil, newlyLocked: false };
+      }
+
+      if (current.attempts < threshold) {
+        return { lockedUntil: null, newlyLocked: false };
+      }
+
+      const lockCount = current.lockCount + 1;
+      const lockedUntil = new Date(now.getTime() + computeLockMs(lockCount));
+      await tx.userCredentials.update({
+        where: { id },
+        data: { attempts: 0, lockCount, lockedUntil },
+      });
+      return { lockedUntil, newlyLocked: true };
+    });
+  }
+
+  /**
+   * Limpia intentos, bloqueo y contador de bloqueos (login correcto).
+   */
+  async clearLockout(id: number): Promise<void> {
+    await this.prisma.extended.userCredentials.update({
+      where: { id },
+      data: { attempts: 0, lockedUntil: null, lockCount: 0 },
+    });
+  }
 }

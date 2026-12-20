@@ -5,5 +5,6 @@
   "NOTIFICATION_REQUESTED_TITLE": "Solicitud de borrado de cuenta registrada",
   "NOTIFICATION_REQUESTED_MESSAGE": "Registramos tu pedido de borrado. Tu cuenta se eliminará el {scheduledAt} si no cancelás antes desde la app.",
   "NOTIFICATION_CANCELLED_TITLE": "Borrado de cuenta cancelado",
-  "NOTIFICATION_CANCELLED_MESSAGE": "Cancelamos tu pedido de borrado. Tu cuenta sigue activa."
+  "NOTIFICATION_CANCELLED_MESSAGE": "Cancelamos tu pedido de borrado. Tu cuenta sigue activa.",
+  "DELETION_NOT_AVAILABLE": "Solo una cuenta activa (con el correo verificado) puede solicitar el borrado"
 }

@@ -1,5 +1,9 @@
 // src/api/analytics/controllers/analytics.controller.ts
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
+import { Permissions } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { AnalyticsApiService } from '../services/analytics.service';
 import { AnalyticsQueryRequestDTO } from '../dtos/request/analytics-query.request.dto';
 import { DashboardStatsResponseDTO } from '../dtos/response/dashboard-stats.response.dto';
@@ -11,11 +15,14 @@ import {
 } from '../docs/analytics.docs';
 
 @Controller('analytics')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApplyAnalyticsControllerDocs()
 export class AnalyticsController {
   constructor(private readonly analyticsApiService: AnalyticsApiService) {}
 
   @Get('dashboard')
+  @Permissions(PERMISSIONS.DASHBOARD, PERMISSIONS.ADMIN.ALL)
   @ApplyDashboardStatsDocs()
   async getDashboardStats(
     @Query() query: AnalyticsQueryRequestDTO,
@@ -24,6 +31,7 @@ export class AnalyticsController {
   }
 
   @Get('categories')
+  @Permissions(PERMISSIONS.DASHBOARD, PERMISSIONS.ADMIN.ALL)
   @ApplyCategoryPerformanceDocs()
   async getCategoryPerformance(
     @Query() query: AnalyticsQueryRequestDTO,

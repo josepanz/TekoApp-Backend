@@ -35,6 +35,15 @@ export class AccountDeletionDbService {
     return result.count;
   }
 
+  /** Estado actual de la cuenta (para explicar por qué no se pudo escribir el pedido). */
+  async findStatus(userId: number): Promise<UserStatus | null> {
+    const user = await this.prisma.extended.users.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    return user?.status ?? null;
+  }
+
   /** Solo escribe si el usuario sigue `PENDING_DELETION` — mismo criterio que `requestDeletion`. */
   async cancelDeletion(userId: number): Promise<number> {
     const result = await this.prisma.extended.users.updateMany({
@@ -60,7 +69,7 @@ export class AccountDeletionDbService {
 
   /**
    * Anonimiza una cuenta vencida en una sola transacción (Users + Professionals +
-   * ProfessionalDocuments + PushSubscriptions + FcmTokens). Cruza varias tablas que en el resto
+   * ProfessionalDocuments + PushSubscriptions + FcmTokens + UserCredentials). Cruza varias tablas que en el resto
    * del repo cada una vive en su propio módulo `-db` — acá se hace directo porque es una
    * operación atómica única de este feature, no una consulta de rutina de otro dominio (partir
    * la transacción entre servicios distintos no es practicable con Prisma).
@@ -98,7 +107,17 @@ export class AccountDeletionDbService {
       if (professional) {
         await tx.professionals.update({
           where: { id: professional.id },
-          data: { status: ProfessionalStatus.SUSPENDED, isActive: false },
+          data: {
+            status: ProfessionalStatus.SUSPENDED,
+            isActive: false,
+            // La última ubicación es un dato personal: se borra y el perfil queda fuera del mapa
+            // (DEF-BE-078).
+            isOnline: false,
+            isAvailable: false,
+            currentLatitude: null,
+            currentLongitude: null,
+            lastLocationUpdate: null,
+          },
         });
         await tx.professionalDocuments.updateMany({
           where: { professionalId: professional.id },
@@ -108,6 +127,10 @@ export class AccountDeletionDbService {
 
       await tx.pushSubscriptions.deleteMany({ where: { userId: user.id } });
       await tx.fcmTokens.deleteMany({ where: { userId: user.id } });
+      // OBS-W4-03: se purgan TODAS las credenciales del usuario (activa + histórico de
+      // contraseñas): ningún hash de contraseña sobrevive a la anonimización, así que la cuenta
+      // no puede loguear ni recuperar contraseña.
+      await tx.userCredentials.deleteMany({ where: { userId: user.id } });
 
       return true;
     });

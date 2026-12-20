@@ -13,6 +13,8 @@ import { WsJwtGuard } from '@auth/guards/ws-jwt.guard';
 import { LocationsService } from '../services/locations.service';
 import { UpdateLocationRequestDTO } from '../dtos/request/update-location-request.dto';
 import { JwtService } from '@nestjs/jwt';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 import { t } from '@common/i18n/i18n.helper';
 @WebSocketGateway({
@@ -37,14 +39,27 @@ export class LocationsGateway
 
   async handleConnection(client: Socket) {
     try {
-      const token = (client.handshake.auth.token ||
-        client.handshake.headers.authorization) as string | undefined;
+      const token = (
+        (client.handshake.auth.token ||
+          client.handshake.headers.authorization) as string | undefined
+      )?.replace(/^Bearer /, '');
       if (!token) {
         client.disconnect();
         return;
       }
 
-      const payload = await this.jwtService.verifyAsync<{ sub: string }>(token);
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        tokenType?: string;
+      }>(token);
+      // DEF-BE-073: solo tokens de acceso de cuentas activas (JwtStrategy hace lo mismo en HTTP).
+      if (
+        payload.tokenType !== 'accessToken' ||
+        !(await this.locationsService.isUserActive(payload.sub))
+      ) {
+        client.disconnect();
+        return;
+      }
       (client.data as Record<string, unknown>).user = payload;
 
       // El JWT nunca trae `professionalId` — se resuelve contra la DB. Un cliente (no
@@ -77,6 +92,42 @@ export class LocationsGateway
     }
   }
 
+  /**
+   * La autorización de la sala se evalúa al suscribirse, pero el servicio puede terminar (o la
+   * cuenta perder acceso) mientras el socket sigue dentro: antes de cada emisión exacta se
+   * reevalúa a los suscriptores que no son el propio profesional y se expulsa a quien ya no
+   * cumple la regla (DEF-BE-075).
+   */
+  private async revokeUnauthorizedSubscribers(
+    professionalId: number,
+  ): Promise<void> {
+    const room = `professional:${professionalId}`;
+    const members = await this.server.in(room).fetchSockets();
+    await Promise.all(
+      members.map(async (member) => {
+        const data = member.data as {
+          professionalId?: number;
+          user?: { sub?: string };
+        };
+        if (data.professionalId === professionalId) return;
+        const sub = data.user?.sub;
+        const allowed = sub
+          ? await this.locationsService.canViewExactLocation(
+              sub,
+              professionalId,
+            )
+          : false;
+        if (!allowed) {
+          member.leave(room);
+          member.emit('subscriptionRevoked', {
+            professionalId: String(professionalId),
+            error: t('locations.EXACT_LOCATION_FORBIDDEN'),
+          });
+        }
+      }),
+    );
+  }
+
   @SubscribeMessage('updateLocation')
   @UseGuards(WsJwtGuard)
   async handleUpdateLocation(
@@ -93,7 +144,24 @@ export class LocationsGateway
       if (!professionalId) {
         throw new Error(t('locations.PROFESSIONAL_NOT_FOUND'));
       }
-      const { location } = data;
+      // El ValidationPipe global no aplica a los gateways: se valida el payload a mano con el
+      // mismo DTO que el endpoint REST (DEF-BE-074).
+      const location = plainToInstance(
+        UpdateLocationRequestDTO,
+        (data as { location?: unknown } | undefined)?.location ?? {},
+        { enableImplicitConversion: false },
+      );
+      const errors = await validate(location, {
+        whitelist: true,
+        forbidUnknownValues: true,
+      });
+      if (errors.length > 0) {
+        throw new Error(
+          errors
+            .flatMap((e) => Object.values(e.constraints ?? {}))
+            .join('; ') || t('locations.INVALID_LOCATION'),
+        );
+      }
 
       const updatedProfessional = await this.locationsService.updateLocation(
         professionalId,
@@ -117,6 +185,7 @@ export class LocationsGateway
         });
       }
       // Canal exacto: solo la sala del profesional (él mismo + suscriptores autorizados).
+      await this.revokeUnauthorizedSubscribers(professionalId);
       this.server
         .to(`professional:${professionalId}`)
         .emit('exactLocationUpdated', {

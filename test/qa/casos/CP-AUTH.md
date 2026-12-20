@@ -736,3 +736,65 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | DEF-BE-006 | Alto | Corregido (69f80ca): refresh con `jti` + `POST /auth/logout` + denylist `revoked:jti:<jti>` en Redis con TTL. Refresh legacy sin `jti` se acepta hasta expirar; Redis caído: refresh sigue (warning), logout falla 500 |
 | DEF-BE-007 | Bajo | Corregido (a24fea1) |
 | DEF-BE-011 | Bajo | Corregido (29ef432, CP-BE-AUTH-039): `JwtRefreshStrategy` buscaba por `payload.email`, que el refresh no lleva; ahora resuelve por `sub` y `findActiveUserByEmail` rechaza email vacío |
+
+## Ola W4: unitarios de seguridad (guards y tipos de token)
+
+### CP-BE-AUTH-040 — JwtStrategy solo autentica tokens de acceso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-040 |
+| Título | JwtStrategy rechaza con 401 refresh tokens, tokens temporales y tokens sin tipo |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-068 (refresh token usado como Bearer suplantaba a otro usuario) |
+| Precondiciones | Jest; UsersDBService mockeado. |
+| Pasos | 1. Llamar `validate` con `tokenType` refreshToken, tempToken, ausente y desconocido.<br>2. Llamar con `accessToken` y usuario existente. |
+| Datos de prueba | payload `{sub, email, tokenType}` |
+| Resultado esperado | UnauthorizedException sin consultar usuarios para los tipos no válidos; usuario resuelto para accessToken. |
+| Automatizado en | `src/modules/auth/strategies/jwt.strategy.spec.ts` — `debe rechazar con 401 un token de tipo %s sin consultar usuarios` |
+
+### CP-BE-AUTH-041 — Roles y asignación de permisos exigen PermissionsGuard
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-041 |
+| Título | RolesApiController y UsersRolesApiController declaran JwtAuthGuard + PermissionsGuard y `@Permissions` en cada handler |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-067 (escalada de privilegios) |
+| Precondiciones | Solo metadata de decoradores. |
+| Pasos | 1. Leer `__guards__` de la clase.<br>2. Recorrer los handlers y leer la metadata `permissions`. |
+| Datos de prueba | — |
+| Resultado esperado | Ambos guards a nivel de clase y todos los handlers con permisos. |
+| Automatizado en | `src/api/roles-permission/controllers/roles-guards.spec.ts` — `debe declarar JwtAuthGuard y PermissionsGuard a nivel de clase` |
+
+### CP-BE-AUTH-042 — Analytics exige sesión y permiso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-042 |
+| Título | AnalyticsController declara JwtAuthGuard + PermissionsGuard y `@Permissions` en cada handler |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-069 (analytics sin guard) |
+| Precondiciones | Solo metadata de decoradores. |
+| Pasos | Igual que CP-BE-AUTH-041 sobre `AnalyticsController`. |
+| Datos de prueba | — |
+| Resultado esperado | Guards a nivel de clase y `dashboard:read` o `admin:all` en cada handler. |
+| Automatizado en | `src/api/analytics/controllers/analytics-guards.spec.ts` — `debe exigir @Permissions en cada handler (el guard no hace nada sin metadata)` |
+
+### CP-BE-AUTH-043 — Lookups de sesión: email vacío y estados válidos
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-043 |
+| Título | findActiveUserByEmailWithPermissions rechaza email vacío; los lookups de sesión incluyen PENDING_DELETION y excluyen BLOCKED/DELETED/INACTIVE |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | DEF-BE-068 (email vacío), DEF-BE-079 (cancelar el borrado durante la gracia) |
+| Precondiciones | PrismaDatasource mockeado. |
+| Pasos | 1. Llamar con `undefined`, `null`, vacío y espacios.<br>2. Verificar el `where.status.in` de los lookups por email y por referenceId. |
+| Datos de prueba | — |
+| Resultado esperado | `null` sin consultar la DB; estados ACTIVE, PENDING_VERIFICATION y PENDING_DELETION. |
+| Automatizado en | `src/modules/users-db/services/users-db.service.spec.ts` — `DEF-BE-068: rechaza email vacío (%p) sin consultar la BD`; `findActiveUserByEmailWithPermissions debe incluir PENDING_DELETION para poder cancelar el pedido` |

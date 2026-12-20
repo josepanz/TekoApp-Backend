@@ -1,6 +1,7 @@
 import {
   ArgumentsHost,
   ForbiddenException,
+  HttpException,
   UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { HttpExceptionFilter } from './http-exception.filter';
 
 const mockJson = jest.fn();
 const mockStatus = jest.fn(() => ({ json: mockJson }));
+const mockSetHeader = jest.fn();
 
 function extractJsonBody(): { error: Record<string, unknown> } {
   const call = mockJson.mock.calls[0] as unknown[];
@@ -15,7 +17,7 @@ function extractJsonBody(): { error: Record<string, unknown> } {
 }
 
 function buildHost(): ArgumentsHost {
-  const response = { status: mockStatus };
+  const response = { status: mockStatus, setHeader: mockSetHeader };
   const request = { url: '/test' };
   return {
     switchToHttp: () => ({
@@ -82,6 +84,37 @@ describe('HttpExceptionFilter', () => {
     expect(body.error.details).toEqual({
       blockers: [{ type: 'ACTIVE_SERVICE', count: 1 }],
     });
+  });
+
+  it('debe setear el header Retry-After cuando details trae retryAfter numérico (DEF-BE-070)', () => {
+    // Arrange
+    const exception = new HttpException(
+      {
+        message: 'Bloqueado',
+        errorCode: 'ACCOUNT_TEMPORARILY_LOCKED',
+        details: { retryAfter: 300 },
+      },
+      429,
+    );
+
+    // Act
+    filter.catch(exception, buildHost());
+
+    // Assert
+    expect(mockSetHeader).toHaveBeenCalledWith('Retry-After', '300');
+    expect(extractJsonBody().error.retryAfter).toBe(300);
+    expect(mockStatus).toHaveBeenCalledWith(429);
+  });
+
+  it('no debe setear Retry-After cuando la excepción no lo define', () => {
+    // Arrange
+    const exception = new NotFoundException('No encontrado');
+
+    // Act
+    filter.catch(exception, buildHost());
+
+    // Assert
+    expect(mockSetHeader).not.toHaveBeenCalled();
   });
 
   it('no debe incluir details cuando la excepción no lo define', () => {

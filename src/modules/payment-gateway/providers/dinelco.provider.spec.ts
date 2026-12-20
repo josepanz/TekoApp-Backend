@@ -131,7 +131,7 @@ describe('DinelcoProvider', () => {
 
     const info = await build().getSession('5');
 
-    expect(mockGet.mock.calls[0][0]).toBe(
+    expect((mockGet.mock.calls[0] as unknown[])[0]).toBe(
       'https://test.example/api/v1/checkout-session/5',
     );
     expect(info).toMatchObject({
@@ -161,10 +161,10 @@ describe('DinelcoProvider', () => {
       amount: 1000,
     });
     expect(res.reference).toBe('OP1');
-    expect(mockPost.mock.calls[0][0]).toBe(
+    expect((mockPost.mock.calls[0] as unknown[])[0]).toBe(
       'https://test.example/api/v1/payment/reversal',
     );
-    expect(mockPost.mock.calls[0][1]).toEqual({
+    expect((mockPost.mock.calls[0] as unknown[])[1]).toEqual({
       operationNumber: 'OP1',
       clientReferenceId: 'ref-1',
     });
