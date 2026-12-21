@@ -99,12 +99,7 @@ describe('ProfessionalPortfolioService', () => {
     it('debe rechazar con 400 si no llega archivo', async () => {
       // Act & Assert
       await expect(
-        service.uploadItem(
-          5,
-          {},
-          undefined as unknown as Express.Multer.File,
-          'user-ref',
-        ),
+        service.uploadItem(5, {}, undefined, 'user-ref'),
       ).rejects.toThrow(BadRequestException);
     });
 
