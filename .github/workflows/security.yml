@@ -94,7 +94,8 @@ jobs:
         # En el SARIF de Semgrep la severidad vive en la regla (defaultConfiguration.level).
         run: |
           jq -r '.runs[] | (.tool.driver.rules | map({(.id): .defaultConfiguration.level}) | add // {}) as $lv
-            | .results[] | select(($lv[.ruleId] // .level) == "error")
+            | .results[] | select(((.suppressions // []) | length) == 0)
+            | select(($lv[.ruleId] // .level) == "error")
             | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"' \
             semgrep.sarif > semgrep-errors.txt
           echo "Hallazgos Semgrep con severidad ERROR: $(wc -l < semgrep-errors.txt)"
