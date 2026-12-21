@@ -20,3 +20,7 @@ paths = [
   '''^src/api/auth/services/auth-api\.service\.spec\.ts$''',
   '''^src/api/onboarding/controllers/onboarding\.controller\.spec\.ts$''',
 ]
+
+[[allowlists]]
+description = "Spec de redacción de logs: JWT ficticios (firma 'signature-falsa-de-test' en base64) para probar el enmascarado; no son credenciales"
+paths = ['''^src/common/helpers/log-redaction\.helper\.spec\.ts$''']
