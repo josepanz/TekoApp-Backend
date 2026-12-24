@@ -1,0 +1,26 @@
+# Configuración de gitleaks (Fase S1). Se escanea TODA la historia en CI (security.yml).
+# Cada excepción es un falso positivo revisado el 2026-12-21; ninguna es una credencial real.
+# Revisar esta lista cada vez que se agregue una excepción nueva (no ampliar sin motivo escrito).
+title = "tekoapp-backend gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Caché de graphify: hashes de archivos (stat-index), no secretos"
+paths = ['''^graphify-out/cache/''']
+
+[[allowlists]]
+description = "Plantillas de variables de entorno: valores de ejemplo (JWT_SECRET=..._jwt_secret, llaves truncadas con '...'); los reales se cargan en Vault/Secrets"
+paths = ['''^\.env\.example$''', '''^ci/(develop|qa|master)/0_env\.example$''']
+
+[[allowlists]]
+description = "Specs unitarios: contraseñas ficticias de los fixtures (encryptedPass123, encrypted_pass1)"
+paths = [
+  '''^src/api/auth/services/auth-api\.service\.spec\.ts$''',
+  '''^src/api/onboarding/controllers/onboarding\.controller\.spec\.ts$''',
+]
+
+[[allowlists]]
+description = "Spec de redacción de logs: JWT ficticios (firma 'signature-falsa-de-test' en base64) para probar el enmascarado; no son credenciales"
+paths = ['''^src/common/helpers/log-redaction\.helper\.spec\.ts$''']

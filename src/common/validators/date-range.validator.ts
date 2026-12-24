@@ -35,9 +35,7 @@ export class IsEndDateAfterStartDate implements ValidatorConstraintInterface {
 }
 
 @ValidatorConstraint({ name: 'IsDateRangeWithinSixMonths', async: false })
-export class IsDateRangeWithinSixMonths
-  implements ValidatorConstraintInterface
-{
+export class IsDateRangeWithinSixMonths implements ValidatorConstraintInterface {
   validate(endDate: unknown, args: ValidationArguments): boolean {
     const obj = args.object as DateRangeDTO;
     if (!obj.startDate || endDate == null) return true;

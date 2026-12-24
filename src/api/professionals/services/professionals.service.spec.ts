@@ -417,7 +417,7 @@ describe('ProfessionalsService', () => {
       const dto = { latitude: -25.3, longitude: -57.65 };
 
       // Act & Assert
-      await expect(service.updateLocation(1, dto as never, 10)).rejects.toThrow(
+      await expect(service.updateLocation(1, dto, 10)).rejects.toThrow(
         ForbiddenException,
       );
     });

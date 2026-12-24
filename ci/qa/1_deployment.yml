@@ -35,6 +35,13 @@ spec:
       imagePullSecrets:
         - name: regcred
       enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - image: ghcr.io/josepanz/tekoapp-backend:1.0.0-qa.7
           resources:
@@ -46,6 +53,16 @@ spec:
               memory: 100Mi
           name: deploy-tekoapp-backend
           imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']
+          # La app no escribe en disco (multer en memoria); /tmp queda como emptyDir por si una
+          # librería necesita un directorio temporal con el sistema de archivos en solo lectura.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - containerPort: 3000
               name: http
@@ -78,3 +95,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

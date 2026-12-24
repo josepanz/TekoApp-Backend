@@ -225,7 +225,8 @@ AWS_S3_BUCKET=tekoapp-dev
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
-# Firebase (JSON stringificado del service account)
+# Firebase (JSON stringificado del service account; el valor de abajo es un placeholder)
+# nosemgrep: generic.secrets.security.detected-google-gcm-service-account.detected-google-gcm-service-account
 FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
 
 # Twilio
@@ -270,9 +271,9 @@ TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
 
 - **Secretos:** HashiCorp Vault con Agent Injectors — nunca en ConfigMap
 - **Escalado:** HPA (Horizontal Pod Autoscaler) por CPU/memoria
-- **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER node` antes de `CMD`
+- **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER 1001` (numérico) antes de `CMD`
 - **Health checks:** Readiness y liveness probes en cada Deployment (`/health`)
-- **CI/CD:** Pipeline `lint → test → build → scan → deploy`
+- **CI/CD:** Pipeline `lint → test → build → scan → deploy`; seguridad automática (CodeQL, Semgrep, gitleaks, Trivy, SBOM, Hadolint, kube-linter) y Dependabot — ver `.github/SECURITY.md`
 
 Los manifiestos YAML de infraestructura se encuentran en `/ci`.
 

@@ -21,3 +21,22 @@ Incluí, si es posible:
 ## Alcance
 
 Rama `develop` y la última versión publicada. Las credenciales nunca se versionan: si encontrás un secreto en el historial, reportalo por este mismo canal.
+
+## Controles automáticos
+
+Cada PR y cada push a `develop`, `qa` y `master` pasan por estos chequeos, y los de análisis
+estático además corren todos los lunes (`.github/workflows/security.yml`):
+
+| Control | Herramienta | Falla el pipeline cuando |
+|---|---|---|
+| Análisis estático (SAST) | CodeQL (`security-extended`) | solo informa en Security → Code scanning |
+| Análisis estático (SAST) | Semgrep (`p/owasp-top-ten`, `p/nodejs`, `p/typescript`, `p/secrets`, `p/jwt`) | hay hallazgos de severidad ERROR |
+| Secretos | gitleaks sobre toda la historia (`.gitleaks.toml`) | encuentra un secreto |
+| Dependencias | `pnpm audit --prod` y Trivy sobre `pnpm-lock.yaml` | hay una vulnerabilidad HIGH o CRITICAL con corrección disponible |
+| Imagen Docker | Trivy (`pipeline.yml`, job "Security Scan") | hay una vulnerabilidad HIGH o CRITICAL con corrección disponible |
+| Infraestructura | Hadolint (Dockerfile), kube-linter (`ci/*/1_deployment.yml`) y Trivy misconfig | hay un hallazgo de nivel warning o superior |
+| SBOM | CycloneDX (Trivy) | no falla: se guarda como artefacto y se adjunta a cada release |
+
+Dependabot abre PR semanales para npm (pnpm), GitHub Actions y Docker, con minors y patches
+agrupados. Las excepciones puntuales viven en `.trivyignore`, `.gitleaks.toml`, `pnpm.auditConfig`
+(`package.json`) y en comentarios `nosemgrep`, siempre con el motivo escrito junto a la excepción.
