@@ -890,3 +890,33 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Datos de prueba | usuarios nuevos por API |
 | Resultado esperado | Segundo uso, tipo cruzado, expirado y Redis caído responden 401. |
 | Automatizado en | `src/modules/link-token/link-token.service.spec.ts` |
+
+### CP-BE-AUTH-067 — La verificación de correo requiere su link y es de un solo uso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-067 |
+| Título | La verificación de correo requiere su link y es de un solo uso |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | Llamar `POST /auth/email/verify` con otros tokens, con el link, repetirlo y con un link nuevo. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401 con otros tokens y al reusar; 200 y usuario ACTIVE con el link. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-068 — No se verifica el correo solo con la sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-068 |
+| Título | No se verifica el correo solo con la sesión |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | `GET /auth/user-verify` con sesión. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 404 y el usuario sigue pendiente. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |

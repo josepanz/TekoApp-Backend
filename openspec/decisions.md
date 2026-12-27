@@ -1367,5 +1367,6 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
   limpieza, y Redis ya es dependencia del login. Costo: si Redis pierde datos, los links pendientes dejan
   de valer, y no queda historial después de `exp`. Si se necesita auditoría de envíos, pasar a tabla.
 - **Sin token en la URL como sesión:** la API solo lee el header `Authorization`.
-- **Pendiente:** no hay endpoint que consuma el link de verificación de correo; cuando se cree, debe usar
-  `redeem(TokenType.EMAIL_VERIFICATION, ...)`.
+- **Verificación de correo:** solo con el link (`POST /auth/email/verify`, sin sesión). Se quitó
+  `GET /auth/user-verify`. Contrato de URLs en `specs/user-registration-and-account-emails.md`.
+- **Base de los links:** `FRONTEND_URL` (antes `BASE_URL`, que es la URL de la API).

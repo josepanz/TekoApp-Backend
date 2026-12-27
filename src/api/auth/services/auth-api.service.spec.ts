@@ -740,15 +740,54 @@ describe('AuthApiService', () => {
     });
   });
 
-  // ─── userVerify ───────────────────────────────────────────────────────────
+  // ─── verifyEmail ──────────────────────────────────────────────────────────
 
-  describe('userVerify', () => {
-    it('delega la verificación del usuario al AuthService con su ID', async () => {
-      mockVerifyUser.mockResolvedValue(undefined);
+  describe('verifyEmail', () => {
+    beforeEach(() => {
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) =>
+          action(mockUser.referenceId),
+      );
+    });
 
-      await service.userVerify(mockUser);
+    it('consume un link de verificación y activa al usuario pendiente', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue({
+        ...mockUser,
+        status: UserStatus.PENDING_VERIFICATION,
+      });
 
+      await service.verifyEmail({ token: 'link' });
+
+      expect(mockRedeem).toHaveBeenCalledWith(
+        TokenType.EMAIL_VERIFICATION,
+        'link',
+        expect.any(Function),
+      );
       expect(mockVerifyUser).toHaveBeenCalledWith(mockUser.id);
+    });
+
+    it.each([UserStatus.ACTIVE, UserStatus.PENDING_DELETION])(
+      'responde bien sin cambiar el estado de un usuario %s',
+      async (status) => {
+        mockFindActiveUserByReferenceId.mockResolvedValue({
+          ...mockUser,
+          status,
+        });
+
+        await expect(
+          service.verifyEmail({ token: 'link' }),
+        ).resolves.toBeDefined();
+        expect(mockVerifyUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rechaza con 401 si el usuario del link ya no está activo', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue(null);
+
+      await expect(service.verifyEmail({ token: 'link' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockVerifyUser).not.toHaveBeenCalled();
     });
   });
 

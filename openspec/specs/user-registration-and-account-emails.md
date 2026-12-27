@@ -7,7 +7,7 @@ Ver también: `TekoApp-Frontend-Web/openspec/specs/user-registration-and-account
 
 Cerrar la brecha real encontrada 2026-08-25: el backend YA tiene la mayor parte del backend de
 registro/recuperación de cuenta implementado (`POST /onboarding`, `PUT /auth/forgot-password`,
-`GET /auth/user-verify`, etc.), pero **ningún cliente (Web ni Mobile) tiene pantallas que lo
+`POST /auth/email/verify`, etc.), pero **ningún cliente (Web ni Mobile) tiene pantallas que lo
 consuman** — hoy no existe ninguna forma de que un usuario nuevo se registre, verifique su email,
 recupere su contraseña, o reciba un correo de bienvenida/comprobante desde ninguno de los 2
 frontends. Esta spec (a) documenta el contrato real ya existente para que Web/Mobile lo consuman
@@ -18,7 +18,7 @@ por correo, y notificaciones de eventos de servicio por correo.
 
 **Incluye**:
 - Documentar el contrato real de `POST /onboarding`, `PUT /auth/forgot-password`,
-  `POST /auth/create-password`, `GET /auth/user-verify`, `GET /auth/verification-status`, y los 3
+  `POST /auth/create-password`, `POST /auth/email/verify`, `GET /auth/verification-status`, y los 3
   endpoints `POST /auth/email/send-*` — todos YA IMPLEMENTADOS, sin cambios de contrato en esta
   fase salvo lo listado en "Gaps a cerrar".
 - `EmailTypeEnum.WELCOME` — email de bienvenida nuevo, disparado tras verificación exitosa (no en
@@ -39,23 +39,36 @@ incluye SMS.
 |---|---|---|---|
 | `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | Crea `Users` en `PENDING_VERIFICATION`, credenciales, dispara email `VERIFICATION` |
 | `POST /auth/email/send-verification` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Reenvía el email de verificación |
-| `GET /auth/user-verify` | `JwtAuthGuard` (Bearer) | — (usuario resuelto del JWT) | Confirma el email del usuario autenticado — **ver riesgo explícito abajo, requiere sesión activa** |
+| `POST /auth/email/verify` | `BasicAuthGuard` (pre-login) | `VerifyEmailDTO { token }` | Consume el link de verificación y activa al usuario pendiente |
 | `GET /auth/verification-status` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `VerificationStatusQueryDTO` (query, por email) | Consulta si un email ya está verificado, sin necesitar sesión |
 | `POST /auth/email/send-password-reset` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de "olvidé mi contraseña" |
 | `PUT /auth/forgot-password` | `BasicAuthGuard` (pre-login) | `ForgotUserPasswordDTO { token, encryptedNewPassword, encryptedConfirmPassword }` | Aplica la nueva contraseña — `token` es el JWT temporal del email, `encrypted*` cifrados RSA-OAEP |
 | `POST /auth/create-password` | `BasicAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
 | `POST /auth/email/send-create-password` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de invitación/crear contraseña |
 
-**Contrato de links que el email templates ya asumen** (ver `modules/email` — confirmar contra el
-código real de los templates, no asumido acá): el email de verificación linkea a una ruta de
-Web `/auth/verify-email/confirm?email=...&token=...`; el de recuperación linkea a
-`/auth/reset-password?token=...&email=...`. **Estas 2 rutas son exactamente las que
-`TekoApp-Frontend-Web` debe implementar** (ver su spec) — no inventar nombres de ruta distintos.
+### Contrato de los links de correo
+
+`FRONTEND_URL` es la base (sin barra final; default `http://localhost:3001`).
+
+| Correo | URL | La pantalla llama (con Basic Auth de cliente) | Vigencia |
+|---|---|---|---|
+| Verificación | `<FRONTEND_URL>/auth/verify-email/confirm?token=<token>` | `POST /auth/email/verify` `{ token }` | `TEMP_TOKEN_EXPIRES` |
+| Recuperar contraseña | `<FRONTEND_URL>/auth/reset-password?token=<token>` | `PUT /auth/forgot-password` `{ token, encryptedNewPassword, encryptedConfirmPassword }` | 24 h |
+| Crear contraseña | `<FRONTEND_URL>/auth/set-password?token=<token>&email=<email url-encoded>` | `POST /auth/create-password` `{ token, email, encryptedPassword }` | `TEMP_TOKEN_EXPIRES` |
+
+- `token` es opaco para el cliente: se reenvía tal cual, no se decodifica (puede ser JWT o 43
+  caracteres base64url).
+- Un solo uso; pedir otro correo del mismo tipo invalida el anterior. Éxito: 200 (201 en crear
+  contraseña). Token inválido, usado, vencido o de otro tipo: 401, y la pantalla ofrece reenviar
+  (`POST /auth/email/send-verification`, `send-password-reset` o `send-create-password`).
+- La verificación responde 200 aunque el usuario ya estuviera verificado, si el link sigue vigente.
+- La Web llama a través de su BFF: `auth/email/verify` debe estar en sus rutas con Basic Auth.
+- Las 3 pantallas todavía no existen en Web ni en Mobile.
 
 ## Gaps a cerrar (Tareas de esta fase)
 
 1. **`EmailTypeEnum.WELCOME`** — nuevo template + trigger. Se dispara en el mismo punto donde el
-   `UserStatus` pasa de `PENDING_VERIFICATION` a `ACTIVE` (dentro de `userVerify()` en
+   `UserStatus` pasa de `PENDING_VERIFICATION` a `ACTIVE` (dentro de `verifyEmail()` en
    `AuthApiService`, después de persistir el cambio de estado) — nunca en el registro mismo, para
    no darle la bienvenida a alguien que nunca confirmó ser dueño de ese email.
 2. **`EmailTypeEnum.PAYMENT_RECEIPT` cableado** — el enum existe pero no tiene ningún caller hoy.
@@ -92,14 +105,6 @@ Web `/auth/verify-email/confirm?email=...&token=...`; el de recuperación linkea
 
 ## Riesgos / límites explícitos
 
-- **`GET /auth/user-verify` requiere `JwtAuthGuard` (sesión activa)** — a diferencia del patrón
-  típico de "click en un link de email sin estar logueado". Esto significa que si un usuario se
-  registra, cierra la app/navegador, y clickea el link de verificación días después sin sesión
-  activa, el endpoint devuelve `401` en vez de verificar. **Confirmar contra el equipo de backend
-  (o releer `AuthApiService.userVerify`/`onboarding()` completo) si el registro deja una sesión
-  persistida a propósito para este flujo, antes de que Web/Mobile implementen la pantalla de
-  confirmación** — no asumido en esta spec, marcado explícitamente como pendiente de verificar en
-  la fase de implementación.
 - El nombre de ruta emailado (`/auth/verify-email/confirm`, `/auth/reset-password`) vive hoy
   dentro de los templates de `modules/email` (no en esta spec) — verificar que coincida
   exactamente con lo que implementa `TekoApp-Frontend-Web` al llegar a esa fase, un desalineamiento

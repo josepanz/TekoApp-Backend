@@ -32,7 +32,7 @@ const mockRefreshAccessToken = jest.fn();
 const mockLogout = jest.fn();
 const mockClearSession = jest.fn();
 const mockScope = jest.fn();
-const mockUserVerify = jest.fn();
+const mockVerifyEmail = jest.fn();
 const mockUserVerificationStatus = jest.fn();
 const mockSendVerificationEmail = jest.fn();
 const mockSendPasswordCreationEmail = jest.fn();
@@ -66,7 +66,7 @@ describe('AuthApiController', () => {
             refreshAccessToken: mockRefreshAccessToken,
             logout: mockLogout,
             scope: mockScope,
-            userVerify: mockUserVerify,
+            verifyEmail: mockVerifyEmail,
             userVerificationStatus: mockUserVerificationStatus,
             sendVerificationEmail: mockSendVerificationEmail,
             sendPasswordCreationEmail: mockSendPasswordCreationEmail,
@@ -466,16 +466,16 @@ describe('AuthApiController', () => {
     });
   });
 
-  // ── userVerify ─────────────────────────────────────────────────────────────
+  // ── verifyEmail ────────────────────────────────────────────────────────────
 
-  describe('userVerify', () => {
-    it('debe invocar la verificación del usuario delegando el objeto user completo', async () => {
-      const user = { id: 1 } as unknown as Users;
-      mockUserVerify.mockResolvedValue(undefined);
+  describe('verifyEmail', () => {
+    it('debe delegar el token del link al servicio', async () => {
+      mockVerifyEmail.mockResolvedValue({ message: 'ok' });
 
-      await controller.userVerify(user);
-
-      expect(mockUserVerify).toHaveBeenCalledWith(user);
+      await expect(controller.verifyEmail({ token: 'link' })).resolves.toEqual({
+        message: 'ok',
+      });
+      expect(mockVerifyEmail).toHaveBeenCalledWith({ token: 'link' });
     });
   });
 

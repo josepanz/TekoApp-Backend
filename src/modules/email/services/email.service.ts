@@ -119,7 +119,7 @@ export class EmailService {
           this.configService.authentication.tempTokenExpires,
         );
 
-        const userVerificationLink = `${this.configService.baseUrl}/auth/verify-email/confirm?email=${to}&token=${linkToken}`;
+        const userVerificationLink = `${this.configService.frontendUrl}/auth/verify-email/confirm?token=${linkToken}`;
         await this.send({
           to,
           subject: 'Verificación de correo',
@@ -143,7 +143,7 @@ export class EmailService {
             this.configService.authentication.tempTokenExpires,
         );
 
-        const forgotPasswordLink = `${this.configService.baseUrl}/auth/reset-password?token=${linkToken}&email=${encodeURIComponent(to)}`;
+        const forgotPasswordLink = `${this.configService.frontendUrl}/auth/reset-password?token=${linkToken}`;
         await this.send({
           to,
           subject: 'Olvide mi contraseña',
@@ -166,7 +166,7 @@ export class EmailService {
           this.configService.authentication.tempTokenExpires,
         );
 
-        const createPasswordLink = `${this.configService.baseUrl}/auth/set-password?email=${to}&token=${linkToken}`;
+        const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}&email=${encodeURIComponent(to)}`;
 
         await this.send({
           to,

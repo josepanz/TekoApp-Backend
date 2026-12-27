@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
-import { Users } from '@prisma/client';
+import { Users, UserStatus } from '@prisma/client';
 
 import * as DTO from '@api/auth/dtos';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
@@ -310,8 +310,25 @@ export class AuthApiService {
     };
   }
 
-  async userVerify(user: Users): Promise<void> {
-    await this.authService.verifyUser(user.id);
+  /**
+   * Click del link de verificación (sin sesión). Solo pasa a ACTIVE a quien está pendiente: un
+   * usuario ya verificado o con borrado pedido conserva su estado, pero el link se consume igual.
+   */
+  async verifyEmail(dto: DTO.VerifyEmailDTO): Promise<{ message: string }> {
+    await this.linkTokenService.redeem(
+      TokenType.EMAIL_VERIFICATION,
+      dto.token,
+      async (sub) => {
+        const user = await this.userService.findActiveUserByReferenceId(sub);
+        if (!user) {
+          throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
+        }
+        if (user.status === UserStatus.PENDING_VERIFICATION) {
+          await this.authService.verifyUser(user.id);
+        }
+      },
+    );
+    return { message: t('auth.EMAIL_VERIFIED') };
   }
 
   async userVerificationStatus(

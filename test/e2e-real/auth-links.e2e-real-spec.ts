@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Suite: tipos de token y links de un solo uso (casos negativos y su contraparte válida)
- * Casos: CP-BE-AUTH-061..064 (ver test/qa/casos/CP-AUTH.md)
+ * Casos: CP-BE-AUTH-061..064, 067, 068 (ver test/qa/casos/CP-AUTH.md)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed. Usuarios nuevos por API; los links se piden al
  *        `LinkTokenService` de la app (no se lee el correo).
@@ -141,6 +141,48 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
       expect((await createPassword(u.email, create)).status).toBe(401);
     },
   );
+
+  const verifyEmail = (token: string) =>
+    basic(http.post(`${PREFIX}/auth/email/verify`)).send({ token });
+
+  const statusOf = async (referenceId: string) =>
+    (
+      await db.extended.users.findFirstOrThrow({
+        where: { referenceId },
+        select: { status: true },
+      })
+    ).status;
+
+  // CP-BE-AUTH-067
+  it('el link de verificación activa al usuario, una sola vez y sin sesión', async () => {
+    const u = await newUser();
+    expect(await statusOf(u.referenceId)).toBe('PENDING_VERIFICATION');
+    const reset = await issue(TokenType.PASSWORD_RESET, u.referenceId);
+    for (const token of [reset, u.token]) {
+      expect((await verifyEmail(token)).status).toBe(401);
+    }
+    expect(await statusOf(u.referenceId)).toBe('PENDING_VERIFICATION');
+
+    const link = await issue(TokenType.EMAIL_VERIFICATION, u.referenceId);
+    expect((await verifyEmail(link)).status).toBe(200);
+    expect(await statusOf(u.referenceId)).toBe('ACTIVE');
+    expect((await verifyEmail(link)).status).toBe(401);
+
+    // Ya verificado: otro link vigente responde bien y también se quema.
+    const again = await issue(TokenType.EMAIL_VERIFICATION, u.referenceId);
+    expect((await verifyEmail(again)).status).toBe(200);
+    expect((await verifyEmail(again)).status).toBe(401);
+  });
+
+  // CP-BE-AUTH-068
+  it('ya no se puede verificar el correo solo con la sesión (404)', async () => {
+    const u = await newUser();
+    await http
+      .get(`${PREFIX}/auth/user-verify`)
+      .set(bearer(u.token))
+      .expect(404);
+    expect(await statusOf(u.referenceId)).toBe('PENDING_VERIFICATION');
+  });
 
   // CP-BE-AUTH-064
   it('un link de otro usuario o expirado -> 401', async () => {

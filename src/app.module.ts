@@ -59,6 +59,7 @@ export class AppModule implements NestModule {
       // Recuperación de contraseña: mismo limitador estricto, mismo motivo (permite enumerar
       // emails / probar tokens si no se limita).
       { path: 'auth/forgot-password', method: RequestMethod.PUT, version: '1' },
+      { path: 'auth/email/verify', method: RequestMethod.POST, version: '1' },
       {
         path: 'auth/create-password',
         method: RequestMethod.POST,

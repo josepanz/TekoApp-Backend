@@ -74,6 +74,7 @@ const mockAppConfig = {
     shortRefreshTokenExpires: '12h',
   },
   baseUrl: 'http://localhost:3000',
+  frontendUrl: 'https://app.test',
 };
 
 // ─── Fixture de usuario ───────────────────────────────────────────────────────
@@ -306,6 +307,34 @@ describe('EmailService', () => {
   // ──────────────────────────────────────────────────────────────────────────
   // sendEmailByType — CREATE_PASSWORD
   // ──────────────────────────────────────────────────────────────────────────
+
+  describe('contrato de los links', () => {
+    it.each([
+      [
+        EmailTypeEnum.VERIFICATION,
+        'createUserVerificationTemplate',
+        'https://app.test/auth/verify-email/confirm?token=tok',
+      ],
+      [
+        EmailTypeEnum.FORGOT_PASSWORD,
+        'createUserForgotPasswordTemplate',
+        'https://app.test/auth/reset-password?token=tok',
+      ],
+      [
+        EmailTypeEnum.CREATE_PASSWORD,
+        'createPasswordCreationTemplate',
+        'https://app.test/auth/set-password?token=tok&email=a%2Bb%40test.com',
+      ],
+    ])('%s apunta a la web', async (type, template, url) => {
+      mockIssueLink.mockResolvedValue('tok');
+      mockSendMail.mockResolvedValue({});
+
+      await service.sendEmailByType('a+b@test.com', type, buildUser());
+
+      const templates = EmailHelper as unknown as Record<string, jest.Mock>;
+      expect(templates[template]).toHaveBeenCalledWith('Maria Perez', url);
+    });
+  });
 
   describe('sendEmailByType — CREATE_PASSWORD', () => {
     it('pide un link de tipo creación de contraseña para el usuario', async () => {

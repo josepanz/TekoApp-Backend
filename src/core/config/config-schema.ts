@@ -10,6 +10,7 @@ export const configSchema = Joi.object({
     .required()
     .valid('local', 'develop', 'qa', 'production'),
   ALLOWED_ORIGINS: Joi.string().required(),
+  FRONTEND_URL: Joi.string().uri().allow('').optional(),
 
   JWT_PRIVATE_KEY: Joi.string().required(),
   JWT_PUBLIC_KEY: Joi.string().required(),

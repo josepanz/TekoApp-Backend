@@ -14,6 +14,11 @@ export const APP_CONFIG = registerAs('config', () => {
   return {
     env: process.env.NODE_ENV,
     baseUrl: process.env.BASE_URL,
+    // Origen de la web: destino de los links de los correos (BASE_URL es la URL de esta API).
+    frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:3001').replace(
+      /\/+$/,
+      '',
+    ),
     allowedOrigins: process.env.ALLOWED_ORIGINS?.split(',') ?? [],
     apiconfig: {
       port: Number(process.env.PORT),
