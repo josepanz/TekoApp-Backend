@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-27 16:50 |
+| Fecha y hora | 2026-12-27 16:59 |
 | Repo | TekoApp-Backend |
 | Rama | `fix/sec-tokens-links` |
-| Commit | `61f0b06` |
+| Commit | `7157004` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | agente Claude Code (modelo claude-sonnet-5-6) |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 162 (0 con fallo) | 2009 | 2009 | 0 | 0 | 32.5 s |
+| 163 (0 con fallo) | 2040 | 2040 | 0 | 0 | 29.1 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 82.7% | 6860/8295 | 80% | cumple |
-| branches | 68.2% | 3899/5717 | 70% | INCUMPLE |
-| functions | 76.2% | 1467/1925 | 80% | INCUMPLE |
-| lines | 82.76% | 6249/7550 | 80% | cumple |
+| statements | 82.73% | 6864/8296 | 80% | cumple |
+| branches | 69.25% | 3964/5724 | 70% | INCUMPLE |
+| functions | 76.25% | 1468/1925 | 80% | INCUMPLE |
+| lines | 82.81% | 6253/7551 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -36,7 +36,7 @@
 | `src/api/ai-disclosures` | 1 | 11 | 0 | 0 |
 | `src/api/analytics` | 3 | 15 | 0 | 0 |
 | `src/api/audit-log` | 2 | 4 | 0 | 0 |
-| `src/api/auth` | 3 | 72 | 0 | 0 |
+| `src/api/auth` | 3 | 74 | 0 | 0 |
 | `src/api/budgets` | 1 | 15 | 0 | 0 |
 | `src/api/categories` | 2 | 57 | 0 | 0 |
 | `src/api/contracts` | 2 | 29 | 0 | 0 |
@@ -67,7 +67,7 @@
 | `src/api/users` | 2 | 23 | 0 | 0 |
 | `src/app.module.spec.ts` | 1 | 6 | 0 | 0 |
 | `src/common` | 5 | 48 | 0 | 0 |
-| `src/core` | 5 | 39 | 0 | 0 |
+| `src/core` | 6 | 68 | 0 | 0 |
 | `src/modules/account-deletion-db` | 1 | 12 | 0 | 0 |
 | `src/modules/ai-disclosures-db` | 1 | 3 | 0 | 0 |
 | `src/modules/analytics-db` | 1 | 15 | 0 | 0 |
@@ -151,7 +151,7 @@
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
 | `src/api/auth/controllers/auth-api.controller.spec.ts` | 29 | 29 | 0 | 0 | OK |
-| `src/api/auth/services/auth-api.service.spec.ts` | 36 | 36 | 0 | 0 | OK |
+| `src/api/auth/services/auth-api.service.spec.ts` | 38 | 38 | 0 | 0 | OK |
 | `src/api/auth/services/auth-cookie.service.spec.ts` | 7 | 7 | 0 | 0 | OK |
 
 #### `src/api/budgets`
@@ -388,6 +388,7 @@
 
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
+| `src/core/config/link-ttl.spec.ts` | 29 | 29 | 0 | 0 | OK |
 | `src/core/config/rate-limit.config.spec.ts` | 15 | 15 | 0 | 0 | OK |
 | `src/core/config/validation.config.spec.ts` | 3 | 3 | 0 | 0 | OK |
 | `src/core/filters/http-exception.filter.spec.ts` | 4 | 4 | 0 | 0 | OK |
