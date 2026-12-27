@@ -52,10 +52,12 @@ incluye SMS.
 
 | Correo | URL | La pantalla llama (con Basic Auth de cliente) | Vigencia |
 |---|---|---|---|
-| Verificación | `<FRONTEND_URL>/auth/verify-email/confirm?token=<token>` | `POST /auth/email/verify` `{ token }` | `TEMP_TOKEN_EXPIRES` |
-| Recuperar contraseña | `<FRONTEND_URL>/auth/reset-password?token=<token>` | `PUT /auth/forgot-password` `{ token, encryptedNewPassword, encryptedConfirmPassword }` | 24 h |
-| Crear contraseña | `<FRONTEND_URL>/auth/set-password?token=<token>&email=<email url-encoded>` | `POST /auth/create-password` `{ token, email, encryptedPassword }` | `TEMP_TOKEN_EXPIRES` |
+| Verificación | `<FRONTEND_URL>/auth/verify-email/confirm?token=<token>` | `POST /auth/email/verify` `{ token }` | `LINK_TTL_EMAIL_VERIFICATION` (24h) |
+| Recuperar contraseña | `<FRONTEND_URL>/auth/reset-password?token=<token>` | `PUT /auth/forgot-password` `{ token, encryptedNewPassword, encryptedConfirmPassword }` | `LINK_TTL_PASSWORD_RESET` (1h) |
+| Crear contraseña | `<FRONTEND_URL>/auth/set-password?token=<token>` | `POST /auth/create-password` `{ token, encryptedPassword }` | `LINK_TTL_PASSWORD_CREATE` (24h) |
 
+- Ningún link lleva el correo ni otros datos del usuario. `create-password` acepta `email` como campo
+  opcional (clientes previos): si viene, debe ser el del link.
 - `token` es opaco para el cliente: se reenvía tal cual, no se decodifica (puede ser JWT o 43
   caracteres base64url).
 - Un solo uso; pedir otro correo del mismo tipo invalida el anterior. Éxito: 200 (201 en crear

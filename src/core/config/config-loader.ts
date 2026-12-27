@@ -42,7 +42,12 @@ export const APP_CONFIG = registerAs('config', () => {
       privateKey: process.env.JWT_PRIVATE_KEY?.replace(/\\n/g, '\n') ?? '',
       publicKey: process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') ?? '',
       accessTokenExpires: process.env.ACCESS_TOKEN_EXPIRES ?? '15m',
-      tempTokenExpires: process.env.TEMP_TOKEN_EXPIRES ?? '1h',
+      // Vigencia de cada link de correo.
+      linkTtl: {
+        emailVerification: process.env.LINK_TTL_EMAIL_VERIFICATION ?? '24h',
+        passwordReset: process.env.LINK_TTL_PASSWORD_RESET ?? '1h',
+        passwordCreate: process.env.LINK_TTL_PASSWORD_CREATE ?? '24h',
+      },
       // Formato por defecto de los links de un solo uso: 'jwt' u 'opaque' (más corto, para SMS).
       linkTokenFormat:
         process.env.LINK_TOKEN_FORMAT === 'opaque'

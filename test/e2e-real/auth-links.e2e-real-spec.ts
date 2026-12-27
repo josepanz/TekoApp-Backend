@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Suite: tipos de token y links de un solo uso (casos negativos y su contraparte válida)
- * Casos: CP-BE-AUTH-061..064, 067, 068 (ver test/qa/casos/CP-AUTH.md)
+ * Casos: CP-BE-AUTH-061..064, 067, 068, 070 (ver test/qa/casos/CP-AUTH.md)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed. Usuarios nuevos por API; los links se piden al
  *        `LinkTokenService` de la app (no se lee el correo).
@@ -182,6 +182,16 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
       .set(bearer(u.token))
       .expect(404);
     expect(await statusOf(u.referenceId)).toBe('PENDING_VERIFICATION');
+  });
+
+  // CP-BE-AUTH-070
+  it('crea la contraseña solo con el link, sin el correo en el pedido', async () => {
+    const u = await newUser();
+    const link = await issue(TokenType.PASSWORD_CREATE, u.referenceId);
+
+    await basic(http.post(`${PREFIX}/auth/create-password`))
+      .send({ token: link, encryptedPassword: encrypted })
+      .expect(201);
   });
 
   // CP-BE-AUTH-064

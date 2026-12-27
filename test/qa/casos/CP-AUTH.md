@@ -920,3 +920,33 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Datos de prueba | usuarios nuevos por API |
 | Resultado esperado | 404 y el usuario sigue pendiente. |
 | Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-069 — Cada tipo de link tiene su vigencia configurable
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-069 |
+| Título | Cada tipo de link tiene su vigencia configurable |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | variables de entorno del test |
+| Pasos | Cargar la configuración con y sin variables. |
+| Datos de prueba | duraciones válidas e inválidas |
+| Resultado esperado | 24h, 1h y 24h por defecto; formatos inválidos rechazados. |
+| Automatizado en | `src/core/config/link-ttl.spec.ts` |
+
+### CP-BE-AUTH-070 — Crear contraseña no requiere el correo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-070 |
+| Título | Crear contraseña no requiere el correo |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | `POST /auth/create-password` con solo `token` y contraseña. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 201. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |

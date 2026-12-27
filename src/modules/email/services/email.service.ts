@@ -116,7 +116,7 @@ export class EmailService {
         const linkToken = await this.linkTokenService.issue(
           TokenType.EMAIL_VERIFICATION,
           user.referenceId,
-          this.configService.authentication.tempTokenExpires,
+          this.configService.authentication.linkTtl.emailVerification,
         );
 
         const userVerificationLink = `${this.configService.frontendUrl}/auth/verify-email/confirm?token=${linkToken}`;
@@ -140,7 +140,7 @@ export class EmailService {
           TokenType.PASSWORD_RESET,
           user.referenceId,
           tokenExpiresOverride ??
-            this.configService.authentication.tempTokenExpires,
+            this.configService.authentication.linkTtl.passwordReset,
         );
 
         const forgotPasswordLink = `${this.configService.frontendUrl}/auth/reset-password?token=${linkToken}`;
@@ -163,10 +163,10 @@ export class EmailService {
         const linkToken = await this.linkTokenService.issue(
           TokenType.PASSWORD_CREATE,
           user.referenceId,
-          this.configService.authentication.tempTokenExpires,
+          this.configService.authentication.linkTtl.passwordCreate,
         );
 
-        const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}&email=${encodeURIComponent(to)}`;
+        const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}`;
 
         await this.send({
           to,

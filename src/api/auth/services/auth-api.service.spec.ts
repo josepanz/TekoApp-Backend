@@ -336,9 +336,25 @@ describe('AuthApiService', () => {
         (_type, _token, action: (s: string) => Promise<unknown>) => action(sub),
       );
 
+    it.each([
+      ['sin correo en el pedido', undefined],
+      ['con el correo del usuario del link', mockUser.email],
+    ])('crea la contraseña del usuario del link %s', async (_caso, email) => {
+      linkFor(mockUser.referenceId);
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
+      mockCreatePassword.mockResolvedValue({ success: true, message: 'ok' });
+
+      await service.createPasswordWithToken({ ...dto, email });
+
+      expect(mockCreatePassword).toHaveBeenCalledWith({
+        email: mockUser.email,
+        encryptedPassword: dto.encryptedPassword,
+      });
+    });
+
     it('crea la contraseña con un link de creación del mismo usuario', async () => {
       linkFor(mockUser.referenceId);
-      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
       mockCreatePassword.mockResolvedValue({
         success: true,
         message: 'Contraseña creada.',
@@ -355,15 +371,15 @@ describe('AuthApiService', () => {
     });
 
     it.each([
-      ['otro usuario', { referenceId: 'otro' }],
-      ['un correo inexistente', null],
-    ])('rechaza con 401 un link de %s', async (_caso, user) => {
+      ['el correo del pedido es de otro', mockUser, 'otro@test.com'],
+      ['el usuario del link ya no está activo', null, mockUser.email],
+    ])('rechaza con 401 si %s', async (_caso, user, email) => {
       linkFor(mockUser.referenceId);
-      mockFindActiveUserByEmail.mockResolvedValue(user);
+      mockFindActiveUserByReferenceId.mockResolvedValue(user);
 
-      await expect(service.createPasswordWithToken(dto)).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(
+        service.createPasswordWithToken({ ...dto, email }),
+      ).rejects.toThrow(UnauthorizedException);
       expect(mockCreatePassword).not.toHaveBeenCalled();
     });
   });
@@ -826,7 +842,7 @@ describe('AuthApiService', () => {
   // ─── sendPasswordResetEmail ───────────────────────────────────────────────
 
   describe('sendPasswordResetEmail', () => {
-    it('envía email de recuperación de contraseña con expiración de 24h', async () => {
+    it('envía email de recuperación de contraseña sin pisar la vigencia configurada', async () => {
       mockSendEmailByType.mockResolvedValue(undefined);
 
       await service.sendPasswordResetEmail(mockUser.email, mockUser);
@@ -835,7 +851,6 @@ describe('AuthApiService', () => {
         mockUser.email,
         EmailTypeEnum.FORGOT_PASSWORD,
         mockUser,
-        '24h',
       );
     });
   });

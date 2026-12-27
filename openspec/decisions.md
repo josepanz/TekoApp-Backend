@@ -1369,4 +1369,7 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 - **Sin token en la URL como sesión:** la API solo lee el header `Authorization`.
 - **Verificación de correo:** solo con el link (`POST /auth/email/verify`, sin sesión). Se quitó
   `GET /auth/user-verify`. Contrato de URLs en `specs/user-registration-and-account-emails.md`.
+- **Vigencia por tipo:** `LINK_TTL_EMAIL_VERIFICATION` (24h), `LINK_TTL_PASSWORD_RESET` (1h),
+  `LINK_TTL_PASSWORD_CREATE` (24h). Reemplazan a `TEMP_TOKEN_EXPIRES`, que ya no se lee: como era
+  obligatoria, usarla de respaldo habría anulado los valores por defecto.
 - **Base de los links:** `FRONTEND_URL` (antes `BASE_URL`, que es la URL de la API).

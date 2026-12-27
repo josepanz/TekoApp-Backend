@@ -147,12 +147,13 @@ export class AuthApiService {
       TokenType.PASSWORD_CREATE,
       dto.token,
       async (sub) => {
-        const user = await this.userService.findActiveUserByEmail(dto.email);
-        if (user?.referenceId !== sub) {
+        const user = await this.userService.findActiveUserByReferenceId(sub);
+        // El usuario sale del link; un correo en el pedido (clientes previos) debe coincidir.
+        if (!user || (dto.email && dto.email !== user.email)) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
         return await this.authService.createPassword({
-          email: dto.email,
+          email: user.email,
           encryptedPassword: dto.encryptedPassword,
         });
       },
@@ -350,7 +351,6 @@ export class AuthApiService {
       to,
       EmailTypeEnum.FORGOT_PASSWORD,
       user,
-      '24h',
     );
   }
 

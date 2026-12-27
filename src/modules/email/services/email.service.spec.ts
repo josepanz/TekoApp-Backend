@@ -66,7 +66,11 @@ const mockAppConfig = {
     dir: 'noreply@test.com',
   },
   authentication: {
-    tempTokenExpires: '1h',
+    linkTtl: {
+      emailVerification: '24h',
+      passwordReset: '1h',
+      passwordCreate: '48h',
+    },
     privateKey: 'test-key',
     publicKey: 'pub-key',
     accessTokenExpires: '15m',
@@ -217,7 +221,7 @@ describe('EmailService', () => {
       expect(mockIssueLink).toHaveBeenCalledWith(
         TokenType.EMAIL_VERIFICATION,
         'ref-123',
-        '1h',
+        '24h',
       );
       // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(EmailHelper.createUserVerificationTemplate).toHaveBeenCalledWith(
@@ -323,7 +327,7 @@ describe('EmailService', () => {
       [
         EmailTypeEnum.CREATE_PASSWORD,
         'createPasswordCreationTemplate',
-        'https://app.test/auth/set-password?token=tok&email=a%2Bb%40test.com',
+        'https://app.test/auth/set-password?token=tok',
       ],
     ])('%s apunta a la web', async (type, template, url) => {
       mockIssueLink.mockResolvedValue('tok');
@@ -353,7 +357,7 @@ describe('EmailService', () => {
       expect(mockIssueLink).toHaveBeenCalledWith(
         TokenType.PASSWORD_CREATE,
         'ref-123',
-        '1h',
+        '48h',
       );
     });
 
