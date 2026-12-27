@@ -37,6 +37,8 @@ export const configSchema = Joi.object({
   EMAIL_RECIPIENT_WINDOW_MINUTES: Joi.number().integer().min(1).default(60),
   GATEWAY_CALLBACK_IP_LIMIT: Joi.number().integer().min(1).default(60),
   GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
+  // Swagger y Compodoc. Sin valor: apagados en production, prendidos en el resto.
+  SWAGGER_ENABLED: Joi.boolean().optional(),
   SEQ_ENABLED: Joi.boolean().default(false),
   SEQ_URL: Joi.string().uri().required(),
 
