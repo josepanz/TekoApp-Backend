@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ServiceStatus } from '@prisma/client';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { isAvatarKeyOf } from '../const/avatar-key.const';
 import { t } from '@common/i18n/i18n.helper';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import {
@@ -39,6 +40,20 @@ export class UploadsAccessService {
     const owner = await this.resolve(key);
     if (this.has(viewer, PERMISSIONS.ADMIN.ALL)) return;
     if (this.isOwner(owner, viewer.id)) return;
+    throw new ForbiddenException(t('uploads.FILE_FORBIDDEN'));
+  }
+
+  /**
+   * Autoasignación de avatar: la clave tiene que ser una subida de avatar del propio usuario, o el
+   * avatar que ya tiene registrado (claves anteriores al prefijo).
+   */
+  async assertOwnAvatarKey(
+    key: string,
+    user: Pick<IUserDataOnJwt, 'id' | 'referenceId'>,
+  ): Promise<void> {
+    if (isAvatarKeyOf(key, user.referenceId)) return;
+    const owner = await this.storageAccessDb.findOwnerByKey(key);
+    if (owner?.kind === 'avatar' && owner.ownerUserId === user.id) return;
     throw new ForbiddenException(t('uploads.FILE_FORBIDDEN'));
   }
 

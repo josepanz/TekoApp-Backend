@@ -77,7 +77,7 @@ describe('UploadsService', () => {
       );
     });
 
-    it('debe lanzar BadRequestException cuando imageOnly=true y el mime no es imagen', () => {
+    it('debe lanzar BadRequestException en avatar cuando el mime no es imagen', () => {
       const file = buildFile({ mimetype: 'application/pdf' });
       expect(() => service.validateFile(file, 'avatar')).toThrow(
         BadRequestException,
@@ -92,12 +92,15 @@ describe('UploadsService', () => {
     });
 
     it('no debe lanzar excepción con imagen JPEG válida', () => {
-      expect(() => service.validateFile(buildFile())).not.toThrow();
+      expect(() => service.validateFile(buildFile(), 'image')).not.toThrow();
     });
 
-    it('no debe lanzar excepción con PDF cuando imageOnly es false', () => {
+    it('no debe lanzar excepción con PDF en el contexto de documento', () => {
       expect(() =>
-        service.validateFile(buildFile({ mimetype: 'application/pdf' })),
+        service.validateFile(
+          buildFile({ mimetype: 'application/pdf' }),
+          'document',
+        ),
       ).not.toThrow();
     });
   });
@@ -184,7 +187,7 @@ describe('UploadsService', () => {
     });
 
     it('debe subir el avatar y el thumbnail, retornando el DTO del avatar principal', async () => {
-      const result = await service.uploadAvatar(buildFile());
+      const result = await service.uploadAvatar(buildFile(), 'ref-a');
 
       expect(mockUploadFilesQueue).toHaveBeenCalledTimes(2);
       expect(result.key).toBe('avatar-key.jpg');
@@ -193,13 +196,17 @@ describe('UploadsService', () => {
     it('debe forzar mimetype image/jpeg en la respuesta del avatar', async () => {
       const result = await service.uploadAvatar(
         buildFile({ mimetype: 'image/png' }),
+        'ref-a',
       );
       expect(result.mimetype).toBe('image/jpeg');
     });
 
     it('debe rechazar con BadRequestException cuando el archivo no es una imagen', async () => {
       await expect(
-        service.uploadAvatar(buildFile({ mimetype: 'application/pdf' })),
+        service.uploadAvatar(
+          buildFile({ mimetype: 'application/pdf' }),
+          'ref-a',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
   });

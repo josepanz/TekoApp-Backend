@@ -76,9 +76,10 @@ export class UploadsController {
   @UploadAvatarDocs()
   async uploadAvatar(
     @UploadedFile() file: Express.Multer.File,
+    @User() user: IUserDataOnJwt,
   ): Promise<FileInfoResponseDTO> {
     if (!file) throw new BadRequestException(t('uploads.NO_FILE_UPLOADED'));
-    return this.uploadsService.uploadAvatar(file);
+    return this.uploadsService.uploadAvatar(file, user.referenceId);
   }
 
   @Post('merchant-docs')

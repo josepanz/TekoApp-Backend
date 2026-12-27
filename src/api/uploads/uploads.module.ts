@@ -10,6 +10,6 @@ import { StorageAccessDbModule } from '@modules/storage-access-db/storage-access
   imports: [StorageModule, UsersDBModule, StorageAccessDbModule],
   controllers: [UploadsController],
   providers: [UploadsService, UploadsAccessService],
-  exports: [UploadsService],
+  exports: [UploadsService, UploadsAccessService],
 })
 export class UploadsModule {}

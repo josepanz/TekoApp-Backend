@@ -154,10 +154,12 @@ describe('UploadsController', () => {
       mockUploadAvatar.mockResolvedValue(mockFileInfo);
 
       // Act
-      const result = await controller.uploadAvatar(file);
+      const result = await controller.uploadAvatar(file, {
+        referenceId: 'ref-a',
+      } as never);
 
       // Assert
-      expect(mockUploadAvatar).toHaveBeenCalledWith(file);
+      expect(mockUploadAvatar).toHaveBeenCalledWith(file, 'ref-a');
       expect(result).toEqual(mockFileInfo);
     });
 
@@ -166,9 +168,9 @@ describe('UploadsController', () => {
       const file = undefined as unknown as Express.Multer.File;
 
       // Act & Assert
-      await expect(controller.uploadAvatar(file)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        controller.uploadAvatar(file, { referenceId: 'ref-a' } as never),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
@@ -11,6 +12,7 @@ import { EmailService } from '@modules/email/services/email.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { UploadsService } from '@api/uploads/services/uploads.service';
+import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
 import { APP_CONFIG } from '@core/config/config-loader';
 import * as DTO from '@api/auth/dtos';
 
@@ -38,6 +40,7 @@ const mockVerifyForgotPasswordToken = jest.fn();
 
 const mockSendEmailByType = jest.fn();
 const mockGetPresignedUrl = jest.fn();
+const mockAssertOwnAvatarKey = jest.fn();
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -125,6 +128,10 @@ describe('AuthApiService', () => {
         {
           provide: UploadsService,
           useValue: { getPresignedUrl: mockGetPresignedUrl },
+        },
+        {
+          provide: UploadsAccessService,
+          useValue: { assertOwnAvatarKey: mockAssertOwnAvatarKey },
         },
         {
           provide: APP_CONFIG.KEY,
@@ -513,6 +520,16 @@ describe('AuthApiService', () => {
   // ─── updateMe ─────────────────────────────────────────────────────────────
 
   describe('updateMe', () => {
+    it('no debe persistir un avatar que el usuario no puede asignarse', async () => {
+      mockAssertOwnAvatarKey.mockRejectedValueOnce(new ForbiddenException());
+
+      await expect(
+        service.updateMe(mockJwtUser, { avatarKey: 'avatar_otro_x.jpg' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
     it('debe actualizar los datos propios del usuario y devolver el perfil con la URL del avatar resuelta fresca', async () => {
       // Arrange
       const dto: DTO.UpdateMeRequestDTO = {
