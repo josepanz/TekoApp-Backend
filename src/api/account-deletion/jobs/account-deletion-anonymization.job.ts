@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AccountDeletionDbService } from '@modules/account-deletion-db/services/account-deletion-db.service';
-import { StorageService } from '@modules/storage/services/storage.service';
+import { AccountPurgeService } from '../services/account-purge.service';
 
 /**
  * Barrido diario de cuentas con la ventana de gracia de borrado vencida — mismo mecanismo
@@ -15,7 +15,7 @@ export class AccountDeletionAnonymizationJob {
 
   constructor(
     private readonly accountDeletionDb: AccountDeletionDbService,
-    private readonly storageService: StorageService,
+    private readonly purgeService: AccountPurgeService,
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
@@ -26,10 +26,16 @@ export class AccountDeletionAnonymizationJob {
     this.logger.log(`Anonimizando ${dueUsers.length} cuenta(s) vencida(s).`);
 
     for (const user of dueUsers) {
-      const keysToDelete = await this.accountDeletionDb.anonymizeUser(user);
-      if (keysToDelete === null) continue; // se canceló entre el barrido y esta llamada
-      if (keysToDelete.length > 0) {
-        await this.storageService.deleteFileBatch(keysToDelete);
+      try {
+        const data = await this.accountDeletionDb.anonymizeUser(user);
+        if (data === null) continue; // se canceló entre el barrido y esta llamada
+        await this.purgeService.schedule(data);
+      } catch (error) {
+        // La cuenta sigue PENDING_DELETION: el próximo barrido la reintenta. Sin el mensaje del
+        // error, que puede repetir valores de las filas.
+        this.logger.error(
+          `No se pudo anonimizar la cuenta ${user.id} (${error instanceof Error ? error.name : 'Error'})`,
+        );
       }
     }
   }

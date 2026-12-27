@@ -554,7 +554,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         where: { id: pk },
       });
       expect(row.status).toBe('DELETED');
-      expect(row.email).toBe(`deleted-user-${pk}@deleted.tekoapp.internal`);
+      expect(row.email).toBe(`deleted+${row.referenceId}@invalid`);
       expect(row.firstName).toBe('Usuario');
       expect(
         await db.extended.userCredentials.count({ where: { userId: pk } }),
@@ -700,7 +700,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         where: { id: pk },
       });
       expect(row.status).toBe('DELETED');
-      expect(row.email).toBe(`deleted-user-${pk}@deleted.tekoapp.internal`);
+      expect(row.email).toBe(`deleted+${row.referenceId}@invalid`);
       expect(row.firstName).toBe('Usuario');
       expect(row.lastName).toBe('eliminado');
       expect(row.phoneNumber).toBeNull();

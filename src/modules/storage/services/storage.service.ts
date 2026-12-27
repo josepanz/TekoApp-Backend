@@ -3,6 +3,8 @@ import {
   S3Client,
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
+  ListObjectsV2CommandOutput,
   PutObjectCommandOutput,
   DeleteObjectCommandOutput,
 } from '@aws-sdk/client-s3';
@@ -277,6 +279,31 @@ export class StorageService {
 
   async deleteFileBatch(keys: string[]): Promise<void> {
     await this.deleteFilesBatch(keys);
+  }
+
+  /** Borra todo lo que haya bajo una carpeta. Exige la barra final para no alcanzar a vecinas. */
+  async deleteByPrefix(prefix: string): Promise<void> {
+    if (!prefix.endsWith('/') || prefix.length < 2) {
+      throw new BadRequestException(
+        t('storage.FIELD_INVALID', { fieldName: 'path' }),
+      );
+    }
+
+    let continuationToken: string | undefined;
+    do {
+      const page: ListObjectsV2CommandOutput = await this.s3.send(
+        new ListObjectsV2Command({
+          Bucket: this.options.defaultBucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+      const keys = (page.Contents ?? []).flatMap((o) => (o.Key ? [o.Key] : []));
+      if (keys.length > 0) await this.deleteFilesBatch(keys);
+      continuationToken = page.IsTruncated
+        ? page.NextContinuationToken
+        : undefined;
+    } while (continuationToken);
   }
 
   async getPresignedGetUrlsBatch(

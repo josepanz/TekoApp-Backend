@@ -12,6 +12,7 @@ const mockCountDocuments = jest.fn();
 const mockFindOneAndUpdate = jest.fn();
 const mockUpdateMany = jest.fn();
 const mockDeleteOne = jest.fn();
+const mockDeleteMany = jest.fn();
 const mockFindByIdAndUpdate = jest.fn();
 
 // Encadena los métodos fluidos de Mongoose
@@ -33,6 +34,7 @@ MockModel.countDocuments = jest.fn();
 MockModel.findOneAndUpdate = jest.fn();
 MockModel.updateMany = jest.fn();
 MockModel.deleteOne = jest.fn();
+MockModel.deleteMany = jest.fn();
 MockModel.findByIdAndUpdate = jest.fn();
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
@@ -282,6 +284,30 @@ describe('NotificationsDbService', () => {
         notifId,
         updateData,
       );
+    });
+  });
+
+  describe('deleteByUserId', () => {
+    it('borra todas las notificaciones del usuario', async () => {
+      // Arrange
+      MockModel.deleteMany.mockReturnValue({ exec: mockDeleteMany });
+      mockDeleteMany.mockResolvedValue({ deletedCount: 3 });
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          NotificationsDbService,
+          {
+            provide: getModelToken(NotificationDocument.name),
+            useValue: MockModel,
+          },
+        ],
+      }).compile();
+
+      // Act
+      await module.get(NotificationsDbService).deleteByUserId(userId);
+
+      // Assert
+      expect(MockModel.deleteMany).toHaveBeenCalledWith({ userId });
+      expect(mockDeleteMany).toHaveBeenCalled();
     });
   });
 });
