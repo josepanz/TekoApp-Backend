@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  PayloadTooLargeException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -13,12 +14,10 @@ import { ProfessionalDocumentTypesDbService } from '@modules/professional-docume
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
-import {
-  ALLOWED_MIME_TYPES,
-  MAX_FILE_SIZE,
-} from '@api/uploads/const/uploads.const';
+import { ALLOWED_MIME_TYPES } from '@api/uploads/const/uploads.const';
 import { t } from '@common/i18n/i18n.helper';
 import { extname } from 'path';
+import { getUploadLimitBytes, toMb } from '@common/uploads/upload-limits';
 import {
   CreateProfessionalDocumentRequestDTO,
   GetAdminProfessionalDocumentsQueryDTO,
@@ -257,11 +256,10 @@ export class ProfessionalDocumentsService {
   }
 
   private validateFile(file: Express.Multer.File): void {
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException(
-        t('professional-documents.FILE_TOO_LARGE', {
-          maxSizeMb: MAX_FILE_SIZE / (1024 * 1024),
-        }),
+    const limit = getUploadLimitBytes('professionalDocument', file.mimetype);
+    if (file.size > limit) {
+      throw new PayloadTooLargeException(
+        t('professional-documents.FILE_TOO_LARGE', { maxSizeMb: toMb(limit) }),
       );
     }
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {

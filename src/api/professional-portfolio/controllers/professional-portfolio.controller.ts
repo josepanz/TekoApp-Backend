@@ -11,7 +11,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { LimitedFileInterceptor } from '@common/uploads/limited-upload.interceptor';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -48,7 +48,7 @@ export class ProfessionalPortfolioController {
   @Post('professionals/me/portfolio')
   @UseGuards(JwtAuthGuard, RequiresActiveConsentGuard)
   @RequiresActiveConsent(LegalDocumentType.IMAGE_USAGE_CONSENT)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('portfolio'))
   @ApiOperation({ summary: 'Subir una foto al portafolio de trabajos propio' })
   @ApiResponse({ status: 201, type: PortfolioItemResponseDTO })
   async upload(

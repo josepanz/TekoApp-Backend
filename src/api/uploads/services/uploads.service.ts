@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { extname } from 'path';
 import { StorageService } from '@modules/storage/services/storage.service';
@@ -14,11 +15,12 @@ import {
   IUploadedDocUrls,
   IUploadMerchantDocsParams,
 } from '../interfaces/uploads.interface';
+import { ALLOWED_MIME_TYPES, IMAGE_PROCESSING } from '../const/uploads.const';
 import {
-  ALLOWED_MIME_TYPES,
-  IMAGE_PROCESSING,
-  MAX_FILE_SIZE,
-} from '../const/uploads.const';
+  getUploadLimitBytes,
+  toMb,
+  UploadContext,
+} from '@common/uploads/upload-limits';
 
 import { t } from '@common/i18n/i18n.helper';
 // Sharp es opcional — carga lazy para arrancar sin el binario nativo
@@ -42,7 +44,7 @@ export class UploadsService {
   ) {}
 
   async uploadImage(file: Express.Multer.File): Promise<FileInfoResponseDTO> {
-    this.validateFile(file);
+    this.validateFile(file, 'image');
     const processedBuffer = await this.processImageBuffer(file.buffer);
     const key = this.buildKey(file.originalname);
     return this.uploadToS3(
@@ -59,13 +61,13 @@ export class UploadsService {
   async uploadDocument(
     file: Express.Multer.File,
   ): Promise<FileInfoResponseDTO> {
-    this.validateFile(file);
+    this.validateFile(file, 'document');
     const key = this.buildKey(file.originalname);
     return this.uploadToS3(file, key);
   }
 
   async uploadAvatar(file: Express.Multer.File): Promise<FileInfoResponseDTO> {
-    this.validateFile(file, true);
+    this.validateFile(file, 'avatar');
     const processedBuffer = await this.processImageBuffer(file.buffer);
     const key = this.buildKey(file.originalname);
     const result = await this.uploadToS3(
@@ -111,12 +113,12 @@ export class UploadsService {
     }
   }
 
-  validateFile(file: Express.Multer.File, imageOnly = false): void {
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException(
-        t('uploads.FILE_TOO_LARGE', {
-          maxSizeMb: MAX_FILE_SIZE / (1024 * 1024),
-        }),
+  validateFile(file: Express.Multer.File, context: UploadContext): void {
+    const imageOnly = context === 'avatar';
+    const limit = getUploadLimitBytes(context, file.mimetype);
+    if (file.size > limit) {
+      throw new PayloadTooLargeException(
+        t('uploads.FILE_TOO_LARGE', { maxSizeMb: toMb(limit) }),
       );
     }
     if (imageOnly && !file.mimetype.startsWith('image/')) {

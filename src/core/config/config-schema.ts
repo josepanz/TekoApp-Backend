@@ -39,6 +39,13 @@ export const configSchema = Joi.object({
   GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
   // Swagger y Compodoc. Sin valor: apagados en production, prendidos en el resto.
   SWAGGER_ENABLED: Joi.boolean().optional(),
+  // Tope de tamaño por contexto de subida, en MB (ver common/uploads/upload-limits.ts).
+  UPLOAD_MAX_MB_AVATAR: Joi.number().min(1).max(9).default(3),
+  UPLOAD_MAX_MB_IMAGE: Joi.number().min(1).max(9).default(5),
+  UPLOAD_MAX_MB_DOCUMENT: Joi.number().min(1).max(9).default(8),
+  UPLOAD_MAX_MB_PROFESSIONAL_DOCUMENT: Joi.number().min(1).max(9).default(8),
+  UPLOAD_MAX_MB_PORTFOLIO: Joi.number().min(1).max(9).default(8),
+  UPLOAD_MAX_MB_IDENTITY_DOCUMENT: Joi.number().min(1).max(9).default(5),
   SEQ_ENABLED: Joi.boolean().default(false),
   SEQ_URL: Joi.string().uri().required(),
 
