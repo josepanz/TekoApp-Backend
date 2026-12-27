@@ -1,4 +1,4 @@
-import { Provider } from '@nestjs/common';
+import { FactoryProvider } from '@nestjs/common';
 import Redis from 'ioredis';
 import { ConfigType } from '@nestjs/config';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
@@ -18,7 +18,7 @@ import { NONCE_REDIS_CLIENT } from '@modules/auth/constants';
  * Namespace de claves: prefijo `tekoapp:` (igual que el store de cache) + la
  * clave `nonce:<valor>` que arma el `NonceService`.
  */
-export const nonceRedisProvider: Provider = {
+export const nonceRedisProvider: FactoryProvider<Redis> = {
   provide: NONCE_REDIS_CLIENT,
   inject: [APP_CONFIG.KEY],
   useFactory: (config: ConfigType<AppConfigType>): Redis => {

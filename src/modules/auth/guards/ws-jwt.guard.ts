@@ -2,6 +2,7 @@ import { CanActivate, Injectable, ExecutionContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { WsException } from '@nestjs/websockets';
 import { Socket } from 'socket.io';
+import { TokenType } from '@common/enum/token-type.enum';
 
 @Injectable()
 export class WsJwtGuard implements CanActivate {
@@ -20,7 +21,7 @@ export class WsJwtGuard implements CanActivate {
         await this.jwtService.verifyAsync<Record<string, unknown>>(token);
       // Solo los tokens de acceso autentican: un refresh token o un token temporal firmados y
       // vigentes no deben servir (DEF-BE-073).
-      if (payload.tokenType !== 'accessToken') {
+      if (payload.tokenType !== TokenType.ACCESS) {
         throw new WsException('Token inválido');
       }
       // Asignar el usuario al socket para uso posterior

@@ -1,11 +1,12 @@
 /**
  * Suite: JwtRefreshStrategy.validate (usuario del refresh token)
- * Casos: CP-BE-AUTH-039 (ver test/qa/casos/CP-AUTH.md)
+ * Casos: CP-BE-AUTH-039, CP-BE-AUTH-060 (ver test/qa/casos/CP-AUTH.md)
  * Tipo: unitaria   Prioridad: P2
  * Precondiciones: UsersDBService mockeado
  * Trazabilidad: DEF-BE-011 (hallazgo al implementar DEF-BE-006)
  */
 import { UnauthorizedException } from '@nestjs/common';
+import { TokenType } from '@common/enum/token-type.enum';
 import { JwtRefreshStrategy } from './jwt-refresh.strategy';
 
 describe('JwtRefreshStrategy.validate', () => {
@@ -54,4 +55,15 @@ describe('JwtRefreshStrategy.validate', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(findActiveUserByReferenceId).not.toHaveBeenCalled();
   });
+
+  // CP-BE-AUTH-060
+  it.each(Object.values(TokenType).filter((v) => v !== TokenType.REFRESH))(
+    'rechaza con 401 un token de tipo %s sin consultar usuarios',
+    async (tokenType) => {
+      await expect(
+        strategy.validate({ sub: 'ref-1', tokenType } as never),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(findActiveUserByReferenceId).not.toHaveBeenCalled();
+    },
+  );
 });

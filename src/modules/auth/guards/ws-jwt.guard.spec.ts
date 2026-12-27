@@ -37,18 +37,21 @@ describe('WsJwtGuard', () => {
     expect(result).toBe(true);
   });
 
-  it.each(['refreshToken', 'tempToken', undefined])(
-    'DEF-BE-073: debe rechazar un token de tipo %s',
-    async (tokenType) => {
-      // Arrange
-      mockVerifyAsync.mockResolvedValue({ sub: 'u1', tokenType });
+  it.each([
+    'refreshToken',
+    'emailVerification',
+    'passwordCreate',
+    'passwordReset',
+    undefined,
+  ])('DEF-BE-073: debe rechazar un token de tipo %s', async (tokenType) => {
+    // Arrange
+    mockVerifyAsync.mockResolvedValue({ sub: 'u1', tokenType });
 
-      // Act & Assert
-      await expect(guard.canActivate(contextFor('tok'))).rejects.toThrow(
-        WsException,
-      );
-    },
-  );
+    // Act & Assert
+    await expect(guard.canActivate(contextFor('tok'))).rejects.toThrow(
+      WsException,
+    );
+  });
 
   it('debe rechazar si no hay token', async () => {
     // Act & Assert

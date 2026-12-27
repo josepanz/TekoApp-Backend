@@ -14,7 +14,10 @@ export const configSchema = Joi.object({
   JWT_PRIVATE_KEY: Joi.string().required(),
   JWT_PUBLIC_KEY: Joi.string().required(),
   ACCESS_TOKEN_EXPIRES: Joi.string().required(),
-  TEMP_TOKEN_EXPIRES: Joi.string().required(),
+  TEMP_TOKEN_EXPIRES: Joi.string()
+    .pattern(/^\d+[smhd]?$/)
+    .required(),
+  LINK_TOKEN_FORMAT: Joi.string().valid('jwt', 'opaque').default('jwt'),
   REFRESH_TOKEN_EXPIRES: Joi.string().required(),
   REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().required(),
 

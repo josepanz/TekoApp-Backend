@@ -18,7 +18,14 @@ describe('JwtStrategy.validate', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  it.each(['refreshToken', 'tempToken', undefined, 'otro'])(
+  it.each([
+    'refreshToken',
+    'emailVerification',
+    'passwordCreate',
+    'passwordReset',
+    undefined,
+    'otro',
+  ])(
     'debe rechazar con 401 un token de tipo %s sin consultar usuarios',
     async (tokenType) => {
       // Arrange

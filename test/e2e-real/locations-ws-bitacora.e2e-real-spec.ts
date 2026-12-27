@@ -15,6 +15,7 @@ import { sign } from 'jsonwebtoken';
 import { io, Socket } from 'socket.io-client';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import { CryptoHelper } from '../../src/common/helpers/crypto-helpers';
+import { TokenType } from '../../src/common/enum/token-type.enum';
 import {
   bearer,
   bootApp,
@@ -199,7 +200,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
   };
   const accessTokenFor = async (email: string, expires: string) =>
     CryptoHelper.generateToken(
-      'accessToken',
+      TokenType.ACCESS,
       { sub: await userRef(email), email },
       'RS256',
       expires,
@@ -422,7 +423,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
         await login(http, pro.email, 'E2e-Passw0rd!')
       ).refreshCookie!.replace('refreshToken=', '');
       const temp = CryptoHelper.generateToken(
-        'tempToken',
+        TokenType.EMAIL_VERIFICATION,
         { sub: await userRef(pro.email), email: pro.email },
         'RS256',
         '10m',

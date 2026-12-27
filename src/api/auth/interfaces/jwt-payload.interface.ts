@@ -1,3 +1,5 @@
+import { TokenType } from '@common/enum/token-type.enum';
+
 export interface IJwtPayload {
   sub: string; // referenceId del usuario
   email: string;
@@ -5,8 +7,8 @@ export interface IJwtPayload {
   isEmployee?: boolean;
   firstName?: string;
   lastName?: string;
-  jti?: string; // solo refresh tokens emitidos tras DEF-BE-006
-  tokenType: string; // 'accessToken' | 'refreshToken'
+  jti?: string; // refresh tokens emitidos tras DEF-BE-006 y tokens de link
+  tokenType: TokenType;
   iat: number;
   exp: number;
 }

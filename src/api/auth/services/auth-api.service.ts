@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import { Users } from '@prisma/client';
 
@@ -12,7 +17,9 @@ import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { UploadsService } from '@api/uploads/services/uploads.service';
 import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
-import { AuthMigrationService } from './auth-migration.service';
+import { LinkTokenService } from '@modules/link-token/link-token.service';
+import { TokenType } from '@common/enum/token-type.enum';
+import { t } from '@common/i18n/i18n.helper';
 
 @Injectable()
 export class AuthApiService {
@@ -22,7 +29,7 @@ export class AuthApiService {
     private readonly userService: UsersDBService,
     private readonly authService: AuthService,
     private readonly emailService: EmailService,
-    private readonly authMigrationService: AuthMigrationService,
+    private readonly linkTokenService: LinkTokenService,
     private readonly uploadsService: UploadsService,
     private readonly uploadsAccessService: UploadsAccessService,
     @Inject(APP_CONFIG.KEY)
@@ -136,11 +143,20 @@ export class AuthApiService {
     success: boolean;
     message: string;
   }> {
-    this.authMigrationService.verifyTempToken(dto.token, dto.email);
-    return await this.authService.createPassword({
-      email: dto.email,
-      encryptedPassword: dto.encryptedPassword,
-    });
+    return await this.linkTokenService.redeem(
+      TokenType.PASSWORD_CREATE,
+      dto.token,
+      async (sub) => {
+        const user = await this.userService.findActiveUserByEmail(dto.email);
+        if (user?.referenceId !== sub) {
+          throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
+        }
+        return await this.authService.createPassword({
+          email: dto.email,
+          encryptedPassword: dto.encryptedPassword,
+        });
+      },
+    );
   }
 
   async updatePassword(
@@ -228,14 +244,21 @@ export class AuthApiService {
   async forgotPassword(
     dto: DTO.ForgotUserPasswordDTO,
   ): Promise<{ success: boolean; message: string }> {
-    const email = this.authMigrationService.verifyForgotPasswordToken(
+    const result = await this.linkTokenService.redeem(
+      TokenType.PASSWORD_RESET,
       dto.token,
+      async (sub) => {
+        const user = await this.userService.findActiveUserByReferenceId(sub);
+        if (!user) {
+          throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
+        }
+        return await this.authService.resetPassword({
+          email: user.email,
+          encryptedNewPassword: dto.encryptedNewPassword,
+          encryptedConfirmPassword: dto.encryptedConfirmPassword,
+        });
+      },
     );
-    const result = await this.authService.resetPassword({
-      email,
-      encryptedNewPassword: dto.encryptedNewPassword,
-      encryptedConfirmPassword: dto.encryptedConfirmPassword,
-    });
     // Tarea 6: confirmación de que el reseteo se completó — distinto del email FORGOT_PASSWORD
     // que ya se manda en la SOLICITUD del reseteo (sendPasswordResetEmail, más abajo en este
     // mismo archivo), no en la finalización.

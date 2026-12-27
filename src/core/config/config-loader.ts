@@ -38,6 +38,11 @@ export const APP_CONFIG = registerAs('config', () => {
       publicKey: process.env.JWT_PUBLIC_KEY?.replace(/\\n/g, '\n') ?? '',
       accessTokenExpires: process.env.ACCESS_TOKEN_EXPIRES ?? '15m',
       tempTokenExpires: process.env.TEMP_TOKEN_EXPIRES ?? '1h',
+      // Formato por defecto de los links de un solo uso: 'jwt' u 'opaque' (más corto, para SMS).
+      linkTokenFormat:
+        process.env.LINK_TOKEN_FORMAT === 'opaque'
+          ? ('opaque' as const)
+          : ('jwt' as const),
       refreshTokenExpires: process.env.REFRESH_TOKEN_EXPIRES ?? '7d',
       shortRefreshTokenExpires:
         process.env.REFRESH_TOKEN_SHORT_EXPIRES ?? '12h',

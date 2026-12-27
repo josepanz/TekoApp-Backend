@@ -115,7 +115,13 @@ describe('LocationsGateway', () => {
       ).toBeUndefined();
     });
 
-    it.each(['refreshToken', 'tempToken', undefined])(
+    it.each([
+      'refreshToken',
+      'emailVerification',
+      'passwordCreate',
+      'passwordReset',
+      undefined,
+    ])(
       'DEF-BE-073: debe rechazar un token de tipo %s aunque la firma sea válida',
       async (tokenType) => {
         // Arrange

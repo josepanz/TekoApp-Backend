@@ -11,6 +11,7 @@
  */
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import { CryptoHelper } from '../../src/common/helpers/crypto-helpers';
+import { TokenType } from '../../src/common/enum/token-type.enum';
 import {
   bearer,
   bootApp,
@@ -109,7 +110,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   // CP-BE-SEC-004
   it('DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer', async () => {
     const temp = CryptoHelper.generateToken(
-      'tempToken',
+      TokenType.PASSWORD_RESET,
       { sub: 'cualquiera', email: FIXTURE.admin.email },
       'RS256',
       '10m',
