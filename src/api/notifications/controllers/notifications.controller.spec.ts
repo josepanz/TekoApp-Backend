@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
@@ -65,6 +66,29 @@ describe('NotificationsController', () => {
 
   // ── create ────────────────────────────────────────────────────────────────
   describe('create', () => {
+    const dto = (channels?: string[]) =>
+      ({ title: 't', message: 'm', type: 'SYSTEM', channels }) as never;
+
+    it.each([['email'], ['sms']])(
+      'un usuario común no puede pedir el canal %s con texto libre',
+      (channel) => {
+        const req = { user: { id: 42, permissions: [] } } as never;
+
+        expect(() => controller.create(dto(['in_app', channel]), req)).toThrow(
+          ForbiddenException,
+        );
+        expect(mockCreate).not.toHaveBeenCalled();
+      },
+    );
+
+    it('un administrador sí puede pedir el canal email', async () => {
+      const req = { user: { id: 1, permissions: ['admin:all'] } } as never;
+
+      await controller.create(dto(['email']), req);
+
+      expect(mockCreate).toHaveBeenCalledWith(dto(['email']), 1);
+    });
+
     it('debe crear y encolar una notificación para el usuario autenticado', async () => {
       // Arrange
       const dto = { title: 'Nuevo mensaje', type: 'in_app' } as never;

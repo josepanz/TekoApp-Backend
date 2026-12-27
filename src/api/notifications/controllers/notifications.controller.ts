@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Body,
@@ -24,6 +25,8 @@ import {
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { NotificationsService } from '../services/notifications.service';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { t } from '@common/i18n/i18n.helper';
 import { CreateNotificationRequestDTO } from '../dtos/request/create-notification-request.dto';
 import { FindAllNotificationsQueryDTO } from '../dtos/request/find-all-notifications-query.dto';
 import { NotificationIdParamDTO } from '../dtos/request/notification-id-param.dto';
@@ -37,6 +40,8 @@ import { VapidPublicKeyResponseDTO } from '../dtos/response/vapid-public-key-res
 import { PushSubscriptionResponseDTO } from '../dtos/response/push-subscription-response.dto';
 import { FcmTokenResponseDTO } from '../dtos/response/fcm-token-response.dto';
 
+const EXTERNAL_CHANNELS = ['email', 'sms'];
+
 @ApiTags('Notificaciones')
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -48,10 +53,20 @@ export class NotificationsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Emitir y encolar una nueva notificación' })
   @ApiResponse({ status: 201, type: NotificationResponseDTO })
-  async create(
+  create(
     @Body() dto: CreateNotificationRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ) {
+    // El texto es libre: los canales que salen de la app quedan para administradores. Los avisos
+    // del sistema llaman al servicio directamente.
+    const external = dto.channels?.some((c) => EXTERNAL_CHANNELS.includes(c));
+    if (external && !req.user.permissions?.includes(PERMISSIONS.ADMIN.ALL)) {
+      throw new ForbiddenException(
+        t('auth.MISSING_REQUIRED_PERMISSIONS', {
+          requiredPermissions: PERMISSIONS.ADMIN.ALL,
+        }),
+      );
+    }
     return this.notificationsService.create(dto, req.user.id);
   }
 
