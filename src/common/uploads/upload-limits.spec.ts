@@ -20,9 +20,12 @@ describe('getUploadLimitBytes', () => {
     ['document', 'application/pdf', 8],
     ['document', 'image/png', 5],
     ['professionalDocument', 'image/jpeg', 5],
-  ] as const)('%s con %s -> %i MB', (context: UploadContext, mimetype, mb) => {
-    expect(getUploadLimitBytes(context, mimetype)).toBe(mb * MB);
-  });
+  ] as const)(
+    '%s con %s -> %i MB',
+    (context: UploadContext, mimetype: string | undefined, mb: number) => {
+      expect(getUploadLimitBytes(context, mimetype)).toBe(mb * MB);
+    },
+  );
 
   it('toma el valor configurado al momento de la llamada', () => {
     process.env.UPLOAD_MAX_MB_AVATAR = '2';
