@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-27 16:41 |
+| Fecha y hora | 2026-12-27 16:50 |
 | Repo | TekoApp-Backend |
 | Rama | `fix/sec-tokens-links` |
-| Commit | `b5d8b3e` |
+| Commit | `61f0b06` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | agente Claude Code (modelo claude-sonnet-5-6) |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 162 (0 con fallo) | 2003 | 2003 | 0 | 0 | 47.8 s |
+| 162 (0 con fallo) | 2009 | 2009 | 0 | 0 | 32.5 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 82.68% | 6853/8288 | 80% | cumple |
-| branches | 68.19% | 3896/5713 | 70% | INCUMPLE |
-| functions | 76.19% | 1466/1924 | 80% | INCUMPLE |
-| lines | 82.75% | 6242/7543 | 80% | cumple |
+| statements | 82.7% | 6860/8295 | 80% | cumple |
+| branches | 68.2% | 3899/5717 | 70% | INCUMPLE |
+| functions | 76.2% | 1467/1925 | 80% | INCUMPLE |
+| lines | 82.76% | 6249/7550 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -36,7 +36,7 @@
 | `src/api/ai-disclosures` | 1 | 11 | 0 | 0 |
 | `src/api/analytics` | 3 | 15 | 0 | 0 |
 | `src/api/audit-log` | 2 | 4 | 0 | 0 |
-| `src/api/auth` | 3 | 69 | 0 | 0 |
+| `src/api/auth` | 3 | 72 | 0 | 0 |
 | `src/api/budgets` | 1 | 15 | 0 | 0 |
 | `src/api/categories` | 2 | 57 | 0 | 0 |
 | `src/api/contracts` | 2 | 29 | 0 | 0 |
@@ -78,7 +78,7 @@
 | `src/modules/contracts-db` | 1 | 9 | 0 | 0 |
 | `src/modules/countries-db` | 1 | 3 | 0 | 0 |
 | `src/modules/currencies-db` | 1 | 3 | 0 | 0 |
-| `src/modules/email` | 1 | 26 | 0 | 0 |
+| `src/modules/email` | 1 | 29 | 0 | 0 |
 | `src/modules/health` | 1 | 6 | 0 | 0 |
 | `src/modules/languages-db` | 1 | 3 | 0 | 0 |
 | `src/modules/legal-consents-db` | 1 | 10 | 0 | 0 |
@@ -151,7 +151,7 @@
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
 | `src/api/auth/controllers/auth-api.controller.spec.ts` | 29 | 29 | 0 | 0 | OK |
-| `src/api/auth/services/auth-api.service.spec.ts` | 33 | 33 | 0 | 0 | OK |
+| `src/api/auth/services/auth-api.service.spec.ts` | 36 | 36 | 0 | 0 | OK |
 | `src/api/auth/services/auth-cookie.service.spec.ts` | 7 | 7 | 0 | 0 | OK |
 
 #### `src/api/budgets`
@@ -472,7 +472,7 @@
 
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
-| `src/modules/email/services/email.service.spec.ts` | 26 | 26 | 0 | 0 | OK |
+| `src/modules/email/services/email.service.spec.ts` | 29 | 29 | 0 | 0 | OK |
 
 #### `src/modules/health`
 
