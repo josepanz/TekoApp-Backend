@@ -7,16 +7,33 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
 import compression from 'compression';
+import { Express } from 'express';
 import { RateLimitConfig } from './rate-limit.config';
 import { ValidationConfig } from './validation.config';
 import { TransformInterceptor } from '../interceptors/transform.interceptor';
 import { ObservabilityInterceptor } from '@/core/interceptors/observability.interceptor';
 import { HttpExceptionFilter } from '../../common/filters/http-exception.filter';
 import { ValidationExceptionFilter } from '../../common/filters/validation-exception.filter';
+import {
+  createClientIpMiddleware,
+  resolveTrustProxy,
+} from '@common/helpers/client-ip.helper';
 import { AllExceptionsFilter } from '@/core/filters/http-exception.filter';
 
 export class MiddlewareConfig {
   static setup(app: INestApplication, configService: ConfigService): void {
+    // 0. IP real del cliente: antes de todo lo que la lea (limitadores, logs, auditoría)
+    (app.getHttpAdapter().getInstance() as Express).set(
+      'trust proxy',
+      resolveTrustProxy(
+        configService.get<string>('NODE_ENV'),
+        configService.get<string>('TRUST_PROXY_HOPS'),
+      ),
+    );
+    app.use(
+      createClientIpMiddleware(configService.get<string>('BFF_FORWARD_SECRET')),
+    );
+
     // 1. Inyección de cabeceras de seguridad extrema (Helmet)
     app.use(
       helmet({

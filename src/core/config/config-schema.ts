@@ -26,6 +26,17 @@ export const configSchema = Joi.object({
 
   // Solo E2E local; se ignora en NODE_ENV=production (ver RateLimitConfig.resolveMultiplier).
   RATE_LIMIT_MULTIPLIER: Joi.number().min(1).optional(),
+  // Proxies de confianza delante del backend. Sin valor: 1 en production, loopback en el resto.
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(5).optional(),
+  // Clave compartida con el BFF web para aceptar la IP del navegador. Sin valor se ignora.
+  BFF_FORWARD_SECRET: Joi.string().min(32).allow('').optional(),
+  // Límites de uso (ver RateLimitConfig).
+  AUTH_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(5),
+  AUTH_RATE_LIMIT_WINDOW_MINUTES: Joi.number().integer().min(1).default(15),
+  EMAIL_RECIPIENT_LIMIT: Joi.number().integer().min(1).default(3),
+  EMAIL_RECIPIENT_WINDOW_MINUTES: Joi.number().integer().min(1).default(60),
+  GATEWAY_CALLBACK_IP_LIMIT: Joi.number().integer().min(1).default(60),
+  GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
   SEQ_ENABLED: Joi.boolean().default(false),
   SEQ_URL: Joi.string().uri().required(),
 

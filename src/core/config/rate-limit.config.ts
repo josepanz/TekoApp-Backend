@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
 import rateLimit, {
+  ipKeyGenerator,
+  Options,
   RateLimitExceededEventHandler,
   RateLimitRequestHandler,
 } from 'express-rate-limit';
@@ -8,6 +11,34 @@ import RedisStore, { RedisReply } from 'rate-limit-redis';
 import Redis from 'ioredis';
 import { Request } from 'express';
 import { redactUrl } from '@common/helpers/log-redaction.helper';
+import { getClientIp } from '@common/helpers/client-ip.helper';
+
+/** Las claves IPv6 agrupan la subred /64 (un mismo cliente rota direcciones dentro de ella). */
+const IPV6_SUBNET = 64;
+
+const CALLBACK_PATH = /\/payment-gateway\/callback\/[^/]+\/?$/i;
+
+const ipKey = (req: Request): string => {
+  const ip = getClientIp(req);
+  return ip ? ipKeyGenerator(ip, IPV6_SUBNET) : 'anonymous';
+};
+
+const userOrIpKey = (req: Request): string => {
+  const user = (req as Request & { user?: { id: string | number } }).user;
+  return user?.id ? String(user.id) : ipKey(req);
+};
+
+/** Texto de un campo del body o la query, o `undefined` si no vino como string no vacío. */
+const requestField = (req: Request, field: string): string | undefined => {
+  const body = req.body as Record<string, unknown> | undefined;
+  const query = req.query as Record<string, unknown> | undefined;
+  const value = body?.[field] ?? query?.[field];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
+
+/** El dato (correo, referencia) no se guarda en claro como clave de Redis. */
+const hashedKey = (value: string): string =>
+  createHash('sha256').update(value.toLowerCase()).digest('hex');
 
 interface RateLimitConfigReturn {
   general: RateLimitRequestHandler;
@@ -15,6 +46,9 @@ interface RateLimitConfigReturn {
   upload: RateLimitRequestHandler;
   payment: RateLimitRequestHandler;
   search: RateLimitRequestHandler;
+  emailRecipient: RateLimitRequestHandler;
+  gatewayCallbackIp: RateLimitRequestHandler;
+  gatewayCallbackRef: RateLimitRequestHandler;
   redis: Redis;
 }
 
@@ -36,7 +70,7 @@ export class RateLimitConfig {
   ): RateLimitExceededEventHandler {
     return (req, res, _next, optionsUsed) => {
       this.logger.warn(
-        `Rechazo por rate limit — limiter=${limiterName} method=${req.method} path=${redactUrl(req.originalUrl)} ip=${req.ip}`,
+        `Rechazo por rate limit — limiter=${limiterName} method=${req.method} path=${redactUrl(req.originalUrl)} ip=${getClientIp(req)}`,
       );
       // DEF-BE-005: mismo envelope que el resto de errores de la API
       // ({success:false, error:{code,message,error,timestamp,path}}). `retryAfter` (segundos) se
@@ -132,103 +166,118 @@ export class RateLimitConfig {
         },
       });
 
-    // Rate limiter general para toda la API
-    const generalLimiter = rateLimit({
-      store: createStore('rl:general:'),
-      windowMs: 15 * 60 * 1000, // 15 minutos
-      max: scaled(100),
-      message: {
-        error:
-          'Demasiadas solicitudes desde esta IP, inténtalo de nuevo en 15 minutos.',
-        retryAfter: 15 * 60,
-      },
-      standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req: Request): string => {
-        // Acceso seguro extendiendo el request de express localmente en la función sin romper la firma externa
-        const user = (req as typeof req & { user?: { id: string } }).user;
-        return user?.id || req.ip || 'anonymous';
-      },
-      handler: this.logRejection('general'),
-    });
+    const setting = (name: string, fallback: number): number => {
+      const value = Number(configService.get<string | number>(name));
+      return Number.isInteger(value) && value > 0 ? value : fallback;
+    };
 
-    // Rate limiter más estricto para autenticación
-    const authLimiter = rateLimit({
-      store: createStore('rl:auth:'),
-      windowMs: 15 * 60 * 1000, // 15 minutos
-      max: scaled(5),
-      message: {
-        error:
-          'Demasiados intentos de autenticación, inténtalo de nuevo en 15 minutos.',
-        retryAfter: 15 * 60,
-      },
-      standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req: Request): string => req.ip || 'anonymous',
-      skipSuccessfulRequests: true,
-      handler: this.logRejection('auth'),
-    });
+    const createLimit = (
+      name: string,
+      base: number,
+      windowSeconds: number,
+      message: string,
+      keyGenerator: (req: Request) => string,
+      extra: Partial<Options> = {},
+    ): RateLimitRequestHandler =>
+      rateLimit({
+        store: createStore(`rl:${name}:`),
+        windowMs: windowSeconds * 1000,
+        limit: scaled(base),
+        message: { error: message, retryAfter: windowSeconds },
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator,
+        handler: this.logRejection(name),
+        ...extra,
+      });
 
-    // Rate limiter para subida de archivos
-    const uploadLimiter = rateLimit({
-      store: createStore('rl:upload:'),
-      windowMs: 60 * 60 * 1000, // 1 hora
-      max: scaled(10),
-      message: {
-        error: 'Demasiadas subidas de archivos, inténtalo de nuevo en 1 hora.',
-        retryAfter: 60 * 60,
+    // El callback de la pasarela tiene limitadores propios: no consume el cupo general.
+    const general = createLimit(
+      'general',
+      100,
+      15 * 60,
+      'Demasiadas solicitudes desde esta IP, inténtalo de nuevo en 15 minutos.',
+      userOrIpKey,
+      {
+        skip: (req: Request): boolean =>
+          req.method === 'POST' && CALLBACK_PATH.test(req.path),
       },
-      standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req: Request): string => {
-        const user = (req as Request & { user?: { id: string } }).user;
-        return user?.id ?? req.ip ?? 'anonymous';
-      },
-      handler: this.logRejection('upload'),
-    });
+    );
 
-    // Rate limiter para pagos
-    const paymentLimiter = rateLimit({
-      store: createStore('rl:payment:'),
-      windowMs: 60 * 60 * 1000, // 1 hora
-      max: scaled(20),
-      message: {
-        error: 'Demasiadas transacciones, inténtalo de nuevo en 1 hora.',
-        retryAfter: 60 * 60,
-      },
-      standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req: Request): string => {
-        const user = (req as Request & { user?: { id: string } }).user;
-        return user?.id ?? req.ip ?? 'anonymous';
-      },
-      handler: this.logRejection('payment'),
-    });
+    const authWindowMinutes = setting('AUTH_RATE_LIMIT_WINDOW_MINUTES', 15);
+    const auth = createLimit(
+      'auth',
+      setting('AUTH_RATE_LIMIT_MAX', 5),
+      authWindowMinutes * 60,
+      `Demasiados intentos de autenticación, inténtalo de nuevo en ${authWindowMinutes} minutos.`,
+      ipKey,
+      { skipSuccessfulRequests: true },
+    );
 
-    // Rate limiter para búsquedas
-    const searchLimiter = rateLimit({
-      store: createStore('rl:search:'),
-      windowMs: 1 * 60 * 1000, // 1 minuto
-      max: scaled(30),
-      message: {
-        error: 'Demasiadas búsquedas, inténtalo de nuevo en 1 minuto.',
-        retryAfter: 60,
+    const upload = createLimit(
+      'upload',
+      10,
+      60 * 60,
+      'Demasiadas subidas de archivos, inténtalo de nuevo en 1 hora.',
+      userOrIpKey,
+    );
+
+    const payment = createLimit(
+      'payment',
+      20,
+      60 * 60,
+      'Demasiadas transacciones, inténtalo de nuevo en 1 hora.',
+      userOrIpKey,
+    );
+
+    const search = createLimit(
+      'search',
+      30,
+      60,
+      'Demasiadas búsquedas, inténtalo de nuevo en 1 minuto.',
+      userOrIpKey,
+    );
+
+    // Envíos de correo: cuenta también los exitosos, por dirección de destino.
+    const emailWindowMinutes = setting('EMAIL_RECIPIENT_WINDOW_MINUTES', 60);
+    const emailRecipient = createLimit(
+      'email',
+      setting('EMAIL_RECIPIENT_LIMIT', 3),
+      emailWindowMinutes * 60,
+      'Ya se enviaron varios correos a esta dirección, inténtalo más tarde.',
+      (req) => hashedKey(requestField(req, 'email') ?? ''),
+      { skip: (req: Request): boolean => !requestField(req, 'email') },
+    );
+
+    const gatewayCallbackIp = createLimit(
+      'callback-ip',
+      setting('GATEWAY_CALLBACK_IP_LIMIT', 60),
+      60,
+      'Demasiadas solicitudes, inténtalo más tarde.',
+      ipKey,
+    );
+
+    const gatewayCallbackRef = createLimit(
+      'callback-ref',
+      setting('GATEWAY_CALLBACK_REF_LIMIT', 10),
+      10 * 60,
+      'Demasiadas solicitudes, inténtalo más tarde.',
+      (req) => hashedKey(requestField(req, 'clientReferenceId') ?? ''),
+      {
+        skip: (req: Request): boolean =>
+          !requestField(req, 'clientReferenceId'),
       },
-      standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req: Request): string => {
-        const user = (req as Request & { user?: { id: string } }).user;
-        return user?.id ?? req.ip ?? 'anonymous';
-      },
-      handler: this.logRejection('search'),
-    });
+    );
 
     return {
-      general: generalLimiter,
-      auth: authLimiter,
-      upload: uploadLimiter,
-      payment: paymentLimiter,
-      search: searchLimiter,
+      general,
+      auth,
+      upload,
+      payment,
+      search,
+      emailRecipient,
+      gatewayCallbackIp,
+      gatewayCallbackRef,
       redis,
     };
   }

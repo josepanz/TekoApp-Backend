@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { getClientIp } from '@common/helpers/client-ip.helper';
 import { Module } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
@@ -128,7 +129,7 @@ export function formatPayload(payload: unknown): unknown {
                   req.headers[TRACE_ID_HEADER.toLowerCase()],
                 correlationId: req.headers['x-correlation-id'] ?? undefined,
                 latencyMs,
-                sourceIp: req.ip || req.headers['x-forwarded-for'],
+                sourceIp: getClientIp(req),
                 userAgent: req.headers['user-agent'],
               };
             },
