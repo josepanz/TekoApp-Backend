@@ -87,7 +87,6 @@
     "google-maps": "^4.3.3",
     "handlebars": "^4.7.10",
     "helmet": "^7.2.0",
-    "html-pdf-node": "^1.0.8",
     "ioredis": "^5.11.1",
     "joi": "^17.13.9",
     "jsonwebtoken": "^9.0.3",
