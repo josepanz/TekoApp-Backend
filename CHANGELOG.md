@@ -1,3 +1,7 @@
+## 2.1.0-develop.15 (2026-12-28)
+
+* feat(locations): almacenamiento de ubicación en redis geo, histórico con retención y postgres espaci ([7ea33fd](https://github.com/josepanz/TekoApp-Backend/commit/7ea33fd)), closes [#72](https://github.com/josepanz/TekoApp-Backend/issues/72)
+
 ## 2.1.0-develop.14 (2026-12-28)
 
 * feat(locations): contrato del socket por referenceid y ticket de realtime (#71) ([a7347a7](https://github.com/josepanz/TekoApp-Backend/commit/a7347a7)), closes [#71](https://github.com/josepanz/TekoApp-Backend/issues/71)
