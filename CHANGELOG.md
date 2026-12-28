@@ -1,3 +1,7 @@
+## 2.1.0-develop.12 (2026-12-28)
+
+* fix(email): plantillas con la marca tekoapp, sin recursos externos y con escape de html (#69) ([7abfb47](https://github.com/josepanz/TekoApp-Backend/commit/7abfb47)), closes [#69](https://github.com/josepanz/TekoApp-Backend/issues/69)
+
 ## 2.1.0-develop.11 (2026-12-28)
 
 * fix(cuentas): anonimización completa al borrar la cuenta (#68) ([6d3775f](https://github.com/josepanz/TekoApp-Backend/commit/6d3775f)), closes [#68](https://github.com/josepanz/TekoApp-Backend/issues/68)
