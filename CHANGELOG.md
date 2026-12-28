@@ -1,3 +1,7 @@
+## 2.1.0-develop.8 (2026-12-28)
+
+* ci: fase s1 de seguridad con codeql, semgrep, trivy, gitleaks y dependabot (#65) ([d5f987c](https://github.com/josepanz/TekoApp-Backend/commit/d5f987c)), closes [#65](https://github.com/josepanz/TekoApp-Backend/issues/65)
+
 ## 2.1.0-develop.7 (2026-12-20)
 
 * feat: decisiones posteriores a w4 y observaciones de la oleada (#64) ([ed757a5](https://github.com/josepanz/TekoApp-Backend/commit/ed757a5)), closes [#64](https://github.com/josepanz/TekoApp-Backend/issues/64)
