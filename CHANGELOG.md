@@ -1,3 +1,7 @@
+## 2.1.0-develop.9 (2026-12-28)
+
+* fix(seguridad): ip real del cliente, límites de uso y menor exposición de la api (#66) ([7149cf6](https://github.com/josepanz/TekoApp-Backend/commit/7149cf6)), closes [#66](https://github.com/josepanz/TekoApp-Backend/issues/66)
+
 ## 2.1.0-develop.8 (2026-12-28)
 
 * ci: fase s1 de seguridad con codeql, semgrep, trivy, gitleaks y dependabot (#65) ([d5f987c](https://github.com/josepanz/TekoApp-Backend/commit/d5f987c)), closes [#65](https://github.com/josepanz/TekoApp-Backend/issues/65)
