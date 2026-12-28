@@ -70,9 +70,9 @@ export const AuthApiDocs = {
     HttpCode(200),
     ApiOperation({
       summary:
-        'Olvide mi contraseña. Cambio de credenciales y password del usuario.',
+        'Olvidé mi contraseña. Cambio de credenciales y password del usuario.',
       description:
-        'Olvide mi contraseña. Cambio de credenciales y password del usuario.',
+        'Olvidé mi contraseña. Cambio de credenciales y password del usuario.',
     }),
   ),
 
