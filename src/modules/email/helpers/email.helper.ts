@@ -1,3 +1,5 @@
+import { escapeHtml } from '@common/helpers/escape-html.helper';
+
 // Paleta de la Web de TekoApp. Sin imágenes ni fuentes remotas: muchos clientes de correo
 // las bloquean y no queremos depender de hosts externos.
 const COLOR = {
@@ -26,16 +28,18 @@ export class EmailHelper {
    * Genera el contenido HTML para el correo de verificación de usuario.
    * @param firstName Nombre del destinatario
    * @param link Enlace de verificación
+   * @param validity Vigencia del enlace ya en texto (ej. "24 horas"); sin valor no se menciona
    */
   public static createUserVerificationTemplate(
     firstName: string,
     link: string,
+    validity?: string,
   ): string {
     return EmailHelper.renderLayout(`
-      <h2 style="${HEADING_STYLE}">¡Hola, ${firstName}!</h2>
+      <h2 style="${HEADING_STYLE}">¡Hola, ${escapeHtml(firstName)}!</h2>
       <h3 style="${SUBHEADING_STYLE}">Te invitamos a activar tu cuenta.</h3>
       <p style="${TEXT_STYLE}">
-        <strong>Haz clic en el botón a continuación para verificar tu correo.</strong> De esta manera, el proceso de registro se completará y podrás acceder al sistema. Por motivos de seguridad, este enlace tendrá una vigencia de 24hs.
+        <strong>Haz clic en el botón a continuación para verificar tu correo.</strong> De esta manera, el proceso de registro se completará y podrás acceder al sistema.${EmailHelper.renderValidity(validity)}
       </p>
       ${EmailHelper.renderButton(link, 'Verificar correo')}
     `);
@@ -45,18 +49,20 @@ export class EmailHelper {
    * Genera el contenido HTML para el correo de olvide mi contraseña.
    * @param firstName Nombre del destinatario
    * @param link Enlace de restablecimiento
+   * @param validity Vigencia del enlace ya en texto; sin valor no se menciona
    */
   public static createUserForgotPasswordTemplate(
     firstName: string,
     link: string,
+    validity?: string,
   ): string {
     return EmailHelper.renderLayout(`
-      <h2 style="${HEADING_STYLE}">¡Hola, ${firstName}!</h2>
+      <h2 style="${HEADING_STYLE}">¡Hola, ${escapeHtml(firstName)}!</h2>
       <h3 style="${SUBHEADING_STYLE}">Solicitaste restablecer tu contraseña.</h3>
       <p style="${TEXT_STYLE}">
         Recibimos una solicitud para <strong>restablecer la contraseña</strong> de tu cuenta. Si no hiciste esta solicitud, puedes ignorar este correo.
         <br><br>
-        Para crear una nueva contraseña, <strong>haz clic en el botón a continuación.</strong> Por motivos de seguridad, este enlace es temporal y tendrá una vigencia de 24 horas.
+        Para crear una nueva contraseña, <strong>haz clic en el botón a continuación.</strong>${EmailHelper.renderValidity(validity)}
       </p>
       ${EmailHelper.renderButton(link, 'Restablecer Contraseña')}
     `);
@@ -68,14 +74,13 @@ export class EmailHelper {
   public static createPasswordCreationTemplate(
     firstName: string,
     link: string,
+    validity?: string,
   ): string {
     return EmailHelper.renderLayout(`
-      <h2 style="${HEADING_STYLE}">¡Hola, ${firstName}!</h2>
+      <h2 style="${HEADING_STYLE}">¡Hola, ${escapeHtml(firstName)}!</h2>
       <h3 style="${SUBHEADING_STYLE}">Necesitás crear tu contraseña.</h3>
       <p style="${TEXT_STYLE}">
-        Detectamos que tu cuenta no tiene una contraseña configurada. <strong>Haz clic en el botón a continuación para crear tu contraseña</strong> y completar el acceso a tu cuenta.
-        <br><br>
-        Por motivos de seguridad, este enlace tendrá una vigencia de 1 hora.
+        Detectamos que tu cuenta no tiene una contraseña configurada. <strong>Haz clic en el botón a continuación para crear tu contraseña</strong> y completar el acceso a tu cuenta.${EmailHelper.renderValidity(validity)}
       </p>
       ${EmailHelper.renderButton(link, 'Crear Contraseña')}
     `);
@@ -94,10 +99,10 @@ export class EmailHelper {
   ): string {
     return EmailHelper.renderLayout(
       `
-      <h2 style="${HEADING_STYLE}">¡Hola, ${firstName}!</h2>
-      <h3 style="${SUBHEADING_STYLE}">${title}</h3>
+      <h2 style="${HEADING_STYLE}">¡Hola, ${escapeHtml(firstName)}!</h2>
+      <h3 style="${SUBHEADING_STYLE}">${escapeHtml(title)}</h3>
       <p style="${TEXT_STYLE}">
-        ${message}
+        ${escapeHtml(message)}
       </p>
     `,
       'Este mensaje ha sido generado de forma automática a partir de tu actividad en TekoApp; favor no respondas el mismo.',
@@ -137,7 +142,7 @@ export class EmailHelper {
         ([label, value]) => `
         <tr>
           <td style="width: 40%; ${LABEL_STYLE}">${label}</td>
-          <td style="${VALUE_STYLE}">${value}</td>
+          <td style="${VALUE_STYLE}">${escapeHtml(value)}</td>
         </tr>`,
       )
       .join('');
@@ -151,7 +156,7 @@ export class EmailHelper {
         ${detailRows}
         <tr bgcolor="${COLOR.background}" style="font-size: 16px; font-weight: bold;">
           <td>Monto Total:</td>
-          <td style="color: ${COLOR.primary};">${amount}</td>
+          <td style="color: ${COLOR.primary};">${escapeHtml(String(amount))}</td>
         </tr>
       </table>
     `);
@@ -196,12 +201,18 @@ export class EmailHelper {
 </html>`;
   }
 
+  private static renderValidity(validity?: string): string {
+    return validity
+      ? ` Por motivos de seguridad, este enlace tendrá una vigencia de ${escapeHtml(validity)}.`
+      : '';
+  }
+
   private static renderButton(link: string, label: string): string {
     return `
       <table align="center" border="0" cellspacing="0" cellpadding="0">
         <tr>
           <td align="center" style="border-radius: 8px; background-color: ${COLOR.primary};">
-            <a href="${link}" style="background-color: ${COLOR.primary}; border-radius: 8px; color: ${COLOR.white}; display: inline-block; font-size: 16px; font-weight: bold; line-height: 45px; padding: 0 32px; text-decoration: none; -webkit-text-size-adjust: none;">${label}</a>
+            <a href="${escapeHtml(link)}" style="background-color: ${COLOR.primary}; border-radius: 8px; color: ${COLOR.white}; display: inline-block; font-size: 16px; font-weight: bold; line-height: 45px; padding: 0 32px; text-decoration: none; -webkit-text-size-adjust: none;">${label}</a>
           </td>
         </tr>
       </table>`;

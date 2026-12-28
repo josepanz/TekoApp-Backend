@@ -183,7 +183,7 @@ describe('EmailService', () => {
           to: 'dest@test.com',
           subject: 'Asunto de prueba',
           html: '<p>Contenido</p>',
-          from: expect.stringContaining('noreply@test.com') as unknown,
+          from: 'Soporte TekoApp <noreply@test.com>',
         }),
       );
     });
@@ -227,6 +227,7 @@ describe('EmailService', () => {
       expect(EmailHelper.createUserVerificationTemplate).toHaveBeenCalledWith(
         'Maria Perez',
         expect.stringContaining('temp_token'),
+        '24 horas',
       );
       expect(mockSendMail).toHaveBeenCalled();
     });
@@ -271,6 +272,7 @@ describe('EmailService', () => {
       expect(EmailHelper.createUserForgotPasswordTemplate).toHaveBeenCalledWith(
         'Maria Perez',
         expect.stringContaining('forgot_token'),
+        '1 hora',
       );
     });
 
@@ -293,6 +295,12 @@ describe('EmailService', () => {
         TokenType.PASSWORD_RESET,
         'ref-123',
         '30m',
+      );
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      expect(EmailHelper.createUserForgotPasswordTemplate).toHaveBeenCalledWith(
+        'Maria Perez',
+        expect.stringContaining('tok'),
+        '30 minutos',
       );
     });
 
@@ -318,25 +326,32 @@ describe('EmailService', () => {
         EmailTypeEnum.VERIFICATION,
         'createUserVerificationTemplate',
         'https://app.test/auth/verify-email/confirm?token=tok',
+        '24 horas',
       ],
       [
         EmailTypeEnum.FORGOT_PASSWORD,
         'createUserForgotPasswordTemplate',
         'https://app.test/auth/reset-password?token=tok',
+        '1 hora',
       ],
       [
         EmailTypeEnum.CREATE_PASSWORD,
         'createPasswordCreationTemplate',
         'https://app.test/auth/set-password?token=tok',
+        '48 horas',
       ],
-    ])('%s apunta a la web', async (type, template, url) => {
+    ])('%s apunta a la web', async (type, template, url, vigencia) => {
       mockIssueLink.mockResolvedValue('tok');
       mockSendMail.mockResolvedValue({});
 
       await service.sendEmailByType('a+b@test.com', type, buildUser());
 
       const templates = EmailHelper as unknown as Record<string, jest.Mock>;
-      expect(templates[template]).toHaveBeenCalledWith('Maria Perez', url);
+      expect(templates[template]).toHaveBeenCalledWith(
+        'Maria Perez',
+        url,
+        vigencia,
+      );
     });
   });
 
@@ -379,6 +394,7 @@ describe('EmailService', () => {
       expect(EmailHelper.createPasswordCreationTemplate).toHaveBeenCalledWith(
         'Maria Perez',
         expect.stringContaining('create_tok'),
+        '48 horas',
       );
       expect(mockSendMail).toHaveBeenCalled();
     });
