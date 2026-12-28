@@ -8,6 +8,8 @@ import { ContractsDbModule } from '@modules/contracts-db/contracts-db.module';
 import { PaymentDisputesDbModule } from '@modules/payment-disputes-db/payment-disputes-db.module';
 import { StorageModule } from '@modules/storage/storage.module';
 import { NotificationsDbModule } from '@modules/notifications-db/notifications-db.module';
+import { LivePositionDbModule } from '@modules/live-position-db/live-position-db.module';
+import { LocationHistoryDbModule } from '@modules/location-history-db/location-history-db.module';
 import { NotificationsApiModule } from '@api/notifications/notifications.module';
 import { AccountDeletionController } from './controllers/account-deletion.controller';
 import { AccountDeletionService } from './services/account-deletion.service';
@@ -29,6 +31,8 @@ import { AccountPurgeProcessor } from './processors/account-purge.processor';
     StorageModule,
     NotificationsApiModule,
     NotificationsDbModule,
+    LivePositionDbModule,
+    LocationHistoryDbModule,
     BullModule.registerQueue({ name: ACCOUNT_PURGE_QUEUE }),
   ],
   controllers: [AccountDeletionController],

@@ -11,6 +11,7 @@ const mockCount = jest.fn();
 const mockUsersCount = jest.fn();
 const mockFindMany = jest.fn();
 const mockUpdate = jest.fn();
+const mockUpdateMany = jest.fn();
 const mockQueryRaw = jest.fn();
 
 const mockPrisma = {
@@ -21,6 +22,7 @@ const mockPrisma = {
       count: mockCount,
       findMany: mockFindMany,
       update: mockUpdate,
+      updateMany: mockUpdateMany,
     },
     users: { count: mockUsersCount },
     $queryRaw: mockQueryRaw,
@@ -165,33 +167,63 @@ describe('ProfessionalPositionDbService', () => {
     });
   });
 
-  // ── updateLocation ─────────────────────────────────────────────────────
-  describe('updateLocation', () => {
-    it('debe actualizar latitud, longitud y timestamp del profesional', async () => {
+  // ── updateLocationIfDue ────────────────────────────────────────────────
+  describe('updateLocationIfDue', () => {
+    it('debe escribir solo si la posición guardada tiene al menos el intervalo', async () => {
       // Arrange
-      const lat = -25.2867;
-      const lng = -57.647;
-      const updated = {
-        ...baseProfessional,
-        currentLatitude: lat,
-        currentLongitude: lng,
-      };
-      mockUpdate.mockResolvedValue(updated);
+      const at = new Date('2026-01-01T10:01:00Z');
 
       // Act
-      const result = await service.updateLocation(1, lat, lng);
+      await service.updateLocationIfDue(1, -25.28, -57.64, at, 60);
 
       // Assert
-      expect(result).toEqual(updated);
-      expect(mockUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 1 },
-          data: expect.objectContaining({
-            currentLatitude: lat,
-            currentLongitude: lng,
-          }) as object,
-        }),
-      );
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          OR: [
+            { lastLocationUpdate: null },
+            { lastLocationUpdate: { lte: new Date('2026-01-01T10:00:00Z') } },
+          ],
+        },
+        data: {
+          currentLatitude: -25.28,
+          currentLongitude: -57.64,
+          lastLocationUpdate: at,
+        },
+      });
+    });
+  });
+
+  describe('findPublishableByIds', () => {
+    it('debe filtrar por ids, aprobados, verificados y los filtros pedidos', async () => {
+      // Arrange
+      mockFindMany.mockResolvedValue([baseProfessional]);
+
+      // Act
+      await service.findPublishableByIds([1, 2], {
+        categoryId: 3,
+        onlineOnly: true,
+      });
+
+      // Assert
+      expect(mockFindMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: [1, 2] },
+          status: ProfessionalStatus.APPROVED,
+          verificationStatus: 'VERIFIED',
+          categoryId: 3,
+          isOnline: true,
+        },
+      });
+    });
+
+    it('no debe consultar la base sin candidatos', async () => {
+      // Act
+      const result = await service.findPublishableByIds([], {});
+
+      // Assert
+      expect(result).toEqual([]);
+      expect(mockFindMany).not.toHaveBeenCalled();
     });
   });
 

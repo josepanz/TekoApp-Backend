@@ -1458,3 +1458,25 @@ dentro de ese plazo. El CORS del socket usa `FRONTEND_URL` (`RealtimeIoAdapter`)
 la misma autorización y respuesta; un referenceId inexistente responde 404.
 
 **Límite conocido**: los intervalos por profesional y por socket viven en memoria de cada instancia.
+## Almacenamiento de ubicación: Redis GEO, histórico time-series con retención y Postgres espaciado (2026-12-28)
+
+Cada dato de ubicación vive en la capa que le corresponde:
+
+| Capa | Qué guarda | Detalle |
+|---|---|---|
+| Redis (`live-position-db`) | posición viva exacta | `geo:professionals:live` (GEOADD), `geo:professionals:seen` (última señal) y `geo:professionals:pos` (coordenada tal cual llegó, porque el geohash redondea). Sin señal por `LOCATION_LIVE_TTL_SEC` (300) se barre; se quita al pasar a offline y al borrar la cuenta |
+| Mongo (`location-history-db`) | histórico | `location_pings`, time-series con `expireAfterSeconds` según `LOCATION_HISTORY_RETENTION_DAYS` (90; `collMod` si cambia). Un punto cada `LOCATION_HISTORY_MIN_INTERVAL_SEC` (30) por profesional, en lotes (5 s o 500) con vaciado al apagar |
+| Postgres | última posición durable | se escribe como mucho cada `LOCATION_DB_WRITE_INTERVAL_SEC` (60), con `updateMany` condicional |
+
+- `nearby` y `area` buscan candidatos en Redis y filtran en Postgres por ids (estado, verificación,
+  categoría, disponibilidad, en línea). La posición publicada sale de Redis, ofuscada igual que antes.
+  Si Redis no responde se usa la consulta a Postgres. Un área de 180° o más de ancho va a Postgres.
+- **Cambio de comportamiento**: con Redis disponible, un profesional sin señal en los últimos 5
+  minutos deja de aparecer en `nearby`/`area`, aunque siga marcado en línea. Los clientes deben
+  enviar la posición periódicamente mientras el profesional esté en línea, incluso sin moverse.
+- `PATCH /professionals/:id/location` también actualiza Redis e histórico.
+- El muestreo y el buffer son por proceso: con varias instancias puede haber algún punto extra, y un
+  corte abrupto pierde como mucho el lote en memoria. Un fallo de Mongo o Redis no rompe el ping.
+- `app.enableShutdownHooks()` para que el buffer se vacíe con SIGTERM.
+- La colección `geo_tracking_logs` quedó sin uso: `pnpm geo:drop-legacy` informa (dry-run) y con
+  `--confirm` la elimina. Ejecución manual por ambiente.

@@ -19,6 +19,8 @@ export type UserDueForAnonymization = Prisma.UsersGetPayload<{
 /** Lo que queda por borrar fuera de Postgres una vez confirmada la transacción. Sin PII. */
 export interface AccountPurgeData {
   userId: number;
+  /** Para purgar la ubicación en Redis y Mongo; ausente si la cuenta no era profesional. */
+  professionalId?: number;
   referenceId: string;
   s3Keys: string[];
   s3Prefixes: string[];
@@ -198,6 +200,7 @@ export class AccountDeletionDbService {
 
       return {
         userId: user.id,
+        professionalId: user.professionals?.id,
         referenceId: user.referenceId,
         s3Keys: [...new Set(s3Keys)],
         s3Prefixes: [`onboarding/merchants/${user.referenceId}/`],

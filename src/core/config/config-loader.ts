@@ -121,6 +121,19 @@ export const APP_CONFIG = registerAs('config', () => {
       maxRadiusKm: process.env.MAX_RADIUS_KM
         ? parseInt(process.env.MAX_RADIUS_KM)
         : 50,
+      // Posición viva (Redis): sin señal en este lapso, deja de publicarse.
+      locationLiveTtlSec: parseInt(process.env.LOCATION_LIVE_TTL_SEC || '300'),
+      // Histórico (Mongo time-series): retención y muestreo por profesional.
+      locationHistoryRetentionDays: parseInt(
+        process.env.LOCATION_HISTORY_RETENTION_DAYS || '90',
+      ),
+      locationHistoryMinIntervalSec: parseInt(
+        process.env.LOCATION_HISTORY_MIN_INTERVAL_SEC || '30',
+      ),
+      // Última posición durable (Postgres): como mucho una escritura por intervalo.
+      locationDbWriteIntervalSec: parseInt(
+        process.env.LOCATION_DB_WRITE_INTERVAL_SEC || '60',
+      ),
     },
     // Socket `/locations` y tickets de realtime (ver openspec/decisions.md).
     realtime: {

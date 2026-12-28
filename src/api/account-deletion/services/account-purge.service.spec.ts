@@ -9,6 +9,8 @@ import { getQueueToken } from '@nestjs/bull';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AccountDeletionDbService } from '@modules/account-deletion-db/services/account-deletion-db.service';
 import { NotificationsDbService } from '@modules/notifications-db/services/notifications-db.service';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { StorageService } from '@modules/storage/services/storage.service';
 import {
   ACCOUNT_PURGE_QUEUE,
@@ -20,6 +22,8 @@ const mockDeleteByUserId = jest.fn();
 const mockDeleteByPrefix = jest.fn();
 const mockDeleteFileBatch = jest.fn();
 const mockIsKeyReferenced = jest.fn();
+const mockRemovePosition = jest.fn();
+const mockDeleteHistory = jest.fn();
 
 const data = {
   userId: 7,
@@ -53,6 +57,14 @@ describe('AccountPurgeService', () => {
         {
           provide: AccountDeletionDbService,
           useValue: { isKeyReferenced: mockIsKeyReferenced },
+        },
+        {
+          provide: LivePositionDbService,
+          useValue: { remove: mockRemovePosition },
+        },
+        {
+          provide: LocationHistoryDbService,
+          useValue: { deleteByProfessionalId: mockDeleteHistory },
         },
       ],
     }).compile();
@@ -104,6 +116,24 @@ describe('AccountPurgeService', () => {
   });
 
   describe('purge', () => {
+    it('debe borrar la posición viva y el histórico de una cuenta profesional', async () => {
+      // Act
+      await service.purge({ ...data, professionalId: 42 });
+
+      // Assert
+      expect(mockRemovePosition).toHaveBeenCalledWith(42);
+      expect(mockDeleteHistory).toHaveBeenCalledWith(42);
+    });
+
+    it('no debe tocar ubicaciones de una cuenta sin perfil profesional', async () => {
+      // Act
+      await service.purge(data);
+
+      // Assert
+      expect(mockRemovePosition).not.toHaveBeenCalled();
+      expect(mockDeleteHistory).not.toHaveBeenCalled();
+    });
+
     it('debe borrar notificaciones, archivos y prefijos del usuario', async () => {
       // Act
       await service.purge(data);

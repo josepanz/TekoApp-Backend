@@ -8,6 +8,8 @@ import {
 import { ProfessionalsService } from './professionals.service';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
 import { ProfessionalPositionDbService } from '@modules/professional-position-db/services/professional-position-db.service';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -53,6 +55,9 @@ function fakeUser(
   } as never;
 }
 
+const mockLiveUpsert = jest.fn();
+const mockHistoryRecord = jest.fn();
+
 const ADMIN = { id: 99, referenceId: 'admin-ref-99' };
 
 describe('ProfessionalsService', () => {
@@ -86,6 +91,14 @@ describe('ProfessionalsService', () => {
         {
           provide: ProfessionalPositionDbService,
           useValue: { hasActiveServiceWith: mockHasActiveServiceWith },
+        },
+        {
+          provide: LivePositionDbService,
+          useValue: { upsert: mockLiveUpsert },
+        },
+        {
+          provide: LocationHistoryDbService,
+          useValue: { record: mockHistoryRecord },
         },
         {
           provide: ReportService,
@@ -408,6 +421,16 @@ describe('ProfessionalsService', () => {
           currentLatitude: dto.latitude,
           currentLongitude: dto.longitude,
         }),
+      );
+      expect(mockLiveUpsert).toHaveBeenCalledWith(
+        1,
+        dto.latitude,
+        dto.longitude,
+      );
+      expect(mockHistoryRecord).toHaveBeenCalledWith(
+        1,
+        dto.latitude,
+        dto.longitude,
       );
     });
 

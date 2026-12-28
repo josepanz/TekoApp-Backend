@@ -5,6 +5,8 @@ import {
   AccountDeletionDbService,
   AccountPurgeData,
 } from '@modules/account-deletion-db/services/account-deletion-db.service';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { NotificationsDbService } from '@modules/notifications-db/services/notifications-db.service';
 import { StorageService } from '@modules/storage/services/storage.service';
 
@@ -20,8 +22,8 @@ const PURGE_JOB_OPTIONS = {
 };
 
 /**
- * Borra lo que una cuenta anonimizada tiene fuera de Postgres (notificaciones en Mongo y archivos
- * en S3). Corre después del commit, por cola para reintentar; es idempotente.
+ * Borra lo que una cuenta anonimizada tiene fuera de Postgres (notificaciones y posiciones en
+ * Mongo, posición viva en Redis y archivos en S3). Corre después del commit, por cola para reintentar; es idempotente.
  */
 @Injectable()
 export class AccountPurgeService {
@@ -33,6 +35,8 @@ export class AccountPurgeService {
     private readonly notificationsDb: NotificationsDbService,
     private readonly storageService: StorageService,
     private readonly accountDeletionDb: AccountDeletionDbService,
+    private readonly livePositions: LivePositionDbService,
+    private readonly locationHistory: LocationHistoryDbService,
   ) {}
 
   /** Nunca lanza: la cuenta ya quedó anonimizada y el pedido no debe fallar por esto. */
@@ -55,6 +59,10 @@ export class AccountPurgeService {
 
   async purge(data: AccountPurgeData): Promise<void> {
     await this.notificationsDb.deleteByUserId(data.userId);
+    if (data.professionalId) {
+      await this.livePositions.remove(data.professionalId);
+      await this.locationHistory.deleteByProfessionalId(data.professionalId);
+    }
     for (const prefix of data.s3Prefixes) {
       await this.storageService.deleteByPrefix(prefix);
     }

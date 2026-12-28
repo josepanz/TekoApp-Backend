@@ -90,6 +90,11 @@ export const configSchema = Joi.object({
   GOOGLE_MAPS_API_KEY: Joi.string().required(),
   DEFAULT_RADIUS_KM: Joi.number().integer().default(10),
   MAX_RADIUS_KM: Joi.number().integer().default(50),
+  // Almacenamiento de ubicación (ver openspec/decisions.md).
+  LOCATION_LIVE_TTL_SEC: Joi.number().integer().min(1).default(300),
+  LOCATION_HISTORY_RETENTION_DAYS: Joi.number().integer().min(1).default(90),
+  LOCATION_HISTORY_MIN_INTERVAL_SEC: Joi.number().integer().min(1).default(30),
+  LOCATION_DB_WRITE_INTERVAL_SEC: Joi.number().integer().min(1).default(60),
 
   // Socket `/locations` y tickets de realtime.
   REALTIME_TICKET_TTL_SEC: Joi.number().integer().min(10).max(300).default(60),

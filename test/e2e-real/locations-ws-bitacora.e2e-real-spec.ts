@@ -633,6 +633,11 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
         select: { currentLatitude: true, currentLongitude: true },
       });
       const s = await connectAs(pro.token);
+      // Postgres guarda como mucho una posición por intervalo: habilitar la próxima escritura.
+      await db.extended.professionals.update({
+        where: { id: pro.proId },
+        data: { lastLocationUpdate: null },
+      });
       s.emit('updateLocation', {
         professionalId: proOther.proId,
         location: { latitude: -24.5, longitude: -56.5 },

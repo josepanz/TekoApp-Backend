@@ -26,7 +26,7 @@ Inspirada en la eficiencia logística de modelos como Uber o Bolt, pero adaptada
 
 TekoApp ofrece:
 - **Doble Rol:** Una sola cuenta permite operar como Cliente o Profesional indistintamente.
-- **Tracking en Tiempo Real:** Geolocalización y telemetría de profesionales disponibles con índices `2dsphere`.
+- **Tracking en Tiempo Real:** Posición viva en Redis GEO, histórico en MongoDB (time-series, 90 días) y última posición en PostgreSQL.
 - **Reputación Bidireccional:** Calificaciones mutuas para garantizar confianza entre ambas partes.
 - **Economía Dinámica:** Precios establecidos por cada profesional, pagos integrados vía Stripe.
 - **Ecosistema Completo:** App móvil nativa (Flutter) y panel de administración web (Next.js).
@@ -145,8 +145,8 @@ src/
 | DB | Propósito | Por qué |
 |----|-----------|---------|
 | **PostgreSQL** (Prisma) | Transacciones financieras, perfiles, roles, facturación | ACID garantizado |
-| **MongoDB** (Mongoose) | Telemetría, logs de notificaciones | Writes masivos, schema flexible |
-| **Redis** (BullMQ) | Colas asíncronas: webhooks Stripe, push notifications, presigned URL cache | Desacopla procesamiento pesado del request cycle |
+| **MongoDB** (Mongoose) | Histórico de ubicación (time-series), logs de notificaciones | Writes masivos, schema flexible |
+| **Redis** (BullMQ) | Colas asíncronas (webhooks, push) y posición viva de profesionales | Desacopla procesamiento pesado del request cycle |
 
 ### Proveedores externos
 

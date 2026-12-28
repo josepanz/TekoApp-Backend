@@ -116,17 +116,55 @@ export class ProfessionalPositionDbService {
     return this.prisma.extended.professionals.findMany(args);
   }
 
-  async updateLocation(
+  /**
+   * Persiste la última posición solo si la guardada tiene al menos `minIntervalSec`. Condicional
+   * en la base: dos pings concurrentes no escriben dos veces.
+   */
+  async updateLocationIfDue(
     id: number,
     latitude: number,
     longitude: number,
-  ): Promise<Professionals> {
-    return this.prisma.extended.professionals.update({
-      where: { id },
+    at: Date,
+    minIntervalSec: number,
+  ): Promise<void> {
+    const dueBefore = new Date(at.getTime() - minIntervalSec * 1000);
+    await this.prisma.extended.professionals.updateMany({
+      where: {
+        id,
+        OR: [
+          { lastLocationUpdate: null },
+          { lastLocationUpdate: { lte: dueBefore } },
+        ],
+      },
       data: {
         currentLatitude: latitude,
         currentLongitude: longitude,
-        lastLocationUpdate: new Date(),
+        lastLocationUpdate: at,
+      },
+    });
+  }
+
+  /**
+   * De los candidatos que dio el índice vivo, los que pueden publicarse (mismos filtros que
+   * `findNearby`). La posición no se lee de acá.
+   */
+  async findPublishableByIds(
+    ids: number[],
+    filters: {
+      categoryId?: number;
+      availableOnly?: boolean;
+      onlineOnly?: boolean;
+    },
+  ): Promise<Professionals[]> {
+    if (ids.length === 0) return [];
+    return this.prisma.extended.professionals.findMany({
+      where: {
+        id: { in: ids },
+        status: ProfessionalStatus.APPROVED,
+        verificationStatus: VerificationStatus.VERIFIED,
+        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...(filters.availableOnly ? { isAvailable: true } : {}),
+        ...(filters.onlineOnly ? { isOnline: true } : {}),
       },
     });
   }
