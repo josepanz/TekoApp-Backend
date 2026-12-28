@@ -5,7 +5,7 @@
 ### 1. Limpieza de autoría en el historial de git (portfolio cleanup)
 - Reescrito TODO el historial (55 commits, 8 ramas, 11 tags) con `git-filter-repo`:
   - Autor unificado a `josepanz <43452127+josepanz@users.noreply.github.com>` en los 14 commits
-    previamente firmados como `Jose Panza <jpanza@bepsa.com.py>` / `<panzerpy@MacBook-Air-de-Jose.local>`
+    previamente firmados como `Jose Panza <correo-corporativo-redactado>` / `<usuario-local-redactado>`
   - Eliminados los trailers `Co-authored-by: Jose Panza <jpanza@...>` / `<panzerpy@...>` y
     `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` de los mensajes de commit
   - `Co-authored-by: github-actions[bot]` se dejó intacto (no es referencia personal)
