@@ -1,3 +1,7 @@
+## 2.1.0-develop.16 (2026-12-28)
+
+* fix(auth): registra cookie-parser en la app (#73) ([718e794](https://github.com/josepanz/TekoApp-Backend/commit/718e794)), closes [#73](https://github.com/josepanz/TekoApp-Backend/issues/73)
+
 ## 2.1.0-develop.15 (2026-12-28)
 
 * feat(locations): almacenamiento de ubicación en redis geo, histórico con retención y postgres espaci ([7ea33fd](https://github.com/josepanz/TekoApp-Backend/commit/7ea33fd)), closes [#72](https://github.com/josepanz/TekoApp-Backend/issues/72)
