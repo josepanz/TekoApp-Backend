@@ -406,3 +406,48 @@ Consentimientos legales, administración legal, disclosure de IA, USER_CONTENT_L
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
 | Resultado esperado | las calificaciones de una cuenta eliminada muestran el nombre anonimizado y no el original |
 | Automatizado en | `test/e2e-real/cumplimiento.e2e-real-spec.ts` — `las calificaciones de una cuenta eliminada muestran el nombre anonimizado y no el original` |
+
+### CP-BE-CMP-031 — cliente: tras la baja no queda PII en Postgres, Mongo ni archivos en S3
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-031 |
+| Título | cliente: tras la baja no queda PII en Postgres, Mongo ni archivos en S3 |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Baja de cuenta: anonimización completa" |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin; MinIO y Mongo del stack e2e |
+| Pasos | Crear los datos por API, pedir la baja, vencer la ventana de gracia, correr el job y esperar la cola de borrado externo |
+| Datos de prueba | Teléfono, documento, nombre y dirección aleatorios por corrida |
+| Resultado esperado | cliente: tras la baja no queda PII en Postgres, Mongo ni archivos en S3 |
+| Automatizado en | `test/e2e-real/baja-anonimizacion.e2e-real-spec.ts` — `cliente: se borran sus datos, direcciones, reseña, notificaciones, avatar y fotos` |
+
+### CP-BE-CMP-032 — profesional: tras la baja se borran documentos, portafolio y documentos de comercio
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-032 |
+| Título | profesional: tras la baja se borran documentos, portafolio y documentos de comercio |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Baja de cuenta: anonimización completa" |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin; MinIO y Mongo del stack e2e |
+| Pasos | Crear los datos por API, pedir la baja, vencer la ventana de gracia, correr el job y esperar la cola de borrado externo |
+| Datos de prueba | Teléfono, documento, nombre y dirección aleatorios por corrida |
+| Resultado esperado | profesional: tras la baja se borran documentos, portafolio y documentos de comercio |
+| Automatizado en | `test/e2e-real/baja-anonimizacion.e2e-real-spec.ts` — `profesional: se borran documentos, portafolio y documentos de comercio` |
+
+### CP-BE-CMP-033 — la baja no borra un archivo de otra cuenta mencionado en los datos de la eliminada
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-033 |
+| Título | la baja no borra un archivo de otra cuenta mencionado en los datos de la eliminada |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Baja de cuenta: anonimización completa" |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin; MinIO y Mongo del stack e2e |
+| Pasos | Crear los datos por API, pedir la baja, vencer la ventana de gracia, correr el job y esperar la cola de borrado externo |
+| Datos de prueba | Teléfono, documento, nombre y dirección aleatorios por corrida |
+| Resultado esperado | la baja no borra un archivo de otra cuenta mencionado en los datos de la eliminada |
+| Automatizado en | `test/e2e-real/baja-anonimizacion.e2e-real-spec.ts` — `no borra un archivo ajeno que la cuenta eliminada mencionaba` |

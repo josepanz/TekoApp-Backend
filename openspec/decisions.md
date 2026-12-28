@@ -1373,3 +1373,38 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
   `LINK_TTL_PASSWORD_CREATE` (24h). Reemplazan a `TEMP_TOKEN_EXPIRES`, que ya no se lee: como era
   obligatoria, usarla de respaldo habría anulado los valores por defecto.
 - **Base de los links:** `FRONTEND_URL` (antes `BASE_URL`, que es la URL de la API).
+
+## Baja de cuenta: anonimización completa (2026-12-23)
+
+**Decisión**: cuando la baja se hace efectiva (vencida la ventana de gracia, o de inmediato si la
+cuenta nunca se verificó) los datos personales se anonimizan por completo. La ventana se configura
+con `ACCOUNT_DELETION_GRACE_PERIOD_DAYS` (default 14); durante ella se puede cancelar.
+
+**Identidad**: nombre "Usuario eliminado", email `deleted+<referenceId>@invalid` (no reutilizable;
+el email original queda libre), teléfono, documento, avatar y último acceso en null. Se borran
+credenciales, medios de pago guardados, tokens push y preferencias de notificación.
+
+**Contenido**:
+
+- Servicios pedidos como cliente: título, descripción y dirección neutros, coordenadas en 0, sin
+  notas ni fotos.
+- Perfil profesional: suspendido, sin ubicación, descripción, habilidades ni certificaciones;
+  documentos sin archivo y portafolio borrado.
+- Bitácora y evidencias de disputas propias: sin texto ni archivos.
+- Reseñas dadas y recibidas: se conserva el puntaje (promedio del profesional) y se borra el texto;
+  las escritas por la cuenta quedan anónimas. El vínculo en base apunta al usuario ya anonimizado.
+- Notificaciones (Mongo): borradas. Archivos en S3 del usuario y `onboarding/merchants/<ref>/`:
+  borrados.
+- Auditoría: se conserva quién, qué tabla y cuándo, sin el contenido de las filas del usuario ni su
+  IP o user agent. En pagos se quitan solo `payment_details` y `description`.
+
+**Se conserva** (a validar con legal): pagos, transacciones, propinas, promociones usadas y disputas
+(montos y resolución); contratos con su snapshot, PDF y firmas; aceptaciones de términos sin IP ni
+user agent. Un contrato nunca firmado pierde el nombre tipeado.
+
+**Ejecución**: los cambios en Postgres van en una transacción. El borrado en Mongo y S3 corre después
+del commit por la cola `account-purge` (8 intentos con espera exponencial) y es idempotente. Un
+archivo que otro registro sigue referenciando no se borra.
+
+**Límite conocido**: un archivo subido que nunca se asoció a ningún registro (p. ej. un avatar
+reemplazado o su miniatura) no se puede atribuir a una cuenta y no se borra con la baja.

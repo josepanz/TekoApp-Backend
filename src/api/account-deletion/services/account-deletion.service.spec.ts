@@ -7,7 +7,7 @@ import { ServicesDbService } from '@modules/services-db/services/services-db.ser
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { ContractsDbService } from '@modules/contracts-db/services/contracts-db.service';
 import { PaymentDisputesDbService } from '@modules/payment-disputes-db/services/payment-disputes-db.service';
-import { StorageService } from '@modules/storage/services/storage.service';
+import { AccountPurgeService } from './account-purge.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { AccountDeletionService } from './account-deletion.service';
@@ -22,7 +22,7 @@ const mockCountContracts = jest.fn();
 const mockCountOpenDisputesForUser = jest.fn();
 const mockNotificationsCreate = jest.fn();
 const mockDeleteUnverifiedUser = jest.fn();
-const mockDeleteFileBatch = jest.fn();
+const mockSchedule = jest.fn();
 
 describe('AccountDeletionService', () => {
   let service: AccountDeletionService;
@@ -67,8 +67,8 @@ describe('AccountDeletionService', () => {
           useValue: { accountDeletion: { gracePeriodDays: 14 } },
         },
         {
-          provide: StorageService,
-          useValue: { deleteFileBatch: mockDeleteFileBatch },
+          provide: AccountPurgeService,
+          useValue: { schedule: mockSchedule },
         },
         {
           provide: NotificationsService,
@@ -225,7 +225,7 @@ describe('AccountDeletionService', () => {
       mockCountOpenDisputesForUser.mockResolvedValue(0);
       mockRequestDeletion.mockResolvedValue(0);
       mockFindStatus.mockResolvedValue('PENDING_VERIFICATION');
-      mockDeleteUnverifiedUser.mockResolvedValue(['avatars/1.png']);
+      mockDeleteUnverifiedUser.mockResolvedValue({ userId: 1 });
 
       // Act
       const result = await service.requestDeletion(1);
@@ -233,7 +233,7 @@ describe('AccountDeletionService', () => {
       // Assert
       expect(result.status).toBe(UserStatus.DELETED);
       expect(mockDeleteUnverifiedUser).toHaveBeenCalledWith(1);
-      expect(mockDeleteFileBatch).toHaveBeenCalledWith(['avatars/1.png']);
+      expect(mockSchedule).toHaveBeenCalledWith({ userId: 1 });
     });
 
     it('DEF-BE-077: debe lanzar DELETION_NOT_AVAILABLE si la cuenta dejó de estar sin verificar durante el borrado', async () => {
@@ -251,7 +251,7 @@ describe('AccountDeletionService', () => {
       await expect(service.requestDeletion(1)).rejects.toMatchObject({
         response: { errorCode: 'DELETION_NOT_AVAILABLE' },
       });
-      expect(mockDeleteFileBatch).not.toHaveBeenCalled();
+      expect(mockSchedule).not.toHaveBeenCalled();
     });
 
     it.each(['BLOCKED', null])(

@@ -18,7 +18,6 @@ import {
   DeletionBlockerType,
 } from '@modules/account-deletion-db/interfaces/account-deletion-db.interface';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
-import { StorageService } from '@modules/storage/services/storage.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { ContractsDbService } from '@modules/contracts-db/services/contracts-db.service';
@@ -30,6 +29,7 @@ import {
   DeletionCancelResponseDTO,
   DeletionRequestResponseDTO,
 } from '../dtos/response';
+import { AccountPurgeService } from './account-purge.service';
 
 const ACTIVE_SERVICE_STATUSES = [
   ServiceStatus.PENDING,
@@ -58,7 +58,7 @@ export class AccountDeletionService {
     private readonly contractsDb: ContractsDbService,
     private readonly disputesDb: PaymentDisputesDbService,
     private readonly notificationsService: NotificationsService,
-    private readonly storageService: StorageService,
+    private readonly purgeService: AccountPurgeService,
     @Inject(APP_CONFIG.KEY)
     private readonly configService: ConfigType<AppConfigType>,
   ) {}
@@ -159,12 +159,9 @@ export class AccountDeletionService {
       if (status === UserStatus.PENDING_VERIFICATION) {
         // DEF-BE-077 (decisión de José): una cuenta que nunca se verificó se borra de inmediato,
         // como borrado lógico (misma anonimización que una cuenta verificada, sin gracia).
-        const keysToDelete =
-          await this.accountDeletionDb.deleteUnverifiedUser(userId);
-        if (keysToDelete !== null) {
-          if (keysToDelete.length > 0) {
-            await this.storageService.deleteFileBatch(keysToDelete);
-          }
+        const data = await this.accountDeletionDb.deleteUnverifiedUser(userId);
+        if (data !== null) {
+          await this.purgeService.schedule(data);
           return {
             status: UserStatus.DELETED,
             deletionRequestedAt: requestedAt,
