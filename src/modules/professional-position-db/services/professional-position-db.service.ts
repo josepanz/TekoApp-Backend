@@ -35,10 +35,10 @@ export class ProfessionalPositionDbService {
 
   async findByUserReferenceId(
     userReferenceId: string,
-  ): Promise<{ id: number } | null> {
+  ): Promise<{ id: number; referenceId: string } | null> {
     return this.prisma.extended.professionals.findFirst({
       where: { user: { referenceId: userReferenceId } },
-      select: { id: true },
+      select: { id: true, referenceId: true },
     });
   }
 

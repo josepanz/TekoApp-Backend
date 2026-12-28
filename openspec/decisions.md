@@ -159,6 +159,7 @@ endpoint `/admin/...` dedicado — es el mismo GET, según lo confirmado (ver
 
 **2 correcciones a la spec original, encontradas al implementar (verificando contra el código real,
 no asumiendo)**:
+
 - El POST no es multipart — el patrón real de este backend para imágenes es subir cada foto antes
   vía `POST /uploads/image` (ya existente) y mandar solo las keys de S3 en el body JSON del create.
 - El consentimiento de imagen (`RequiresActiveConsentGuard`) no se aplicó como guard estático —
@@ -289,7 +290,7 @@ por estado/categoría). Sin esa ruta, staff tendría que saber de antemano qué 
 - `ProfessionalDocumentsDbService.findPaginatedForAdmin()` — pagina con `PrismaPaginationUtil`,
   incluye `professional.user` para que la fila muestre nombre real, no solo el id.
 - Respuesta: `AdminProfessionalDocumentResponseDTO` (extiende el DTO de documento + `professional:
-  {referenceId, firstName, lastName}`), paginada (`AdminProfessionalDocumentsListResponseDTO`) —
+{referenceId, firstName, lastName}`), paginada (`AdminProfessionalDocumentsListResponseDTO`) —
   a diferencia del catálogo de tipos y de los otros listados de esta fase (no paginados), ESTE sí
   pagina porque es potencialmente grande (todos los documentos de todos los profesionales, no un
   catálogo acotado).
@@ -338,6 +339,7 @@ que la rama de `hourlyRate`): si no hay tarifa por hora, se busca la `BudgetOpti
 separada, fuera de alcance de esta decisión.
 
 **Resumen de lo no trivial**:
+
 - `MaterialCatalog` sin DELETE (solo `PATCH isActive`) — mismo criterio que
   `ProfessionalDocumentTypes`, evita romper la FK de `BudgetLineItems.catalogItemId` en
   presupuestos históricos si se borrara un ítem de catálogo referenciado.
@@ -868,44 +870,44 @@ Commit: `07c852e`.
 ## I-04 — Versionado a v1 global + excepción del healthcheck (2026-09-07)
 
 Corte de versionado de la API: implementación del `defaultVersion: '1'` a nivel de `enableVersioning()`
-en `src/main.ts`, con remoción de los `@Version('1')` redundantes de los 6 controllers que ya 
-versionaban a mano (auth-api, onboarding, roles-api, users-roles-api, uploads, users). Decisión 
-técnica: un `defaultVersion` global heredado automáticamente por todo controller nuevo, sin la carga 
-cognitiva de decorar controller por controller — un developer que agrega un endpoint nuevo consume 
-`/v1` sin que tenga que acordarse nada. Resultado: 170 rutas en el Swagger, 169 bajo `/v1`, 1 
+en `src/main.ts`, con remoción de los `@Version('1')` redundantes de los 6 controllers que ya
+versionaban a mano (auth-api, onboarding, roles-api, users-roles-api, uploads, users). Decisión
+técnica: un `defaultVersion` global heredado automáticamente por todo controller nuevo, sin la carga
+cognitiva de decorar controller por controller — un developer que agrega un endpoint nuevo consume
+`/v1` sin que tenga que acordarse nada. Resultado: 170 rutas en el Swagger, 169 bajo `/v1`, 1
 excepción deliberada.
 
-**La excepción**: `src/modules/health/health.controller.ts` (`@Controller('healthcheck')`) lleva 
-`@Version(VERSION_NEUTRAL)` a nivel de **método**, no de clase. (El tipado de `@Version` en esta 
-versión de Nest es un `MethodDecorator`; aplicarlo en la clase rompe tsc con TS1238/TS1270.) Motivo: 
-9 paths de probes de Kubernetes apuntan al path sin versión — `ci/develop/1_deployment.yml`, 
-`ci/qa/1_deployment.yml` y `ci/master/1_deployment.yml`, líneas 60/67/75 de cada uno 
-(startupProbe + readinessProbe + livenessProbe), todos contra `/tekoapp-backend/api/healthcheck`. 
-Además, el health check de Render está configurado fuera del repo (en su dashboard) contra ese mismo 
-path. Si el health se movía a `/v1`, las probes daban 404, el pod nunca llegaba a Ready y el deploy 
-se caía con rollback inmediato. Se eligió `VERSION_NEUTRAL` en vez de editar los 9 paths a propósito: 
+**La excepción**: `src/modules/health/health.controller.ts` (`@Controller('healthcheck')`) lleva
+`@Version(VERSION_NEUTRAL)` a nivel de **método**, no de clase. (El tipado de `@Version` en esta
+versión de Nest es un `MethodDecorator`; aplicarlo en la clase rompe tsc con TS1238/TS1270.) Motivo:
+9 paths de probes de Kubernetes apuntan al path sin versión — `ci/develop/1_deployment.yml`,
+`ci/qa/1_deployment.yml` y `ci/master/1_deployment.yml`, líneas 60/67/75 de cada uno
+(startupProbe + readinessProbe + livenessProbe), todos contra `/tekoapp-backend/api/healthcheck`.
+Además, el health check de Render está configurado fuera del repo (en su dashboard) contra ese mismo
+path. Si el health se movía a `/v1`, las probes daban 404, el pod nunca llegaba a Ready y el deploy
+se caía con rollback inmediato. Se eligió `VERSION_NEUTRAL` en vez de editar los 9 paths a propósito:
 cambiando los manifiestos, un rollback a una imagen anterior también fallaría.
 
-**Dato técnico importante, verificado empíricamente** leyendo `route-path-factory.js` de 
-`@nestjs/core` y con la app levantada: bajo `VersioningType.URI`, un endpoint `VERSION_NEUTRAL` 
-registra **únicamente** el path sin prefijo de versión, **nunca** ambos. `/tekoapp-backend/api/healthcheck` 
-responde; `/tekoapp-backend/api/v1/healthcheck` da 404 a propósito. Es contraintuitivo y debe 
-documentarse explícitamente — una sesión futura puede asumir que un `VERSION_NEUTRAL` registra ambos 
+**Dato técnico importante, verificado empíricamente** leyendo `route-path-factory.js` de
+`@nestjs/core` y con la app levantada: bajo `VersioningType.URI`, un endpoint `VERSION_NEUTRAL`
+registra **únicamente** el path sin prefijo de versión, **nunca** ambos. `/tekoapp-backend/api/healthcheck`
+responde; `/tekoapp-backend/api/v1/healthcheck` da 404 a propósito. Es contraintuitivo y debe
+documentarse explícitamente — una sesión futura puede asumir que un `VERSION_NEUTRAL` registra ambos
 paths y tropezar cuando Render o una probe da 404.
 
-**Bug concreto que este corte cierra**: `AccountDeletionController` (`@Controller('auth/me')`) había 
-nacido sin `@Version` mientras `AuthApiController` tenía `@Version('1')` por método, así que convivían 
-`GET /v1/auth/me` y `POST /auth/me/deletion-request`. Mobile ya tenía todo auth bajo `/v1`, así que 
-la llamada de borrado de cuenta le habría dado 404 — mismo género de bug que M-07 de Mobile, que 
+**Bug concreto que este corte cierra**: `AccountDeletionController` (`@Controller('auth/me')`) había
+nacido sin `@Version` mientras `AuthApiController` tenía `@Version('1')` por método, así que convivían
+`GET /v1/auth/me` y `POST /auth/me/deletion-request`. Mobile ya tenía todo auth bajo `/v1`, así que
+la llamada de borrado de cuenta le habría dado 404 — mismo género de bug que M-07 de Mobile, que
 costó una sesión de prueba con teléfono real.
 
-**Deuda preexistente detectada de paso, NO corregida** (anotada como tal, no como parte de I-04): 
-`test/app.e2e-spec.ts` ya estaba roto antes de este corte porque el módulo 
-`@/core/database/base/mongo/database.config` no resuelve con `test/jest-e2e.json`. No es parte de la 
+**Deuda preexistente detectada de paso, NO corregida** (anotada como tal, no como parte de I-04):
+`test/app.e2e-spec.ts` ya estaba roto antes de este corte porque el módulo
+`@/core/database/base/mongo/database.config` no resuelve con `test/jest-e2e.json`. No es parte de la
 Definition of Done del §1.2.
 
-Commits: `bedcca1` (versionado), `7e22526` (healthcheck version-neutral), `6f48d01` (doc). 
-Verificado: app levantada con Postgres/Mongo/Redis reales; 127 suites / 1369 tests en verde; 
+Commits: `bedcca1` (versionado), `7e22526` (healthcheck version-neutral), `6f48d01` (doc).
+Verificado: app levantada con Postgres/Mongo/Redis reales; 127 suites / 1369 tests en verde;
 format/lint/build limpios.
 
 ## T-03 (deuda diferida) — rename de `locations-db`/`tracking-db` (2026-09-14)
@@ -1050,7 +1052,7 @@ borrado de cuenta, `aac052d` profesionales.
 `I-05-notification-triggers.md` dice "16 IMPRESCINDIBLE" pero la tabla fila-por-fila marca 18
 filas como `**IMPRESCINDIBLE**` (excluyendo la #15 bloqueada): las filas #33 y #34 (verificar/
 suspender profesional) están explícitamente marcadas `**IMPRESCINDIBLE**` en la tabla pero, por
-su encabezado *("hallazgo adicional, adyacente a documentos profesionales")*, quedaron fuera del
+su encabezado _("hallazgo adicional, adyacente a documentos profesionales")_, quedaron fuera del
 resumen aritmético de abajo, que no se actualizó al agregarlas. Se implementaron las 18 (incluidas
 #33/#34) por ser inequívocamente IMPRESCINDIBLE según la propia tabla — omitirlas hubiera sido
 inconsistente, más aún habiendo tocado ese mismo código en la tarea 2 de esta tanda. Detalle
@@ -1088,7 +1090,7 @@ de la tarea 4), format/lint/build limpios en cada uno, sin regresión de `app.mo
 
 Estado previo real (verificado leyendo el código, no asumido): de los 7 eventos que pidió José,
 3 ya estaban completamente wireados (`VERIFICATION`, `CREATE_PASSWORD` con call sites reales;
-`FORGOT_PASSWORD` cubre la *solicitud* del reseteo, no la confirmación) y 1 tenía enum + plantilla
+`FORGOT_PASSWORD` cubre la _solicitud_ del reseteo, no la confirmación) y 1 tenía enum + plantilla
 pero ningún `case` en el switch (`PAYMENT_RECEIPT`, que además nunca tuvo ningún llamador). Los
 otros 3 (login, cambio de contraseña, alta de medio de pago) no existían en absoluto.
 
@@ -1099,12 +1101,13 @@ bespoke, porque ninguno lleva un link de acción — a diferencia de VERIFICATIO
 CREATE_PASSWORD, que sí son botón-con-token.
 
 **Call sites nuevos**:
+
 - `AuthApiService.handleLogin` → `LOGIN`, tras un login exitoso.
 - `AuthApiService.updatePassword` (`PUT /auth/change-password`, autenticado) y
   `changeExpiredPassword` (`PUT /auth/change-expired-password`, pre-login) → `PASSWORD_CHANGED`.
-- `AuthApiService.forgotPassword` (la función que, pese al nombre, es la *finalización* del
+- `AuthApiService.forgotPassword` (la función que, pese al nombre, es la _finalización_ del
   reseteo — usa el token para fijar la contraseña nueva) → `PASSWORD_RESET`. Distinto del email
-  `FORGOT_PASSWORD` que ya se manda en la *solicitud* (`sendPasswordResetEmail`), no en el cierre.
+  `FORGOT_PASSWORD` que ya se manda en la _solicitud_ (`sendPasswordResetEmail`), no en el cierre.
 - `PaymentApiService.createPaymentMethod` → `PAYMENT_METHOD_CREATED`, con `dto.name` como
   `methodLabel` (campo siempre presente, a diferencia de `details.cardLast4` que es opcional).
 
@@ -1259,9 +1262,9 @@ limpios.
 Pedido explícito de José. `TekoApp-Frontend-Mobile/openspec/specs/support-channel.md` ya tiene la
 parte cliente diseñada (pantalla "Ayuda y soporte", formulario, 2 accesos contextuales desde
 pago fallido y servicio en curso) y queda textualmente bloqueada esperando esta definición del
-lado backend — la cita exacta: *"Backend necesita (dependencia de esta spec)... Migración
+lado backend — la cita exacta: _"Backend necesita (dependencia de esta spec)... Migración
 Prisma: tabla `support_requests`... `POST /support/contact`... Nueva entrada en `EmailTypeEnum` +
-template"*.
+template"_.
 
 **Solo spec — cero cambios en `src/`** (verificado con `git status` antes de commitear: el único
 archivo tocado es `I-06-support-channel.md`).
@@ -1272,6 +1275,7 @@ como pidió la tarea) — Contexto, Objetivo, Alcance, decisiones de diseño, mo
 dominio, fuera de alcance, riesgos.
 
 **Decisiones clave**:
+
 - Reusa `EmailModule` (no un proveedor de soporte de terceros) — mismo razonamiento que ya cerró
   la spec de Mobile. Anotado un problema real que la implementación va a encontrar:
   `EmailService.sendEmailByType` asume que `user?: Users` es el destinatario real; para el aviso
@@ -1408,3 +1412,49 @@ archivo que otro registro sigue referenciando no se borra.
 
 **Límite conocido**: un archivo subido que nunca se asoció a ningún registro (p. ej. un avatar
 reemplazado o su miniatura) no se puede atribuir a una cuenta y no se borra con la baja.
+
+## Contrato del socket de ubicación por referenceId y ticket de realtime (2026-12-28)
+
+**Decisión**: el socket `/locations` identifica a los profesionales solo por `referenceId` (UUID); el
+id numérico interno no sale ni se acepta. Sin compatibilidad hacia atrás: Backend, Web y Mobile
+cambian juntos.
+
+**Credencial del handshake**: `auth.ticket` (Web) o `auth.token` / `Authorization: Bearer` (Mobile).
+Si vienen los dos manda el ticket; inválido, usado o vencido → `unauthorized`.
+
+**Ticket**: `POST /tekoapp-backend/api/v1/realtime/ticket` (access token) →
+`{ ticket, expiresIn }`. Opaco, de un solo uso, vida `REALTIME_TICKET_TTL_SEC` (60), hasta 20 por
+minuto por usuario (429). Así el navegador no necesita el access token para abrir el socket.
+
+**Vida del socket**: termina cuando vence el access token (el propio, o el usado para pedir el
+ticket): el servidor emite `sessionExpired` y desconecta; el cliente reconecta con credencial nueva.
+También se desconecta una cuenta que dejó de estar activa.
+
+| Cliente → servidor            | Payload                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `updateLocation`              | `{ location: { latitude, longitude } }` (solo profesional) |
+| `subscribeToProfessional`     | `{ professionalReferenceId }`                              |
+| `unsubscribeFromProfessional` | `{ professionalReferenceId }`                              |
+
+| Servidor → cliente                                  | Payload                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `locationUpdated`                                   | `{ professionalReferenceId, location: { latitude, longitude, timestamp } }` aproximada |
+| `exactLocationUpdated`                              | `{ professionalReferenceId, location: { latitude, longitude, timestamp } }` solo sala  |
+| `locationUpdateConfirmed`                           | `{ success: true, location: { latitude, longitude, timestamp } }`                      |
+| `locationUpdateError`                               | `{ success: false, error, code, retryAfterMs? }`                                       |
+| `subscriptionConfirmed` / `unsubscriptionConfirmed` | `{ professionalReferenceId, message }`                                                 |
+| `subscriptionError` / `subscriptionRevoked`         | `{ professionalReferenceId, error }`                                                   |
+| `sessionExpired`                                    | `{}`                                                                                   |
+
+`code`: `THROTTLED` (con `retryAfterMs`), `INVALID` (payload inválido o no se pudo guardar),
+`NOT_PROFESSIONAL`.
+
+**Límites**: un `updateLocation` cada `WS_LOCATION_MIN_INTERVAL_MS` (3000) por socket; un
+`locationUpdated` cada `WS_APPROX_BROADCAST_INTERVAL_MS` (15000) por profesional; cada suscriptor se
+revalida como mucho cada `WS_SUBSCRIBER_RECHECK_MS` (30000), así que perder el permiso se refleja
+dentro de ese plazo. El CORS del socket usa `FRONTEND_URL` (`RealtimeIoAdapter`).
+
+**REST**: `GET /locations/professional/:professionalReferenceId` (UUID) reemplaza al id numérico, con
+la misma autorización y respuesta; un referenceId inexistente responde 404.
+
+**Límite conocido**: los intervalos por profesional y por socket viven en memoria de cada instancia.

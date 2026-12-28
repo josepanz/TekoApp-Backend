@@ -456,16 +456,16 @@ describe('ProfessionalPositionDbService', () => {
   describe('findByUserReferenceId', () => {
     it('debe retornar el id del profesional asociado al referenceId del usuario', async () => {
       // Arrange
-      mockFindFirst.mockResolvedValue({ id: 42 });
+      mockFindFirst.mockResolvedValue({ id: 42, referenceId: 'pro-ref' });
 
       // Act
       const result = await service.findByUserReferenceId('user-ref-1');
 
       // Assert
-      expect(result).toEqual({ id: 42 });
+      expect(result).toEqual({ id: 42, referenceId: 'pro-ref' });
       expect(mockFindFirst).toHaveBeenCalledWith({
         where: { user: { referenceId: 'user-ref-1' } },
-        select: { id: true },
+        select: { id: true, referenceId: true },
       });
     });
 

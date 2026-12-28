@@ -17,7 +17,7 @@ El modelo tiene DOS entidades: `Services` (la solicitud del cliente, nace PENDIN
 | `POST /ratings` (body) y `GET /ratings/service/:serviceRequestId` | `serviceRequestId` | **`Services.referenceId`** (se resuelve con `findServiceByReferenceId`): el nombre dice "request" pero es el servicio |
 | `POST /ratings/professional-to-client` (body) | `serviceRequestId` | idem: `Services.referenceId` |
 | Prisma `BudgetOptions.serviceRequestId` (Int) | FK | `ServiceRequests.id` (la oferta, sí es una oferta) |
-| `GET /locations/professional/:id` | `:id` | `Professionals.id` (Int, NO UUID) |
+| `GET /locations/professional/:professionalReferenceId` | `:professionalReferenceId` | `Professionals.referenceId` (UUID) |
 
 Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:requestId` es una oferta. Fuera de ahí, `serviceRequestId` en ratings es el servicio. Las respuestas exponen `id` (Int, solo ordenamiento) y `referenceId` (UUID, el único que viaja en URLs); `ServiceRequests.serviceId` en la respuesta es el `referenceId` del servicio padre.
 
@@ -25,7 +25,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 
 - **Dos caminos al estado ACCEPTED:** (a) aceptación directa del profesional `POST /services/:id/accept`; (b) oferta del profesional + `PUT /services/:id/requests/:requestId` del cliente con ACCEPTED (transacción que acepta el servicio y rechaza las demás ofertas). Ambos usan actualización condicional (`updateMany ... where status`), por eso el perdedor de una carrera recibe 409.
 - **Concurrencia (x20):** 3 variantes (dos profesionales, el mismo profesional dos veces, el cliente aceptando dos ofertas) con `Promise.all`, 20 iteraciones cada una (CP-BE-MKT-022..024). Antes del fix de DEF-BE-019 el perdedor recibía 400 o 409 según el timing; ahora siempre 409.
-- **Posición exacta:** se prueba por REST (`GET /locations/professional/:id`). `subscribeToProfessional` (WebSocket) usa la misma regla `canViewExactLocation`; no hay `socket.io-client` en el repo, por lo que queda cubierto por `src/api/locations/gateway/locations.gateway.spec.ts` y como caso manual (conectar con JWT del cliente y emitir `subscribeToProfessional` antes y después de COMPLETED).
+- **Posición exacta:** se prueba por REST (`GET /locations/professional/:professionalReferenceId`). `subscribeToProfessional` (WebSocket) usa la misma regla `canViewExactLocation`; no hay `socket.io-client` en el repo, por lo que queda cubierto por `src/api/locations/gateway/locations.gateway.spec.ts` y como caso manual (conectar con JWT del cliente y emitir `subscribeToProfessional` antes y después de COMPLETED).
 - **Auditoría de IDOR en `/services/:id/progress` y `/requests/:requestId/budget-options` (lectura y escritura):** sin defectos. Bitácora: crear solo el profesional asignado, leer cliente dueño, asignado y staff (`service-progress.audit:read` o admin), borrar solo el autor. Presupuestos: reemplazar solo el profesional autor de la oferta PENDING, leer el cliente dueño o el autor, elegir solo el cliente dueño (el admin no tiene acceso: decisión de producto para M5). Quedan como casos de regresión en `CP-UPL.md` (CP-BE-UPL-017 y 018).
 - **Brechas:** contratos (M5) y pagos (M6) no se prueban en esta oleada.
 
@@ -550,7 +550,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
-| Pasos | Con una oferta sin aceptar: cliente, el propio profesional y admin piden `GET /locations/professional/:proId`. |
+| Pasos | Con una oferta sin aceptar: cliente, el propio profesional y admin piden `GET /locations/professional/:professionalReferenceId`. |
 | Datos de prueba | cliente nuevo (aislado) |
 | Resultado esperado | Cliente 403; profesional y admin 200. |
 | Automatizado en | `test/e2e-real/marketplace.e2e-real-spec.ts` — `el cliente no ve la posición exacta del profesional mientras el servicio está PENDING; el propio profesional y admin sí` |
@@ -585,20 +585,20 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Resultado esperado | 200 y luego 403. |
 | Automatizado en | `test/e2e-real/marketplace.e2e-real-spec.ts` — `CANCELLED también revoca el acceso a la posición exacta` |
 
-### CP-BE-MKT-038 — Sin JWT /locations/professional/:id -> 401
+### CP-BE-MKT-038 — Sin JWT /locations/professional/:professionalReferenceId -> 401
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-MKT-038 |
-| Título | Sin JWT /locations/professional/:id -> 401 |
+| Título | Sin JWT /locations/professional/:professionalReferenceId -> 401 |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
-| Pasos | `GET /locations/professional/:id` sin token. |
+| Pasos | `GET /locations/professional/:professionalReferenceId` sin token. |
 | Datos de prueba | — |
 | Resultado esperado | 401. |
-| Automatizado en | `test/e2e-real/marketplace.e2e-real-spec.ts` — `sin JWT /locations/professional/:id -> 401` |
+| Automatizado en | `test/e2e-real/marketplace.e2e-real-spec.ts` — `sin JWT /locations/professional/:professionalReferenceId -> 401` |
 
 ### CP-BE-MKT-039 — Un profesional suspendido a mitad de servicio sigue visible para su cliente con servicio ACCEPTED/IN_PROGRESS; terceros y quien perdió el vínculo reciben 404 [DEF-BE-030: Corregido (b76baa0)]
 

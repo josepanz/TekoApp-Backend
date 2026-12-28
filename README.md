@@ -738,3 +738,10 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
 | `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |
 | `UPLOAD_MAX_MB_*` | avatar 3, imagen 5, documento 8, portafolio 8, identidad 5 | Tamaño de archivo |
+| `FRONTEND_URL` | `http://localhost:3001` | Origen CORS del WebSocket y base de los links de correo |
+| `REALTIME_TICKET_TTL_SEC` | 60 | Vida del ticket de `POST /v1/realtime/ticket` |
+| `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
+| `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |
+| `WS_SUBSCRIBER_RECHECK_MS` | 30000 | Revalidación de suscriptores y cuentas en el socket |
+
+El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).

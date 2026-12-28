@@ -4,7 +4,11 @@
   "INVALID_PROFESSIONAL_ID": "Identificador de profesional inválido",
   "PROFESSIONAL_NOT_FOUND": "Profesional no encontrado en los registros maestros",
   "PROFESSIONAL_WITHOUT_COORDINATES": "El profesional solicitado no posee coordenadas activas de posicionamiento",
+  "REALTIME_TICKET_LIMIT": "Demasiadas solicitudes de conexión en vivo, esperá un momento",
+  "REALTIME_UNAVAILABLE": "La conexión en vivo no está disponible, probá más tarde",
   "SUBSCRIBED": "Suscrito a actualizaciones de ubicación",
   "UNSUBSCRIBED": "Desuscrito de actualizaciones de ubicación",
+  "UPDATE_FAILED": "No se pudo registrar la ubicación",
+  "UPDATE_THROTTLED": "Ubicación enviada demasiado seguido",
   "WEBSOCKET_CONNECTED": "Conectado al servidor de TekoApp"
 }

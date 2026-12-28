@@ -8,46 +8,55 @@ import {
   OnGatewayDisconnect,
   OnGatewayInit,
 } from '@nestjs/websockets';
-import { UseGuards } from '@nestjs/common';
-import { Server, Socket } from 'socket.io';
-import { WsJwtGuard } from '@auth/guards/ws-jwt.guard';
-import { LocationsService } from '../services/locations.service';
-import { UpdateLocationRequestDTO } from '../dtos/request/update-location-request.dto';
+import { Inject, Logger, UseGuards } from '@nestjs/common';
+import { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { Server, Socket } from 'socket.io';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
+import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { t } from '@common/i18n/i18n.helper';
 import { TokenType } from '@common/enum/token-type.enum';
+import { WsJwtGuard } from '@auth/guards/ws-jwt.guard';
+import { RealtimeTicketService } from '@modules/realtime-ticket/services/realtime-ticket.service';
+import { IRealtimeTicketData } from '@modules/realtime-ticket/interfaces/realtime-ticket.interface';
+import { LocationsService } from '../services/locations.service';
+import { UpdateLocationRequestDTO } from '../dtos/request/update-location-request.dto';
+import {
+  LOCATION_ERROR_CODE,
+  MAX_TIMER_DELAY_MS,
+  UUID_PATTERN,
+} from '../constants/locations-gateway.constants';
+import {
+  ILocationSocketData,
+  ILocationUpdateError,
+} from '../interfaces/location-socket.interface';
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-@WebSocketGateway({
-  cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-    credentials: true,
-  },
-  namespace: '/locations',
-})
+/** Contrato de eventos: openspec/decisions.md. El CORS lo aplica `RealtimeIoAdapter`. */
+@WebSocketGateway({ namespace: '/locations' })
 export class LocationsGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server!: Server;
 
-  private connectedClients = new Map<string, Socket>();
+  private readonly logger = new Logger(LocationsGateway.name);
+  private readonly expiryTimers = new Map<Socket, NodeJS.Timeout>();
+  /** Id interno del profesional -> último envío de su posición aproximada. */
+  private readonly lastBroadcastAt = new Map<number, number>();
 
   constructor(
     private readonly locationsService: LocationsService,
     private readonly jwtService: JwtService,
+    private readonly ticketService: RealtimeTicketService,
+    @Inject(APP_CONFIG.KEY)
+    private readonly configService: ConfigType<AppConfigType>,
   ) {}
 
   /**
-   * OBS-W4-02: la autenticación corre como middleware de socket.io, ANTES de que la conexión se
-   * establezca. Así ningún evento del cliente (`updateLocation`, `subscribeToProfessional`…) puede
-   * llegar antes de que `client.data.user`/`client.data.professionalId` estén resueltos — con la
-   * autenticación dentro de `handleConnection` (asíncrono) esa ventana existía.
+   * La autenticación corre como middleware de socket.io, ANTES de que la conexión se establezca:
+   * ningún evento del cliente puede llegar antes de que `client.data` esté resuelto.
    */
   afterInit(server: Server): void {
     server.use((client: Socket, next: (err?: Error) => void) => {
@@ -59,102 +68,341 @@ export class LocationsGateway
     });
   }
 
-  /** Verifica el JWT del handshake y deja el usuario (y su profesional, si lo es) en `client.data`. */
+  /** Valida el ticket o el access token y deja usuario, sesión y profesional en `client.data`. */
   async authenticateHandshake(client: Socket): Promise<boolean> {
     try {
-      const token = (
-        (client.handshake.auth.token ||
-          client.handshake.headers.authorization) as string | undefined
-      )?.replace(/^Bearer /, '');
-      if (!token) return false;
-
-      const payload = await this.jwtService.verifyAsync<{
-        sub: string;
-        tokenType?: TokenType;
-      }>(token);
-      // DEF-BE-073: solo tokens de acceso de cuentas activas (JwtStrategy hace lo mismo en HTTP).
+      const identity = await this.identify(client);
+      // Solo cuentas activas (JwtStrategy hace lo mismo en HTTP).
       if (
-        payload.tokenType !== TokenType.ACCESS ||
-        !(await this.locationsService.isUserActive(payload.sub))
+        !identity ||
+        !(await this.locationsService.isUserActive(identity.sub))
       ) {
         return false;
       }
-      const data = client.data as Record<string, unknown>;
-      data.user = payload;
-
-      // El JWT nunca trae `professionalId` — se resuelve contra la DB. Un cliente (no
-      // profesional) también puede conectarse (ej. para ver profesionales cercanos en el mapa),
-      // así que no encontrar un Professional para este User no es motivo de rechazo.
-      try {
-        data.professionalId =
-          await this.locationsService.resolveProfessionalIdByUserRef(
-            payload.sub,
-          );
-      } catch {
-        // No es profesional (o sin perfil profesional todavía): conexión válida, sin sala propia.
-      }
+      // Un usuario sin perfil profesional también se conecta, sin sala propia.
+      const professional =
+        await this.locationsService.findProfessionalByUserRef(identity.sub);
+      const data = client.data as ILocationSocketData;
+      data.user = { sub: identity.sub };
+      data.accessExp = identity.accessExp;
+      data.professionalId = professional?.id;
+      data.professionalReferenceId = professional?.referenceId;
       return true;
     } catch {
       return false;
     }
   }
 
-  async handleConnection(client: Socket) {
-    const data = client.data as { user?: unknown; professionalId?: number };
-    if (!data.user) {
-      // Defensa en profundidad: el middleware de `afterInit` ya rechazó cualquier handshake sin
-      // autenticar, así que esto no debería ocurrir.
+  async handleConnection(client: Socket): Promise<void> {
+    const data = client.data as ILocationSocketData;
+    if (!data.user || !data.accessExp) {
+      // Defensa en profundidad: el middleware de `afterInit` ya rechazó estos handshakes.
       client.disconnect();
       return;
     }
+    this.scheduleExpiry(client, data.accessExp);
     if (data.professionalId !== undefined) {
-      this.connectedClients.set(String(data.professionalId), client);
-      await client.join(`professional:${data.professionalId}`);
+      await client.join(this.room(data.professionalId));
     }
   }
 
-  handleDisconnect(client: Socket) {
-    for (const [professionalId, socket] of this.connectedClients.entries()) {
-      if (socket === client) {
-        this.connectedClients.delete(professionalId);
-        break;
-      }
+  handleDisconnect(client: Socket): void {
+    clearTimeout(this.expiryTimers.get(client));
+    this.expiryTimers.delete(client);
+  }
+
+  @SubscribeMessage('updateLocation')
+  @UseGuards(WsJwtGuard)
+  async handleUpdateLocation(
+    @MessageBody() data: { location: UpdateLocationRequestDTO },
+    @ConnectedSocket() client: Socket,
+  ): Promise<{ success: boolean; error?: string }> {
+    const state = client.data as ILocationSocketData;
+    // El profesional sale del handshake: un id mandado por el cliente se ignora.
+    const { professionalId, professionalReferenceId } = state;
+    if (professionalId === undefined || !professionalReferenceId) {
+      return this.rejectUpdate(client, {
+        success: false,
+        code: LOCATION_ERROR_CODE.NOT_PROFESSIONAL,
+        error: t('locations.PROFESSIONAL_NOT_FOUND'),
+      });
     }
+
+    const now = Date.now();
+    const retryAfterMs =
+      (state.lastLocationUpdateAt ?? 0) +
+      this.configService.realtime.locationMinIntervalMs -
+      now;
+    if (retryAfterMs > 0) {
+      return this.rejectUpdate(client, {
+        success: false,
+        code: LOCATION_ERROR_CODE.THROTTLED,
+        error: t('locations.UPDATE_THROTTLED'),
+        retryAfterMs,
+      });
+    }
+
+    try {
+      // El ValidationPipe global no aplica a los gateways: se valida con el DTO del REST.
+      const location = plainToInstance(
+        UpdateLocationRequestDTO,
+        (data as { location?: unknown } | undefined)?.location ?? {},
+        { enableImplicitConversion: false },
+      );
+      const errors = await validate(location, {
+        whitelist: true,
+        forbidUnknownValues: true,
+      });
+      if (errors.length > 0) {
+        return this.rejectUpdate(client, {
+          success: false,
+          code: LOCATION_ERROR_CODE.INVALID,
+          error:
+            errors
+              .flatMap((e) => Object.values(e.constraints ?? {}))
+              .join('; ') || t('locations.INVALID_LOCATION'),
+        });
+      }
+      state.lastLocationUpdateAt = now;
+
+      if (!(await this.stillAuthorized(client, professionalId))) {
+        return { success: false };
+      }
+
+      const updated = await this.locationsService.updateLocation(
+        professionalId,
+        location,
+      );
+      const timestamp = new Date();
+      const exact = {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        timestamp,
+      };
+
+      // Canal global: SOLO posición aproximada, solo en línea y como mucho uno por intervalo.
+      if (updated.isOnline && this.canBroadcast(professionalId)) {
+        this.server.emit('locationUpdated', {
+          professionalReferenceId,
+          location: {
+            ...this.locationsService.approximate(
+              professionalId,
+              location.latitude,
+              location.longitude,
+            ),
+            timestamp,
+          },
+        });
+      }
+
+      // Canal exacto: solo la sala del profesional (él mismo y suscriptores autorizados).
+      await this.revokeUnauthorizedSubscribers(
+        professionalId,
+        professionalReferenceId,
+      );
+      this.server.to(this.room(professionalId)).emit('exactLocationUpdated', {
+        professionalReferenceId,
+        location: exact,
+      });
+
+      client.emit('locationUpdateConfirmed', {
+        success: true,
+        location: exact,
+      });
+      return { success: true };
+    } catch (error: unknown) {
+      this.logger.error(
+        'No se pudo actualizar la ubicación',
+        error instanceof Error ? error.stack : undefined,
+      );
+      return this.rejectUpdate(client, {
+        success: false,
+        code: LOCATION_ERROR_CODE.INVALID,
+        error: t('locations.UPDATE_FAILED'),
+      });
+    }
+  }
+
+  @SubscribeMessage('subscribeToProfessional')
+  @UseGuards(WsJwtGuard)
+  async handleSubscribeToProfessional(
+    @MessageBody() data: { professionalReferenceId: string },
+    @ConnectedSocket() client: Socket,
+  ): Promise<void> {
+    const professionalReferenceId = data?.professionalReferenceId;
+    const professionalId = await this.resolveProfessionalId(
+      professionalReferenceId,
+    );
+    const state = client.data as ILocationSocketData;
+    if (professionalId === null || !state.user) {
+      client.emit('subscriptionError', {
+        professionalReferenceId,
+        error: t('locations.INVALID_PROFESSIONAL_ID'),
+      });
+      return;
+    }
+    // Misma regla que la consulta REST de posición exacta (propio, admin o servicio activo).
+    const allowed = await this.locationsService.canViewExactLocation(
+      state.user.sub,
+      professionalId,
+    );
+    if (!allowed) {
+      client.emit('subscriptionError', {
+        professionalReferenceId,
+        error: t('locations.EXACT_LOCATION_FORBIDDEN'),
+      });
+      return;
+    }
+    this.markAuthorized(state, professionalId);
+    await client.join(this.room(professionalId));
+    client.emit('subscriptionConfirmed', {
+      professionalReferenceId,
+      message: t('locations.SUBSCRIBED'),
+    });
+  }
+
+  @SubscribeMessage('unsubscribeFromProfessional')
+  @UseGuards(WsJwtGuard)
+  async handleUnsubscribeFromProfessional(
+    @MessageBody() data: { professionalReferenceId: string },
+    @ConnectedSocket() client: Socket,
+  ): Promise<void> {
+    const professionalReferenceId = data?.professionalReferenceId;
+    const professionalId = await this.resolveProfessionalId(
+      professionalReferenceId,
+    );
+    if (professionalId !== null) {
+      await client.leave(this.room(professionalId));
+    }
+    client.emit('unsubscriptionConfirmed', {
+      professionalReferenceId,
+      message: t('locations.UNSUBSCRIBED'),
+    });
+  }
+
+  private async identify(client: Socket): Promise<IRealtimeTicketData | null> {
+    const auth = client.handshake.auth as Record<string, unknown>;
+    // El ticket manda: si vino y no sirve, no se intenta con el token.
+    if (auth.ticket !== undefined) {
+      return typeof auth.ticket === 'string'
+        ? this.ticketService.consume(auth.ticket)
+        : null;
+    }
+    const token = (
+      (auth.token || client.handshake.headers.authorization) as
+        string | undefined
+    )?.replace(/^Bearer /, '');
+    if (!token) return null;
+    const payload = await this.jwtService.verifyAsync<{
+      sub: string;
+      exp: number;
+      tokenType?: TokenType;
+    }>(token);
+    return payload.tokenType === TokenType.ACCESS
+      ? { sub: payload.sub, accessExp: payload.exp }
+      : null;
+  }
+
+  private scheduleExpiry(client: Socket, accessExp: number): void {
+    const delay = Math.min(accessExp * 1000 - Date.now(), MAX_TIMER_DELAY_MS);
+    this.expiryTimers.set(
+      client,
+      setTimeout(
+        () => {
+          client.emit('sessionExpired', {});
+          client.disconnect(true);
+        },
+        Math.max(delay, 0),
+      ),
+    );
+  }
+
+  private rejectUpdate(
+    client: Socket,
+    payload: ILocationUpdateError,
+  ): { success: false; error: string } {
+    client.emit('locationUpdateError', payload);
+    return { success: false, error: payload.error };
+  }
+
+  private canBroadcast(professionalId: number): boolean {
+    const now = Date.now();
+    const last = this.lastBroadcastAt.get(professionalId) ?? 0;
+    if (now - last < this.configService.realtime.approxBroadcastIntervalMs) {
+      return false;
+    }
+    this.lastBroadcastAt.set(professionalId, now);
+    return true;
+  }
+
+  private markAuthorized(
+    state: ILocationSocketData,
+    professionalId: number,
+  ): void {
+    state.authorizedAt = {
+      ...state.authorizedAt,
+      [professionalId]: Date.now(),
+    };
   }
 
   /**
-   * La autorización de la sala se evalúa al suscribirse, pero el servicio puede terminar (o la
-   * cuenta perder acceso) mientras el socket sigue dentro: antes de cada emisión exacta se
-   * reevalúa a los suscriptores que no son el propio profesional y se expulsa a quien ya no
-   * cumple la regla (DEF-BE-075).
+   * Revalida (como mucho una vez por intervalo y socket) que la cuenta siga activa y que siga
+   * pudiendo ver la posición exacta. Cuenta inactiva: se desconecta. Sin permiso: sale de la sala.
    */
+  private async stillAuthorized(
+    member: Pick<Socket, 'data' | 'emit' | 'leave' | 'disconnect'>,
+    professionalId: number,
+    professionalReferenceId?: string,
+  ): Promise<boolean> {
+    const state = member.data as ILocationSocketData;
+    const checkedAt = state.authorizedAt?.[professionalId] ?? 0;
+    if (
+      Date.now() - checkedAt <
+      this.configService.realtime.subscriberRecheckMs
+    ) {
+      return true;
+    }
+    const isOwner = state.professionalId === professionalId;
+    const sub = state.user?.sub;
+    if (sub && !(await this.locationsService.isUserActive(sub))) {
+      member.disconnect(true);
+      return false;
+    }
+    const allowed =
+      isOwner ||
+      (!!sub &&
+        (await this.locationsService.canViewExactLocation(
+          sub,
+          professionalId,
+        )));
+    if (!allowed) {
+      void member.leave(this.room(professionalId));
+      member.emit('subscriptionRevoked', {
+        professionalReferenceId,
+        error: t('locations.EXACT_LOCATION_FORBIDDEN'),
+      });
+      return false;
+    }
+    this.markAuthorized(state, professionalId);
+    return true;
+  }
+
+  /** La autorización puede perderse con el socket ya en la sala: se revisa antes de emitir. */
   private async revokeUnauthorizedSubscribers(
     professionalId: number,
+    professionalReferenceId: string,
   ): Promise<void> {
-    const room = `professional:${professionalId}`;
-    const members = await this.server.in(room).fetchSockets();
+    const members = await this.server
+      .in(this.room(professionalId))
+      .fetchSockets();
     await Promise.all(
-      members.map(async (member) => {
-        const data = member.data as {
-          professionalId?: number;
-          user?: { sub?: string };
-        };
-        if (data.professionalId === professionalId) return;
-        const sub = data.user?.sub;
-        const allowed = sub
-          ? await this.locationsService.canViewExactLocation(
-              sub,
-              professionalId,
-            )
-          : false;
-        if (!allowed) {
-          member.leave(room);
-          member.emit('subscriptionRevoked', {
-            professionalId: String(professionalId),
-            error: t('locations.EXACT_LOCATION_FORBIDDEN'),
-          });
-        }
-      }),
+      members.map((member) =>
+        this.stillAuthorized(
+          member as unknown as Socket,
+          professionalId,
+          professionalReferenceId,
+        ),
+      ),
     );
   }
 
@@ -170,146 +418,7 @@ export class LocationsGateway
     );
   }
 
-  @SubscribeMessage('updateLocation')
-  @UseGuards(WsJwtGuard)
-  async handleUpdateLocation(
-    @MessageBody()
-    data: { location: UpdateLocationRequestDTO },
-    @ConnectedSocket() client: Socket,
-  ) {
-    try {
-      // Nunca confiar en un `professionalId` mandado por el cliente (dejaba a cualquier
-      // profesional autenticado actualizar la ubicación de OTRO profesional) — se usa el
-      // resuelto en `handleConnection` a partir de su propio JWT.
-      const professionalId = (client.data as Record<string, unknown>)
-        .professionalId as number | undefined;
-      if (!professionalId) {
-        throw new Error(t('locations.PROFESSIONAL_NOT_FOUND'));
-      }
-      // El ValidationPipe global no aplica a los gateways: se valida el payload a mano con el
-      // mismo DTO que el endpoint REST (DEF-BE-074).
-      const location = plainToInstance(
-        UpdateLocationRequestDTO,
-        (data as { location?: unknown } | undefined)?.location ?? {},
-        { enableImplicitConversion: false },
-      );
-      const errors = await validate(location, {
-        whitelist: true,
-        forbidUnknownValues: true,
-      });
-      if (errors.length > 0) {
-        throw new Error(
-          errors
-            .flatMap((e) => Object.values(e.constraints ?? {}))
-            .join('; ') || t('locations.INVALID_LOCATION'),
-        );
-      }
-
-      const updatedProfessional = await this.locationsService.updateLocation(
-        professionalId,
-        location,
-      );
-
-      const timestamp = new Date();
-      // Canal global: SOLO posición aproximada y solo si el profesional está en línea. La
-      // coordenada exacta nunca se difunde a todos los sockets conectados.
-      if (updatedProfessional.isOnline) {
-        this.server.emit('locationUpdated', {
-          professionalId,
-          location: {
-            ...this.locationsService.approximate(
-              professionalId,
-              location.latitude,
-              location.longitude,
-            ),
-            timestamp,
-          },
-        });
-      }
-      // Canal exacto: solo la sala del profesional (él mismo + suscriptores autorizados).
-      await this.revokeUnauthorizedSubscribers(professionalId);
-      this.server
-        .to(`professional:${professionalId}`)
-        .emit('exactLocationUpdated', {
-          professionalId,
-          location: {
-            latitude: location.latitude,
-            longitude: location.longitude,
-            timestamp,
-          },
-        });
-
-      client.emit('locationUpdateConfirmed', {
-        success: true,
-        professional: updatedProfessional,
-      });
-
-      return { success: true };
-    } catch (error: unknown) {
-      const errMsg =
-        error instanceof Error ? error.message : 'Error desconocido';
-      client.emit('locationUpdateError', {
-        success: false,
-        error: errMsg,
-      });
-      return { success: false, error: errMsg };
-    }
-  }
-
-  @SubscribeMessage('subscribeToProfessional')
-  @UseGuards(WsJwtGuard)
-  async handleSubscribeToProfessional(
-    @MessageBody() data: { professionalId: string },
-    @ConnectedSocket() client: Socket,
-  ) {
-    // OBS-BE-W4-04: `professionalId` es el `referenceId` público (UUID) del profesional; el id
-    // numérico es interno y nunca se expone ni se acepta acá.
-    // Misma regla que GET /locations/professional/:id (propio, admin o servicio activo).
-    const professionalId = await this.resolveProfessionalId(
-      data?.professionalId,
-    );
-    const user = (client.data as Record<string, unknown>).user as
-      { sub?: string } | undefined;
-    if (professionalId === null || !user?.sub) {
-      client.emit('subscriptionError', {
-        professionalId: data?.professionalId,
-        error: t('locations.INVALID_PROFESSIONAL_ID'),
-      });
-      return;
-    }
-    const allowed = await this.locationsService.canViewExactLocation(
-      user.sub,
-      professionalId,
-    );
-    if (!allowed) {
-      client.emit('subscriptionError', {
-        professionalId: data.professionalId,
-        error: t('locations.EXACT_LOCATION_FORBIDDEN'),
-      });
-      return;
-    }
-    await client.join(`professional:${professionalId}`);
-    client.emit('subscriptionConfirmed', {
-      professionalId: data.professionalId,
-      message: t('locations.SUBSCRIBED'),
-    });
-  }
-
-  @SubscribeMessage('unsubscribeFromProfessional')
-  @UseGuards(WsJwtGuard)
-  async handleUnsubscribeFromProfessional(
-    @MessageBody() data: { professionalId: string },
-    @ConnectedSocket() client: Socket,
-  ) {
-    const professionalId = await this.resolveProfessionalId(
-      data?.professionalId,
-    );
-    if (professionalId !== null) {
-      await client.leave(`professional:${professionalId}`);
-    }
-    client.emit('unsubscriptionConfirmed', {
-      professionalId: data.professionalId,
-      message: t('locations.UNSUBSCRIBED'),
-    });
+  private room(professionalId: number): string {
+    return `professional:${professionalId}`;
   }
 }

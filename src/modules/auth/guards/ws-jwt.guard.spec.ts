@@ -1,62 +1,41 @@
 /**
- * Suite: WsJwtGuard (token de acceso en los mensajes de WebSocket)
- * Casos: CP-BE-LOC-019 (ver test/qa/casos/CP-LOC.md)
+ * Suite: WsJwtGuard (sesión vigente en los mensajes de WebSocket)
+ * Casos: CP-BE-LOC-019, CP-BE-LOC-033 (ver test/qa/casos/CP-LOC.md)
  * Tipo: unitaria   Prioridad: P1
- * Precondiciones: JwtService y socket mockeados
- * Trazabilidad: DEF-BE-073 (refresh/temp token aceptados en el WebSocket)
+ * Precondiciones: socket mockeado con el estado que deja el handshake
+ * Trazabilidad: openspec/decisions.md (contrato del socket de ubicación)
  */
 import { ExecutionContext } from '@nestjs/common';
 import { WsException } from '@nestjs/websockets';
 import { WsJwtGuard } from './ws-jwt.guard';
 
-const mockVerifyAsync = jest.fn();
+const nowSec = () => Math.floor(Date.now() / 1000);
 
-function contextFor(token: string | undefined): ExecutionContext {
-  const client = {
-    handshake: { auth: { token }, headers: {} },
-    data: {},
-  };
+function contextFor(data: Record<string, unknown>): ExecutionContext {
   return {
-    switchToWs: () => ({ getClient: () => client }),
+    switchToWs: () => ({ getClient: () => ({ data }) }),
   } as unknown as ExecutionContext;
 }
 
 describe('WsJwtGuard', () => {
-  const guard = new WsJwtGuard({ verifyAsync: mockVerifyAsync } as never);
+  const guard = new WsJwtGuard();
 
-  afterEach(() => jest.clearAllMocks());
-
-  it('debe permitir un token de acceso válido', async () => {
-    // Arrange
-    mockVerifyAsync.mockResolvedValue({ sub: 'u1', tokenType: 'accessToken' });
-
+  it('debe permitir una sesión vigente, venga de token o de ticket', () => {
     // Act
-    const result = await guard.canActivate(contextFor('tok'));
+    const result = guard.canActivate(
+      contextFor({ user: { sub: 'u1' }, accessExp: nowSec() + 60 }),
+    );
 
     // Assert
     expect(result).toBe(true);
   });
 
   it.each([
-    'refreshToken',
-    'emailVerification',
-    'passwordCreate',
-    'passwordReset',
-    undefined,
-  ])('DEF-BE-073: debe rechazar un token de tipo %s', async (tokenType) => {
-    // Arrange
-    mockVerifyAsync.mockResolvedValue({ sub: 'u1', tokenType });
-
+    ['sin usuario', { accessExp: nowSec() + 60 }],
+    ['sin vencimiento', { user: { sub: 'u1' } }],
+    ['con la sesión vencida', { user: { sub: 'u1' }, accessExp: nowSec() - 1 }],
+  ])('debe rechazar un socket %s', (_label, data) => {
     // Act & Assert
-    await expect(guard.canActivate(contextFor('tok'))).rejects.toThrow(
-      WsException,
-    );
-  });
-
-  it('debe rechazar si no hay token', async () => {
-    // Act & Assert
-    await expect(guard.canActivate(contextFor(undefined))).rejects.toThrow(
-      WsException,
-    );
+    expect(() => guard.canActivate(contextFor(data))).toThrow(WsException);
   });
 });

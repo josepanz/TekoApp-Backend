@@ -214,20 +214,20 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Resultado esperado | un profesional que se pone offline desaparece de nearby |
 | Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `un profesional que se pone offline desaparece de nearby` |
 
-### CP-BE-LOC-014 — coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400
+### CP-BE-LOC-014 — coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id que no es UUID 400; inexistente 404
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-LOC-014 |
-| Título | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400 |
+| Título | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id que no es UUID 400; inexistente 404 |
 | Tipo / Nivel | e2e |
 | Prioridad | P2 |
 | Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400 |
-| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400` |
+| Resultado esperado | coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id que no es UUID 400; inexistente 404 |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id que no es UUID 400; inexistente 404` |
 
 ### CP-BE-LOC-015 — la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse
 
@@ -379,20 +379,20 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Resultado esperado | el admin puede suscribirse a la sala de cualquier profesional |
 | Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el admin puede suscribirse a la sala de cualquier profesional` |
 
-### CP-BE-LOC-025 — subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)
+### CP-BE-LOC-025 — subscribe con professionalReferenceId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-LOC-025 |
-| Título | subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
+| Título | subscribe con professionalReferenceId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
 | Tipo / Nivel | e2e |
 | Prioridad | P2 |
 | Trazabilidad | M8 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (auth de WebSockets); DEF-BE-073..075 (esta ola). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. La app escucha en un puerto efímero (app.listen(0)) y los sockets son clientes socket.io reales. Profesionales, clientes y servicios se crean por API. |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
-| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `subscribe con professionalId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)` |
+| Resultado esperado | subscribe con professionalReferenceId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público) |
+| Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `subscribe con professionalReferenceId inválido, inexistente o numérico -> subscriptionError (OBS-BE-W4-04: solo se acepta el referenceId público)` |
 
 ### CP-BE-LOC-025b — OBS-W4-02: un updateLocation emitido en el mismo instante de conectar ya se procesa con el profesional resuelto
 
@@ -588,3 +588,108 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
 | Resultado esperado | el consentimiento de fotos de OTRO profesional no habilita al primero |
 | Automatizado en | `test/e2e-real/locations-ws-bitacora.e2e-real-spec.ts` — `el consentimiento de fotos de OTRO profesional no habilita al primero` |
+
+### CP-BE-LOC-031 — Emite un ticket de realtime de un solo uso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-031 |
+| Título | Emite un ticket de realtime de un solo uso |
+| Tipo / Nivel | unitaria + e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Access token válido. |
+| Pasos | 1. `POST /v1/realtime/ticket`.<br>2. Conectar el socket con `auth.ticket`. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | 201 con `{ticket, expiresIn: 60}` y conexión aceptada; sin token 401; más de 20 por minuto 429. |
+| Automatizado en | `realtime-ticket.service.spec.ts`, `realtime.controller.spec.ts`, `test/e2e-real/realtime-socket.e2e-real-spec.ts` |
+
+### CP-BE-LOC-032 — Rechaza un ticket reutilizado, inventado o vencido
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-032 |
+| Título | Rechaza un ticket reutilizado, inventado o vencido |
+| Tipo / Nivel | unitaria + e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Ticket ya consumido. |
+| Pasos | 1. Conectar con el mismo ticket dos veces. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | Segunda conexión `connect_error: unauthorized`, aunque venga también un token. |
+| Automatizado en | `locations.gateway.spec.ts`, `realtime-socket.e2e-real-spec.ts` |
+
+### CP-BE-LOC-033 — Cierra el socket al vencer la sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-033 |
+| Título | Cierra el socket al vencer la sesión |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Temporizadores falsos. |
+| Pasos | 1. Conectar con `accessExp` próximo.<br>2. Avanzar el reloj. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | Emite `sessionExpired {}` y desconecta; el guard rechaza mensajes de sesiones vencidas. |
+| Automatizado en | `locations.gateway.spec.ts`, `ws-jwt.guard.spec.ts` |
+
+### CP-BE-LOC-034 — Identifica al profesional solo por referenceId en los eventos
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-034 |
+| Título | Identifica al profesional solo por referenceId en los eventos |
+| Tipo / Nivel | unitaria + e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Profesional aprobado. |
+| Pasos | 1. Emitir `updateLocation` y leer los eventos. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | Payloads con `professionalReferenceId`, sin id numérico ni la entidad. |
+| Automatizado en | `locations.gateway.spec.ts`, `realtime-socket.e2e-real-spec.ts` |
+
+### CP-BE-LOC-035 — Limita el ritmo de `updateLocation`
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-035 |
+| Título | Limita el ritmo de `updateLocation` |
+| Tipo / Nivel | unitaria + e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Valores por defecto. |
+| Pasos | 1. Enviar dos ubicaciones seguidas. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | La segunda recibe `locationUpdateError` `THROTTLED` con `retryAfterMs`. |
+| Automatizado en | `locations.gateway.spec.ts`, `realtime-socket.e2e-real-spec.ts` |
+
+### CP-BE-LOC-036 — Limita la difusión aproximada por profesional
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-036 |
+| Título | Limita la difusión aproximada por profesional |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Temporizadores falsos. |
+| Pasos | 1. Enviar varias ubicaciones dentro de 15 s. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | Un solo `locationUpdated` por intervalo; la sala exacta recibe todas. |
+| Automatizado en | `locations.gateway.spec.ts` |
+
+### CP-BE-LOC-037 — Revalida suscriptores con cache y desconecta cuentas inactivas
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-037 |
+| Título | Revalida suscriptores con cache y desconecta cuentas inactivas |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md (contrato del socket de ubicación) |
+| Precondiciones | Suscriptores mockeados. |
+| Pasos | 1. Enviar ubicaciones dentro y fuera de la ventana de 30 s. |
+| Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
+| Resultado esperado | Una consulta por suscriptor por ventana; sin permiso sale de la sala; cuenta inactiva se desconecta. |
+| Automatizado en | `locations.gateway.spec.ts` |

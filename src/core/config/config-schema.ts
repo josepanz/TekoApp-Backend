@@ -91,6 +91,12 @@ export const configSchema = Joi.object({
   DEFAULT_RADIUS_KM: Joi.number().integer().default(10),
   MAX_RADIUS_KM: Joi.number().integer().default(50),
 
+  // Socket `/locations` y tickets de realtime.
+  REALTIME_TICKET_TTL_SEC: Joi.number().integer().min(10).max(300).default(60),
+  WS_LOCATION_MIN_INTERVAL_MS: Joi.number().integer().min(0).default(3000),
+  WS_APPROX_BROADCAST_INTERVAL_MS: Joi.number().integer().min(0).default(15000),
+  WS_SUBSCRIBER_RECHECK_MS: Joi.number().integer().min(0).default(30000),
+
   FIREBASE_PROJECT_ID: Joi.string().required(),
   FIREBASE_PRIVATE_KEY: Joi.string().required(),
   FIREBASE_CLIENT_EMAIL: Joi.string().required(),

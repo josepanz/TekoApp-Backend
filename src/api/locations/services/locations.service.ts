@@ -53,6 +53,25 @@ export class LocationsService {
     return professional?.id ?? null;
   }
 
+  /** Profesional del usuario autenticado, o `null` si no tiene perfil profesional. */
+  async findProfessionalByUserRef(
+    userReferenceId: string,
+  ): Promise<{ id: number; referenceId: string } | null> {
+    return this.locationsDb.findByUserReferenceId(userReferenceId);
+  }
+
+  /** Igual que `resolveProfessionalIdByReferenceId`, con 404 si no existe. */
+  async requireProfessionalIdByReferenceId(
+    referenceId: string,
+  ): Promise<number> {
+    const professionalId =
+      await this.resolveProfessionalIdByReferenceId(referenceId);
+    if (professionalId === null) {
+      throw new NotFoundException(t('locations.PROFESSIONAL_NOT_FOUND'));
+    }
+    return professionalId;
+  }
+
   async setOnlineStatus(
     userReferenceId: string,
     isOnline: boolean,
