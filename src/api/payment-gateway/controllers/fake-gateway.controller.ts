@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { escapeHtml } from '@common/helpers/escape-html.helper';
 import { FakeProvider } from '@modules/payment-gateway/providers/fake.provider';
 import { PaymentGatewayConfig } from '@modules/payment-gateway/services/payment-gateway.config';
 import { PaymentGatewayFlowService } from '@api/payments/services/payment-gateway-flow.service';
@@ -34,15 +35,6 @@ export class FakeGatewayEnabledGuard implements CanActivate {
     return true;
   }
 }
-
-const esc = (v: string | number): string =>
-  String(v).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
-      ],
-  );
 
 /** Para incrustar un valor en un <script>: JSON con `<` escapado. */
 const js = (v: unknown): string =>
@@ -92,8 +84,8 @@ export class FakeGatewayController {
 <style>body{font-family:sans-serif;padding:16px}button{padding:10px 16px;margin-right:8px;font-size:16px}</style></head>
 <body>
 <h3>Checkout de prueba (fake)</h3>
-<p>Monto: <b>${esc(session.amount)} ${esc(session.currency)}</b></p>
-<p>Referencia: ${esc(session.clientReferenceId)}</p>
+<p>Monto: <b>${escapeHtml(String(session.amount))} ${escapeHtml(session.currency)}</b></p>
+<p>Referencia: ${escapeHtml(session.clientReferenceId)}</p>
 <p id="msg"></p>
 <button id="approve">Aprobar</button><button id="reject">Rechazar</button>
 <script>
