@@ -1,3 +1,7 @@
+## 2.1.0-develop.10 (2026-12-28)
+
+* feat(auth): links de un solo uso con tipo de token y vigencia por tipo (#67) ([13bfb49](https://github.com/josepanz/TekoApp-Backend/commit/13bfb49)), closes [#67](https://github.com/josepanz/TekoApp-Backend/issues/67)
+
 ## 2.1.0-develop.9 (2026-12-28)
 
 * fix(seguridad): ip real del cliente, límites de uso y menor exposición de la api (#66) ([7149cf6](https://github.com/josepanz/TekoApp-Backend/commit/7149cf6)), closes [#66](https://github.com/josepanz/TekoApp-Backend/issues/66)
