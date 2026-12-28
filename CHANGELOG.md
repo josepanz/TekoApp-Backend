@@ -1,3 +1,7 @@
+## 2.1.0-develop.14 (2026-12-28)
+
+* feat(locations): contrato del socket por referenceid y ticket de realtime (#71) ([a7347a7](https://github.com/josepanz/TekoApp-Backend/commit/a7347a7)), closes [#71](https://github.com/josepanz/TekoApp-Backend/issues/71)
+
 ## 2.1.0-develop.13 (2026-12-28)
 
 * refactor(payment-gateway): checkout fake usa escapehtml compartido (#70) ([1e2df43](https://github.com/josepanz/TekoApp-Backend/commit/1e2df43)), closes [#70](https://github.com/josepanz/TekoApp-Backend/issues/70)
