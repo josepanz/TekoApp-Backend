@@ -12,6 +12,7 @@ import { Users, UserStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { CryptoHelper } from '@common/helpers/crypto-helpers';
+import { TokenType } from '@common/enum/token-type.enum';
 import { PasswordExpirationHelper } from '@modules/auth/helpers';
 
 import { TokenRevocationService } from './token-revocation.service';
@@ -45,7 +46,7 @@ export class AuthTokenService {
 
     const [accessToken, refreshToken] = [
       CryptoHelper.generateToken(
-        'accessToken',
+        TokenType.ACCESS,
         {
           sub: payload.user.referenceId,
           email: payload.user.email,
@@ -61,7 +62,7 @@ export class AuthTokenService {
         this.configService.authentication.accessTokenExpires,
       ),
       CryptoHelper.generateToken(
-        'refreshToken',
+        TokenType.REFRESH,
         {
           sub: payload.user.referenceId,
           type: 'refresh',
@@ -84,7 +85,7 @@ export class AuthTokenService {
    */
   async revokeRefreshToken(refreshToken: string): Promise<void> {
     const payload = CryptoHelper.verifyRefreshToken(refreshToken);
-    if (payload.tokenType !== 'refreshToken') {
+    if (payload.tokenType !== TokenType.REFRESH) {
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
     }
     if (!payload.jti) {
@@ -116,7 +117,7 @@ export class AuthTokenService {
     const payload = CryptoHelper.verifyRefreshToken(refreshToken);
 
     // Validar que sea un refresh token
-    if (payload.tokenType !== 'refreshToken') {
+    if (payload.tokenType !== TokenType.REFRESH) {
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
     }
 
@@ -162,7 +163,7 @@ export class AuthTokenService {
 
     // Generar nuevo access token
     const newAccessToken = CryptoHelper.generateToken(
-      'accessToken',
+      TokenType.ACCESS,
       {
         sub: user.referenceId,
         email: user.email,

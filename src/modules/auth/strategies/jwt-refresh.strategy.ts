@@ -10,6 +10,7 @@ import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { UserWithSecurities } from '@modules/auth/types/user.types';
 
 import { t } from '@common/i18n/i18n.helper';
+import { TokenType } from '@common/enum/token-type.enum';
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
   Strategy,
@@ -33,6 +34,9 @@ export class JwtRefreshStrategy extends PassportStrategy(
   }
 
   async validate(payload: IJwtPayload): Promise<UserWithSecurities> {
+    if (payload.tokenType !== TokenType.REFRESH) {
+      throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
+    }
     if (!payload.sub) {
       throw new UnauthorizedException(t('auth.USER_NOT_FOUND_OR_INACTIVE'));
     }

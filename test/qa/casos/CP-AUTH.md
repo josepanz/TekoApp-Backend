@@ -749,7 +749,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-068 (refresh token usado como Bearer suplantaba a otro usuario) |
 | Precondiciones | Jest; UsersDBService mockeado. |
-| Pasos | 1. Llamar `validate` con `tokenType` refreshToken, tempToken, ausente y desconocido.<br>2. Llamar con `accessToken` y usuario existente. |
+| Pasos | 1. Llamar `validate` con `tokenType` refreshToken, tokens de link, ausente y desconocido.<br>2. Llamar con `accessToken` y usuario existente. |
 | Datos de prueba | payload `{sub, email, tokenType}` |
 | Resultado esperado | UnauthorizedException sin consultar usuarios para los tipos no válidos; usuario resuelto para accessToken. |
 | Automatizado en | `src/modules/auth/strategies/jwt.strategy.spec.ts` — `debe rechazar con 401 un token de tipo %s sin consultar usuarios` |
@@ -798,3 +798,155 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Datos de prueba | — |
 | Resultado esperado | `null` sin consultar la DB; estados ACTIVE, PENDING_VERIFICATION y PENDING_DELETION. |
 | Automatizado en | `src/modules/users-db/services/users-db.service.spec.ts` — `DEF-BE-068: rechaza email vacío (%p) sin consultar la BD`; `findActiveUserByEmailWithPermissions debe incluir PENDING_DELETION para poder cancelar el pedido` |
+
+## Tipos de token y links de un solo uso
+
+### CP-BE-AUTH-060 — El refresh solo acepta tokens de refresh
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-060 |
+| Título | El refresh solo acepta tokens de refresh |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | UsersDBService mockeado. |
+| Pasos | Llamar `validate` con cada tipo. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401 sin consultar usuarios salvo `refreshToken`. |
+| Automatizado en | `src/modules/auth/strategies/jwt-refresh.strategy.spec.ts` |
+
+### CP-BE-AUTH-061 — La API no acepta el access token por query
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-061 |
+| Título | La API no acepta el access token por query |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | `GET /auth/me?access_token=<válido>` sin header. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-062 — Cada flujo exige su tipo de token
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-062 |
+| Título | Cada flujo exige su tipo de token |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | Usar cada tipo en create-password, forgot-password y como Bearer. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401 en todos los cruces. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-063 — Un link se usa una sola vez (jwt y opaco)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-063 |
+| Título | Un link se usa una sola vez (jwt y opaco) |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | Pedir dos links, usar el viejo, el nuevo con datos que fallan, el nuevo dos veces. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401, 401, éxito, 401. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-064 — Un link ajeno o expirado no sirve
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-064 |
+| Título | Un link ajeno o expirado no sirve |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | Usar el link de otro usuario y uno vencido. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-065 — LinkTokenService: emisión, consumo, expiración y fallo cerrado
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-065 |
+| Título | LinkTokenService: emisión, consumo, expiración y fallo cerrado |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md (tipos de token y links de un solo uso) |
+| Precondiciones | Redis en memoria y par RSA de prueba. |
+| Pasos | Ver la suite. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | Segundo uso, tipo cruzado, expirado y Redis caído responden 401. |
+| Automatizado en | `src/modules/link-token/link-token.service.spec.ts` |
+
+### CP-BE-AUTH-067 — La verificación de correo requiere su link y es de un solo uso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-067 |
+| Título | La verificación de correo requiere su link y es de un solo uso |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | Llamar `POST /auth/email/verify` con otros tokens, con el link, repetirlo y con un link nuevo. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 401 con otros tokens y al reusar; 200 y usuario ACTIVE con el link. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-068 — No se verifica el correo solo con la sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-068 |
+| Título | No se verifica el correo solo con la sesión |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | `GET /auth/user-verify` con sesión. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 404 y el usuario sigue pendiente. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |
+
+### CP-BE-AUTH-069 — Cada tipo de link tiene su vigencia configurable
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-069 |
+| Título | Cada tipo de link tiene su vigencia configurable |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | variables de entorno del test |
+| Pasos | Cargar la configuración con y sin variables. |
+| Datos de prueba | duraciones válidas e inválidas |
+| Resultado esperado | 24h, 1h y 24h por defecto; formatos inválidos rechazados. |
+| Automatizado en | `src/core/config/link-ttl.spec.ts` |
+
+### CP-BE-AUTH-070 — Crear contraseña no requiere el correo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-AUTH-070 |
+| Título | Crear contraseña no requiere el correo |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/specs/user-registration-and-account-emails.md |
+| Precondiciones | pnpm e2e:up + e2e:seed |
+| Pasos | `POST /auth/create-password` con solo `token` y contraseña. |
+| Datos de prueba | usuarios nuevos por API |
+| Resultado esperado | 201. |
+| Automatizado en | `test/e2e-real/auth-links.e2e-real-spec.ts` |

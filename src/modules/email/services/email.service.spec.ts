@@ -6,7 +6,8 @@ import {
 import { UserStatus, Users } from '@prisma/client';
 
 import { EmailService } from './email.service';
-import { CryptoHelper } from '@common/helpers/crypto-helpers';
+import { LinkTokenService } from '@modules/link-token/link-token.service';
+import { TokenType } from '@common/enum/token-type.enum';
 import { EmailHelper } from '@modules/email/helpers/email.helper';
 import { APP_CONFIG } from '@core/config/config-loader';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
@@ -28,14 +29,9 @@ const genericTemplateMock = (
   EmailHelper as unknown as { createGenericNotificationTemplate: jest.Mock }
 ).createGenericNotificationTemplate;
 
-// ─── Mocks de CryptoHelper ────────────────────────────────────────────────────
+// ─── Mock de LinkTokenService ─────────────────────────────────────────────────
 
-jest.mock('@common/helpers/crypto-helpers', () => ({
-  CryptoHelper: {
-    generateToken: jest.fn(),
-    initConfigService: jest.fn(),
-  },
-}));
+const mockIssueLink = jest.fn();
 
 // ─── Mocks de EmailHelper ─────────────────────────────────────────────────────
 
@@ -70,7 +66,11 @@ const mockAppConfig = {
     dir: 'noreply@test.com',
   },
   authentication: {
-    tempTokenExpires: '1h',
+    linkTtl: {
+      emailVerification: '24h',
+      passwordReset: '1h',
+      passwordCreate: '48h',
+    },
     privateKey: 'test-key',
     publicKey: 'pub-key',
     accessTokenExpires: '15m',
@@ -78,6 +78,7 @@ const mockAppConfig = {
     shortRefreshTokenExpires: '12h',
   },
   baseUrl: 'http://localhost:3000',
+  frontendUrl: 'https://app.test',
 };
 
 // ─── Fixture de usuario ───────────────────────────────────────────────────────
@@ -130,6 +131,7 @@ describe('EmailService', () => {
           provide: APP_CONFIG.KEY,
           useValue: mockAppConfig,
         },
+        { provide: LinkTokenService, useValue: { issue: mockIssueLink } },
       ],
     }).compile();
 
@@ -204,7 +206,7 @@ describe('EmailService', () => {
   describe('sendEmailByType — VERIFICATION', () => {
     it('debe generar token y enviar email de verificación cuando el usuario existe', async () => {
       // Arrange
-      (CryptoHelper.generateToken as jest.Mock).mockReturnValue('temp_token');
+      mockIssueLink.mockResolvedValue('temp_token');
       mockSendMail.mockResolvedValue({ messageId: 'id-1' });
       const user = buildUser();
 
@@ -216,12 +218,10 @@ describe('EmailService', () => {
       );
 
       // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(CryptoHelper.generateToken).toHaveBeenCalledWith(
-        'tempToken',
-        expect.objectContaining({ sub: '1', email: 'usuario@test.com' }),
-        'RS256',
-        '1h',
+      expect(mockIssueLink).toHaveBeenCalledWith(
+        TokenType.EMAIL_VERIFICATION,
+        'ref-123',
+        '24h',
       );
       // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(EmailHelper.createUserVerificationTemplate).toHaveBeenCalledWith(
@@ -250,7 +250,7 @@ describe('EmailService', () => {
   describe('sendEmailByType — FORGOT_PASSWORD', () => {
     it('debe generar token y enviar email de recuperación de contraseña', async () => {
       // Arrange
-      (CryptoHelper.generateToken as jest.Mock).mockReturnValue('forgot_token');
+      mockIssueLink.mockResolvedValue('forgot_token');
       mockSendMail.mockResolvedValue({ messageId: 'id-2' });
       const user = buildUser();
 
@@ -262,11 +262,9 @@ describe('EmailService', () => {
       );
 
       // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(CryptoHelper.generateToken).toHaveBeenCalledWith(
-        'tempToken',
-        expect.objectContaining({ action: 'forgotPassword' }),
-        'RS256',
+      expect(mockIssueLink).toHaveBeenCalledWith(
+        TokenType.PASSWORD_RESET,
+        'ref-123',
         '1h',
       );
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -278,7 +276,7 @@ describe('EmailService', () => {
 
     it('debe usar tokenExpiresOverride cuando se proporciona', async () => {
       // Arrange
-      (CryptoHelper.generateToken as jest.Mock).mockReturnValue('tok');
+      mockIssueLink.mockResolvedValue('tok');
       mockSendMail.mockResolvedValue({});
       const user = buildUser();
 
@@ -291,11 +289,9 @@ describe('EmailService', () => {
       );
 
       // Assert
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(CryptoHelper.generateToken).toHaveBeenCalledWith(
-        'tempToken',
-        expect.any(Object),
-        'RS256',
+      expect(mockIssueLink).toHaveBeenCalledWith(
+        TokenType.PASSWORD_RESET,
+        'ref-123',
         '30m',
       );
     });
@@ -316,10 +312,58 @@ describe('EmailService', () => {
   // sendEmailByType — CREATE_PASSWORD
   // ──────────────────────────────────────────────────────────────────────────
 
+  describe('contrato de los links', () => {
+    it.each([
+      [
+        EmailTypeEnum.VERIFICATION,
+        'createUserVerificationTemplate',
+        'https://app.test/auth/verify-email/confirm?token=tok',
+      ],
+      [
+        EmailTypeEnum.FORGOT_PASSWORD,
+        'createUserForgotPasswordTemplate',
+        'https://app.test/auth/reset-password?token=tok',
+      ],
+      [
+        EmailTypeEnum.CREATE_PASSWORD,
+        'createPasswordCreationTemplate',
+        'https://app.test/auth/set-password?token=tok',
+      ],
+    ])('%s apunta a la web', async (type, template, url) => {
+      mockIssueLink.mockResolvedValue('tok');
+      mockSendMail.mockResolvedValue({});
+
+      await service.sendEmailByType('a+b@test.com', type, buildUser());
+
+      const templates = EmailHelper as unknown as Record<string, jest.Mock>;
+      expect(templates[template]).toHaveBeenCalledWith('Maria Perez', url);
+    });
+  });
+
   describe('sendEmailByType — CREATE_PASSWORD', () => {
+    it('pide un link de tipo creación de contraseña para el usuario', async () => {
+      // Arrange
+      mockIssueLink.mockResolvedValue('create_tok');
+      mockSendMail.mockResolvedValue({});
+
+      // Act
+      await service.sendEmailByType(
+        'usuario@test.com',
+        EmailTypeEnum.CREATE_PASSWORD,
+        buildUser(),
+      );
+
+      // Assert
+      expect(mockIssueLink).toHaveBeenCalledWith(
+        TokenType.PASSWORD_CREATE,
+        'ref-123',
+        '48h',
+      );
+    });
+
     it('debe enviar email de creación de contraseña cuando el usuario existe', async () => {
       // Arrange
-      (CryptoHelper.generateToken as jest.Mock).mockReturnValue('create_tok');
+      mockIssueLink.mockResolvedValue('create_tok');
       mockSendMail.mockResolvedValue({});
       const user = buildUser();
 

@@ -1,6 +1,9 @@
 // src/config/config-schema.ts
 import * as Joi from 'joi';
 
+/** Duración de un link: número positivo con unidad (ej. `30m`, `24h`). */
+const linkTtl = Joi.string().pattern(/^[1-9]\d*[smhd]$/);
+
 export const configSchema = Joi.object({
   PROJECT_NAME: Joi.string().required(),
   PROJECT_DESCRIPTION: Joi.string().required(),
@@ -10,11 +13,15 @@ export const configSchema = Joi.object({
     .required()
     .valid('local', 'develop', 'qa', 'production'),
   ALLOWED_ORIGINS: Joi.string().required(),
+  FRONTEND_URL: Joi.string().uri().allow('').optional(),
 
   JWT_PRIVATE_KEY: Joi.string().required(),
   JWT_PUBLIC_KEY: Joi.string().required(),
   ACCESS_TOKEN_EXPIRES: Joi.string().required(),
-  TEMP_TOKEN_EXPIRES: Joi.string().required(),
+  LINK_TTL_EMAIL_VERIFICATION: linkTtl.default('24h'),
+  LINK_TTL_PASSWORD_RESET: linkTtl.default('1h'),
+  LINK_TTL_PASSWORD_CREATE: linkTtl.default('24h'),
+  LINK_TOKEN_FORMAT: Joi.string().valid('jwt', 'opaque').default('jwt'),
   REFRESH_TOKEN_EXPIRES: Joi.string().required(),
   REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().required(),
 

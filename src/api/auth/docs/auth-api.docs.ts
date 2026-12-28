@@ -166,12 +166,12 @@ export const AuthApiDocs = {
     }),
   ),
 
-  userVerify: applyDecorators(
+  verifyEmail: applyDecorators(
     HttpCode(200),
     ApiOperation({
-      summary: 'Verifica el email del usuario.',
+      summary: 'Verifica el email con el token del link enviado por correo.',
       description:
-        'Verifica el email del usuario y lo activa para que tenga acceso al sistema.',
+        'Consume el link (un solo uso) y activa al usuario pendiente. No requiere sesión.',
     }),
   ),
 

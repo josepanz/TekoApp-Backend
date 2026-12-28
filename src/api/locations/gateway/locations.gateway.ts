@@ -18,6 +18,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 import { t } from '@common/i18n/i18n.helper';
+import { TokenType } from '@common/enum/token-type.enum';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,11 +70,11 @@ export class LocationsGateway
 
       const payload = await this.jwtService.verifyAsync<{
         sub: string;
-        tokenType?: string;
+        tokenType?: TokenType;
       }>(token);
       // DEF-BE-073: solo tokens de acceso de cuentas activas (JwtStrategy hace lo mismo en HTTP).
       if (
-        payload.tokenType !== 'accessToken' ||
+        payload.tokenType !== TokenType.ACCESS ||
         !(await this.locationsService.isUserActive(payload.sub))
       ) {
         return false;

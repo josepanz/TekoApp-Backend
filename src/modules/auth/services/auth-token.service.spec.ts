@@ -31,7 +31,6 @@ const mockAppConfig = {
     accessTokenExpires: '15m',
     refreshTokenExpires: '7d',
     shortRefreshTokenExpires: '12h',
-    tempTokenExpires: '1h',
     privateKey: 'test-private-key',
     publicKey: 'test-public-key',
   },

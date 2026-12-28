@@ -9,7 +9,8 @@ import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
 import { EmailHelper } from '@modules/email/helpers/email.helper';
 import { ISendEmailOptions } from '@modules/email/interfaces/email.interface';
-import { CryptoHelper } from '@common/helpers/crypto-helpers';
+import { TokenType } from '@common/enum/token-type.enum';
+import { LinkTokenService } from '@modules/link-token/link-token.service';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { ConfigType } from '@nestjs/config';
 import { Users } from '@prisma/client';
@@ -25,6 +26,7 @@ export class EmailService {
   constructor(
     @Inject(APP_CONFIG.KEY)
     private configService: ConfigType<AppConfigType>,
+    private readonly linkTokenService: LinkTokenService,
   ) {
     this.initializeTransporter();
   }
@@ -111,18 +113,13 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-            user: user,
-          },
-          'RS256',
-          this.configService.authentication.tempTokenExpires,
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.EMAIL_VERIFICATION,
+          user.referenceId,
+          this.configService.authentication.linkTtl.emailVerification,
         );
 
-        const userVerificationLink = `${this.configService.baseUrl}/auth/verify-email/confirm?email=${to}&token=${tempToken}`;
+        const userVerificationLink = `${this.configService.frontendUrl}/auth/verify-email/confirm?token=${linkToken}`;
         await this.send({
           to,
           subject: 'Verificación de correo',
@@ -139,19 +136,14 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-            action: 'forgotPassword',
-          },
-          'RS256',
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.PASSWORD_RESET,
+          user.referenceId,
           tokenExpiresOverride ??
-            this.configService.authentication.tempTokenExpires,
+            this.configService.authentication.linkTtl.passwordReset,
         );
 
-        const forgotPasswordLink = `${this.configService.baseUrl}/auth/reset-password?token=${tempToken}&email=${encodeURIComponent(to)}`;
+        const forgotPasswordLink = `${this.configService.frontendUrl}/auth/reset-password?token=${linkToken}`;
         await this.send({
           to,
           subject: 'Olvide mi contraseña',
@@ -168,17 +160,13 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-          },
-          'RS256',
-          this.configService.authentication.tempTokenExpires,
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.PASSWORD_CREATE,
+          user.referenceId,
+          this.configService.authentication.linkTtl.passwordCreate,
         );
 
-        const createPasswordLink = `${this.configService.baseUrl}/auth/set-password?email=${to}&token=${tempToken}`;
+        const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}`;
 
         await this.send({
           to,

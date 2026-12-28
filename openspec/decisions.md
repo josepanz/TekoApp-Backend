@@ -1347,3 +1347,29 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 - **Subidas:** tope por contexto (`UPLOAD_MAX_MB_*`, máximo 9 MB por el ingress de 10 MB), 413.
 - **Avatar:** la clave incluye el `referenceId` de quien la subió; `PUT /auth/me` solo acepta esas.
 - **Notificaciones:** los canales `email` y `sms` de `POST /notifications` son solo de administradores.
+
+## Tipos de token y links de un solo uso
+
+- **Un tipo por uso** (`TokenType`, claim `tokenType`): `accessToken`, `refreshToken`, `emailVerification`,
+  `passwordCreate`, `passwordReset`. Cada verificador exige el suyo. Los de sesión conservan su valor, así
+  que las sesiones vigentes no se cortan; los links enviados antes del despliegue dejan de valer (se pide
+  uno nuevo).
+- **Payload de link:** `sub` (`referenceId`), `tokenType`, `jti`, `iat`, `exp`. Sin correo ni datos del
+  usuario: al crear la contraseña se compara el usuario del correo recibido con el `sub`.
+- **Un solo uso** (`LinkTokenService`, único emisor y consumidor): `link:current:<tipo>:<sub>` guarda el
+  identificador vigente y se borra atómicamente al consumir. Pedir otro link del mismo tipo invalida el
+  anterior. Si la operación falla (contraseña rechazada), el link vuelve a quedar disponible. Sin Redis no
+  se consume ninguno.
+- **Formato opaco (opcional):** 32 bytes aleatorios en base64url (43 caracteres), pensado para SMS u otros
+  canales. `LINK_TOKEN_FORMAT=jwt|opaque` elige el formato por defecto e `issue` permite forzarlo; el
+  consumo acepta ambos. Se guarda `link:opaque:<sha256>` con `{type, sub, exp, usedAt}`, nunca el valor.
+- **Persistencia en Redis y no en tabla:** expiración nativa, consumo atómico, sin migración ni tarea de
+  limpieza, y Redis ya es dependencia del login. Costo: si Redis pierde datos, los links pendientes dejan
+  de valer, y no queda historial después de `exp`. Si se necesita auditoría de envíos, pasar a tabla.
+- **Sin token en la URL como sesión:** la API solo lee el header `Authorization`.
+- **Verificación de correo:** solo con el link (`POST /auth/email/verify`, sin sesión). Se quitó
+  `GET /auth/user-verify`. Contrato de URLs en `specs/user-registration-and-account-emails.md`.
+- **Vigencia por tipo:** `LINK_TTL_EMAIL_VERIFICATION` (24h), `LINK_TTL_PASSWORD_RESET` (1h),
+  `LINK_TTL_PASSWORD_CREATE` (24h). Reemplazan a `TEMP_TOKEN_EXPIRES`, que ya no se lee: como era
+  obligatoria, usarla de respaldo habría anulado los valores por defecto.
+- **Base de los links:** `FRONTEND_URL` (antes `BASE_URL`, que es la URL de la API).

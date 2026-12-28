@@ -7,6 +7,7 @@ import * as bcrypt from 'bcryptjs';
 import { AppConfigType } from '@core/config/config-loader';
 import { IJwtPayload } from '@api/auth/interfaces/jwt-payload.interface';
 import { Algorithm, SignOptions } from 'jsonwebtoken';
+import { TokenType } from '@common/enum/token-type.enum';
 
 import { t } from '@common/i18n/i18n.helper';
 export class CryptoHelper {
@@ -53,10 +54,9 @@ export class CryptoHelper {
    */
   public static verifyJwt<T = IJwtPayload>(token: string): T {
     try {
-      return jwt.verify(
-        token,
-        this.configService.authentication.publicKey,
-      ) as T;
+      return jwt.verify(token, this.configService.authentication.publicKey, {
+        algorithms: ['RS256'],
+      }) as T;
     } catch {
       throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
     }
@@ -99,7 +99,7 @@ export class CryptoHelper {
    * @returns JWT generado.
    */
   static generateToken(
-    tokenType: string,
+    tokenType: TokenType,
     payload: Record<string, unknown>,
     algorithm: Algorithm,
     expires: string,

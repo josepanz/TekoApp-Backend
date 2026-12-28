@@ -202,12 +202,14 @@ export class AuthApiController {
     return this.authApiService.scope(user);
   }
 
-  @Get('user-verify')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @AuthDocs('userVerify')
-  async userVerify(@User() user: Users): Promise<void> {
-    return this.authApiService.userVerify(user);
+  @Post('email/verify')
+  @ApiBasicAuth()
+  @UseGuards(BasicAuthGuard)
+  @AuthDocs('verifyEmail')
+  async verifyEmail(
+    @Body() dto: DTO.VerifyEmailDTO,
+  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
+    return await this.authApiService.verifyEmail(dto);
   }
 
   @Get('verification-status')
