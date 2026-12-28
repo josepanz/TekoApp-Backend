@@ -657,6 +657,11 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
 
     // CP-BE-LOC-028
     it('DEF-BE-074: updateLocation por WebSocket valida el payload (latitud fuera de rango o no numérica no se guarda ni se difunde)', async () => {
+      // Postgres guarda como mucho una posición por intervalo: habilitar la próxima escritura.
+      await db.extended.professionals.update({
+        where: { id: pro.proId },
+        data: { lastLocationUpdate: null },
+      });
       await update(pro.token, EXACT).expect(200);
       const s = await connectAs(pro.token);
       const elog = record(s, [

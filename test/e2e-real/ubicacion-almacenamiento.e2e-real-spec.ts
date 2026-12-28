@@ -116,7 +116,7 @@ describe('Almacenamiento de ubicación (e2e real)', () => {
 
   // CP-BE-LOC-045
   it('la exacta sale de Redis (último ping) aunque Postgres siga con la primera', async () => {
-    const exact = await get(`/locations/professional/${pro.proId}`);
+    const exact = await get(`/locations/professional/${pro.proReferenceId}`);
     const row = await db.extended.professionals.findUniqueOrThrow({
       where: { id: pro.proId },
       select: { currentLatitude: true },
