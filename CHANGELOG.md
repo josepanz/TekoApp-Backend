@@ -1,3 +1,7 @@
+## 2.1.0-develop.11 (2026-12-28)
+
+* fix(cuentas): anonimización completa al borrar la cuenta (#68) ([6d3775f](https://github.com/josepanz/TekoApp-Backend/commit/6d3775f)), closes [#68](https://github.com/josepanz/TekoApp-Backend/issues/68)
+
 ## 2.1.0-develop.10 (2026-12-28)
 
 * feat(auth): links de un solo uso con tipo de token y vigencia por tipo (#67) ([13bfb49](https://github.com/josepanz/TekoApp-Backend/commit/13bfb49)), closes [#67](https://github.com/josepanz/TekoApp-Backend/issues/67)
