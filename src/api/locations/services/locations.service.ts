@@ -1,18 +1,24 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService, ConfigType } from '@nestjs/config';
+import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LivePosition } from '@modules/live-position-db/interfaces/live-position.interface';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { ProfessionalPositionDbService } from '@/modules/professional-position-db/services/professional-position-db.service';
 import { UpdateLocationRequestDTO } from '../dtos/request/update-location-request.dto';
 import { FindNearbyQueryDTO } from '../dtos/request/find-nearby-query.dto';
 import { ProfessionalLocationResponseDTO } from '../dtos/response/professional-location-response.dto';
 import { NearbyProfessionalResponseDTO } from '../dtos/response/nearby-professional-response.dto';
 import { mapNearbyProfessionalRow } from '../helpers/nearby-professional.helper';
+import { toLiveNearbyRows } from '../helpers/live-nearby.helper';
 import { GetProfessionalsAreaQueryDTO } from '../dtos/request/get-professionals-area-query.dto';
 import { CalculateDistanceQueryDTO } from '../dtos/request/calculate-distance-query.dto';
-import { Professionals, VerificationStatus } from '@prisma/client';
+import { Prisma, Professionals, VerificationStatus } from '@prisma/client';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { AreaProfessionalResponseDTO } from '../dtos/response/area-professional-response.dto';
 import { obfuscateCoordinates } from '../helpers/location-obfuscation.helper';
@@ -23,6 +29,10 @@ export class LocationsService {
   constructor(
     private readonly locationsDb: ProfessionalPositionDbService,
     private readonly configService: ConfigService,
+    private readonly livePositions: LivePositionDbService,
+    private readonly history: LocationHistoryDbService,
+    @Inject(APP_CONFIG.KEY)
+    private readonly config: ConfigType<AppConfigType>,
   ) {}
 
   async updateLocation(
@@ -33,11 +43,28 @@ export class LocationsService {
     if (!professional) {
       throw new NotFoundException(t('locations.PROFESSIONAL_NOT_FOUND'));
     }
-    return this.locationsDb.updateLocation(
+    const now = new Date();
+    await this.livePositions.upsert(
       professionalId,
       dto.latitude,
       dto.longitude,
+      now,
     );
+    this.history.record(professionalId, dto.latitude, dto.longitude, now);
+    await this.locationsDb.updateLocationIfDue(
+      professionalId,
+      dto.latitude,
+      dto.longitude,
+      now,
+      this.config.geolocation.locationDbWriteIntervalSec,
+    );
+    // La respuesta refleja este ping aunque Postgres no se haya escrito.
+    return {
+      ...professional,
+      currentLatitude: dto.latitude as unknown as Prisma.Decimal,
+      currentLongitude: dto.longitude as unknown as Prisma.Decimal,
+      lastLocationUpdate: now,
+    };
   }
 
   /** ¿La cuenta del JWT sigue activa? (el socket no pasa por JwtStrategy). */
@@ -78,7 +105,12 @@ export class LocationsService {
   ): Promise<Professionals> {
     const professionalId =
       await this.resolveProfessionalIdByUserRef(userReferenceId);
-    return this.locationsDb.setOnlineStatus(professionalId, isOnline);
+    const professional = await this.locationsDb.setOnlineStatus(
+      professionalId,
+      isOnline,
+    );
+    if (!isOnline) await this.livePositions.removeQuietly(professionalId);
+    return professional;
   }
 
   // Resuelve el `id` interno del Professional a partir del `referenceId` del User autenticado
@@ -102,11 +134,15 @@ export class LocationsService {
     const checkedRadius = Math.min(dto.radius, maxConfigRadius);
 
     // Solo profesionales en línea, sin importar lo que mande el cliente en `onlineOnly`.
-    const rows = await this.locationsDb.findNearby({
-      ...dto,
-      radius: checkedRadius,
-      onlineOnly: true,
-    });
+    const query = { ...dto, radius: checkedRadius, onlineOnly: true };
+    const live = await this.livePositions.searchRadius(
+      query.latitude,
+      query.longitude,
+      query.radius,
+    );
+    const rows = live
+      ? toLiveNearbyRows(await this.findPublishable(live, query), live, query)
+      : await this.locationsDb.findNearby(query);
     const now = new Date();
     const secret = this.obfuscationSecret();
     const origin = { latitude: dto.latitude, longitude: dto.longitude };
@@ -183,6 +219,15 @@ export class LocationsService {
   async getProfessionalLocation(
     professionalId: number,
   ): Promise<ProfessionalLocationResponseDTO> {
+    const live = await this.livePositions.getPosition(professionalId);
+    if (live) {
+      return {
+        latitude: live.latitude,
+        longitude: live.longitude,
+        lastUpdate: live.seenAt,
+      };
+    }
+
     const professional = await this.locationsDb.findById(professionalId);
     if (
       !professional ||
@@ -213,16 +258,19 @@ export class LocationsService {
   async getProfessionalsByArea(
     dto: GetProfessionalsAreaQueryDTO,
   ): Promise<AreaProfessionalResponseDTO[]> {
-    const rows = await this.locationsDb.findMany({
-      where: {
-        currentLatitude: { gte: dto.minLat, lte: dto.maxLat },
-        currentLongitude: { gte: dto.minLng, lte: dto.maxLng },
-        isAvailable: true,
-        isOnline: true,
-        status: 'APPROVED',
-        verificationStatus: VerificationStatus.VERIFIED,
-      },
-    });
+    const live = await this.livePositions.searchBox(dto);
+    const rows = live
+      ? await this.findLiveInArea(live)
+      : await this.locationsDb.findMany({
+          where: {
+            currentLatitude: { gte: dto.minLat, lte: dto.maxLat },
+            currentLongitude: { gte: dto.minLng, lte: dto.maxLng },
+            isAvailable: true,
+            isOnline: true,
+            status: 'APPROVED',
+            verificationStatus: VerificationStatus.VERIFIED,
+          },
+        });
     const secret = this.obfuscationSecret();
     const now = new Date();
     // Mapeo explícito (allowlist): antes se devolvía la entidad Professionals completa.
@@ -247,6 +295,33 @@ export class LocationsService {
         averageRating: Number(p.averageRating),
       };
     });
+  }
+
+  private findPublishable(
+    live: LivePosition[],
+    filters: {
+      categoryId?: number;
+      availableOnly?: boolean;
+      onlineOnly?: boolean;
+    },
+  ): Promise<Professionals[]> {
+    return this.locationsDb.findPublishableByIds(
+      live.map((p) => p.professionalId),
+      filters,
+    );
+  }
+
+  private async findLiveInArea(live: LivePosition[]): Promise<Professionals[]> {
+    const rows = await this.findPublishable(live, {
+      availableOnly: true,
+      onlineOnly: true,
+    });
+    const byId = new Map(live.map((p) => [p.professionalId, p]));
+    return rows.map((row) => ({
+      ...row,
+      currentLatitude: byId.get(row.id).latitude as unknown as Prisma.Decimal,
+      currentLongitude: byId.get(row.id).longitude as unknown as Prisma.Decimal,
+    }));
   }
 
   calculateDistance(dto: CalculateDistanceQueryDTO): number {

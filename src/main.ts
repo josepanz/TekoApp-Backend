@@ -10,6 +10,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  // Vacía los buffers en memoria (histórico de posiciones) al recibir SIGTERM/SIGINT.
+  app.enableShutdownHooks();
+
   // 1. ESTABLECER PREFIJO GLOBAL (Es crítico que sea lo primero para estructurar las rutas base)
   app.enableVersioning({
     type: VersioningType.URI,

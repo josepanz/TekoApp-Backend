@@ -11,9 +11,19 @@ import { ConfigService } from '@nestjs/config';
 import { LocationsService } from './locations.service';
 import { haversineKm } from '../helpers/location-obfuscation.helper';
 import { ProfessionalPositionDbService } from '@modules/professional-position-db/services/professional-position-db.service';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
+import { APP_CONFIG } from '@core/config/config-loader';
 
 const mockFindById = jest.fn();
-const mockUpdateLocation = jest.fn();
+const mockUpdateLocationIfDue = jest.fn();
+const mockFindPublishableByIds = jest.fn();
+const mockUpsert = jest.fn();
+const mockRemoveQuietly = jest.fn();
+const mockGetPosition = jest.fn();
+const mockSearchRadius = jest.fn();
+const mockSearchBox = jest.fn();
+const mockRecord = jest.fn();
 const mockFindNearby = jest.fn();
 const mockCountOnline = jest.fn();
 const mockFindMany = jest.fn();
@@ -46,7 +56,8 @@ describe('LocationsService', () => {
           provide: ProfessionalPositionDbService,
           useValue: {
             findById: mockFindById,
-            updateLocation: mockUpdateLocation,
+            updateLocationIfDue: mockUpdateLocationIfDue,
+            findPublishableByIds: mockFindPublishableByIds,
             findNearby: mockFindNearby,
             countOnline: mockCountOnline,
             findMany: mockFindMany,
@@ -62,36 +73,81 @@ describe('LocationsService', () => {
           provide: ConfigService,
           useValue: { get: mockConfigGet },
         },
+        {
+          provide: LivePositionDbService,
+          useValue: {
+            upsert: mockUpsert,
+            removeQuietly: mockRemoveQuietly,
+            getPosition: mockGetPosition,
+            searchRadius: mockSearchRadius,
+            searchBox: mockSearchBox,
+          },
+        },
+        {
+          provide: LocationHistoryDbService,
+          useValue: { record: mockRecord },
+        },
+        {
+          provide: APP_CONFIG.KEY,
+          useValue: { geolocation: { locationDbWriteIntervalSec: 60 } },
+        },
       ],
     }).compile();
 
     service = module.get<LocationsService>(LocationsService);
+    // Sin índice vivo por defecto: se ejercita el respaldo en Postgres.
+    mockSearchRadius.mockResolvedValue(null);
+    mockSearchBox.mockResolvedValue(null);
+    mockGetPosition.mockResolvedValue(null);
   });
 
   afterEach(() => jest.clearAllMocks());
 
   describe('updateLocation', () => {
-    it('debe actualizar la ubicación cuando el profesional existe', async () => {
+    it('debe guardar la posición viva y el histórico, y devolver el profesional con el ping', async () => {
       // Arrange
       const dto = { latitude: -25.3, longitude: -57.65 };
       mockFindById.mockResolvedValue(mockProfessional);
-      mockUpdateLocation.mockResolvedValue({
-        ...mockProfessional,
-        currentLatitude: dto.latitude,
-        currentLongitude: dto.longitude,
-      });
 
       // Act
       const result = await service.updateLocation(1, dto);
 
       // Assert
-      expect(mockFindById).toHaveBeenCalledWith(1);
-      expect(mockUpdateLocation).toHaveBeenCalledWith(
+      expect(mockUpsert).toHaveBeenCalledWith(
         1,
         dto.latitude,
         dto.longitude,
+        expect.any(Date),
       );
-      expect(result).toBeDefined();
+      expect(mockRecord).toHaveBeenCalledWith(
+        1,
+        dto.latitude,
+        dto.longitude,
+        expect.any(Date),
+      );
+      expect(result).toMatchObject({
+        id: 1,
+        isOnline: true,
+        currentLatitude: dto.latitude,
+        currentLongitude: dto.longitude,
+      });
+    });
+
+    it('debe escribir Postgres condicionado al intervalo configurado', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act
+      await service.updateLocation(1, { latitude: -25.3, longitude: -57.65 });
+
+      // Assert
+      expect(mockUpdateLocationIfDue).toHaveBeenCalledWith(
+        1,
+        -25.3,
+        -57.65,
+        expect.any(Date),
+        60,
+      );
     });
 
     it('debe lanzar NotFoundException cuando el profesional no existe', async () => {
@@ -105,7 +161,8 @@ describe('LocationsService', () => {
           longitude: -57.65,
         }),
       ).rejects.toThrow(NotFoundException);
-      expect(mockUpdateLocation).not.toHaveBeenCalled();
+      expect(mockUpdateLocationIfDue).not.toHaveBeenCalled();
+      expect(mockUpsert).not.toHaveBeenCalled();
     });
   });
 
@@ -352,6 +409,117 @@ describe('LocationsService', () => {
           isOnline: true,
         }) as unknown,
       });
+    });
+  });
+
+  describe('índice de posiciones vivas', () => {
+    const dto = { latitude: -25.2867, longitude: -57.647, radius: 5 };
+    const area = { minLat: -26, maxLat: -25, minLng: -58, maxLng: -57 };
+    const row = {
+      id: 1,
+      referenceId: 'prof-ref-1',
+      categoryId: 3,
+      description: 'Plomero',
+      hourlyRate: 50000,
+      currentLatitude: -20,
+      currentLongitude: -50,
+      isAvailable: true,
+      isOnline: true,
+      averageRating: 4.5,
+    };
+    const live = [
+      { professionalId: 1, latitude: -25.2868, longitude: -57.6471 },
+    ];
+
+    beforeEach(() => mockConfigGet.mockReturnValue(undefined));
+
+    it('nearby debe filtrar en Postgres por los ids del índice y ofuscar la posición viva', async () => {
+      // Arrange
+      mockConfigGet.mockImplementation((k: string) =>
+        k === 'MAX_RADIUS_KM' ? 50 : 'test-secret',
+      );
+      mockSearchRadius.mockResolvedValue(live);
+      mockFindPublishableByIds.mockResolvedValue([row]);
+
+      // Act
+      const result = await service.findNearbyProfessionals(dto as never);
+
+      // Assert
+      expect(mockFindPublishableByIds).toHaveBeenCalledWith(
+        [1],
+        expect.objectContaining({ onlineOnly: true }),
+      );
+      expect(mockFindNearby).not.toHaveBeenCalled();
+      expect(result[0].latitude).not.toBe(live[0].latitude);
+      expect(Math.abs(result[0].latitude - live[0].latitude)).toBeLessThan(
+        0.005,
+      );
+    });
+
+    it('nearby debe caer a la consulta de Postgres si Redis no responde', async () => {
+      // Arrange
+      mockConfigGet.mockImplementation((k: string) =>
+        k === 'MAX_RADIUS_KM' ? 50 : 'test-secret',
+      );
+      mockFindNearby.mockResolvedValue([rawNearbyRow]);
+
+      // Act
+      const result = await service.findNearbyProfessionals(dto as never);
+
+      // Assert
+      expect(result).toHaveLength(1);
+      expect(mockFindPublishableByIds).not.toHaveBeenCalled();
+    });
+
+    it('area debe publicar la posición viva ofuscada, no la guardada en Postgres', async () => {
+      // Arrange
+      mockConfigGet.mockReturnValue('test-secret');
+      mockSearchBox.mockResolvedValue(live);
+      mockFindPublishableByIds.mockResolvedValue([row]);
+
+      // Act
+      const result = await service.getProfessionalsByArea(area);
+
+      // Assert
+      expect(mockFindPublishableByIds).toHaveBeenCalledWith([1], {
+        availableOnly: true,
+        onlineOnly: true,
+      });
+      expect(mockFindMany).not.toHaveBeenCalled();
+      expect(Math.abs(result[0].latitude - live[0].latitude)).toBeLessThan(
+        0.005,
+      );
+    });
+
+    it('la coordenada exacta debe salir de la posición viva sin consultar Postgres', async () => {
+      // Arrange
+      const seenAt = new Date('2026-01-01T00:00:00Z');
+      mockGetPosition.mockResolvedValue({ ...live[0], seenAt });
+
+      // Act
+      const result = await service.getProfessionalLocation(1);
+
+      // Assert
+      expect(result).toEqual({
+        latitude: live[0].latitude,
+        longitude: live[0].longitude,
+        lastUpdate: seenAt,
+      });
+      expect(mockFindById).not.toHaveBeenCalled();
+    });
+
+    it('debe quitar la posición viva solo al pasar a offline', async () => {
+      // Arrange
+      mockFindByUserReferenceId.mockResolvedValue({ id: 1 });
+      mockSetOnlineStatus.mockResolvedValue({ id: 1 });
+
+      // Act
+      await service.setOnlineStatus('user-ref', true);
+      await service.setOnlineStatus('user-ref', false);
+
+      // Assert
+      expect(mockRemoveQuietly).toHaveBeenCalledTimes(1);
+      expect(mockRemoveQuietly).toHaveBeenCalledWith(1);
     });
   });
 

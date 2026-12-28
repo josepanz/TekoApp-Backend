@@ -469,6 +469,7 @@ describe('AccountDeletionDbService', () => {
       // Assert
       expect(result).toEqual({
         userId: 9,
+        professionalId: 42,
         referenceId: 'ref-9',
         s3Keys: [
           'avatar.jpg',

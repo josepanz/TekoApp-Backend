@@ -7,10 +7,15 @@ import { ProfessionalsController } from './controllers/professionals.controller'
 import { AdminProfessionalsExportController } from './controllers/admin-professionals-export.controller';
 import { ProfessionalsService } from './services/professionals.service';
 
+import { LivePositionDbModule } from '@modules/live-position-db/live-position-db.module';
+import { LocationHistoryDbModule } from '@modules/location-history-db/location-history-db.module';
+
 @Module({
   imports: [
     ProfessionalsDbModule,
     ProfessionalPositionDbModule,
+    LivePositionDbModule,
+    LocationHistoryDbModule,
     ReportModule,
     NotificationsApiModule,
   ],

@@ -693,3 +693,124 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Datos de prueba | Usuarios creados por API o mocks; sin datos reales. |
 | Resultado esperado | Una consulta por suscriptor por ventana; sin permiso sale de la sala; cuenta inactiva se desconecta. |
 | Automatizado en | `locations.gateway.spec.ts` |
+## Almacenamiento de ubicación
+
+### CP-BE-LOC-040 — Guarda la posición viva y la da por vencida sin señal
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-040 |
+| Título | Guarda la posición viva y la da por vencida sin señal |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Jest con clientes mockeados. |
+| Pasos | Guardar, leer dentro y fuera del TTL, buscar por radio y área. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | Coordenada exacta mientras hay señal; vencida no se publica. |
+| Automatizado en | `src/modules/live-position-db/services/live-position-db.service.spec.ts` |
+
+### CP-BE-LOC-041 — Degrada sin lanzar cuando Redis falla
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-041 |
+| Título | Degrada sin lanzar cuando Redis falla |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Jest con clientes mockeados. |
+| Pasos | Hacer fallar escritura y búsqueda. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | El ping no falla; la búsqueda devuelve null y se usa Postgres. |
+| Automatizado en | `src/modules/live-position-db/services/live-position-db.service.spec.ts` |
+
+### CP-BE-LOC-042 — Crea el histórico time-series con retención
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-042 |
+| Título | Crea el histórico time-series con retención |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Jest con clientes mockeados. |
+| Pasos | Preparar la colección ausente, al día y con otra retención. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | Se crea, no se toca o se ajusta con collMod. |
+| Automatizado en | `src/modules/location-history-db/services/location-history-db.service.spec.ts` |
+
+### CP-BE-LOC-043 — Muestrea, escribe en lotes y purga
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-043 |
+| Título | Muestrea, escribe en lotes y purga |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Jest con clientes mockeados. |
+| Pasos | Registrar varios puntos, vaciar y purgar un profesional. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | Un punto cada 30 s por profesional; errores de Mongo no se propagan. |
+| Automatizado en | `src/modules/location-history-db/services/location-history-db.service.spec.ts` |
+
+### CP-BE-LOC-044 — nearby y area publican la posición aproximada
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-044 |
+| Título | nearby y area publican la posición aproximada |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Stack e2e local; fixture admin. |
+| Pasos | Enviar pings y consultar nearby y area. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | El profesional aparece con posición aproximada, nunca la exacta. |
+| Automatizado en | `test/e2e-real/ubicacion-almacenamiento.e2e-real-spec.ts` |
+
+### CP-BE-LOC-045 — La coordenada exacta sale de la posición viva
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-045 |
+| Título | La coordenada exacta sale de la posición viva |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Stack e2e local; fixture admin. |
+| Pasos | Enviar dos pings seguidos y leer la exacta y Postgres. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | La exacta es la del segundo; Postgres conserva la del primero. |
+| Automatizado en | `test/e2e-real/ubicacion-almacenamiento.e2e-real-spec.ts` |
+
+### CP-BE-LOC-046 — El histórico es time-series de 90 días
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-046 |
+| Título | El histórico es time-series de 90 días |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Stack e2e local; fixture admin. |
+| Pasos | Vaciar el buffer y leer la metadata de la colección. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | type timeseries, expireAfterSeconds 90 días, un punto. |
+| Automatizado en | `test/e2e-real/ubicacion-almacenamiento.e2e-real-spec.ts` |
+
+### CP-BE-LOC-047 — La baja de cuenta purga posición e histórico
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-047 |
+| Título | La baja de cuenta purga posición e histórico |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Almacenamiento de ubicación" |
+| Precondiciones | Stack e2e local; fixture admin. |
+| Pasos | Pedir la baja, vencer la gracia y correr el job. |
+| Datos de prueba | Coordenadas ficticias; sin datos reales. |
+| Resultado esperado | Sin posición en Redis ni puntos en location_pings. |
+| Automatizado en | `test/e2e-real/ubicacion-almacenamiento.e2e-real-spec.ts` |

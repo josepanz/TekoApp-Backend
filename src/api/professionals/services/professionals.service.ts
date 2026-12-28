@@ -13,6 +13,8 @@ import {
 import { ProfessionalPositionDbService } from '@modules/professional-position-db/services/professional-position-db.service';
 import { auditStorage } from '@core/database/services/prisma.service';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
+import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
+import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { ReportService } from '@modules/report/services/report.service';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { PaginationQueryDTO } from '@common/dtos/pagination.dto';
@@ -82,6 +84,8 @@ export class ProfessionalsService {
     private readonly reportService: ReportService,
     private readonly notificationsService: NotificationsService,
     private readonly professionalPositionDb: ProfessionalPositionDbService,
+    private readonly livePositions: LivePositionDbService,
+    private readonly locationHistory: LocationHistoryDbService,
   ) {}
 
   /** Admin y quien gestiona profesionales (verify/suspend) ven profesionales en cualquier estado. */
@@ -291,6 +295,9 @@ export class ProfessionalsService {
       currentLongitude: dto.longitude,
       lastLocationUpdate: new Date(),
     });
+    // La posición viva manda en `nearby` y en la coordenada exacta: actualizarla también.
+    await this.livePositions.upsert(id, dto.latitude, dto.longitude);
+    this.locationHistory.record(id, dto.latitude, dto.longitude);
     return result as unknown as ProfessionalDetailResponseDTO;
   }
 
