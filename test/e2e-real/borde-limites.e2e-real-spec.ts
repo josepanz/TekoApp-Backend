@@ -72,7 +72,7 @@ describe('Borde de la API (e2e real)', () => {
     await ctx.http
       .post(`${PREFIX}/notifications`)
       .set(bearer(accessToken))
-      .send({ title: 't', message: 'm', type: 'SYSTEM', channels: ['email'] })
+      .send({ title: 't', message: 'm', type: 'system', channels: ['email'] })
       .expect(403);
   });
 
