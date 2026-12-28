@@ -1,3 +1,7 @@
+## 2.1.0-develop.13 (2026-12-28)
+
+* refactor(payment-gateway): checkout fake usa escapehtml compartido (#70) ([1e2df43](https://github.com/josepanz/TekoApp-Backend/commit/1e2df43)), closes [#70](https://github.com/josepanz/TekoApp-Backend/issues/70)
+
 ## 2.1.0-develop.12 (2026-12-28)
 
 * fix(email): plantillas con la marca tekoapp, sin recursos externos y con escape de html (#69) ([7abfb47](https://github.com/josepanz/TekoApp-Backend/commit/7abfb47)), closes [#69](https://github.com/josepanz/TekoApp-Backend/issues/69)
