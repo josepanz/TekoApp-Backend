@@ -161,7 +161,13 @@ describe('EmailHelper', () => {
   describe.each(plantillas)('plantilla de %s', (_nombre, html, esperados) => {
     it('debe mostrar la marca TekoApp y los datos recibidos', () => {
       // Arrange
-      const textoPlano = html.replace(/<[^>]+>/g, '');
+      // Se repite hasta que no cambie: un solo reemplazo puede dejar etiquetas armadas.
+      let textoPlano = html;
+      let anterior: string;
+      do {
+        anterior = textoPlano;
+        textoPlano = textoPlano.replace(/<[^>]*>/g, '');
+      } while (textoPlano !== anterior);
 
       // Assert
       expect(textoPlano).toContain('TekoApp');
