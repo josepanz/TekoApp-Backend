@@ -209,6 +209,12 @@ MONGODB_URI="mongodb://localhost:27017/tekoapp_logs"
 REDIS_HOST=localhost
 REDIS_PORT=6379
 
+# Ubicación (opcionales, con estos valores por defecto)
+LOCATION_LIVE_TTL_SEC=300
+LOCATION_HISTORY_RETENTION_DAYS=90
+LOCATION_HISTORY_MIN_INTERVAL_SEC=30
+LOCATION_DB_WRITE_INTERVAL_SEC=60
+
 # Auth — JWT con RS256 (generar con: openssl genrsa -out private.pem 2048)
 JWT_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n..."
 JWT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n..."
