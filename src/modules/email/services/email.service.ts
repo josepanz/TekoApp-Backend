@@ -8,6 +8,7 @@ import {
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
 import { EmailHelper } from '@modules/email/helpers/email.helper';
+import { formatLinkValidity } from '@modules/email/helpers/link-validity.helper';
 import { ISendEmailOptions } from '@modules/email/interfaces/email.interface';
 import { TokenType } from '@common/enum/token-type.enum';
 import { LinkTokenService } from '@modules/link-token/link-token.service';
@@ -62,7 +63,7 @@ export class EmailService {
   async send({ to, subject, content }: ISendEmailOptions): Promise<void> {
     try {
       const mailOptions = {
-        from: `Soporte <${this.configService.email.dir}>`,
+        from: `Soporte TekoApp <${this.configService.email.dir}>`,
         to: to,
         subject: subject,
         html: content,
@@ -113,10 +114,11 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
+        const ttl = this.configService.authentication.linkTtl.emailVerification;
         const linkToken = await this.linkTokenService.issue(
           TokenType.EMAIL_VERIFICATION,
           user.referenceId,
-          this.configService.authentication.linkTtl.emailVerification,
+          ttl,
         );
 
         const userVerificationLink = `${this.configService.frontendUrl}/auth/verify-email/confirm?token=${linkToken}`;
@@ -126,6 +128,7 @@ export class EmailService {
           content: EmailHelper.createUserVerificationTemplate(
             user.firstName + ' ' + user.lastName,
             userVerificationLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
@@ -136,20 +139,23 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
+        const ttl =
+          tokenExpiresOverride ??
+          this.configService.authentication.linkTtl.passwordReset;
         const linkToken = await this.linkTokenService.issue(
           TokenType.PASSWORD_RESET,
           user.referenceId,
-          tokenExpiresOverride ??
-            this.configService.authentication.linkTtl.passwordReset,
+          ttl,
         );
 
         const forgotPasswordLink = `${this.configService.frontendUrl}/auth/reset-password?token=${linkToken}`;
         await this.send({
           to,
-          subject: 'Olvide mi contraseña',
+          subject: 'Olvidé mi contraseña',
           content: EmailHelper.createUserForgotPasswordTemplate(
             user.firstName + ' ' + user.lastName,
             forgotPasswordLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
@@ -160,10 +166,11 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
+        const ttl = this.configService.authentication.linkTtl.passwordCreate;
         const linkToken = await this.linkTokenService.issue(
           TokenType.PASSWORD_CREATE,
           user.referenceId,
-          this.configService.authentication.linkTtl.passwordCreate,
+          ttl,
         );
 
         const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}`;
@@ -174,6 +181,7 @@ export class EmailService {
           content: EmailHelper.createPasswordCreationTemplate(
             user.firstName + ' ' + user.lastName,
             createPasswordLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
