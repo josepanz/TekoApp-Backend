@@ -11,6 +11,7 @@ import { EmailService } from '@modules/email/services/email.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { UploadsService } from '@api/uploads/services/uploads.service';
+import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
 import { AuthMigrationService } from './auth-migration.service';
 
 @Injectable()
@@ -23,6 +24,7 @@ export class AuthApiService {
     private readonly emailService: EmailService,
     private readonly authMigrationService: AuthMigrationService,
     private readonly uploadsService: UploadsService,
+    private readonly uploadsAccessService: UploadsAccessService,
     @Inject(APP_CONFIG.KEY)
     private readonly configService: ConfigType<AppConfigType>,
   ) {}
@@ -193,6 +195,9 @@ export class AuthApiService {
     user: IUserDataOnJwt,
     dto: DTO.UpdateMeRequestDTO,
   ): Promise<DTO.MeResponseDTO> {
+    if (dto.avatarKey) {
+      await this.uploadsAccessService.assertOwnAvatarKey(dto.avatarKey, user);
+    }
     const updated = await this.userService.updateUser(
       user.id,
       {

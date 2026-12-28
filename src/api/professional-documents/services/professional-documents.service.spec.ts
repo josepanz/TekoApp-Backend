@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  PayloadTooLargeException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
@@ -125,16 +126,16 @@ describe('ProfessionalDocumentsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('debe rechazar con 400 si el archivo supera el tamaño máximo', async () => {
+    it('debe rechazar con 413 si el archivo supera el tamaño máximo', async () => {
       // Act & Assert
       await expect(
         service.uploadDocument(
           5,
           { professionalDocumentTypeReferenceId: 'type-ref-1' },
-          multerFile({ size: 6 * 1024 * 1024 }),
+          multerFile({ size: 9 * 1024 * 1024 }),
           'user-ref',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(PayloadTooLargeException);
     });
 
     it('debe rechazar con 400 si el tipo MIME no está permitido', async () => {

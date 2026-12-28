@@ -127,6 +127,30 @@ describe('log-redaction.helper', () => {
     });
   });
 
+  describe('datos personales', () => {
+    it.each([
+      'documentNumber',
+      'document_number',
+      'cedula',
+      'ruc',
+      'phoneNumber',
+      'recipientPhone',
+      'address',
+      'birthDate',
+    ])('debe tapar %s', (key) => {
+      expect(redactSensitive({ [key]: '1234567' })).toEqual({
+        [key]: REDACTED,
+      });
+    });
+
+    it.each(['documentType', 'documentTypeId', 'city', 'code'])(
+      'debe dejar %s',
+      (key) => {
+        expect(redactSensitive({ [key]: 'x' })).toEqual({ [key]: 'x' });
+      },
+    );
+  });
+
   describe('redactHeaders y redactString', () => {
     it('debe tapar Authorization y Cookie y dejar el user-agent', () => {
       // Act

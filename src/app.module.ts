@@ -74,7 +74,52 @@ export class AppModule implements NestModule {
         method: RequestMethod.POST,
         version: '1',
       },
+      // Alta y consultas/envíos previos a la sesión: permiten enumerar cuentas.
+      { path: 'onboarding', method: RequestMethod.POST, version: '1' },
+      {
+        path: 'auth/verification-status',
+        method: RequestMethod.GET,
+        version: '1',
+      },
+      {
+        path: 'auth/email/send-verification',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      {
+        path: 'auth/email/send-create-password',
+        method: RequestMethod.POST,
+        version: '1',
+      },
     );
+
+    // Tope de correos por dirección de destino, venga de la IP que venga.
+    consumer.apply(limiters.emailRecipient).forRoutes(
+      { path: 'onboarding', method: RequestMethod.POST, version: '1' },
+      {
+        path: 'auth/email/send-verification',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      {
+        path: 'auth/email/send-create-password',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      {
+        path: 'auth/email/send-password-reset',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+    );
+
+    consumer
+      .apply(limiters.gatewayCallbackIp, limiters.gatewayCallbackRef)
+      .forRoutes({
+        path: 'payment-gateway/callback/:provider',
+        method: RequestMethod.POST,
+        version: '1',
+      });
 
     // Rutas enumeradas explícitamente (nada de comodín `*`): este stack usa Express 5, cuyo
     // `path-to-regexp` v8 exige comodines con nombre (`*splat`) y Nest resuelve `forRoutes()` con

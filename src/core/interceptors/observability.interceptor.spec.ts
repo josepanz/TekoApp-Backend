@@ -138,6 +138,17 @@ describe('ObservabilityInterceptor', () => {
       );
     });
 
+    it('la línea "Success" no incluye el body de la respuesta', async () => {
+      await lastValueFrom(
+        interceptor.intercept(makeContext(200), {
+          handle: () => of({ email: 'a@b.com' }),
+        }),
+      );
+
+      const [payload] = logger.info.mock.calls[1] as [Record<string, unknown>];
+      expect(Object.keys(payload)).toEqual(['latencyMs']);
+    });
+
     it('una respuesta no 2xx por debajo de 500 (ej. 400 devuelto sin lanzar) es WARN, no ERROR', async () => {
       await lastValueFrom(
         interceptor.intercept(makeContext(400), {

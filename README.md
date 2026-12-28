@@ -272,7 +272,8 @@ TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
 - **Secretos:** HashiCorp Vault con Agent Injectors — nunca en ConfigMap
 - **Escalado:** HPA (Horizontal Pod Autoscaler) por CPU/memoria
 - **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER 1001` (numérico) antes de `CMD`
-- **Health checks:** Readiness y liveness probes en cada Deployment (`/health`)
+- **Health checks:** probes de cada Deployment y de Render sobre `/tekoapp-backend/api/healthcheck`
+  (solo estado; detalle en `/healthcheck/details` para administradores)
 - **CI/CD:** Pipeline `lint → test → build → scan → deploy`; seguridad automática (CodeQL, Semgrep, gitleaks, Trivy, SBOM, Hadolint, kube-linter) y Dependabot — ver `.github/SECURITY.md`
 
 Los manifiestos YAML de infraestructura se encuentran en `/ci`.
@@ -725,3 +726,15 @@ GoRoute(
 ## Licencia
 
 Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [LICENSE](LICENSE). Para contribuir: [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). Seguridad: [`.github/SECURITY.md`](.github/SECURITY.md).
+
+## Variables del borde de la API
+
+| Variable | Default | Uso |
+|---|---|---|
+| `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
+| `BFF_FORWARD_SECRET` | vacío (ignora el header) | Clave compartida con el BFF web |
+| `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
+| `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
+| `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
+| `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |
+| `UPLOAD_MAX_MB_*` | avatar 3, imagen 5, documento 8, portafolio 8, identidad 5 | Tamaño de archivo |

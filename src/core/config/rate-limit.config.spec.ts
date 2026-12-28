@@ -23,6 +23,10 @@ jest.mock('rate-limit-redis', () => ({
 
 jest.mock('express-rate-limit', () => ({
   __esModule: true,
+  ipKeyGenerator:
+    jest.requireActual<typeof import('express-rate-limit')>(
+      'express-rate-limit',
+    ).ipKeyGenerator,
   default: jest.fn((options: Record<string, unknown>) => {
     mockRateLimit(options);
     return options;
@@ -64,6 +68,9 @@ describe('RateLimitConfig', () => {
         'rl:upload:',
         'rl:payment:',
         'rl:search:',
+        'rl:email:',
+        'rl:callback-ip:',
+        'rl:callback-ref:',
       ]);
       expect(new Set(prefijos).size).toBe(prefijos.length);
     });
@@ -92,25 +99,25 @@ describe('RateLimitConfig', () => {
         get: jest.fn((key: string, fallback?: unknown) => env[key] ?? fallback),
       }) as unknown as ConfigService;
     const maxes = () =>
-      mockRateLimit.mock.calls.map(([o]: [{ max: number }]) => o.max);
+      mockRateLimit.mock.calls.map(([o]: [{ limit: number }]) => o.limit);
 
     it('sin la variable, los max quedan en los valores base', () => {
       RateLimitConfig.createLimiter(cfg({}));
-      expect(maxes()).toEqual([100, 5, 10, 20, 30]);
+      expect(maxes()).toEqual([100, 5, 10, 20, 30, 3, 60, 10]);
     });
 
     it('escala todos los max cuando NODE_ENV no es production', () => {
       RateLimitConfig.createLimiter(
         cfg({ NODE_ENV: 'develop', RATE_LIMIT_MULTIPLIER: '10' }),
       );
-      expect(maxes()).toEqual([1000, 50, 100, 200, 300]);
+      expect(maxes()).toEqual([1000, 50, 100, 200, 300, 30, 600, 100]);
     });
 
     it('IGNORA el multiplicador si NODE_ENV=production', () => {
       RateLimitConfig.createLimiter(
         cfg({ NODE_ENV: 'production', RATE_LIMIT_MULTIPLIER: '1000' }),
       );
-      expect(maxes()).toEqual([100, 5, 10, 20, 30]);
+      expect(maxes()).toEqual([100, 5, 10, 20, 30, 3, 60, 10]);
     });
 
     it.each(['abc', '0', '-3', '0.5', 'Infinity', ''])(
@@ -130,6 +137,75 @@ describe('RateLimitConfig', () => {
       expect(
         RateLimitConfig.resolveMultiplier(cfg({ RATE_LIMIT_MULTIPLIER: 3 })),
       ).toBe(3);
+    });
+  });
+
+  describe('claves y límites por configuración', () => {
+    type Options = {
+      keyGenerator: (req: unknown) => string;
+      skip?: (req: unknown) => boolean;
+    };
+    const limiters = (env: Record<string, unknown> = {}) =>
+      RateLimitConfig.createLimiter({
+        get: jest.fn((key: string, fallback?: unknown) => env[key] ?? fallback),
+      } as unknown as ConfigService) as unknown as Record<string, Options>;
+
+    it('la clave por IP agrupa las direcciones IPv6 de una misma subred /64', () => {
+      const { auth } = limiters();
+
+      expect(auth.keyGenerator({ ip: '2001:db8:1:2::1' })).toBe(
+        auth.keyGenerator({ ip: '2001:db8:1:2:ffff::9' }),
+      );
+      expect(auth.keyGenerator({ ip: '2001:db8:1:2::1' })).not.toBe(
+        auth.keyGenerator({ ip: '2001:db8:1:3::1' }),
+      );
+    });
+
+    it('la clave usa la IP resuelta del cliente antes que req.ip', () => {
+      const { auth } = limiters();
+
+      expect(
+        auth.keyGenerator({ ip: '10.0.0.1', clientIp: '203.0.113.7' }),
+      ).toBe('203.0.113.7');
+    });
+
+    it('el límite por destino usa el hash del correo normalizado', () => {
+      const { emailRecipient } = limiters();
+
+      const key = emailRecipient.keyGenerator({
+        body: { email: ' Ana@Example.com ' },
+      });
+
+      expect(key).toMatch(/^[0-9a-f]{64}$/);
+      expect(key).toBe(
+        emailRecipient.keyGenerator({ body: { email: 'ana@example.com' } }),
+      );
+    });
+
+    it('el límite por destino no aplica si no llegó un correo', () => {
+      const { emailRecipient } = limiters();
+
+      expect(emailRecipient.skip?.({ body: {}, query: {} })).toBe(true);
+    });
+
+    it('el límite general no cuenta el callback de la pasarela', () => {
+      const { general } = limiters();
+      const path = '/tekoapp-backend/api/v1/payment-gateway/callback/dinelco';
+
+      expect(general.skip?.({ method: 'POST', path })).toBe(true);
+      expect(general.skip?.({ method: 'POST', path: '/x/auth/login' })).toBe(
+        false,
+      );
+    });
+
+    it('toma los límites de la configuración', () => {
+      limiters({ AUTH_RATE_LIMIT_MAX: '8', EMAIL_RECIPIENT_LIMIT: '2' });
+
+      const limits = mockRateLimit.mock.calls.map(
+        ([o]: [{ limit: number }]) => o.limit,
+      );
+      expect(limits[1]).toBe(8);
+      expect(limits[5]).toBe(2);
     });
   });
 

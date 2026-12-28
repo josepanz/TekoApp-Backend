@@ -11,7 +11,7 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { LimitedFileInterceptor } from '@common/uploads/limited-upload.interceptor';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { User } from '@common/decorators/user.decorator';
@@ -52,7 +52,7 @@ export class UploadsController {
   ) {}
 
   @Post('image')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('image'))
   @UploadImageDocs()
   async uploadImage(
     @UploadedFile() file: Express.Multer.File,
@@ -62,7 +62,7 @@ export class UploadsController {
   }
 
   @Post('document')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('document'))
   @UploadDocumentDocs()
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
@@ -72,19 +72,21 @@ export class UploadsController {
   }
 
   @Post('avatar')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('avatar'))
   @UploadAvatarDocs()
   async uploadAvatar(
     @UploadedFile() file: Express.Multer.File,
+    @User() user: IUserDataOnJwt,
   ): Promise<FileInfoResponseDTO> {
     if (!file) throw new BadRequestException(t('uploads.NO_FILE_UPLOADED'));
-    return this.uploadsService.uploadAvatar(file);
+    return this.uploadsService.uploadAvatar(file, user.referenceId);
   }
 
   @Post('merchant-docs')
   @FileUploader({
     fields: MERCHANT_DOC_FIELDS,
     allowedTypes: MERCHANT_DOC_ALLOWED_MIME_TYPES,
+    context: 'identityDocument',
   })
   @UploadMerchantDocsDocs()
   async uploadMerchantDocs(

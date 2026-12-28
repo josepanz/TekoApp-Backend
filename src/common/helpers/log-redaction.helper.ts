@@ -25,6 +25,11 @@ const SENSITIVE_KEY_FRAGMENTS = [
   'cvc',
   'cardnumber',
   'signature',
+  // Datos personales
+  'phone',
+  'address',
+  'documentnumber',
+  'birth',
 ];
 
 /**
@@ -38,6 +43,16 @@ const SENSITIVE_KEY_EXACT = new Set([
   'verificationcode',
   'smscode',
   'passcode',
+  // Documento de identidad y contacto (exactas: `documentType` no es sensible)
+  'document',
+  'cedula',
+  'ci',
+  'dni',
+  'ruc',
+  'taxid',
+  'nationalid',
+  'mobile',
+  'msisdn',
 ]);
 
 const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g;

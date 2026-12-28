@@ -33,6 +33,43 @@ describe('UploadsAccessService', () => {
 
   afterEach(() => jest.resetAllMocks());
 
+  describe('avatar propio (PUT /auth/me)', () => {
+    const user = { id: 1, referenceId: 'ref-a' };
+    const hex = '0123456789abcdef';
+
+    it('acepta una subida de avatar hecha por el mismo usuario', async () => {
+      await expect(
+        service.assertOwnAvatarKey(`avatar_ref-a_${hex}.jpg`, user),
+      ).resolves.toBeUndefined();
+    });
+
+    it('acepta el avatar que el usuario ya tiene registrado', async () => {
+      mockFindOwnerByKey.mockResolvedValue({ kind: 'avatar', ownerUserId: 1 });
+
+      await expect(
+        service.assertOwnAvatarKey('viejo.jpg', user),
+      ).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['la subida de avatar de otro usuario', `avatar_ref-b_${hex}.jpg`, null],
+      ['el avatar de otro', 'b.jpg', { kind: 'avatar', ownerUserId: 2 }],
+      [
+        'un documento propio',
+        'doc.pdf',
+        { kind: 'professional-document', ownerUserId: 1 },
+      ],
+      ['una clave sin registro', 'x.jpg', null],
+      ['un sufijo que no es de subida', 'avatar_ref-a_../x.jpg', null],
+    ])('rechaza %s', async (_caso, key, owner) => {
+      mockFindOwnerByKey.mockResolvedValue(owner);
+
+      await expect(service.assertOwnAvatarKey(key, user)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
+
   it('debe responder NotFoundException para una key que ningún registro referencia, también al admin', async () => {
     // Arrange
     mockFindOwnerByKey.mockResolvedValue(null);

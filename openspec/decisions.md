@@ -1331,3 +1331,19 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 - **Admin borrar calificaciones:** NO se habilita. Verificado: no existe ningún endpoint de borrado de
   calificaciones para admin (`DELETE /ratings/:id` es solo del autor dentro de 24 h; `isReported` +
   `deactivate` son los únicos caminos de moderación). No se agrega el endpoint.
+
+## Borde de la API: IP del cliente, límites y exposición (2026-12-23)
+
+- **IP del cliente:** un solo punto de lectura (`getClientIp`). `trust proxy` = `TRUST_PROXY_HOPS`
+  (por defecto 1 en production, `loopback` en el resto). El BFF web reenvía la IP del navegador en
+  `X-Teko-Client-Ip` junto con `X-Teko-Bff-Key` (`BFF_FORWARD_SECRET`, mínimo 32 caracteres); sin
+  secreto configurado el header se ignora. Ambos headers se quitan antes de los controllers.
+- **Límites:** `express-rate-limit` v8 (IPv6 agrupado por /64). Onboarding, verificación y envíos de
+  correo usan el limitador de autenticación; además hay un tope por correo de destino (hash) y uno
+  propio del callback de pasarela (por IP y por `clientReferenceId`), que no consume el general.
+- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`).
+  `GET /healthcheck` responde solo `{status}`; el detalle está en `GET /healthcheck/details`
+  (administradores). Las probes usan el código HTTP, no cambian.
+- **Subidas:** tope por contexto (`UPLOAD_MAX_MB_*`, máximo 9 MB por el ingress de 10 MB), 413.
+- **Avatar:** la clave incluye el `referenceId` de quien la subió; `PUT /auth/me` solo acepta esas.
+- **Notificaciones:** los canales `email` y `sms` de `POST /notifications` son solo de administradores.

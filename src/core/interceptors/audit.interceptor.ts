@@ -1,3 +1,4 @@
+import { getClientIp } from '@common/helpers/client-ip.helper';
 import {
   CallHandler,
   ExecutionContext,
@@ -20,6 +21,7 @@ export class AuditInterceptor implements NestInterceptor {
       query?: Record<string, unknown>;
       params?: Record<string, unknown>;
       ip?: string;
+      clientIp?: string;
       headers: Record<string, string | string[] | undefined>;
     }>();
 
@@ -37,8 +39,7 @@ export class AuditInterceptor implements NestInterceptor {
       'system';
     const userId = typeof userIdRaw === 'string' ? userIdRaw : 'system';
 
-    const ipRaw = request.ip ?? request.headers['x-forwarded-for'] ?? 'unknown';
-    const ip = Array.isArray(ipRaw) ? (ipRaw[0] ?? 'unknown') : ipRaw;
+    const ip = getClientIp(request) ?? 'unknown';
 
     const userAgentRaw = request.headers['user-agent'] ?? 'unknown';
     const userAgent = Array.isArray(userAgentRaw)

@@ -258,6 +258,43 @@ describe('Autorización de archivos S3 (e2e real)', () => {
       expect((await presigned(clienteB, key)).status).toBe(200);
     });
 
+    // CP-BE-UPL-019
+    it('un usuario no puede asignarse el avatar subido por otro -> 403', async () => {
+      const a = await registerUser(http, 'avatar-a');
+      const b = await registerUser(http, 'avatar-b');
+      const up = await http
+        .post(`${PREFIX}/uploads/avatar`)
+        .set(bearer(a.token))
+        .attach('file', tinyPng(), {
+          filename: 'a.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+      const key = unwrap(up.body).key as string;
+      const asignar = (token: string) =>
+        http.put(`${PREFIX}/auth/me`).set(bearer(token)).send({
+          avatarKey: key,
+        });
+      // Antes y después de que A lo guarde.
+      await asignar(b.token).expect(403);
+      await asignar(a.token).expect(200);
+      await asignar(b.token).expect(403);
+    });
+
+    // CP-BE-UPL-020
+    it('un avatar que supera el tope de su contexto -> 413 con el envelope de error', async () => {
+      const user = await registerUser(http, 'avatar-413');
+      const res = await http
+        .post(`${PREFIX}/uploads/avatar`)
+        .set(bearer(user.token))
+        .attach('file', Buffer.alloc(3 * 1024 * 1024 + 1), {
+          filename: 'g.png',
+          contentType: 'image/png',
+        })
+        .expect(413);
+      expect(res.body.success).toBe(false);
+    });
+
     // CP-BE-UPL-008
     it('DEF-BE-024: una key que ninguna fila referencia (inventada o recién subida sin guardar) -> 404', async () => {
       expect(

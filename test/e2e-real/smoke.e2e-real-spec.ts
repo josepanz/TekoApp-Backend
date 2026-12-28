@@ -40,12 +40,14 @@ describe('Smoke E2E real', () => {
     // Calentamiento: la primera consulta abre la conexión de Prisma y, con la máquina cargada,
     // puede pasar del 1 s que tiene el indicador de Postgres (falso `down` intermitente).
     await http.get('/tekoapp-backend/api/healthcheck');
-    const res = await http.get('/tekoapp-backend/api/healthcheck');
+    const admin = await loginToken(ADMIN.email, ADMIN.password);
+    const res = await http
+      .get('/tekoapp-backend/api/healthcheck/details')
+      .set(bearer(admin));
     // 503 es válido si SOLO falla `storage_disk` (umbral de disco del host de desarrollo, ajeno a
     // la app); lo que se verifica es que la infraestructura Docker del E2E esté realmente arriba.
-    expect([200, 503]).toContain(res.status);
-    const details =
-      res.body.details ?? res.body.error?.details ?? res.body.data?.details;
+    expect(res.status).toBe(200);
+    const details = res.body.details ?? res.body.data?.details;
     for (const key of ['postgres_database', 'mongodb_database', 'redis']) {
       expect(details[key].status).toBe('up');
     }

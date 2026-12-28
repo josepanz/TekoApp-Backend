@@ -8,6 +8,7 @@ import {
 } from '@nestjs/terminus';
 import { Connection } from 'mongoose';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { ServiceUnavailableException } from '@nestjs/common';
 
 import { HealthController } from './health.controller';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
@@ -82,117 +83,80 @@ describe('HealthController', () => {
   // check
   // ──────────────────────────────────────────────────────────────────────────
 
-  describe('check', () => {
-    it('debe retornar estado ok con fecha y versión cuando toda la infraestructura está disponible', async () => {
-      // Arrange
+  describe('check (público)', () => {
+    const resultado = (status: 'ok' | 'error') => ({
+      status,
+      info: { postgres_database: { status: 'up' } },
+      error: {},
+      details: {},
+    });
+
+    it('debe devolver solo el estado, sin versión ni dependencias', async () => {
+      mockHealthCheck.mockResolvedValue(resultado('ok'));
+
+      await expect(controller.check()).resolves.toEqual({ status: 'ok' });
+    });
+
+    it('debe responder 503 solo con el estado cuando una dependencia falla', async () => {
+      mockHealthCheck.mockRejectedValue(
+        new ServiceUnavailableException({
+          ...resultado('error'),
+          error: { mongodb_database: { status: 'down', message: 'Timeout' } },
+        }),
+      );
+
+      const error = await controller.check().catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect((error as ServiceUnavailableException).getResponse()).toEqual({
+        status: 'error',
+      });
+    });
+  });
+
+  describe('details', () => {
+    it('debe incluir dependencias, fecha y versión', async () => {
       const healthResult = {
         status: 'ok',
-        info: {
-          postgres_database: { status: 'up' },
-          mongodb_database: { status: 'up' },
-          memory_heap: { status: 'up' },
-          storage_disk: { status: 'up' },
-        },
+        info: { postgres_database: { status: 'up' } },
         error: {},
-        details: {},
+        details: { postgres_database: { status: 'up' } },
       };
       mockHealthCheck.mockResolvedValue(healthResult);
-      mockRedisPing.mockResolvedValue('PONG');
 
-      // Act
-      const result = await controller.check();
+      const result = await controller.details();
 
-      // Assert
-      expect(result.status).toBe('ok');
       expect(result.info).toEqual(healthResult.info);
-      expect(result.date).toBeDefined();
-      expect(result.version).toBeDefined();
+      expect(result.details).toEqual(healthResult.details);
+      expect(result.date).toBeInstanceOf(Date);
       expect(typeof result.version).toBe('string');
     });
 
-    it('debe invocar health.check con los 5 indicadores de infraestructura', async () => {
-      // Arrange
-      mockHealthCheck.mockResolvedValue({
-        status: 'ok',
-        info: {},
-        error: {},
-        details: {},
-      });
+    it('debe ejecutar los 5 indicadores, incluido Redis', async () => {
       mockRedisPing.mockResolvedValue('PONG');
-
-      // Act
-      await controller.check();
-
-      // Assert
-      expect(mockHealthCheck).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          expect.any(Function),
-          expect.any(Function),
-          expect.any(Function),
-          expect.any(Function),
-          expect.any(Function),
-        ]),
-      );
-      const firstCallArgs = mockHealthCheck.mock.calls[0] as [
-        Array<() => Promise<unknown>>,
-        ...unknown[],
-      ];
-      expect(firstCallArgs[0]).toHaveLength(5);
-    });
-
-    it('debe retornar estado error cuando uno de los indicadores falla', async () => {
-      // Arrange
-      const degradedResult = {
-        status: 'error',
-        info: { postgres_database: { status: 'up' } },
-        error: { mongodb_database: { status: 'down', message: 'Timeout' } },
-        details: {},
-      };
-      mockHealthCheck.mockResolvedValue(degradedResult);
-      mockRedisPing.mockResolvedValue('PONG');
-
-      // Act
-      const result = await controller.check();
-
-      // Assert
-      expect(result.status).toBe('error');
-      expect(result.error).toEqual(degradedResult.error);
-    });
-
-    it('debe incluir la fecha ajustada a la zona horaria de Asuncion', async () => {
-      // Arrange
-      mockHealthCheck.mockResolvedValue({
-        status: 'ok',
-        info: {},
-        error: {},
-        details: {},
-      });
-      mockRedisPing.mockResolvedValue('PONG');
-
-      // Act
-      const result = await controller.check();
-
-      // Assert: la fecha debe ser un objeto Date válido
-      expect(result.date).toBeInstanceOf(Date);
-    });
-
-    it('debe ejecutar la verificación de Redis como parte de los checks', async () => {
-      // Arrange
       mockHealthCheck.mockImplementation(
         async (checks: Array<() => Promise<unknown>>) => {
-          // Ejecutar el tercer check (Redis) directamente
-          const redisCheck = checks[2];
-          await redisCheck();
+          expect(checks).toHaveLength(5);
+          await checks[2]();
           return { status: 'ok', info: {}, error: {}, details: {} };
         },
       );
-      mockRedisPing.mockResolvedValue('PONG');
 
-      // Act
-      await controller.check();
+      await controller.details();
 
-      // Assert
       expect(mockRedisPing).toHaveBeenCalled();
+    });
+
+    it('debe exigir sesión y permiso de administrador', () => {
+      const handler = Object.getOwnPropertyDescriptor(
+        HealthController.prototype,
+        'details',
+      )?.value as object;
+
+      expect(Reflect.getMetadata('permissions', handler)).toEqual([
+        'admin:all',
+      ]);
+      expect(Reflect.getMetadata('__guards__', handler)).toHaveLength(2);
     });
   });
 

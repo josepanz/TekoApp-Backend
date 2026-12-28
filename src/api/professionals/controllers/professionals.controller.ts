@@ -1,3 +1,4 @@
+import { getClientIp } from '@common/helpers/client-ip.helper';
 import {
   Controller,
   Get,
@@ -66,7 +67,7 @@ const auditActor = (req: AuditedRequest): StatusChangeActor => ({
 const requestMeta = (req: AuditedRequest): RequestMeta => {
   const userAgent = req.headers?.['user-agent'];
   return {
-    ip: req.ip,
+    ip: getClientIp(req),
     userAgent: Array.isArray(userAgent) ? userAgent[0] : userAgent,
   };
 };

@@ -152,3 +152,153 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. |
 | Automatizado en | `src/common/helpers/log-redaction.helper.spec.ts` (suite completa) |
 
+
+### CP-BE-SEC-IP-001 — Resuelve la IP del cliente solo con la clave del BFF
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-IP-001 |
+| Título | Resuelve la IP del cliente solo con la clave del BFF |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | ninguna (dependencias simuladas) |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Resuelve la IP del cliente solo con la clave del BFF |
+| Automatizado en | `src/common/helpers/client-ip.helper.spec.ts` |
+
+### CP-BE-SEC-DOCS-001 — Apaga la documentación en production salvo flag
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-DOCS-001 |
+| Título | Apaga la documentación en production salvo flag |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | ninguna (dependencias simuladas) |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Apaga la documentación en production salvo flag |
+| Automatizado en | `src/core/config/swagger.config.spec.ts` |
+
+### CP-BE-SEC-UPL-001 — Aplica el tope de tamaño por contexto y tipo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-UPL-001 |
+| Título | Aplica el tope de tamaño por contexto y tipo |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | ninguna (dependencias simuladas) |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Aplica el tope de tamaño por contexto y tipo |
+| Automatizado en | `src/common/uploads/upload-limits.spec.ts` |
+
+### CP-BE-SEC-GW-001 — No arranca con la pasarela fake en production
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-GW-001 |
+| Título | No arranca con la pasarela fake en production |
+| Tipo / Nivel | unitaria |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | ninguna (dependencias simuladas) |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | No arranca con la pasarela fake en production |
+| Automatizado en | `src/modules/payment-gateway/services/payment-gateway.registry.spec.ts` |
+
+### CP-BE-SEC-BORDE-001 — Healthcheck público mínimo y detalle con sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-BORDE-001 |
+| Título | Healthcheck público mínimo y detalle con sesión |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Healthcheck público mínimo y detalle con sesión |
+| Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
+
+### CP-BE-SEC-BORDE-002 — Rechaza canal email de un usuario común (403)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-BORDE-002 |
+| Título | Rechaza canal email de un usuario común (403) |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Rechaza canal email de un usuario común (403) |
+| Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
+
+### CP-BE-SEC-BORDE-003 — La IP reenviada solo cuenta con la clave del BFF
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-BORDE-003 |
+| Título | La IP reenviada solo cuenta con la clave del BFF |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | La IP reenviada solo cuenta con la clave del BFF |
+| Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
+
+### CP-BE-SEC-BORDE-004 — Limita los envíos por correo de destino
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SEC-BORDE-004 |
+| Título | Limita los envíos por correo de destino |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Limita los envíos por correo de destino |
+| Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
+
+### CP-BE-UPL-019 — Rechaza asignarse el avatar subido por otro (403)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-UPL-019 |
+| Título | Rechaza asignarse el avatar subido por otro (403) |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Rechaza asignarse el avatar subido por otro (403) |
+| Automatizado en | `test/e2e-real/uploads-presigned.e2e-real-spec.ts` |
+
+### CP-BE-UPL-020 — Rechaza un avatar sobre el tope (413)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-UPL-020 |
+| Título | Rechaza un avatar sobre el tope (413) |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
+| Precondiciones | stack e2e arriba con seed |
+| Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
+| Datos de prueba | Datos generados por el propio test, sin secretos reales. |
+| Resultado esperado | Rechaza un avatar sobre el tope (413) |
+| Automatizado en | `test/e2e-real/uploads-presigned.e2e-real-spec.ts` |

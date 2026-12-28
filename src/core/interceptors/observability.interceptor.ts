@@ -46,14 +46,9 @@ export class ObservabilityInterceptor implements NestInterceptor {
             ([, value]) => value === statusCode,
           )?.[0] ?? 'UNKNOWN';
         if (statusCode >= HttpStatus.OK && statusCode < HttpStatus.AMBIGUOUS) {
+          // Sin body de respuesta: en nivel info solo metadatos.
           this.logger.info(
-            {
-              response:
-                responseBody != undefined
-                  ? formatPayload(responseBody)
-                  : undefined,
-              latencyMs: latency,
-            },
+            { latencyMs: latency },
             `Success | ${req.method} ${url} - (${statusCode} - ${statusName}) | Trace ID: ${req[TRACE_ID_HEADER]}`,
           );
         } else {

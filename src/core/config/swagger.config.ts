@@ -12,6 +12,15 @@ interface PackageJson {
 export class SwaggerConfig {
   private static readonly logger = new Logger(SwaggerConfig.name);
 
+  /** Swagger y Compodoc: apagados en production salvo `SWAGGER_ENABLED=true`. */
+  static isEnabled(
+    nodeEnv: string | undefined,
+    flag: string | boolean | undefined,
+  ): boolean {
+    if (flag !== undefined && flag !== '') return String(flag) === 'true';
+    return nodeEnv !== 'production';
+  }
+
   static setup(app: INestApplication): void {
     let version = '1.0.0';
 

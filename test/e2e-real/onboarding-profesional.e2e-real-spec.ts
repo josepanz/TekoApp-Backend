@@ -454,7 +454,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     });
 
     // CP-BE-ONB-012
-    it('rechaza archivo inválido: tipo no permitido, > 5 MB, sin archivo, tipo de documento desconocido o UUID inválido', async () => {
+    it('rechaza archivo inválido: tipo no permitido, > 8 MB, sin archivo, tipo de documento desconocido o UUID inválido', async () => {
       const exe = await uploadDoc(
         proA.user.token,
         qual.referenceId,
@@ -465,9 +465,9 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       const big = await uploadDoc(
         proA.user.token,
         qual.referenceId,
-        Buffer.alloc(5 * 1024 * 1024 + 1, 1),
+        Buffer.alloc(8 * 1024 * 1024 + 1, 1),
       );
-      expect(big.status).toBe(400);
+      expect(big.status).toBe(413);
       const nofile = await http
         .post(`${PREFIX}/professionals/me/documents`)
         .set(bearer(proA.user.token))
