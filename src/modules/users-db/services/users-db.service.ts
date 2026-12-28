@@ -468,13 +468,11 @@ export class UsersDBService {
       },
     });
 
-    return userRoles.map(
-      (ur): RoleDTO => ({
-        id: ur.role.id,
-        name: ur.role.name,
-        description: ur.role.description,
-      }),
-    );
+    return userRoles.map((ur): RoleDTO => ({
+      id: ur.role.id,
+      name: ur.role.name,
+      description: ur.role.description,
+    }));
   }
 
   async getUserPermissions(userId: number): Promise<PermissionDTO[]> {
@@ -485,9 +483,9 @@ export class UsersDBService {
       },
     );
 
-    return userPermissions.map(
-      (up): PermissionDTO => ({ name: up.permission.name }),
-    );
+    return userPermissions.map((up): PermissionDTO => ({
+      name: up.permission.name,
+    }));
   }
 
   async getRolePermissions(roleIds: number[]): Promise<PermissionDTO[]> {

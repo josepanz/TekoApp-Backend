@@ -119,7 +119,7 @@ describe('ProfessionalDocumentsService', () => {
         service.uploadDocument(
           5,
           { professionalDocumentTypeReferenceId: 'type-ref-1' },
-          undefined as unknown as Express.Multer.File,
+          undefined,
           'user-ref',
         ),
       ).rejects.toThrow(BadRequestException);

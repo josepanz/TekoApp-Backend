@@ -268,8 +268,7 @@ export class LocationsGateway
       data?.professionalId,
     );
     const user = (client.data as Record<string, unknown>).user as
-      | { sub?: string }
-      | undefined;
+      { sub?: string } | undefined;
     if (professionalId === null || !user?.sub) {
       client.emit('subscriptionError', {
         professionalId: data?.professionalId,

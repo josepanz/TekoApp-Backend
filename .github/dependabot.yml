@@ -1,0 +1,59 @@
+# ActualizaciÃ³n automÃ¡tica de dependencias (Fase S1).
+# Semanal, minors y patches agrupados en un solo PR; los majors llegan como PR aparte.
+# Prefijo de commit compatible con commitlint (conventional, subject en minÃºscula).
+version: 2
+updates:
+  - package-ecosystem: npm # incluye pnpm (pnpm-lock.yaml)
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Asuncion
+    # Espera 7 días tras el release de un paquete antes de proponerlo (mitiga paquetes publicados
+    # con malware y retirados a las pocas horas).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'build(deps)'
+      prefix-development: 'build(deps-dev)'
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Asuncion
+    # Espera 7 días tras el release de un paquete antes de proponerlo (mitiga paquetes publicados
+    # con malware y retirados a las pocas horas).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'ci(deps)'
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Asuncion
+    # Espera 7 días tras el release de un paquete antes de proponerlo (mitiga paquetes publicados
+    # con malware y retirados a las pocas horas).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'build(deps)'
+    labels: [dependencies]

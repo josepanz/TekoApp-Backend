@@ -9,26 +9,22 @@ export class EditContextUserResponseDTO {
   @ApiProperty({ example: 'john.doe@example.com' }) email!: string;
   @ApiPropertyOptional({ example: '1234567' }) documentNumber?: string | null;
   @ApiPropertyOptional({ example: '+595972425689' }) phoneNumber?:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ enum: UserStatus, example: UserStatus.ACTIVE })
   status!: UserStatus;
   @ApiProperty({ example: false }) isEmployee!: boolean;
   @ApiProperty({ example: false }) isLdap!: boolean;
   @ApiPropertyOptional({ example: 'Cambios varios' }) changedReason?:
-    | string
-    | null;
+    string | null;
 }
 
 export class EditContextRoleDTO {
   @ApiProperty({ example: 1 }) id!: number;
   @ApiProperty({ example: 'admin' }) name!: string;
   @ApiPropertyOptional({ example: 'Usuario estandar' }) displayName?:
-    | string
-    | null;
+    string | null;
   @ApiPropertyOptional({ example: 'Role con permisos estandar' }) description?:
-    | string
-    | null;
+    string | null;
 }
 
 export class EditContextRolesResponseDTO {

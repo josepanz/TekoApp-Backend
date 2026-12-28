@@ -81,6 +81,7 @@ describe('CategoriesController', () => {
     it.each(protectedHandlers)(
       '%s requiere categories.catalog:manage o admin:all y usa PermissionsGuard',
       (name) => {
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee la metadata del handler, no se invoca
         const handler = CategoriesController.prototype[name];
         const required = new Reflector().get<string[]>(
           PERMISSIONS_KEY,
@@ -104,6 +105,7 @@ describe('CategoriesController', () => {
         expect(
           new Reflector().get(
             PERMISSIONS_KEY,
+            // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee la metadata del handler, no se invoca
             CategoriesController.prototype[name],
           ),
         ).toBeUndefined();

@@ -82,10 +82,7 @@ export class TestingConfig {
 
     return Test.createTestingModule({
       imports: [...testImports, ...imports] as (
-        | DynamicModule
-        | Type
-        | Promise<DynamicModule>
-        | ForwardReference
+        DynamicModule | Type | Promise<DynamicModule> | ForwardReference
       )[],
       providers: testProviders as Provider[],
       controllers: controllers as Type[],

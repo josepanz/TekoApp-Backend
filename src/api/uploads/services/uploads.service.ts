@@ -22,10 +22,12 @@ import {
 
 import { t } from '@common/i18n/i18n.helper';
 // Sharp es opcional — carga lazy para arrancar sin el binario nativo
-let sharp: typeof import('sharp') | null = null;
+// sharp >= 0.35 tipa el export como `default` (ESM); en runtime el require CJS devuelve la función.
+type SharpFn = typeof import('sharp').default;
+let sharp: SharpFn | null = null;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  sharp = require('sharp') as typeof import('sharp');
+  sharp = require('sharp') as SharpFn;
 } catch {
   // Native binary not available — image processing se omite
 }

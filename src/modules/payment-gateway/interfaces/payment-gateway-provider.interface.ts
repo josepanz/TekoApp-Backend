@@ -47,10 +47,7 @@ export interface EmbeddedSession {
 }
 
 export type GatewayPaymentStatus =
-  | 'PROCESSING'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'VOIDED';
+  'PROCESSING' | 'APPROVED' | 'REJECTED' | 'VOIDED';
 
 export interface GatewaySessionInfo {
   sessionId: string;
