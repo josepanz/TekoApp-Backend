@@ -9,7 +9,6 @@ import { INestApplication, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { constants, publicEncrypt, randomBytes } from 'crypto';
 import request = require('supertest');
-import cookieParser from 'cookie-parser';
 import { AppModule } from '../../../src/app.module';
 import { MiddlewareConfig } from '../../../src/core/config/middleware.config';
 import { RateLimitConfig } from '../../../src/core/config/rate-limit.config';
@@ -57,7 +56,6 @@ export async function bootApp(): Promise<E2eApp> {
     imports: [AppModule],
   }).compile();
   const app = moduleRef.createNestApplication();
-  app.use(cookieParser());
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.setGlobalPrefix('/tekoapp-backend/api');
   MiddlewareConfig.setup(app, app.get(ConfigService));
