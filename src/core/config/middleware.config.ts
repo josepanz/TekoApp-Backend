@@ -7,6 +7,7 @@ import { ConfigService, ConfigType } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
 import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import { Express } from 'express';
 import { RateLimitConfig } from './rate-limit.config';
 import { APP_CONFIG, AppConfigType } from './config-loader';
@@ -35,6 +36,10 @@ export class MiddlewareConfig {
     app.use(
       createClientIpMiddleware(configService.get<string>('BFF_FORWARD_SECRET')),
     );
+
+    // Cookies de sesión (`refreshToken`, `accessToken`): sin esto `req.cookies` queda vacío y el
+    // refresh y el logout responden 401. Los e2e usan este mismo setup, no uno propio.
+    app.use(cookieParser());
 
     // 1. Inyección de cabeceras de seguridad extrema (Helmet)
     app.use(
