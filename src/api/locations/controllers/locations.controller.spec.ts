@@ -7,7 +7,7 @@
  */
 import { Test, TestingModule } from '@nestjs/testing';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { LocationsController } from './locations.controller';
 import { LocationsService } from '../services/locations.service';
@@ -27,6 +27,8 @@ const mockGetOnlineProfessionalsCount = jest.fn();
 const mockGetProfessionalsByArea = jest.fn();
 const mockCalculateDistance = jest.fn();
 const mockAssertCanViewExactLocation = jest.fn();
+const mockRequireProfessionalId = jest.fn();
+const PRO_REF = '3f2b8a54-6c1d-4e0a-9d7b-1a2b3c4d5e6f';
 
 const mockReq = {
   user: { id: 1, referenceId: 'user-ref-1' } as unknown as IUserDataOnJwt,
@@ -51,6 +53,7 @@ describe('LocationsController', () => {
             getProfessionalsByArea: mockGetProfessionalsByArea,
             calculateDistance: mockCalculateDistance,
             assertCanViewExactLocation: mockAssertCanViewExactLocation,
+            requireProfessionalIdByReferenceId: mockRequireProfessionalId,
           },
         },
       ],
@@ -127,7 +130,10 @@ describe('LocationsController', () => {
   describe('getProfessionalLocation', () => {
     it('debe retornar la ubicación activa del profesional por su ID', async () => {
       // Arrange
-      const param = { id: 5 } as unknown as GetProfessionalLocationParamDTO;
+      const param: GetProfessionalLocationParamDTO = {
+        professionalReferenceId: PRO_REF,
+      };
+      mockRequireProfessionalId.mockResolvedValue(5);
       const expected = { latitude: -25.3, longitude: -57.6, isOnline: true };
       mockGetProfessionalLocation.mockResolvedValue(expected);
 
@@ -142,11 +148,15 @@ describe('LocationsController', () => {
         undefined,
       );
       expect(mockGetProfessionalLocation).toHaveBeenCalledWith(5);
+      expect(mockRequireProfessionalId).toHaveBeenCalledWith(PRO_REF);
     });
 
     it('debe propagar el 403 y no leer la coordenada si el requester no esta autorizado', async () => {
       // Arrange
-      const param = { id: 5 } as unknown as GetProfessionalLocationParamDTO;
+      const param: GetProfessionalLocationParamDTO = {
+        professionalReferenceId: PRO_REF,
+      };
+      mockRequireProfessionalId.mockResolvedValue(5);
       mockAssertCanViewExactLocation.mockRejectedValue(
         new ForbiddenException('x'),
       );
@@ -155,6 +165,22 @@ describe('LocationsController', () => {
       await expect(
         controller.getProfessionalLocation(mockReq, param),
       ).rejects.toThrow(ForbiddenException);
+      expect(mockGetProfessionalLocation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getProfessionalLocation con referenceId desconocido', () => {
+    it('debe propagar el 404 sin consultar permisos ni coordenada', async () => {
+      // Arrange
+      mockRequireProfessionalId.mockRejectedValue(new NotFoundException('x'));
+
+      // Act & Assert
+      await expect(
+        controller.getProfessionalLocation(mockReq, {
+          professionalReferenceId: PRO_REF,
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockAssertCanViewExactLocation).not.toHaveBeenCalled();
       expect(mockGetProfessionalLocation).not.toHaveBeenCalled();
     });
   });

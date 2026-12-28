@@ -59,6 +59,11 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
   const latencies: number[] = [];
 
   beforeAll(async () => {
+    // Intervalos cortos: esta suite prueba autorización y difusión, no los límites (ver
+    // realtime-socket.e2e-real-spec.ts, que corre con los valores por defecto).
+    process.env.WS_LOCATION_MIN_INTERVAL_MS = '500';
+    process.env.WS_APPROX_BROADCAST_INTERVAL_MS = '500';
+    process.env.WS_SUBSCRIBER_RECHECK_MS = '1000';
     ctx = await bootApp();
     http = ctx.http;
     db = ctx.app.get(PrismaDatasource);
@@ -214,7 +219,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
         ['post', '/locations/update'],
         ['patch', '/locations/online'],
         ['get', '/locations/nearby?latitude=-25.26&longitude=-57.57'],
-        ['get', `/locations/professional/${pro.proId}`],
+        ['get', `/locations/professional/${pro.proReferenceId}`],
         ['get', '/locations/online-count'],
         ['get', '/locations/area?minLat=-26&maxLat=-25&minLng=-58&maxLng=-57'],
         ['get', '/locations/distance?lat1=0&lng1=0&lat2=1&lng2=1'],
@@ -325,23 +330,25 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     });
 
     // CP-BE-LOC-014
-    it('coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id no numérico 400', async () => {
+    it('coordenada exacta: el propio profesional y el admin 200; un desconocido, otro profesional y un cliente sin servicio 403; id que no es UUID 400; inexistente 404', async () => {
       await update(pro.token, EXACT).expect(200);
       const stranger = await registerUser(http, 'loc', 'Extrano');
-      const url = `/locations/professional/${pro.proId}`;
+      const url = `/locations/professional/${pro.proReferenceId}`;
       const own = unwrap((await get(url, pro.token).expect(200)).body);
       expect(own.latitude).toBeCloseTo(EXACT.latitude, 5);
       await get(url, admin).expect(200);
       assertEnvelope(await get(url, stranger.token).expect(403));
       await get(url, proOther.token).expect(403);
       await get('/locations/professional/abc', pro.token).expect(400);
+      await get(`/locations/professional/${pro.proId}`, pro.token).expect(400);
+      await get(`/locations/professional/${UNKNOWN_UUID}`, admin).expect(404);
     });
 
     // CP-BE-LOC-015
     it('la coordenada exacta la ve el cliente con servicio ACCEPTED/IN_PROGRESS y deja de verla al completarse', async () => {
       const c = await registerUser(http, 'loc', 'Cliente');
       const svc = await acceptedService(c);
-      const url = `/locations/professional/${pro.proId}`;
+      const url = `/locations/professional/${pro.proReferenceId}`;
       await update(pro.token, EXACT).expect(200);
       await get(url, c.token).expect(200);
       await http
@@ -487,7 +494,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(stranger.token);
       const log = record(s, ['exactLocationUpdated']);
       const res = await ask(s, 'subscribeToProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(res.ok).toBe(false);
       expect(res.error).toBeDefined();
@@ -500,7 +507,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       await acceptedService(c2, proOther);
       const s2 = await connectAs(c2.token);
       const res2 = await ask(s2, 'subscribeToProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(res2.ok).toBe(false);
     });
@@ -512,7 +519,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(c.token);
       const log = record(s, ['exactLocationUpdated']);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
       const emitter = await connectAs(pro.token);
@@ -524,7 +531,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       expect(hit!.at - t0).toBeLessThan(LATENCY_BUDGET_MS);
       expect(hit!.data.location.latitude).toBeCloseTo(EXACT.latitude, 5);
       const unsub = await ask(s, 'unsubscribeFromProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(unsub.ok).toBe(true);
       log.length = 0;
@@ -537,7 +544,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     it('el admin puede suscribirse a la sala de cualquier profesional', async () => {
       const s = await connectAs(admin);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
     });
@@ -582,10 +589,10 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     });
 
     // CP-BE-LOC-025
-    it('subscribe con professionalId inválido o inexistente -> subscriptionError', async () => {
+    it('subscribe con professionalReferenceId inválido o inexistente -> subscriptionError', async () => {
       const c = await registerUser(http, 'ws', 'Cliente');
       const s = await connectAs(c.token);
-      for (const professionalId of [
+      for (const professionalReferenceId of [
         'abc',
         '',
         '9999999',
@@ -593,8 +600,13 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
         UNKNOWN_UUID,
         undefined as any,
       ]) {
-        const res = await ask(s, 'subscribeToProfessional', { professionalId });
-        expect([professionalId, res.ok]).toEqual([professionalId, false]);
+        const res = await ask(s, 'subscribeToProfessional', {
+          professionalReferenceId,
+        });
+        expect([professionalReferenceId, res.ok]).toEqual([
+          professionalReferenceId,
+          false,
+        ]);
       }
     });
 
@@ -689,7 +701,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
       const s = await connectAs(c.token);
       const log = record(s, ['exactLocationUpdated']);
       const sub = await ask(s, 'subscribeToProfessional', {
-        professionalId: pro.proReferenceId,
+        professionalReferenceId: pro.proReferenceId,
       });
       expect(sub.ok).toBe(true);
       await http
@@ -700,6 +712,8 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
         .post(`${PREFIX}/services/${svc.referenceId}/complete`)
         .set(bearer(pro.token))
         .expect(201);
+      // vence la cache de autorización del socket (WS_SUBSCRIBER_RECHECK_MS)
+      await sleep(1100);
       const emitter = await connectAs(pro.token);
       emitUpdate(emitter, EXACT.latitude + 0.0003, EXACT.longitude);
       await sleep(1200);

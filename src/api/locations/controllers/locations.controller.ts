@@ -99,7 +99,7 @@ export class LocationsController {
     return this.locationsService.findNearbyProfessionals(query);
   }
 
-  @Get('professional/:id')
+  @Get('professional/:professionalReferenceId')
   @ApiOperation({ summary: 'Obtener coordenadas activas de un profesional' })
   @ApiResponse({ status: 200, type: ProfessionalLocationResponseDTO })
   @ApiResponse({
@@ -107,16 +107,21 @@ export class LocationsController {
     description:
       'Solo el propio profesional, un admin o un cliente con servicio activo.',
   })
+  @ApiResponse({ status: 404, description: 'Profesional inexistente.' })
   async getProfessionalLocation(
     @Request() req: { user: IUserDataOnJwt },
     @Param() param: GetProfessionalLocationParamDTO,
   ): Promise<ProfessionalLocationResponseDTO> {
+    const professionalId =
+      await this.locationsService.requireProfessionalIdByReferenceId(
+        param.professionalReferenceId,
+      );
     await this.locationsService.assertCanViewExactLocation(
       req.user.referenceId,
-      param.id,
+      professionalId,
       req.user.permissions,
     );
-    return this.locationsService.getProfessionalLocation(param.id);
+    return this.locationsService.getProfessionalLocation(professionalId);
   }
 
   @Get('online-count')

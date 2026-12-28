@@ -4,7 +4,11 @@
   "INVALID_PROFESSIONAL_ID": "Invalid professional identifier",
   "PROFESSIONAL_NOT_FOUND": "Professional not found in the master records",
   "PROFESSIONAL_WITHOUT_COORDINATES": "The requested professional has no active positioning coordinates",
+  "REALTIME_TICKET_LIMIT": "Too many live connection requests, wait a moment",
+  "REALTIME_UNAVAILABLE": "Live connection is unavailable, try again later",
   "SUBSCRIBED": "Subscribed to location updates",
   "UNSUBSCRIBED": "Unsubscribed from location updates",
+  "UPDATE_FAILED": "The location could not be saved",
+  "UPDATE_THROTTLED": "Location sent too often",
   "WEBSOCKET_CONNECTED": "Connected to the TekoApp server"
 }

@@ -122,6 +122,19 @@ export const APP_CONFIG = registerAs('config', () => {
         ? parseInt(process.env.MAX_RADIUS_KM)
         : 50,
     },
+    // Socket `/locations` y tickets de realtime (ver openspec/decisions.md).
+    realtime: {
+      ticketTtlSec: parseInt(process.env.REALTIME_TICKET_TTL_SEC || '60'),
+      locationMinIntervalMs: parseInt(
+        process.env.WS_LOCATION_MIN_INTERVAL_MS || '3000',
+      ),
+      approxBroadcastIntervalMs: parseInt(
+        process.env.WS_APPROX_BROADCAST_INTERVAL_MS || '15000',
+      ),
+      subscriberRecheckMs: parseInt(
+        process.env.WS_SUBSCRIBER_RECHECK_MS || '30000',
+      ),
+    },
     firebase: {
       projectId: process.env.FIREBASE_PROJECT_ID,
       privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n') ?? '',

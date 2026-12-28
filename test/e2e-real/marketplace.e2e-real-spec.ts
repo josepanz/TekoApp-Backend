@@ -739,8 +739,8 @@ describe('M4 Marketplace (e2e real)', () => {
     const lat = -25.31;
     const lng = -57.62;
     let proL: ApprovedPro;
-    const locationOf = (proId: number, token: string) =>
-      http.get(`${PREFIX}/locations/professional/${proId}`).set(bearer(token));
+    const locationOf = (proRef: string, token: string) =>
+      http.get(`${PREFIX}/locations/professional/${proRef}`).set(bearer(token));
     const freshClient = async () => (await registerUser(http, 'cli')).token;
     const flow = async (clientToken: string) => {
       const svc = await newService(clientToken);
@@ -763,9 +763,11 @@ describe('M4 Marketplace (e2e real)', () => {
     it('el cliente no ve la posición exacta del profesional mientras el servicio está PENDING; el propio profesional y admin sí', async () => {
       const client = await freshClient();
       await flow(client);
-      expect((await locationOf(proL.proId, client)).status).toBe(403);
-      expect((await locationOf(proL.proId, proL.token)).status).toBe(200);
-      expect((await locationOf(proL.proId, admin)).status).toBe(200);
+      expect((await locationOf(proL.proReferenceId, client)).status).toBe(403);
+      expect((await locationOf(proL.proReferenceId, proL.token)).status).toBe(
+        200,
+      );
+      expect((await locationOf(proL.proReferenceId, admin)).status).toBe(200);
     });
 
     // CP-BE-MKT-036
@@ -778,16 +780,18 @@ describe('M4 Marketplace (e2e real)', () => {
         client,
         'ACCEPTED',
       ).expect(200);
-      const ok = await locationOf(proL.proId, client);
+      const ok = await locationOf(proL.proReferenceId, client);
       expect(ok.status).toBe(200);
       expect(unwrap(ok.body).latitude).toBeCloseTo(lat, 4);
-      expect((await locationOf(proL.proId, clienteB)).status).toBe(403);
+      expect((await locationOf(proL.proReferenceId, clienteB)).status).toBe(
+        403,
+      );
 
       await start(svc.referenceId, proL.token).expect(201);
-      expect((await locationOf(proL.proId, client)).status).toBe(200);
+      expect((await locationOf(proL.proReferenceId, client)).status).toBe(200);
 
       await complete(svc.referenceId, proL.token).expect(201);
-      expect((await locationOf(proL.proId, client)).status).toBe(403);
+      expect((await locationOf(proL.proReferenceId, client)).status).toBe(403);
     });
 
     // CP-BE-MKT-037
@@ -800,15 +804,15 @@ describe('M4 Marketplace (e2e real)', () => {
         client,
         'ACCEPTED',
       ).expect(200);
-      expect((await locationOf(proL.proId, client)).status).toBe(200);
+      expect((await locationOf(proL.proReferenceId, client)).status).toBe(200);
       await cancel(svc.referenceId, client).expect(200);
-      expect((await locationOf(proL.proId, client)).status).toBe(403);
+      expect((await locationOf(proL.proReferenceId, client)).status).toBe(403);
     });
 
     // CP-BE-MKT-038
-    it('sin JWT /locations/professional/:id -> 401', async () => {
+    it('sin JWT /locations/professional/:professionalReferenceId -> 401', async () => {
       await http
-        .get(`${PREFIX}/locations/professional/${proL.proId}`)
+        .get(`${PREFIX}/locations/professional/${proL.proReferenceId}`)
         .expect(401);
     });
 

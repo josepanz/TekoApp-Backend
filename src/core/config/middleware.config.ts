@@ -3,12 +3,14 @@ import {
   ValidationPipe,
   ClassSerializerInterceptor,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService, ConfigType } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import helmet from 'helmet';
 import compression from 'compression';
 import { Express } from 'express';
 import { RateLimitConfig } from './rate-limit.config';
+import { APP_CONFIG, AppConfigType } from './config-loader';
+import { RealtimeIoAdapter } from '../adapters/realtime-io.adapter';
 import { ValidationConfig } from './validation.config';
 import { TransformInterceptor } from '../interceptors/transform.interceptor';
 import { ObservabilityInterceptor } from '@/core/interceptors/observability.interceptor';
@@ -64,6 +66,14 @@ export class MiddlewareConfig {
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     });
+
+    // CORS del WebSocket (el origen es la web, igual que en los links de correo).
+    app.useWebSocketAdapter(
+      new RealtimeIoAdapter(
+        app,
+        app.get<ConfigType<AppConfigType>>(APP_CONFIG.KEY).frontendUrl,
+      ),
+    );
 
     // 4. Rate Limiting corporativo respaldado en tu Singleton de Redis
     const limiters = RateLimitConfig.createLimiter(configService);
