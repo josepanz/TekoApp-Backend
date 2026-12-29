@@ -34,6 +34,7 @@ export function mapAdminRefundRequest(
     },
     decidedBy: request.decidedBy,
     refundTransactionRef: request.refundTransactionRef,
+    processingAt: request.processingAt,
     paymentStatus: request.payment.status,
     paymentTotalAmount: Number(request.payment.totalAmount),
     refundableAmount: refundableAmount(request.payment),

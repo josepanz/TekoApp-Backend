@@ -60,6 +60,12 @@ import {
 } from '../helpers/payments-export.helper';
 
 import { t } from '@common/i18n/i18n.helper';
+import { mapReceivedPayment } from '../helpers/received-payments-response.helper';
+import { ReceivedPaymentsQueryDTO } from '../dtos/request/received-payments-query.dto';
+import {
+  ReceivedPaymentResponseDTO,
+  ReceivedPaymentsListResponseDTO,
+} from '../dtos/response/received-payment.response.dto';
 
 // Tarea 7 (platform-hardening-2026-09): tipos de PaymentMethod que efectivamente vencen — el
 // resto (CASH, QR, LINK, TRANSFER, WALLET, MOBILE_WALLET, CRYPTO) no tiene mes/año de expiración.
@@ -360,6 +366,41 @@ export class PaymentApiService {
     return mapPaymentToResponse(payment);
   }
 
+  /** Cobros del profesional autenticado. Nunca incluye datos del pagador. */
+  async listReceivedPayments(
+    userId: number,
+    query: ReceivedPaymentsQueryDTO,
+  ): Promise<ReceivedPaymentsListResponseDTO> {
+    const professionalId = await this.requireProfessionalId(userId);
+    const { data, pagination } = await this.dbService.findReceivedPayments(
+      professionalId,
+      query as ReceivedPaymentsQueryDTO & Record<string, unknown>,
+    );
+    return { data: data.map(mapReceivedPayment), pagination };
+  }
+
+  async getReceivedPayment(
+    userId: number,
+    referenceId: string,
+  ): Promise<ReceivedPaymentResponseDTO> {
+    const professionalId = await this.requireProfessionalId(userId);
+    const payment = await this.dbService.findReceivedPayment(
+      professionalId,
+      referenceId,
+    );
+    // Un cobro ajeno responde igual que uno inexistente.
+    if (!payment) throw new NotFoundException(t('payments.NOT_FOUND'));
+    return mapReceivedPayment(payment);
+  }
+
+  private async requireProfessionalId(userId: number): Promise<number> {
+    const id = await this.dbService.findProfessionalIdByUserId(userId);
+    if (id === null) {
+      throw new ForbiddenException(t('services.USER_NOT_PROFESSIONAL'));
+    }
+    return id;
+  }
+
   async updatePayment(
     id: string,
     dto: UpdatePaymentDto,
@@ -457,17 +498,25 @@ export class PaymentApiService {
     // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de
     // que el reembolso se ejecutó y por cuánto. Después de que executeRefund ya resolvió (lock
     // de fila liberado, ver comentario de ese método).
-    await this.notificationsService.create(
-      {
-        title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
-        message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', {
-          amount: dto.amount,
-        }),
-        type: NotificationType.PAYMENT_REFUNDED,
-        channels: ['in_app', 'push'],
-      },
-      payment.userId,
-    );
+    // El dinero ya se movió: un fallo del aviso no puede convertirse en un error de la operación.
+    try {
+      await this.notificationsService.create(
+        {
+          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
+          message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', {
+            amount: dto.amount,
+          }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: payment.referenceId },
+          channels: ['in_app', 'push'],
+        },
+        payment.userId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Notificación de reembolso falló payment=${payment.referenceId}: ${String(error)}`,
+      );
+    }
 
     const detail = await this.getPaymentById(id);
     return {
@@ -496,6 +545,7 @@ export class PaymentApiService {
     const reserved = await steps.reserve((ctx) => this.decideRefund(ctx));
     let status: RefundOutcome['status'] = 'PENDING_MANUAL';
     if (reserved.plan.method === 'GATEWAY') {
+      let gatewayReference: string;
       try {
         const provider = this.gatewayRegistry.byName(
           reserved.payment.gatewayProvider ?? '',
@@ -505,8 +555,7 @@ export class PaymentApiService {
           clientReferenceId: paymentReferenceId,
           amount,
         });
-        await steps.complete(reserved.transaction.id, res.reference);
-        status = 'COMPLETED';
+        gatewayReference = res.reference;
       } catch (error) {
         // La pasarela falló después de reservar: se devuelve el saldo reembolsable (no queda un
         // reembolso fantasma) y el error ya mapeado (502/504 + errorCode) llega al cliente.
@@ -516,6 +565,16 @@ export class PaymentApiService {
         );
         throw error;
       }
+      // El dinero ya se movió: un fallo al registrarlo NO se revierte.
+      try {
+        await steps.complete(reserved.transaction.id, gatewayReference);
+      } catch (error) {
+        this.logger.error(
+          `Reembolso ejecutado en la pasarela sin cerrar: payment=${paymentReferenceId} transaction=${reserved.transaction.referenceId} gatewayReference=${gatewayReference}`,
+        );
+        throw error;
+      }
+      status = 'COMPLETED';
     }
 
     return {

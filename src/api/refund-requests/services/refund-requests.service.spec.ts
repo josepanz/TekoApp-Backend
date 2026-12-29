@@ -211,6 +211,10 @@ describe('RefundRequestsService', () => {
       expect(mockNotify).toHaveBeenCalledWith(
         expect.objectContaining({
           type: NotificationType.REFUND_REQUEST_APPROVED,
+          data: {
+            referenceId: 'pay-ref',
+            refundRequestReferenceId: 'req-ref',
+          },
         }),
         5,
       );
@@ -298,6 +302,10 @@ describe('RefundRequestsService', () => {
       expect(mockNotify).toHaveBeenCalledWith(
         expect.objectContaining({
           type: NotificationType.REFUND_REQUEST_REJECTED,
+          data: {
+            referenceId: 'pay-ref',
+            refundRequestReferenceId: 'req-ref',
+          },
         }),
         5,
       );
@@ -362,6 +370,18 @@ describe('RefundRequestsService', () => {
       // Assert
       expect(mockFindPaginated).toHaveBeenCalledWith({}, 5);
       expect(result.data[0]).not.toHaveProperty('requestedBy');
+    });
+
+    it('debe mostrar a staff desde cuándo hay un reembolso en curso', async () => {
+      // Arrange
+      const processingAt = new Date('2026-12-29T12:00:00Z');
+      mockFindByRef.mockResolvedValue(request({ processingAt }));
+
+      // Act
+      const result = await service.getOne('req-ref');
+
+      // Assert
+      expect(result.processingAt).toEqual(processingAt);
     });
 
     it('debe listar todas con solicitante y saldo para staff', async () => {

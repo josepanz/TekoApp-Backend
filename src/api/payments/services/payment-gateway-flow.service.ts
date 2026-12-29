@@ -321,7 +321,7 @@ export class PaymentGatewayFlowService {
     return 'COMPLETED';
   }
 
-  /** Efectos de un pago confirmado: aviso al pagador y comprobante por email. Nunca tumba el flujo. */
+  /** Efectos de un pago confirmado: avisos y comprobante por email. Nunca tumba el flujo. */
   private async afterCompleted(
     payment: PaymentEntity,
     info: GatewaySessionInfo,
@@ -334,6 +334,7 @@ export class PaymentGatewayFlowService {
             amount: this.gatewayAmount(payment),
           }),
           type: NotificationType.PAYMENT_RECEIVED,
+          data: { referenceId: payment.referenceId },
           channels: ['in_app', 'push'],
         },
         payment.userId,
@@ -343,6 +344,7 @@ export class PaymentGatewayFlowService {
         `Notificación de pago falló payment=${payment.referenceId}: ${String(error)}`,
       );
     }
+    await this.notifyCollected(payment);
     try {
       const user = await this.usersDb.findById(payment.userId);
       if (!user) return;
@@ -367,6 +369,32 @@ export class PaymentGatewayFlowService {
     } catch (error) {
       this.logger.error(
         `Comprobante de pago falló payment=${payment.referenceId}: ${String(error)}`,
+      );
+    }
+  }
+
+  /** Aviso de cobro al profesional. */
+  private async notifyCollected(payment: PaymentEntity): Promise<void> {
+    try {
+      const userId = await this.db.findProfessionalUserId(
+        payment.professionalId,
+      );
+      if (userId === null) return;
+      await this.notifications.create(
+        {
+          title: t('payments.NOTIFICATION_COLLECTED_TITLE'),
+          message: t('payments.NOTIFICATION_COLLECTED_MESSAGE', {
+            amount: Math.round(Number(payment.amount)),
+          }),
+          type: NotificationType.PAYMENT_COLLECTED,
+          data: { referenceId: payment.referenceId },
+          channels: ['in_app', 'push'],
+        },
+        userId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Notificación de cobro falló payment=${payment.referenceId}: ${String(error)}`,
       );
     }
   }

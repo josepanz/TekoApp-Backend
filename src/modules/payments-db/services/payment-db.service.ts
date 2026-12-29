@@ -19,6 +19,8 @@ import {
 } from '@prisma/client';
 
 import { t } from '@common/i18n/i18n.helper';
+import { PrismaPaginationUtil } from '@common/utils/prisma-pagination.util';
+import { PaginationQueryDTO } from '@common/dtos/pagination.dto';
 import {
   RefundDecisionContext,
   RefundPlan,
@@ -30,6 +32,10 @@ const serviceRefInclude = {
   service: { select: { referenceId: true } },
   tip: true,
 } satisfies Prisma.PaymentsInclude;
+
+export type ReceivedPaymentWithRelations = Prisma.PaymentsGetPayload<{
+  include: typeof serviceRefInclude;
+}>;
 
 // Namespace (primer int) de los advisory locks transaccionales de este servicio; el segundo int
 // es el id del recurso serializado (usuario, pago, etc.).
@@ -244,6 +250,52 @@ export class PaymentDbService {
       data,
     });
     return result.count;
+  }
+
+  // ==================== COBROS DEL PROFESIONAL ====================
+
+  /** PK del perfil profesional del usuario, o null si no tiene. */
+  async findProfessionalIdByUserId(userId: number): Promise<number | null> {
+    const professional = await this.prisma.extended.professionals.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    return professional?.id ?? null;
+  }
+
+  /** `userId` de la cuenta de un profesional, o null si no existe. */
+  async findProfessionalUserId(professionalId: number): Promise<number | null> {
+    const professional = await this.prisma.extended.professionals.findUnique({
+      where: { id: professionalId },
+      select: { userId: true },
+    });
+    return professional?.userId ?? null;
+  }
+
+  /** Cobros paginados de un profesional. Sin relaciones del pagador. */
+  async findReceivedPayments(
+    professionalId: number,
+    query: PaginationQueryDTO & Record<string, unknown>,
+  ) {
+    return PrismaPaginationUtil.paginate<ReceivedPaymentWithRelations>(
+      this.prisma.extended.payments,
+      query,
+      {
+        defaultOrderByField: 'createdAt',
+        include: serviceRefInclude,
+        where: { professionalId },
+      },
+    );
+  }
+
+  async findReceivedPayment(
+    professionalId: number,
+    referenceId: string,
+  ): Promise<ReceivedPaymentWithRelations | null> {
+    return this.prisma.extended.payments.findFirst({
+      where: { referenceId, professionalId },
+      include: serviceRefInclude,
+    });
   }
 
   // ==================== PASARELA ====================
@@ -647,25 +699,32 @@ export class PaymentDbService {
     );
   }
 
-  /** Cierra una transacción de reembolso GATEWAY ya ejecutada por la pasarela. */
+  /**
+   * Cierra una transacción de reembolso GATEWAY ya ejecutada por la pasarela. `false` si ya no
+   * estaba PROCESSING.
+   */
   async completeRefundTransaction(
     transactionId: number,
     gatewayReference: string,
     tx?: Prisma.TransactionClient,
-  ): Promise<void> {
-    await (tx ?? this.prisma.extended).paymentTransaction.update({
-      where: { id: transactionId },
+  ): Promise<boolean> {
+    const result = await (
+      tx ?? this.prisma.extended
+    ).paymentTransaction.updateMany({
+      where: { id: transactionId, status: TransactionStatus.PROCESSING },
       data: {
         status: TransactionStatus.COMPLETED,
         processedAt: new Date(),
         externalReference: gatewayReference,
       },
     });
+    return result.count === 1;
   }
 
   /**
    * Compensación cuando `gateway.refund` falla DESPUÉS de reservar el monto: devuelve el saldo
    * reembolsable (bajo lock) y marca la transacción FAILED, para no dejar un reembolso fantasma.
+   * Solo actúa si la transacción sigue PROCESSING; `false` si ya estaba cerrada.
    */
   async rollbackRefund(
     paymentId: number,
@@ -673,7 +732,7 @@ export class PaymentDbService {
     amount: number,
     failureReason: string,
     tx?: Prisma.TransactionClient,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const run = async (client: Prisma.TransactionClient) => {
       const locked = await client.$queryRaw<
         {
@@ -682,7 +741,16 @@ export class PaymentDbService {
         }[]
       >`SELECT refund_details, total_amount FROM payments WHERE id = ${paymentId} FOR UPDATE`;
       const row = locked[0];
-      if (!row) return;
+      if (!row) return false;
+      const claimed = await client.paymentTransaction.updateMany({
+        where: { id: transactionId, status: TransactionStatus.PROCESSING },
+        data: {
+          status: TransactionStatus.FAILED,
+          failedAt: new Date(),
+          failureReason,
+        },
+      });
+      if (claimed.count === 0) return false;
       const details = (row.refund_details ?? {}) as Record<string, unknown>;
       const current =
         typeof details.refundedAmount === 'number' ? details.refundedAmount : 0;
@@ -698,18 +766,11 @@ export class PaymentDbService {
             next <= 0 ? Prisma.DbNull : { ...details, refundedAmount: next },
         },
       });
-      await client.paymentTransaction.update({
-        where: { id: transactionId },
-        data: {
-          status: TransactionStatus.FAILED,
-          failedAt: new Date(),
-          failureReason,
-        },
-      });
+      return true;
     };
 
     if (tx) return run(tx);
-    await this.prisma.extended.$transaction((innerTx) =>
+    return this.prisma.extended.$transaction((innerTx) =>
       run(innerTx as unknown as Prisma.TransactionClient),
     );
   }

@@ -42,11 +42,42 @@ const mockUser = {
   roles: [],
 } as unknown as IUserDataOnJwt;
 
+const mockListReceived = jest.fn();
+const mockGetReceived = jest.fn();
 const mockCreateCheckoutSession = jest.fn();
 const mockGetStatus = jest.fn();
 
 describe('PaymentController', () => {
   let controller: PaymentController;
+
+  it('debe declarar los cobros antes de las rutas con :id', () => {
+    const methods = Object.getOwnPropertyNames(PaymentController.prototype);
+    expect(methods.indexOf('findReceived')).toBeLessThan(
+      methods.indexOf('findOne'),
+    );
+    expect(methods.indexOf('findReceivedOne')).toBeLessThan(
+      methods.indexOf('findOne'),
+    );
+  });
+
+  it('debe listar los cobros del usuario autenticado', async () => {
+    // Act
+    await controller.findReceived({}, { user: mockUser });
+
+    // Assert
+    expect(mockListReceived).toHaveBeenCalledWith(mockUser.id, {});
+  });
+
+  it('debe pedir el cobro por referenceId para el usuario autenticado', async () => {
+    // Act
+    await controller.findReceivedOne(
+      { referenceId: 'pay-ref' },
+      { user: mockUser },
+    );
+
+    // Assert
+    expect(mockGetReceived).toHaveBeenCalledWith(mockUser.id, 'pay-ref');
+  });
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -58,6 +89,8 @@ describe('PaymentController', () => {
             createPayment: mockCreatePayment,
             getPayments: mockGetPayments,
             getPaymentByIdForViewer: mockGetPaymentByIdForViewer,
+            listReceivedPayments: mockListReceived,
+            getReceivedPayment: mockGetReceived,
             updatePayment: mockUpdatePayment,
             cancelPayment: mockCancelPayment,
             getPaymentMethods: mockGetPaymentMethods,

@@ -6,6 +6,8 @@
   "NOT_FOUND": "Pago no encontrado",
   "NOTIFICATION_PAID_TITLE": "Pago confirmado",
   "NOTIFICATION_PAID_MESSAGE": "Recibimos tu pago de {amount}.",
+  "NOTIFICATION_COLLECTED_TITLE": "Recibiste un pago",
+  "NOTIFICATION_COLLECTED_MESSAGE": "Recibiste un pago de {amount}.",
   "NOTIFICATION_REFUNDED_TITLE": "Reembolso procesado",
   "NOTIFICATION_REFUNDED_MESSAGE": "Se procesó un reembolso de {amount} sobre tu pago.",
   "ONLY_COMPLETED_CAN_BE_REFUNDED": "Solo se pueden reembolsar pagos completados",

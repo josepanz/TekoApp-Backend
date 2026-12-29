@@ -50,6 +50,9 @@ const mockReserveRefund = jest.fn();
 const mockConfirmManualRefund = jest.fn();
 const mockCompleteRefundTx = jest.fn();
 const mockRollbackRefund = jest.fn();
+const mockFindProfessionalIdByUserId = jest.fn();
+const mockFindReceivedPayments = jest.fn();
+const mockFindReceivedPayment = jest.fn();
 const mockRegistryByName = jest.fn();
 const manualReservation = (payment: unknown) => ({
   payment,
@@ -189,6 +192,9 @@ describe('PaymentApiService', () => {
             confirmManualRefund: mockConfirmManualRefund,
             completeRefundTransaction: mockCompleteRefundTx,
             rollbackRefund: mockRollbackRefund,
+            findProfessionalIdByUserId: mockFindProfessionalIdByUserId,
+            findReceivedPayments: mockFindReceivedPayments,
+            findReceivedPayment: mockFindReceivedPayment,
             findTransactionByExternalId: mockFindTransactionByExternalId,
             updateTransactionAndPaymentStatus:
               mockUpdateTransactionAndPaymentStatus,
@@ -1236,9 +1242,30 @@ describe('PaymentApiService', () => {
       });
       // I-05 (#16, IMPRESCINDIBLE): el cliente necesita confirmación del reembolso.
       expect(mockNotificationsCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.PAYMENT_REFUNDED }),
+        expect.objectContaining({
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: BASE_PAYMENT_REF },
+        }),
         BASE_USER_ID,
       );
+    });
+
+    it('debe conservar el reembolso aunque falle el aviso', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(manualReservation(payment));
+      mockNotificationsCreate.mockRejectedValue(new Error('sin cola'));
+
+      // Act
+      const result = await service.refundPayment(
+        BASE_PAYMENT_REF,
+        buildRefundDto({ amount: 50 }),
+        STAFF,
+      );
+
+      // Assert
+      expect(result.refund?.status).toBe('PENDING_MANUAL');
     });
 
     it('debe propagar el BadRequestException que lance executeRefund (ej. monto excede disponible)', async () => {
@@ -1324,6 +1351,121 @@ describe('PaymentApiService', () => {
       );
       expect(mockCompleteRefundTx).not.toHaveBeenCalled();
       expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
+
+    it('si falla completar tras un reembolso ya hecho por la pasarela no revierte la reserva', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockResolvedValue({ reference: 'OP-1' }),
+      });
+      const boom = new Error('base caída');
+      mockCompleteRefundTx.mockRejectedValue(boom);
+
+      // Act & Assert
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          STAFF,
+        ),
+      ).rejects.toBe(boom);
+      expect(mockRollbackRefund).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cobros recibidos', () => {
+    const received = buildPayment({
+      status: PaymentStatus.COMPLETED,
+      userId: 99,
+      platformFee: 10,
+      tax: 0,
+      paidAt: new Date('2026-12-29T10:00:00Z'),
+      refundDetails: null,
+      tip: null,
+      users: { email: 'pagador@x.py' },
+    });
+
+    beforeEach(() => mockFindProfessionalIdByUserId.mockResolvedValue(99));
+
+    it('debe listar los cobros sin ningún dato del pagador', async () => {
+      // Arrange
+      mockFindReceivedPayments.mockResolvedValue({
+        data: [received],
+        pagination: { total: 1 },
+      });
+
+      // Act
+      const result = await service.listReceivedPayments(BASE_USER_ID, {});
+
+      // Assert
+      expect(mockFindReceivedPayments).toHaveBeenCalledWith(99, {});
+      expect(Object.keys(result.data[0]).sort()).toEqual(
+        [
+          'amount',
+          'createdAt',
+          'currencyCode',
+          'paidAt',
+          'platformFee',
+          'professionalNetAmount',
+          'referenceId',
+          'refundedAmount',
+          'serviceId',
+          'status',
+          'tax',
+          'tip',
+          'totalAmount',
+        ].sort(),
+      );
+      expect(result.data[0]).toMatchObject({
+        serviceId: BASE_SERVICE_REF,
+        professionalNetAmount: 90,
+        refundedAmount: 0,
+      });
+    });
+
+    it('debe devolver el detalle de un cobro propio', async () => {
+      // Arrange
+      mockFindReceivedPayment.mockResolvedValue({
+        ...received,
+        refundDetails: { refundedAmount: 20 },
+      });
+
+      // Act
+      const result = await service.getReceivedPayment(
+        BASE_USER_ID,
+        BASE_PAYMENT_REF,
+      );
+
+      // Assert
+      expect(mockFindReceivedPayment).toHaveBeenCalledWith(
+        99,
+        BASE_PAYMENT_REF,
+      );
+      expect(result.refundedAmount).toBe(20);
+    });
+
+    it('debe responder 404 sobre un cobro de otro profesional', async () => {
+      // Arrange
+      mockFindReceivedPayment.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getReceivedPayment(BASE_USER_ID, BASE_PAYMENT_REF),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('debe responder 403 si el usuario no es profesional', async () => {
+      // Arrange
+      mockFindProfessionalIdByUserId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.listReceivedPayments(BASE_USER_ID, {}),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockFindReceivedPayments).not.toHaveBeenCalled();
     });
   });
 

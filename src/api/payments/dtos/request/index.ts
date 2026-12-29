@@ -12,3 +12,5 @@ export * from './payment-list.query.dto';
 export * from './payment-summary.query.dto';
 export * from './payment-trends.query.dto';
 export * from './create-payment-method.request.dto';
+export * from './received-payments-query.dto';
+export * from './received-payment.param.dto';

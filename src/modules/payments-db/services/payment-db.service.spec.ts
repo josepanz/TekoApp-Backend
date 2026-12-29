@@ -38,6 +38,7 @@ const mockPaymentMethodCount = jest.fn();
 const mockTransactionFindUnique = jest.fn();
 const mockTransactionCreate = jest.fn();
 const mockTransactionUpdate = jest.fn();
+const mockTransactionUpdateMany = jest.fn();
 
 const mockQueryRaw = jest.fn();
 const mockTransaction = jest.fn();
@@ -1257,6 +1258,120 @@ describe('PaymentDbService', () => {
       // Assert
       expect(result).toEqual(trends);
       expect(mockQueryRaw).toHaveBeenCalled();
+    });
+  });
+
+  describe('cierre de un reembolso por pasarela', () => {
+    const txClient = {
+      $queryRaw: mockQueryRaw,
+      payments: { update: mockPaymentsUpdate },
+      paymentTransaction: { updateMany: mockTransactionUpdateMany },
+    };
+
+    beforeEach(() => {
+      mockTransaction.mockImplementation(
+        (run: (client: typeof txClient) => Promise<unknown>) => run(txClient),
+      );
+      mockQueryRaw.mockResolvedValue([
+        {
+          refund_details: { refundedAmount: 500 },
+          total_amount: new Prisma.Decimal(1500),
+        },
+      ]);
+    });
+
+    it('debe completar solo una transacción que sigue en proceso', async () => {
+      // Arrange
+      mockTransactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      // Act
+      const done = await service.completeRefundTransaction(
+        3,
+        'gw-9',
+        txClient as unknown as Prisma.TransactionClient,
+      );
+
+      // Assert
+      expect(done).toBe(true);
+      expect(mockTransactionUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 3, status: TransactionStatus.PROCESSING },
+        }),
+      );
+    });
+
+    it('debe devolver el saldo al revertir una transacción en proceso', async () => {
+      // Arrange
+      mockTransactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      // Act
+      const done = await service.rollbackRefund(1, 3, 500, 'timeout');
+
+      // Assert
+      expect(done).toBe(true);
+      expect(mockPaymentsUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 1 } }),
+      );
+    });
+
+    it('no debe tocar el saldo si la transacción ya se cerró', async () => {
+      // Arrange
+      mockTransactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      // Act
+      const done = await service.rollbackRefund(1, 3, 500, 'timeout');
+
+      // Assert
+      expect(done).toBe(false);
+      expect(mockPaymentsUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cobros de un profesional', () => {
+    it('debe resolver el perfil profesional del usuario', async () => {
+      // Arrange
+      mockProfessionalsFindUnique.mockResolvedValue({ id: 20 });
+
+      // Act
+      const id = await service.findProfessionalIdByUserId(10);
+
+      // Assert
+      expect(id).toBe(20);
+      expect(mockProfessionalsFindUnique).toHaveBeenCalledWith({
+        where: { userId: 10 },
+        select: { id: true },
+      });
+    });
+
+    it('debe listar solo los cobros del profesional, sin datos del pagador', async () => {
+      // Arrange
+      mockPaymentsFindMany.mockResolvedValue([]);
+      mockPaymentsCount.mockResolvedValue(0);
+
+      // Act
+      await service.findReceivedPayments(20, { status: 'COMPLETED' });
+
+      // Assert
+      expect(mockPaymentsFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { professionalId: 20, status: 'COMPLETED' },
+          include: serviceRefInclude,
+        }),
+      );
+    });
+
+    it('debe buscar el detalle acotado al profesional', async () => {
+      // Arrange
+      mockPaymentsFindFirst.mockResolvedValue(null);
+
+      // Act
+      await service.findReceivedPayment(20, 'pay-uuid-1');
+
+      // Assert
+      expect(mockPaymentsFindFirst).toHaveBeenCalledWith({
+        where: { referenceId: 'pay-uuid-1', professionalId: 20 },
+        include: serviceRefInclude,
+      });
     });
   });
 

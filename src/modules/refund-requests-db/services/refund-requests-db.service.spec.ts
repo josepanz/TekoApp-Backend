@@ -203,6 +203,7 @@ describe('RefundRequestsDbService', () => {
 
   it('debe completar la transacción y marcar APPROVED juntas', async () => {
     // Arrange
+    mockCompleteRefund.mockResolvedValue(true);
     mockUpdateMany.mockResolvedValue({ count: 1 });
 
     // Act
@@ -219,8 +220,37 @@ describe('RefundRequestsDbService', () => {
     });
   });
 
+  it('no debe marcar APPROVED si la transacción ya no está en proceso', async () => {
+    // Arrange
+    mockCompleteRefund.mockResolvedValue(false);
+
+    // Act
+    await service.completeApproval(7, 3, 'gw-9', decision);
+
+    // Assert
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('no debe liberar la solicitud si la transacción ya no está en proceso', async () => {
+    // Arrange
+    mockRollbackRefund.mockResolvedValue(false);
+
+    // Act
+    await service.releaseApproval({
+      requestId: 7,
+      paymentId: 10,
+      transactionId: 3,
+      amount: 500,
+      failureReason: 'timeout',
+    });
+
+    // Assert
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
   it('debe revertir el saldo y liberar la solicitud si la pasarela falla', async () => {
     // Arrange
+    mockRollbackRefund.mockResolvedValue(true);
     mockUpdateMany.mockResolvedValue({ count: 1 });
 
     // Act
@@ -259,6 +289,36 @@ describe('RefundRequestsDbService', () => {
       expect.objectContaining({
         where: { requestedByUserId: 5, status: 'PENDING' },
       }),
+    );
+  });
+
+  it('debe filtrar por el pago sin pasar la clave cruda al where', async () => {
+    // Arrange
+    mockFindMany.mockResolvedValue([]);
+    mockCount.mockResolvedValue(0);
+
+    // Act
+    await service.findPaginated({ paymentReferenceId: 'pay-ref' }, 5);
+
+    // Assert
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { requestedByUserId: 5, payment: { referenceId: 'pay-ref' } },
+      }),
+    );
+  });
+
+  it('debe filtrar por dueño aunque el id sea 0', async () => {
+    // Arrange
+    mockFindMany.mockResolvedValue([]);
+    mockCount.mockResolvedValue(0);
+
+    // Act
+    await service.findPaginated({}, 0);
+
+    // Assert
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { requestedByUserId: 0 } }),
     );
   });
 });

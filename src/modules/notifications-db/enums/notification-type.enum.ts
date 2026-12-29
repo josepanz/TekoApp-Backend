@@ -25,6 +25,7 @@ export enum NotificationType {
   PROFESSIONAL_VERIFICATION_REJECTED = 'professional_verification_rejected',
   PROFESSIONAL_SUSPENDED = 'professional_suspended',
   PAYMENT_RECEIVED = 'payment_received',
+  PAYMENT_COLLECTED = 'payment_collected',
   RATING_RECEIVED = 'rating_received',
   PROMOTION = 'promotion',
   SYSTEM = 'system',

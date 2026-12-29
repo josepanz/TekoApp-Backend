@@ -10,6 +10,7 @@ import {
   HttpStatus,
   UseGuards,
   Request,
+  Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
@@ -23,17 +24,23 @@ import {
   PaymentIdParamDTO,
   PaymentMethodIdParamDTO,
   CreatePaymentMethodRequestDTO,
+  ReceivedPaymentsQueryDTO,
+  ReceivedPaymentParamDTO,
 } from '../dtos/request';
 import {
   PaymentDetailResponseDTO,
   CheckoutSessionResponseDTO,
   PaymentStatusResponseDTO,
   PaymentMethodDetailResponseDTO,
+  ReceivedPaymentResponseDTO,
+  ReceivedPaymentsListResponseDTO,
 } from '../dtos/response';
 import {
   ApiCreatePayment,
   ApiGetMyPayments,
   ApiGetPaymentById,
+  ApiListReceivedPayments,
+  ApiGetReceivedPayment,
   ApiUpdatePayment,
   ApiCancelPayment,
   ApiCreateCheckoutSession,
@@ -63,7 +70,7 @@ export class PaymentController {
     return this.apiService.createPayment(req.user.id, dto);
   }
 
-  // `methods`/`me` DEBEN ir antes de `:id` — de lo contrario `GET /payments/methods` o
+  // `methods`/`me`/`received` DEBEN ir antes de `:id` — de lo contrario `GET /payments/methods` o
   // `GET /payments/me` matchean `findOne(:id='methods'|'me')` primero (Express/Nest registran
   // rutas GET en orden de declaración).
   @Get('methods')
@@ -80,6 +87,24 @@ export class PaymentController {
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO[]> {
     return this.apiService.getPayments(req.user.id);
+  }
+
+  @Get('received')
+  @ApiListReceivedPayments()
+  async findReceived(
+    @Query() query: ReceivedPaymentsQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<ReceivedPaymentsListResponseDTO> {
+    return this.apiService.listReceivedPayments(req.user.id, query);
+  }
+
+  @Get('received/:referenceId')
+  @ApiGetReceivedPayment()
+  async findReceivedOne(
+    @Param() param: ReceivedPaymentParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<ReceivedPaymentResponseDTO> {
+    return this.apiService.getReceivedPayment(req.user.id, param.referenceId);
   }
 
   @Get(':id')
