@@ -1,3 +1,7 @@
+## 2.1.0-develop.18 (2026-12-29)
+
+* fix(config): valida las variables de entorno al arrancar (#75) ([67c8fcd](https://github.com/josepanz/TekoApp-Backend/commit/67c8fcd)), closes [#75](https://github.com/josepanz/TekoApp-Backend/issues/75)
+
 ## 2.1.0-develop.17 (2026-12-29)
 
 * fix(build): salida del build en dist/main (#74) ([5f413a8](https://github.com/josepanz/TekoApp-Backend/commit/5f413a8)), closes [#74](https://github.com/josepanz/TekoApp-Backend/issues/74)
