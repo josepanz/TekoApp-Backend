@@ -90,6 +90,7 @@ describe('NotificationsProcessor', () => {
     }).compile();
 
     processor = module.get<NotificationsProcessor>(NotificationsProcessor);
+    mockFindActiveFcmTokens.mockResolvedValue([]);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -259,6 +260,55 @@ describe('NotificationsProcessor', () => {
   });
 
   describe('canales múltiples', () => {
+    it('push despacha web push y FCM', async () => {
+      // Arrange
+      const job = buildJob({ channels: ['push'] });
+      mockFindActivePushSubscriptions.mockResolvedValue([]);
+      mockFindActiveFcmTokens.mockResolvedValue([{ token: 'token-1' }]);
+      mockFcmSend.mockResolvedValue({ outcome: PushSendOutcome.SENT });
+
+      // Act
+      await processor.handleSendNotification(job);
+
+      // Assert
+      expect(mockFindActivePushSubscriptions).toHaveBeenCalledTimes(1);
+      expect(mockFcmSend).toHaveBeenCalledTimes(1);
+    });
+
+    it('no duplica FCM si la llamada ya trae push y fcm', async () => {
+      // Arrange
+      const job = buildJob({ channels: ['push', 'fcm'] });
+      mockFindActivePushSubscriptions.mockResolvedValue([]);
+      mockFindActiveFcmTokens.mockResolvedValue([{ token: 'token-1' }]);
+      mockFcmSend.mockResolvedValue({ outcome: PushSendOutcome.SENT });
+
+      // Act
+      await processor.handleSendNotification(job);
+
+      // Assert
+      expect(mockFcmSend).toHaveBeenCalledTimes(1);
+    });
+
+    it('lleva data.referenceId al payload del push', async () => {
+      // Arrange
+      const job = buildJob({
+        channels: ['push'],
+        data: { referenceId: 'pay-ref' },
+      });
+      mockFindActivePushSubscriptions.mockResolvedValue([]);
+      mockFindActiveFcmTokens.mockResolvedValue([{ token: 'token-1' }]);
+      mockFcmSend.mockResolvedValue({ outcome: PushSendOutcome.SENT });
+
+      // Act
+      await processor.handleSendNotification(job);
+
+      // Assert
+      expect(mockFcmSend).toHaveBeenCalledWith(
+        'token-1',
+        expect.objectContaining({ referenceId: 'pay-ref' }),
+      );
+    });
+
     it('despacha todos los canales declarados en la misma notificación', async () => {
       // Arrange
       const job = buildJob({
