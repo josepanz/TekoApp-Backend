@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-28 21:31 |
+| Fecha y hora | 2026-12-28 21:37 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/admin-emisor-guardian` |
-| Commit | `f3fe9d5` |
+| Commit | `d851cc7` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm exec jest --coverage` |
 | Ejecutor | agente Claude Code (modelo claude-sonnet-5-6) |
@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 184 (0 con fallo) | 2261 | 2261 | 0 | 0 | 35.8 s |
+| 184 (0 con fallo) | 2261 | 2261 | 0 | 0 | 48.4 s |
 
 ### Cobertura
 
