@@ -15,6 +15,12 @@ const mockResolve = jest.fn();
 
 const fakeUser = { user: { id: 99 } as IUserDataOnJwt };
 
+const expectedActor: unknown = expect.objectContaining<Record<string, unknown>>(
+  {
+    userId: 99,
+  },
+);
+
 describe('AdminDisputesController', () => {
   let controller: AdminDisputesController;
 
@@ -87,7 +93,7 @@ describe('AdminDisputesController', () => {
     await controller.claim({ referenceId: 'dsp-1' }, fakeUser);
 
     // Assert
-    expect(mockClaim).toHaveBeenCalledWith('dsp-1', 99);
+    expect(mockClaim).toHaveBeenCalledWith('dsp-1', expectedActor);
   });
 
   it('debe delegar la resolución con el dto y el id del staff', async () => {
@@ -102,6 +108,6 @@ describe('AdminDisputesController', () => {
     await controller.resolve({ referenceId: 'dsp-1' }, dto, fakeUser);
 
     // Assert
-    expect(mockResolve).toHaveBeenCalledWith('dsp-1', 99, dto);
+    expect(mockResolve).toHaveBeenCalledWith('dsp-1', expectedActor, dto);
   });
 });

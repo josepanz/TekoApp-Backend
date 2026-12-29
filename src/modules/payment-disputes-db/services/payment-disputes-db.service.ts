@@ -11,6 +11,7 @@ import {
   PaginationQueryDTO,
   PaginationResponseDTO,
 } from '@common/dtos/pagination.dto';
+import { StaffActor } from '@modules/auth/staff/staff-principal';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 
 const disputeDetailInclude = {
@@ -19,6 +20,7 @@ const disputeDetailInclude = {
   adjudicatedBy: {
     select: { referenceId: true, firstName: true, lastName: true },
   },
+  adjudicatedByStaff: { select: { referenceId: true, displayName: true } },
 } satisfies Prisma.PaymentDisputesInclude;
 
 export type PaymentDisputeWithRelations = Prisma.PaymentDisputesGetPayload<{
@@ -38,6 +40,15 @@ export interface ResolveDisputeInput {
   resolution: DisputeResolution;
   resolutionNotes: string;
   refundAmount?: number;
+}
+
+/** Quién adjudicó queda en una sola de las dos columnas: staff externo o usuario con JWT propio. */
+function adjudicatorData(actor: StaffActor) {
+  return {
+    adjudicatedByUserId: actor.staffId ? null : actor.userId,
+    adjudicatedByStaffId: actor.staffId ?? null,
+    lastChangedBy: actor.referenceId,
+  };
 }
 
 const REFUND_RESOLUTIONS: DisputeResolution[] = [
@@ -156,12 +167,12 @@ export class PaymentDisputesDbService {
    * admins no pueden tomar la misma disputa a la vez. Devuelve `count` (0 = ya la tomó otro staff,
    * o ya no está `OPEN`).
    */
-  async claim(id: number, staffUserId: number): Promise<number> {
+  async claim(id: number, actor: StaffActor): Promise<number> {
     const result = await this.prisma.extended.paymentDisputes.updateMany({
       where: { id, status: DisputeStatus.OPEN },
       data: {
         status: DisputeStatus.UNDER_REVIEW,
-        adjudicatedByUserId: staffUserId,
+        ...adjudicatorData(actor),
       },
     });
     return result.count;
@@ -198,7 +209,7 @@ export class PaymentDisputesDbService {
    */
   async resolve(
     id: number,
-    staffUserId: number,
+    actor: StaffActor,
     input: ResolveDisputeInput,
   ): Promise<number> {
     return this.prisma.extended.$transaction(async (tx) => {
@@ -218,7 +229,7 @@ export class PaymentDisputesDbService {
           resolutionNotes: input.resolutionNotes,
           refundAmount: input.refundAmount,
           resolvedAt: new Date(),
-          adjudicatedByUserId: staffUserId,
+          ...adjudicatorData(actor),
         },
       });
       if (updateResult.count === 0) return 0;

@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -162,7 +163,12 @@ export class AuthApiService {
 
   async updatePassword(
     dto: DTO.UpdateUserPasswordDTO,
+    sessionEmail: string,
   ): Promise<{ success: boolean; message: string }> {
+    // Solo la contraseña propia: el email del cuerpo tiene que ser el de la sesión.
+    if (dto.email.toLowerCase() !== sessionEmail.toLowerCase()) {
+      throw new ForbiddenException(t('auth.INVALID_CREDENTIALS'));
+    }
     const result = await this.authService.changePassword(dto);
     // Tarea 6: confirmación de "tu contraseña cambió" — si no fue el usuario, tiene rastro.
     this.sendSecurityEmail(

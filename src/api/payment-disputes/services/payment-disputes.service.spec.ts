@@ -74,6 +74,8 @@ function fakeUser(overrides: Partial<IUserDataOnJwt> = {}): IUserDataOnJwt {
   };
 }
 
+const mockActor = { referenceId: 'user-ref', userId: 99 };
+
 describe('PaymentDisputesService', () => {
   let service: PaymentDisputesService;
 
@@ -265,7 +267,7 @@ describe('PaymentDisputesService', () => {
       mockDbClaim.mockResolvedValue(0);
 
       // Act & Assert
-      await expect(service.claim('dsp-1', 99)).rejects.toThrow();
+      await expect(service.claim('dsp-1', mockActor)).rejects.toThrow();
     });
 
     it('debe devolver la disputa actualizada cuando el claim aplica', async () => {
@@ -279,7 +281,7 @@ describe('PaymentDisputesService', () => {
       mockDbClaim.mockResolvedValue(1);
 
       // Act
-      const result = await service.claim('dsp-1', 99);
+      const result = await service.claim('dsp-1', mockActor);
 
       // Assert
       expect(result.status).toBe(DisputeStatus.UNDER_REVIEW);
@@ -293,7 +295,7 @@ describe('PaymentDisputesService', () => {
 
       // Act & Assert
       await expect(
-        service.resolve('dsp-1', 99, {
+        service.resolve('dsp-1', mockActor, {
           resolution: DisputeResolution.FULL_REFUND,
           resolutionNotes: 'procede',
         }),
@@ -308,7 +310,7 @@ describe('PaymentDisputesService', () => {
 
       // Act & Assert
       await expect(
-        service.resolve('dsp-1', 99, {
+        service.resolve('dsp-1', mockActor, {
           resolution: DisputeResolution.NO_REFUND,
           resolutionNotes: 'improcedente',
         }),
@@ -329,7 +331,7 @@ describe('PaymentDisputesService', () => {
       mockFindProfessionalById.mockResolvedValue({ userId: 999 });
 
       // Act
-      const result = await service.resolve('dsp-1', 99, {
+      const result = await service.resolve('dsp-1', mockActor, {
         resolution: DisputeResolution.NO_REFUND,
         resolutionNotes: 'improcedente',
       });

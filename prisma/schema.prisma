@@ -1085,6 +1085,7 @@ model PaymentDisputes {
   evidenceKeys        String[]           @default([]) @map("evidence_keys") // S3 keys, mismo patrón que professional-documents
   status              DisputeStatus      @default(OPEN)
   adjudicatedByUserId Int?               @map("adjudicated_by_user_id")
+  adjudicatedByStaffId Int?              @map("adjudicated_by_staff_id")
   resolution          DisputeResolution?
   resolutionNotes     String?            @map("resolution_notes") @db.Text
   refundAmount        Decimal?           @map("refund_amount") @db.Decimal(10, 2) // solo si resolution es FULL_REFUND/PARTIAL_REFUND
@@ -1093,6 +1094,8 @@ model PaymentDisputes {
   payment       Payments @relation(fields: [paymentId], references: [id])
   openedBy      Users    @relation("DisputeOpenedBy", fields: [openedByUserId], references: [id])
   adjudicatedBy Users?   @relation("DisputeAdjudicatedBy", fields: [adjudicatedByUserId], references: [id])
+
+  adjudicatedByStaff StaffMembers? @relation(fields: [adjudicatedByStaffId], references: [id])
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")
@@ -1733,4 +1736,35 @@ model Contracts {
   @@index([clientUserId])
   @@index([professionalId])
   @@map("contracts")
+}
+
+// =====================================================================================================================
+// STAFF — personal de operación autenticado por un emisor externo (rutas /admin). Separado de `Users`.
+// Alta just-in-time en la primera request válida; `status = DISABLED` corta el acceso.
+// =====================================================================================================================
+enum StaffMemberStatus {
+  ACTIVE
+  DISABLED
+}
+
+model StaffMembers {
+  id          Int               @id @default(autoincrement())
+  referenceId String            @unique @default(uuid()) @map("reference_id")
+  guardianSub String            @unique @map("guardian_sub")
+  email       String?
+  displayName String?           @map("display_name")
+  status      StaffMemberStatus @default(ACTIVE)
+  lastSeenAt  DateTime?         @map("last_seen_at")
+
+  disputesAdjudicated PaymentDisputes[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  createdBy       String?   @map("created_by")
+  lastChangedAt   DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy   String?   @map("last_changed_by")
+  changedReason   String?   @map("changed_reason")
+  checksum        String?   @map("checksum")
+  changeSignature String?   @map("change_signature")
+
+  @@map("staff_members")
 }

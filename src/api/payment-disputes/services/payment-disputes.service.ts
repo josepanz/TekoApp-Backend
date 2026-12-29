@@ -16,6 +16,7 @@ import { PaymentDisputesDbService } from '@modules/payment-disputes-db/services/
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { StaffActor } from '@modules/auth/staff/staff-principal';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaginationQueryDTO } from '@common/dtos/pagination.dto';
 import { t } from '@common/i18n/i18n.helper';
@@ -152,12 +153,12 @@ export class PaymentDisputesService {
 
   async claim(
     disputeReferenceId: string,
-    staffUserId: number,
+    actor: StaffActor,
   ): Promise<DisputeResponseDTO> {
     const dispute = await this.disputesDb.findByReferenceId(disputeReferenceId);
     if (!dispute) throw new NotFoundException(t('disputes.NOT_FOUND'));
 
-    const updatedCount = await this.disputesDb.claim(dispute.id, staffUserId);
+    const updatedCount = await this.disputesDb.claim(dispute.id, actor);
     if (updatedCount === 0) {
       throw new ConflictException(t('disputes.ALREADY_CLAIMED'));
     }
@@ -168,7 +169,7 @@ export class PaymentDisputesService {
 
   async resolve(
     disputeReferenceId: string,
-    staffUserId: number,
+    actor: StaffActor,
     dto: ResolveDisputeRequestDTO,
   ): Promise<DisputeResponseDTO> {
     const dispute = await this.disputesDb.findByReferenceId(disputeReferenceId);
@@ -178,15 +179,11 @@ export class PaymentDisputesService {
       throw new BadRequestException(t('disputes.REFUND_AMOUNT_REQUIRED'));
     }
 
-    const updatedCount = await this.disputesDb.resolve(
-      dispute.id,
-      staffUserId,
-      {
-        resolution: dto.resolution,
-        resolutionNotes: dto.resolutionNotes,
-        refundAmount: dto.refundAmount,
-      },
-    );
+    const updatedCount = await this.disputesDb.resolve(dispute.id, actor, {
+      resolution: dto.resolution,
+      resolutionNotes: dto.resolutionNotes,
+      refundAmount: dto.refundAmount,
+    });
     if (updatedCount === 0) {
       throw new ConflictException(t('disputes.ALREADY_RESOLVED'));
     }

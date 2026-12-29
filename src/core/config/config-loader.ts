@@ -64,6 +64,18 @@ export const APP_CONFIG = registerAs('config', () => {
         ? parseInt(process.env.PASSWORD_HISTORY_LIMIT)
         : 5,
     },
+    // Autenticación de las rutas `/admin/*` (ver openspec/decisions.md). Sin `GUARDIAN_ISSUER` el
+    // emisor externo queda apagado.
+    adminAuth: {
+      guardian: {
+        issuer: process.env.GUARDIAN_ISSUER || undefined,
+        jwksUri: process.env.GUARDIAN_JWKS_URI || undefined,
+        audience: process.env.GUARDIAN_AUDIENCE || 'teko-admin',
+        minAcr: process.env.GUARDIAN_MIN_ACR || 'urn:guardian:acr:2',
+      },
+      // Transición: acepta en `/admin/*` el JWT propio de un usuario con permisos de staff.
+      legacyStaffTokens: process.env.ADMIN_LEGACY_STAFF_TOKENS !== 'false',
+    },
     email: {
       host: process.env.EMAIL_HOST,
       port: process.env.EMAIL_PORT ? parseInt(process.env.EMAIL_PORT) : 25,

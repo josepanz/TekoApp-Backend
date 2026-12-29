@@ -235,6 +235,7 @@ describe('AuthApiController', () => {
   // ── changePassword ─────────────────────────────────────────────────────────
 
   describe('changePassword', () => {
+    const sessionUser = { email: 'u@t.com' } as IUserDataOnJwt;
     const dto: DTO.UpdateUserPasswordDTO = {
       email: 'u@t.com',
       encryptedOldPassword: 'old',
@@ -247,20 +248,23 @@ describe('AuthApiController', () => {
         message: 'Actualizado.',
       });
 
-      const result = await controller.changePassword(dto);
+      const result = await controller.changePassword(dto, sessionUser);
 
-      expect(mockUpdatePassword).toHaveBeenCalledWith({
-        email: 'u@t.com',
-        encryptedOldPassword: 'old',
-        encryptedNewPassword: 'new',
-      });
+      expect(mockUpdatePassword).toHaveBeenCalledWith(
+        {
+          email: 'u@t.com',
+          encryptedOldPassword: 'old',
+          encryptedNewPassword: 'new',
+        },
+        'u@t.com',
+      );
       expect(result).toEqual({ success: true, message: 'Actualizado.' });
     });
 
     it('debe propagar errores del servicio', async () => {
       mockUpdatePassword.mockRejectedValue(new UnauthorizedException());
 
-      await expect(controller.changePassword(dto)).rejects.toThrow(
+      await expect(controller.changePassword(dto, sessionUser)).rejects.toThrow(
         UnauthorizedException,
       );
     });

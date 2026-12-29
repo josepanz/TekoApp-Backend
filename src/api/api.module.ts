@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthApiModule } from './auth/auth-api.module';
+import { StaffAuthModule } from '@modules/auth/staff/staff-auth.module';
 import { RealtimeApiModule } from '@/api/realtime/realtime.module';
 import { RolesApiModule } from './roles-permission/roles-permission.module';
 import { OnboardingApiModule } from '@api/onboarding/onboarding-api.module';
@@ -38,6 +39,7 @@ import { NotificationPreferencesModule } from '@/api/notification-preferences/no
 @Module({
   imports: [
     AuthApiModule,
+    StaffAuthModule,
     RolesApiModule,
     OnboardingApiModule,
     UsersApiModule,

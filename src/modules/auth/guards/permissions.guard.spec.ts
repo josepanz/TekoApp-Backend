@@ -219,3 +219,27 @@ describe('PermissionsGuard — precedencia real de metadata (handler > clase)', 
     expect(result).toBe(true);
   });
 });
+
+describe('PermissionsGuard con los dos contextos de identidad', () => {
+  const guard = new PermissionsGuard({
+    getAllAndOverride: () => ['disputes.adjudication:manage', 'admin:all'],
+  } as unknown as Reflector);
+
+  it.each<[string, Partial<IUserDataOnJwt>]>([
+    [
+      'staff del emisor externo (claim permissions)',
+      { staffId: 1, permissions: ['disputes.adjudication:manage'] },
+    ],
+    ['usuario con JWT propio', { id: 3, permissions: ['admin:all'] }],
+  ])('deja pasar a un %s con el permiso', (_caso, user) => {
+    expect(guard.canActivate(buildContext(user))).toBe(true);
+  });
+
+  it('responde 403 a un staff externo con otro permiso', () => {
+    const user = { staffId: 1, permissions: ['dashboard:read'] };
+
+    expect(() => guard.canActivate(buildContext(user))).toThrow(
+      ForbiddenException,
+    );
+  });
+});

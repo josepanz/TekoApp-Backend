@@ -14,6 +14,7 @@ import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import { PaymentDisputesService } from '../services/payment-disputes.service';
 import {
   AdminDisputesQueryDTO,
@@ -52,7 +53,7 @@ export class AdminDisputesController {
     @Param() param: DisputeReferenceParamDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<DisputeResponseDTO> {
-    return this.service.claim(param.referenceId, req.user.id);
+    return this.service.claim(param.referenceId, toStaffActor(req.user));
   }
 
   @Patch(':referenceId/resolve')
@@ -63,6 +64,6 @@ export class AdminDisputesController {
     @Body() dto: ResolveDisputeRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<DisputeResponseDTO> {
-    return this.service.resolve(param.referenceId, req.user.id, dto);
+    return this.service.resolve(param.referenceId, toStaffActor(req.user), dto);
   }
 }

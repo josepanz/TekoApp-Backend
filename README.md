@@ -754,5 +754,10 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
 | `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |
 | `WS_SUBSCRIBER_RECHECK_MS` | 30000 | Revalidación de suscriptores y cuentas en el socket |
+| `GUARDIAN_ISSUER` | vacío (emisor apagado) | Emisor de staff aceptado en `/admin/*` |
+| `GUARDIAN_JWKS_URI` | vacío (obligatoria con issuer) | Claves públicas del emisor de staff |
+| `GUARDIAN_AUDIENCE` | `teko-admin` | Audiencia exigida |
+| `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
+| `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff |
 
 El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).
