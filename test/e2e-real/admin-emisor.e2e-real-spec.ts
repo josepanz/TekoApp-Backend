@@ -159,6 +159,21 @@ describe('Dos emisores en /admin (e2e real)', () => {
     await http.get(refunds).set(bearer(unknown)).expect(403);
   });
 
+  // CP-BE-ADM-033
+  it('el 401 informa si el token venció o si es inválido', async () => {
+    const expired = await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign({ expiresIn: '-1m' })))
+      .expect(401);
+    const invalid = await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign({ audience: 'otra' })))
+      .expect(401);
+
+    expect(expired.body.error.errorCode).toBe('TOKEN_EXPIRED');
+    expect(invalid.body.error.errorCode).toBe('INVALID_TOKEN');
+  });
+
   // CP-BE-ADM-023
   it('en transición, un token de cliente en /admin responde 403', async () => {
     await http.get(ADMIN_URL).set(bearer(client)).expect(403);
@@ -270,6 +285,25 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .get(`${PREFIX}/ADMIN/Audit-Logs`)
       .set(bearer(client))
       .expect(403);
+  });
+
+  // CP-BE-ADM-034
+  it('si las claves del emisor no responden devuelve 503, no 401', async () => {
+    const jwksUri = process.env.GUARDIAN_JWKS_URI;
+    await ctx.close();
+    process.env.GUARDIAN_JWKS_URI = 'http://127.0.0.1:1/jwks';
+    try {
+      await boot(true);
+      const res = await http
+        .get(ADMIN_URL)
+        .set(bearer(await sign()))
+        .expect(503);
+      expect(res.body.error.errorCode).toBe('AUTH_PROVIDER_UNAVAILABLE');
+    } finally {
+      await ctx.close();
+      process.env.GUARDIAN_JWKS_URI = jwksUri;
+      await boot(true);
+    }
   });
 
   // CP-BE-ADM-031

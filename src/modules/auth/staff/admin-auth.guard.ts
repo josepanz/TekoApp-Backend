@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
@@ -23,6 +24,7 @@ import { isAdminRoute } from './admin-route.helper';
 import {
   GuardianClaims,
   GuardianTokenVerifier,
+  GuardianUnavailableError,
 } from './guardian-token.verifier';
 import { hasStaffPermission } from './staff-permissions';
 import {
@@ -82,6 +84,17 @@ export class AdminAuthGuard implements CanActivate {
           message: t('auth.ACCESS_TOKEN_EXPIRED'),
           error: 'Unauthorized',
           code: 'TOKEN_EXPIRED',
+        });
+      }
+      if (error instanceof GuardianUnavailableError) {
+        this.logger.error(
+          `Claves del emisor de staff no disponibles: ${error.message}`,
+        );
+        throw new ServiceUnavailableException({
+          statusCode: 503,
+          message: t('auth.AUTH_PROVIDER_UNAVAILABLE'),
+          error: 'Service Unavailable',
+          errorCode: 'AUTH_PROVIDER_UNAVAILABLE',
         });
       }
       // Solo el código del error: nunca el token.

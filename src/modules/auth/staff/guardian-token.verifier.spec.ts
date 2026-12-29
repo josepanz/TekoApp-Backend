@@ -14,7 +14,11 @@ import {
   KeyLike,
   SignJWT,
 } from 'jose';
-import { acrLevel, GuardianTokenVerifier } from './guardian-token.verifier';
+import {
+  acrLevel,
+  GuardianTokenVerifier,
+  GuardianUnavailableError,
+} from './guardian-token.verifier';
 
 const mockConfig = {
   adminAuth: {
@@ -161,6 +165,23 @@ describe('GuardianTokenVerifier', () => {
     expect(off.claimsToBeIssuer(token)).toBe(false);
     await expect(off.verify(token)).rejects.toThrow();
   });
+
+  it.each<[string, Error]>([
+    ['no responde a tiempo', new errors.JWKSTimeout()],
+    ['responde distinto de 200', new errors.JOSEError('Expected 200 OK')],
+    ['rechaza la conexión', new Error('connect ECONNREFUSED')],
+  ])(
+    'informa proveedor no disponible si el JWKS %s',
+    async (_caso, failure) => {
+      const down = new GuardianTokenVerifier(mockConfig as never, () =>
+        Promise.reject(failure),
+      );
+
+      await expect(down.verify(await sign())).rejects.toBeInstanceOf(
+        GuardianUnavailableError,
+      );
+    },
+  );
 
   it('compara acr por el número final', () => {
     expect(acrLevel('urn:guardian:acr:12')).toBe(12);

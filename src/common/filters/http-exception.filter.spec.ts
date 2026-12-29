@@ -141,4 +141,29 @@ describe('HttpExceptionFilter', () => {
     expect(mockStatus).toHaveBeenCalledWith(401);
     expect(extractJsonBody().error.error).toBe('Unauthorized');
   });
+
+  it.each(['TOKEN_EXPIRED', 'INVALID_TOKEN'])(
+    'expone como errorCode el code %s de los guards de sesión',
+    (code) => {
+      // Arrange
+      const exception = new UnauthorizedException({ message: 'x', code });
+
+      // Act
+      filter.catch(exception, buildHost());
+
+      // Assert
+      expect(extractJsonBody().error.errorCode).toBe(code);
+    },
+  );
+
+  it('no expone como errorCode otros code', () => {
+    // Arrange
+    const exception = new UnauthorizedException({ message: 'x', code: 'OTRO' });
+
+    // Act
+    filter.catch(exception, buildHost());
+
+    // Assert
+    expect(extractJsonBody().error).not.toHaveProperty('errorCode');
+  });
 });
