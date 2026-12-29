@@ -28,7 +28,7 @@ import {
 import { registerUser } from './helpers/w2';
 
 const ISSUER = 'https://guardian.e2e.local';
-const AUDIENCE = 'teko-admin';
+const AUDIENCE = 'urn:tekoapp:admin';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
 interface TokenOptions {

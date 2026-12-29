@@ -1558,8 +1558,10 @@ sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos cas
 **Contraseña propia**: `PUT /auth/change-password` solo exige sesión, y el email del cuerpo debe ser el de
 la sesión (403 si no).
 
-**Permisos que guardian debe emitir en `permissions` para el cliente `teko-admin`** (según el rol de cada
-persona; `admin:all` habilita todo):
+**Permisos que guardian debe emitir en `permissions` para el recurso `urn:tekoapp:admin`** (audiencia
+por defecto, `GUARDIAN_AUDIENCE`; según el rol de cada persona; `admin:all` habilita todo). El emisor
+no admite `.` en sus claves: allí se registran con `:` (`payments:refund:manage`) y el backend las
+traduce al verificar:
 
 `admin:all`, `dashboard:read`, `user:create`, `user:read`, `user:update`, `user:delete`,
 `user.clients:read`, `role:create`, `role:read`, `role:update`, `role:delete`, `permission:create`,

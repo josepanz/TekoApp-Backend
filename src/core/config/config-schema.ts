@@ -35,7 +35,7 @@ export const configSchema = Joi.object({
       is: Joi.string().min(1).required(),
       then: Joi.string().uri().required(),
     }),
-  GUARDIAN_AUDIENCE: Joi.string().allow('').default('teko-admin'),
+  GUARDIAN_AUDIENCE: Joi.string().allow('').default('urn:tekoapp:admin'),
   GUARDIAN_MIN_ACR: Joi.string()
     .pattern(/\d+$/)
     .allow('')

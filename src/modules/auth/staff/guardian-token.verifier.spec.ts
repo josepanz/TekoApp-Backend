@@ -20,7 +20,7 @@ const mockConfig = {
   adminAuth: {
     guardian: {
       issuer: 'https://guardian.test',
-      audience: 'teko-admin',
+      audience: 'urn:tekoapp:admin',
       minAcr: 'urn:guardian:acr:2',
     },
   },
@@ -66,7 +66,7 @@ describe('GuardianTokenVerifier', () => {
         ...o.header,
       })
       .setIssuer(o.issuer ?? 'https://guardian.test')
-      .setAudience(o.audience ?? 'teko-admin')
+      .setAudience(o.audience ?? 'urn:tekoapp:admin')
       .setSubject('sub-1')
       .setExpirationTime(o.expiresIn ?? '5m')
       .sign(o.key ?? privateKey);
