@@ -40,3 +40,9 @@ estático además corren todos los lunes (`.github/workflows/security.yml`):
 Dependabot abre PR semanales para npm (pnpm), GitHub Actions y Docker, con minors y patches
 agrupados. Las excepciones puntuales viven en `.trivyignore`, `.gitleaks.toml`, `pnpm.auditConfig`
 (`package.json`) y en comentarios `nosemgrep`, siempre con el motivo escrito junto a la excepción.
+
+Excepciones temporales de `pnpm.auditConfig` (JSON no admite comentarios):
+
+| Advisory | Paquete | Motivo | Revisar |
+|---|---|---|---|
+| GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr | `node-forge` (vía `firebase-admin`) | La versión corregida (1.5.0) se publicó el 2026-12-27 y la política local de instalación exige 7 días de antigüedad. Se fuerza con `pnpm.overrides` en cuanto cumpla el plazo. | 2027-01-03 |

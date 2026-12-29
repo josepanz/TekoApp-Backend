@@ -24,6 +24,9 @@ RUN pnpm exec prisma generate
 # Copiar el resto del código fuente y compilar
 COPY . .
 RUN pnpm build
+# El runtime ejecuta `node dist/main`: si un .ts fuera de src/ entra al build, tsc mueve la salida a
+# dist/src/ y la imagen no arranca. Fallar acá en vez de en el deploy.
+RUN test -f dist/main.js
 
 # Eliminar devDependencies — deja solo lo necesario para producción
 # Capa separada a propósito: mantiene el cache de `pnpm build`.

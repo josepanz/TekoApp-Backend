@@ -207,7 +207,9 @@
       "ignoreGhsas": [
         "GHSA-jmr9-qjv8-65gv",
         "GHSA-7pqw-9j4j-h8q3",
-        "GHSA-p6mc-m468-83gw"
+        "GHSA-p6mc-m468-83gw",
+        "GHSA-9qhm-wq3j-j774",
+        "GHSA-q5xr-2c22-5qfr"
       ]
     },
     "patchedDependencies": {
