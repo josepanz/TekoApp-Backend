@@ -155,7 +155,7 @@ export class UsersApiService {
   async updateEditContext(
     referenceId: string,
     dto: UpdateEditContextRequestDTO,
-    operatorUser: { email: string },
+    operatorUser: { referenceId: string },
   ): Promise<UpdateEditContextResponseDTO> {
     const user =
       await this.usersService.findUserByReferenceIdWithDetail(referenceId);
@@ -163,7 +163,7 @@ export class UsersApiService {
     await this.usersService.updateUserWithContext(
       user,
       dto,
-      operatorUser.email,
+      operatorUser.referenceId,
     );
     return { message: t('users.UPDATED') };
   }

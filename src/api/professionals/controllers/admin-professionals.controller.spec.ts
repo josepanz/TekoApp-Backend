@@ -20,7 +20,7 @@ const mockAuditReq = {
   headers: { 'user-agent': 'jest-agent' },
 };
 const AUDIT_ARGS = [
-  { id: 1, referenceId: 'admin-ref' },
+  { userId: 1, referenceId: 'admin-ref' },
   { ip: '10.0.0.7', userAgent: 'jest-agent' },
 ];
 const mockParam = { id: 10 };
@@ -174,6 +174,45 @@ describe('AdminProfessionalsController', () => {
         10,
         'Apelación aceptada',
         ...AUDIT_ARGS,
+      );
+    });
+  });
+
+  describe('actor staff del emisor externo', () => {
+    const req = {
+      ...mockAuditReq,
+      user: {
+        id: -1,
+        staffId: 4,
+        referenceId: 'staff-ref',
+      } as unknown as IUserDataOnJwt,
+    };
+    const staffArgs = [
+      { referenceId: 'staff-ref', staffId: 4 },
+      { ip: '10.0.0.7', userAgent: 'jest-agent' },
+    ];
+
+    it('verify, suspend y reactivate no llevan id de usuario', async () => {
+      const dto = {} as VerifyProfessionalRequestDTO;
+
+      await controller.verifyProfessional(mockParam, dto, req);
+      await controller.suspendProfessional(mockParam, { reason: 'x' }, req);
+      await controller.reactivateProfessional(mockParam, { reason: 'y' }, req);
+
+      expect(mockVerifyProfessional).toHaveBeenCalledWith(
+        10,
+        dto,
+        ...staffArgs,
+      );
+      expect(mockSuspendProfessional).toHaveBeenCalledWith(
+        10,
+        'x',
+        ...staffArgs,
+      );
+      expect(mockReactivateProfessional).toHaveBeenCalledWith(
+        10,
+        'y',
+        ...staffArgs,
       );
     });
   });

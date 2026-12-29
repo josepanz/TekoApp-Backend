@@ -20,6 +20,7 @@ import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import {
   ProfessionalsService,
   RequestMeta,
@@ -43,10 +44,8 @@ type AuditedRequest = {
   headers?: Record<string, string | string[] | undefined>;
 };
 
-const auditActor = (req: AuditedRequest): StatusChangeActor => ({
-  id: req.user.id,
-  referenceId: req.user.referenceId,
-});
+const auditActor = (req: AuditedRequest): StatusChangeActor =>
+  toStaffActor(req.user);
 
 const requestMeta = (req: AuditedRequest): RequestMeta => {
   const userAgent = req.headers?.['user-agent'];

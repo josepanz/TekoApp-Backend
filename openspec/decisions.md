@@ -1547,6 +1547,11 @@ tiene `Users`: en `req.user`, `id` es `-1` (no existe) y viene `staffId`.
 `Users.referenceId`. Las transacciones explícitas fijan las variables dentro de la misma transacción. El
 trigger sigue priorizando `last_changed_by` de la fila cuando ya está cargado.
 
+**Actor persistido por las rutas admin**: en campos de texto y metadata (`lastChangedBy`, `createdBy`,
+`changedReason`, `confirmedBy` del reembolso manual) va el `referenceId` del actor, ya no su email ni
+el id numérico. Las FK numéricas a `Users` quedan en `null` para el staff externo
+(`Promotions.createdById`); `confirmedByUserId` solo se guarda con JWT propio.
+
 **Disputas**: `payment_disputes.adjudicated_by_staff_id` para staff externo; `adjudicated_by_user_id`
 sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos casos.
 

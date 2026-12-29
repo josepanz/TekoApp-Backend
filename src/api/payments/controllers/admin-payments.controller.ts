@@ -24,6 +24,7 @@ import {
 import { PaymentApiService } from '../services/payments.service';
 import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import {
   ConfirmManualRefundRequestDTO,
   PaymentIdParamDTO,
@@ -108,7 +109,7 @@ export class AdminPaymentsController {
       param.id,
       param.refundId,
       dto.note,
-      req.user.id,
+      toStaffActor(req.user),
     );
   }
 
@@ -165,6 +166,6 @@ export class AdminPaymentsController {
     @Body() dto: RefundPaymentDto,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO> {
-    return this.service.refundPayment(param.id, dto, req.user.id);
+    return this.service.refundPayment(param.id, dto, toStaffActor(req.user));
   }
 }

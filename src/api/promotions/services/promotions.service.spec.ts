@@ -136,6 +136,23 @@ describe('PromotionsService', () => {
       expect(data).toMatchObject({ createdById: 1, status: 'ACTIVE' });
     });
 
+    it('sin usuario autor (staff externo) guarda createdById en null', async () => {
+      // Arrange
+      mockFindByCode.mockResolvedValue(null);
+      mockCreate.mockResolvedValue(promocionActiva);
+
+      // Act
+      await service.create(
+        { code: 'STAFF', type: PromotionType.PERCENTAGE } as never,
+        null,
+      );
+
+      // Assert
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ createdById: null }),
+      );
+    });
+
     it('DEF-BE-041: FIXED_AMOUNT guarda discountAmount y un porcentaje mayor a 100 se rechaza con 400', async () => {
       // Arrange
       mockFindByCode.mockResolvedValue(null);

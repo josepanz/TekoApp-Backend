@@ -33,9 +33,9 @@ export class AdminRolesApiController {
   @Permissions(PERMISSIONS.ROLE.CREATE, PERMISSIONS.ADMIN.ALL)
   async createRole(
     @Body() dto: RequestDTO.CreateRoleRequestDTO,
-    @GetUser('email') userEmail: string,
+    @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.RoleResponseDTO> {
-    return await this.rolesApiService.createRole(dto, userEmail);
+    return await this.rolesApiService.createRole(dto, operatorRef);
   }
 
   @Get()

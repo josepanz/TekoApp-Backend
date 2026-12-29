@@ -1,4 +1,5 @@
 // src/modules/payments/services/payment-db.service.ts
+import { StaffActor } from '@modules/auth/staff/staff-principal';
 import {
   Injectable,
   NotFoundException,
@@ -725,7 +726,7 @@ export class PaymentDbService {
   async confirmManualRefund(
     paymentId: number,
     transactionReferenceId: string,
-    confirmedBy: { userId: number; note: string },
+    confirmedBy: { actor: StaffActor; note: string },
   ): Promise<PaymentTransaction | null> {
     return this.prisma.extended.$transaction(async (client) => {
       const txn = await client.paymentTransaction.findFirst({
@@ -747,7 +748,11 @@ export class PaymentDbService {
           processedAt: new Date(),
           transactionDetails: {
             ...details,
-            confirmedByUserId: confirmedBy.userId,
+            confirmedBy: confirmedBy.actor.referenceId,
+            // Solo si quien confirma es un `Users`: un staff externo no tiene id numérico.
+            ...(confirmedBy.actor.userId
+              ? { confirmedByUserId: confirmedBy.actor.userId }
+              : {}),
             confirmedAt: new Date().toISOString(),
             confirmationNote: confirmedBy.note,
           } as Prisma.InputJsonValue,

@@ -112,7 +112,7 @@ export class PromotionsService {
 
   async create(
     dto: CreatePromotionRequestDTO,
-    createdById: number,
+    createdById: number | null,
   ): Promise<PromotionDetailResponseDTO> {
     const existing = await this.db.findByCode(dto.code);
     if (existing)
@@ -124,7 +124,7 @@ export class PromotionsService {
         dto.type,
       )) as Prisma.PromotionUncheckedCreateInput),
       // Un staff externo no es un `Users`: sin autor numérico (queda en la auditoría).
-      createdById: createdById > 0 ? createdById : undefined,
+      createdById,
       status: PromotionStatus.ACTIVE,
     });
     return this.present(created);

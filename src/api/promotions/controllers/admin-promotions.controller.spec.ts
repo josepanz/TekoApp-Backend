@@ -112,6 +112,18 @@ describe('AdminPromotionsController', () => {
     });
   });
 
+  describe('create con staff del emisor externo', () => {
+    it('no registra un id de usuario', async () => {
+      const dto = { code: 'X' } as unknown as CreatePromotionRequestDTO;
+
+      await controller.create(dto, {
+        user: { ...mockUser, id: -1, staffId: 4 },
+      });
+
+      expect(mockCreate).toHaveBeenCalledWith(dto, null);
+    });
+  });
+
   // ==================== getStats ====================
   describe('getStats', () => {
     it('debe retornar las estadísticas globales de promociones', async () => {

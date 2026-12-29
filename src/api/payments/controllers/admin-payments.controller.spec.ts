@@ -116,23 +116,53 @@ describe('AdminPaymentsController', () => {
     });
   });
 
-  it('reconcile delega con olderThanMinutes y limit; confirm pasa nota y autor', async () => {
+  it('reconcile delega con olderThanMinutes y limit', async () => {
     mockReconcile.mockResolvedValue({ checked: 0 });
-    await controller.reconcile({ olderThanMinutes: 5, limit: 10 });
-    expect(mockReconcile).toHaveBeenCalledWith(5, 10);
 
-    mockConfirmManualRefund.mockResolvedValue({});
-    await controller.confirmManualRefund(
-      { id: 'p', refundId: 'r' },
-      { note: 'transferencia ok' },
-      { user: { id: 9 } as never },
-    );
-    expect(mockConfirmManualRefund).toHaveBeenCalledWith(
-      'p',
-      'r',
-      'transferencia ok',
-      9,
-    );
+    await controller.reconcile({ olderThanMinutes: 5, limit: 10 });
+
+    expect(mockReconcile).toHaveBeenCalledWith(5, 10);
+  });
+
+  describe.each([
+    [
+      'usuario con JWT propio',
+      { id: 9, referenceId: 'user-ref' },
+      { referenceId: 'user-ref', userId: 9 },
+    ],
+    [
+      'staff del emisor externo',
+      { id: -1, staffId: 4, referenceId: 'staff-ref' },
+      { referenceId: 'staff-ref', staffId: 4 },
+    ],
+  ])('actor de reembolsos: %s', (_caso, user, actor) => {
+    const req = { user: user as never };
+
+    it('confirmManualRefund pasa la nota y el actor', async () => {
+      mockConfirmManualRefund.mockResolvedValue({});
+
+      await controller.confirmManualRefund(
+        { id: 'p', refundId: 'r' },
+        { note: 'transferencia ok' },
+        req,
+      );
+
+      expect(mockConfirmManualRefund).toHaveBeenCalledWith(
+        'p',
+        'r',
+        'transferencia ok',
+        actor,
+      );
+    });
+
+    it('refund pasa el actor', async () => {
+      const dto = { amount: 10 } as RefundPaymentDto;
+      mockRefundPayment.mockResolvedValue({});
+
+      await controller.refund({ id: 'p' }, dto, req);
+
+      expect(mockRefundPayment).toHaveBeenCalledWith('p', dto, actor);
+    });
   });
 
   // ==================== findAll ====================
@@ -245,11 +275,10 @@ describe('AdminPaymentsController', () => {
       const result = await controller.refund(param, dto, { user: mockUser });
 
       // Assert
-      expect(mockRefundPayment).toHaveBeenCalledWith(
-        param.id,
-        dto,
-        mockUser.id,
-      );
+      expect(mockRefundPayment).toHaveBeenCalledWith(param.id, dto, {
+        referenceId: mockUser.referenceId,
+        userId: mockUser.id,
+      });
       expect(result).toBe(expected);
     });
   });

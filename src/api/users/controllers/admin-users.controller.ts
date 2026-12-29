@@ -1,4 +1,3 @@
-import { Users } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -61,7 +60,7 @@ export class AdminUsersController {
   async updateEditContext(
     @Param('referenceId') referenceId: string,
     @Body() dto: UpdateEditContextRequestDTO,
-    @User() operatorUser: Users,
+    @User() operatorUser: IUserDataOnJwt,
   ): Promise<UpdateEditContextResponseDTO> {
     return await this.usersApiService.updateEditContext(
       referenceId,
@@ -85,12 +84,12 @@ export class AdminUsersController {
   async updateByReference(
     @Param('referenceId') referenceId: string,
     @Body() dto: DTO.UpdateUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
     return await this.usersApiService.updateByReference(
       referenceId,
       dto,
-      user.email,
+      user.referenceId,
     );
   }
 
@@ -99,9 +98,9 @@ export class AdminUsersController {
   @UsersDocs('deleteByReference')
   async deleteByReference(
     @Param('referenceId') referenceId: string,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<void> {
-    await this.usersApiService.deleteByReference(referenceId, user.email);
+    await this.usersApiService.deleteByReference(referenceId, user.referenceId);
   }
 
   @Get(':id')
@@ -119,9 +118,9 @@ export class AdminUsersController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.UpdateUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.update(id, dto, user.email);
+    return await this.usersApiService.update(id, dto, user.referenceId);
   }
 
   @Patch(':id/block')
@@ -130,9 +129,9 @@ export class AdminUsersController {
   async block(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.BlockUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.block(id, dto, user.email);
+    return await this.usersApiService.block(id, dto, user.referenceId);
   }
 
   @Patch(':id/unblock')
@@ -141,8 +140,8 @@ export class AdminUsersController {
   async unblock(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.UnblockUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.unblock(id, dto, user.email);
+    return await this.usersApiService.unblock(id, dto, user.referenceId);
   }
 }

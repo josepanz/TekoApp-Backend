@@ -43,7 +43,7 @@ describe('AdminRolesApiController', () => {
     it('debería crear un rol y retornar el rol creado', async () => {
       // Arrange
       const dto = { name: 'Admin', description: 'Rol administrador' };
-      const userEmail = 'usuario@test.com';
+      const operatorRef = 'user-ref';
       const expected = {
         id: 1,
         name: 'Admin',
@@ -52,25 +52,25 @@ describe('AdminRolesApiController', () => {
       mockCreateRole.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.createRole(dto, userEmail);
+      const result = await controller.createRole(dto, operatorRef);
 
       // Assert
       expect(result).toEqual(expected);
       expect(mockCreateRole).toHaveBeenCalledTimes(1);
-      expect(mockCreateRole).toHaveBeenCalledWith(dto, userEmail);
+      expect(mockCreateRole).toHaveBeenCalledWith(dto, operatorRef);
     });
 
     it('debería delegar la creación al servicio con los parámetros correctos', async () => {
       // Arrange
       const dto = { name: 'Editor', description: 'Rol editor' };
-      const userEmail = 'editor@test.com';
+      const operatorRef = 'staff-ref';
       mockCreateRole.mockResolvedValue({ id: 2, ...dto });
 
       // Act
-      await controller.createRole(dto, userEmail);
+      await controller.createRole(dto, operatorRef);
 
       // Assert
-      expect(mockCreateRole).toHaveBeenCalledWith(dto, userEmail);
+      expect(mockCreateRole).toHaveBeenCalledWith(dto, operatorRef);
     });
   });
 

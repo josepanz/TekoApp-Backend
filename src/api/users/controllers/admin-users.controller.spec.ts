@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Users } from '@prisma/client';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -26,7 +25,17 @@ const mockJwtUser = {
   id: 1,
   email: 'user@test.com',
 } as unknown as IUserDataOnJwt;
-const mockOperatorUser = { id: 1, email: 'admin@test.com' } as unknown as Users;
+const mockOperatorUser = {
+  id: 1,
+  email: 'admin@test.com',
+  referenceId: 'operator-ref',
+} as unknown as IUserDataOnJwt;
+const mockStaffOperator = {
+  id: -1,
+  staffId: 4,
+  email: 'staff@test.com',
+  referenceId: 'staff-ref',
+} as unknown as IUserDataOnJwt;
 
 describe('AdminUsersController', () => {
   let controller: AdminUsersController;
@@ -149,7 +158,7 @@ describe('AdminUsersController', () => {
   });
 
   describe('updateByReference', () => {
-    it('debe actualizar el usuario por referenceId pasando el email del operador', async () => {
+    it('debe actualizar el usuario por referenceId pasando el referenceId del operador', async () => {
       // Arrange
       const referenceId = 'ref-001';
       const dto = {
@@ -173,13 +182,13 @@ describe('AdminUsersController', () => {
       expect(mockUpdateByReference).toHaveBeenCalledWith(
         referenceId,
         dto,
-        'admin@test.com',
+        'operator-ref',
       );
     });
   });
 
   describe('deleteByReference', () => {
-    it('debe eliminar el usuario por referenceId pasando el email del operador', async () => {
+    it('debe eliminar el usuario por referenceId pasando el referenceId del operador', async () => {
       // Arrange
       const referenceId = 'ref-001';
       mockDeleteByReference.mockResolvedValue(undefined);
@@ -190,7 +199,7 @@ describe('AdminUsersController', () => {
       // Assert
       expect(mockDeleteByReference).toHaveBeenCalledWith(
         referenceId,
-        'admin@test.com',
+        'operator-ref',
       );
     });
   });
@@ -214,7 +223,7 @@ describe('AdminUsersController', () => {
   });
 
   describe('update', () => {
-    it('debe actualizar el usuario por ID pasando el email del operador', async () => {
+    it('debe actualizar el usuario por ID pasando el referenceId del operador', async () => {
       // Arrange
       const dto = {
         lastName: 'NuevoApellido',
@@ -230,12 +239,12 @@ describe('AdminUsersController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockUpdate).toHaveBeenCalledWith(1, dto, 'admin@test.com');
+      expect(mockUpdate).toHaveBeenCalledWith(1, dto, 'operator-ref');
     });
   });
 
   describe('block', () => {
-    it('debe bloquear el usuario pasando el email del operador como auditoría', async () => {
+    it('debe bloquear el usuario pasando el referenceId del operador como auditoría', async () => {
       // Arrange
       const dto = {
         reason: 'Incumplimiento de términos',
@@ -251,12 +260,12 @@ describe('AdminUsersController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockBlock).toHaveBeenCalledWith(1, dto, 'admin@test.com');
+      expect(mockBlock).toHaveBeenCalledWith(1, dto, 'operator-ref');
     });
   });
 
   describe('unblock', () => {
-    it('debe desbloquear el usuario pasando el email del operador como auditoría', async () => {
+    it('debe desbloquear el usuario pasando el referenceId del operador como auditoría', async () => {
       // Arrange
       const dto = {
         reason: 'Resolvió el incumplimiento',
@@ -272,7 +281,31 @@ describe('AdminUsersController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockUnblock).toHaveBeenCalledWith(1, dto, 'admin@test.com');
+      expect(mockUnblock).toHaveBeenCalledWith(1, dto, 'operator-ref');
+    });
+  });
+
+  describe('actor staff del emisor externo', () => {
+    it('todas las escrituras registran su referenceId', async () => {
+      const dto = {} as never;
+
+      await controller.updateEditContext('r', dto, mockStaffOperator);
+      await controller.updateByReference('r', dto, mockStaffOperator);
+      await controller.deleteByReference('r', mockStaffOperator);
+      await controller.update(2, dto, mockStaffOperator);
+      await controller.block(2, dto, mockStaffOperator);
+      await controller.unblock(2, dto, mockStaffOperator);
+
+      expect(mockUpdateEditContext).toHaveBeenCalledWith(
+        'r',
+        dto,
+        mockStaffOperator,
+      );
+      expect(mockUpdateByReference).toHaveBeenCalledWith('r', dto, 'staff-ref');
+      expect(mockDeleteByReference).toHaveBeenCalledWith('r', 'staff-ref');
+      expect(mockUpdate).toHaveBeenCalledWith(2, dto, 'staff-ref');
+      expect(mockBlock).toHaveBeenCalledWith(2, dto, 'staff-ref');
+      expect(mockUnblock).toHaveBeenCalledWith(2, dto, 'staff-ref');
     });
   });
 });

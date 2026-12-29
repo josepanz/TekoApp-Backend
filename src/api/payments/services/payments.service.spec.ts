@@ -47,6 +47,7 @@ const mockFindPaymentByReferenceId = jest.fn();
 const mockUpdatePayment = jest.fn();
 const mockUpdatePaymentConditional = jest.fn();
 const mockReserveRefund = jest.fn();
+const mockConfirmManualRefund = jest.fn();
 const mockCompleteRefundTx = jest.fn();
 const mockRollbackRefund = jest.fn();
 const mockRegistryByName = jest.fn();
@@ -162,6 +163,8 @@ function buildRefundDto(
 // Suite principal
 // ============================================================
 
+const STAFF = { referenceId: 'staff-ref', staffId: 4 };
+
 describe('PaymentApiService', () => {
   let service: PaymentApiService;
 
@@ -183,6 +186,7 @@ describe('PaymentApiService', () => {
             updatePayment: mockUpdatePayment,
             updatePaymentConditional: mockUpdatePaymentConditional,
             reserveRefund: mockReserveRefund,
+            confirmManualRefund: mockConfirmManualRefund,
             completeRefundTransaction: mockCompleteRefundTx,
             rollbackRefund: mockRollbackRefund,
             findTransactionByExternalId: mockFindTransactionByExternalId,
@@ -1128,6 +1132,31 @@ describe('PaymentApiService', () => {
   });
 
   // ============================================================
+  // confirmManualRefund
+  // ============================================================
+
+  describe('confirmManualRefund', () => {
+    it.each([
+      ['staff externo', { referenceId: 'staff-ref', staffId: 4 }],
+      ['usuario', { referenceId: 'user-ref', userId: 9 }],
+    ])('registra como autor al %s', async (_caso, actor) => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1 });
+
+      // Act
+      await service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', actor);
+
+      // Assert
+      expect(mockConfirmManualRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        'r',
+        { actor, note: 'ok' },
+      );
+    });
+  });
+
+  // ============================================================
   // refundPayment
   // ============================================================
 
@@ -1143,7 +1172,7 @@ describe('PaymentApiService', () => {
 
       // Act & Assert
       await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
+        service.refundPayment(BASE_PAYMENT_REF, dto, STAFF),
       ).rejects.toThrow(NotFoundException);
       expect(mockReserveRefund).not.toHaveBeenCalled();
     });
@@ -1159,7 +1188,7 @@ describe('PaymentApiService', () => {
       const dto = buildRefundDto({ amount: 50 });
 
       // Act
-      await service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID); // staff = 42, pagador = 99
+      await service.refundPayment(BASE_PAYMENT_REF, dto, STAFF); // staff = 42, pagador = 99
 
       // Assert
       expect(mockReserveRefund).toHaveBeenCalledWith(
@@ -1187,11 +1216,7 @@ describe('PaymentApiService', () => {
       const dto = buildRefundDto({ amount: 50 });
 
       // Act
-      const result = await service.refundPayment(
-        BASE_PAYMENT_REF,
-        dto,
-        BASE_USER_ID,
-      );
+      const result = await service.refundPayment(BASE_PAYMENT_REF, dto, STAFF);
 
       // Assert
       expect(mockReserveRefund).toHaveBeenCalledWith(
@@ -1232,7 +1257,7 @@ describe('PaymentApiService', () => {
 
       // Act & Assert
       await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
+        service.refundPayment(BASE_PAYMENT_REF, dto, STAFF),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -1258,7 +1283,7 @@ describe('PaymentApiService', () => {
       const result = await service.refundPayment(
         BASE_PAYMENT_REF,
         buildRefundDto({ amount: 50 }),
-        BASE_USER_ID,
+        STAFF,
       );
 
       expect(gwRefund).toHaveBeenCalledWith({
@@ -1287,7 +1312,7 @@ describe('PaymentApiService', () => {
         service.refundPayment(
           BASE_PAYMENT_REF,
           buildRefundDto({ amount: 50 }),
-          BASE_USER_ID,
+          STAFF,
         ),
       ).rejects.toBe(boom);
 

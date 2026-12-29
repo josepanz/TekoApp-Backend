@@ -15,6 +15,7 @@ import { PermissionsGuard } from '@auth/guards/permissions.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import { PromotionsService } from '../services/promotions.service';
 import { CreatePromotionRequestDTO } from '../dtos/request/create-promotion.request.dto';
 import { PromotionIdParamDTO } from '../dtos/request/promotion-id.param.dto';
@@ -44,7 +45,10 @@ export class AdminPromotionsController {
     @Body() createPromotionDto: CreatePromotionRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<PromotionDetailResponseDTO> {
-    return this.promotionsService.create(createPromotionDto, req.user.id);
+    return this.promotionsService.create(
+      createPromotionDto,
+      toStaffActor(req.user).userId ?? null,
+    );
   }
 
   @Get('stats')
