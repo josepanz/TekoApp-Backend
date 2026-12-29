@@ -325,12 +325,12 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .post(`${PREFIX}/admin/users/${userId}/roles`)
       .set(bearer(token))
       .send({ roles: [{ id: role.id }] })
-      .expect(201);
+      .expect(200);
     await http
       .post(`${PREFIX}/admin/users/${userId}/permissions`)
       .set(bearer(token))
       .send({ permissions: [{ id: permission.id }] })
-      .expect(201);
+      .expect(200);
 
     const { referenceId } = await staffOf(subject);
     expect(unwrap(roles.body).assignedBy).toBe(referenceId);
