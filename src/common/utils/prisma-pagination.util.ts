@@ -5,6 +5,13 @@ import {
   PrismaModelDelegate,
 } from '@common/interfaces/prisma-pagination.interface';
 
+const SAFE_ORDER_FIELD = /^[A-Za-z_][A-Za-z0-9_.]*$/;
+const FORBIDDEN_ORDER_FIELDS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
 export class PrismaPaginationUtil {
   /**
    * Pagina de forma segura resolviendo las discrepancias estructurales de las relaciones de Prisma.
@@ -92,8 +99,14 @@ export class PrismaPaginationUtil {
 
       if (typeof query.orderBy === 'string' && query.orderBy.includes(':')) {
         const [field, direction] = query.orderBy.split(':');
-        const targetOrderField = mapping[field] || field;
-        if (field && direction) {
+        // El campo viene del usuario: solo identificadores simples y nunca claves del prototipo.
+        const isSafeField =
+          SAFE_ORDER_FIELD.test(field) && !FORBIDDEN_ORDER_FIELDS.has(field);
+        const targetOrderField =
+          isSafeField && Object.prototype.hasOwnProperty.call(mapping, field)
+            ? mapping[field]
+            : field;
+        if (isSafeField && direction) {
           orderBy = {
             [targetOrderField]: direction.toLowerCase() as 'asc' | 'desc',
           };
