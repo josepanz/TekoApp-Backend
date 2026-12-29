@@ -25,6 +25,7 @@ import {
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 
 const mockExportToCsv = jest.fn();
+const mockGetPaymentDetailForStaff = jest.fn();
 
 const mockConfirmManualRefund = jest.fn();
 const mockReconcile = jest.fn();
@@ -57,6 +58,7 @@ describe('AdminPaymentsController', () => {
           provide: PaymentApiService,
           useValue: {
             exportToCsv: mockExportToCsv,
+            getPaymentDetailForStaff: mockGetPaymentDetailForStaff,
             getPayments: mockGetPayments,
             getMetricsSummary: mockGetMetricsSummary,
             getMetricsTrends: mockGetMetricsTrends,
@@ -285,6 +287,18 @@ describe('AdminPaymentsController', () => {
         PERMISSIONS.PAYMENTS.REFUND_DECIDE,
         PERMISSIONS.ADMIN.ALL,
       ]);
+    });
+  });
+
+  describe('findOne', () => {
+    it('devuelve el detalle del pago pedido por referenceId', async () => {
+      const detail = { referenceId: 'pay-ref' };
+      mockGetPaymentDetailForStaff.mockResolvedValue(detail);
+
+      const result = await controller.findOne({ referenceId: 'pay-ref' });
+
+      expect(result).toBe(detail);
+      expect(mockGetPaymentDetailForStaff).toHaveBeenCalledWith('pay-ref');
     });
   });
 });

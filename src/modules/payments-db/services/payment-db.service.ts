@@ -31,6 +31,33 @@ const serviceRefInclude = {
   tip: true,
 } satisfies Prisma.PaymentsInclude;
 
+// Detalle para staff: partes con su referenceId y los reembolsos del pago.
+const staffDetailInclude = {
+  service: { select: { referenceId: true } },
+  users: {
+    select: {
+      referenceId: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+    },
+  },
+  professionals: {
+    select: {
+      referenceId: true,
+      user: { select: { firstName: true, lastName: true } },
+    },
+  },
+  transactions: {
+    where: { type: TransactionType.REFUND },
+    orderBy: { createdAt: 'asc' },
+  },
+} satisfies Prisma.PaymentsInclude;
+
+export type StaffPaymentDetail = Prisma.PaymentsGetPayload<{
+  include: typeof staffDetailInclude;
+}>;
+
 // Namespace (primer int) de los advisory locks transaccionales de este servicio; el segundo int
 // es el id del recurso serializado (usuario, pago, etc.).
 const LOCK_PAYMENT_METHODS_BY_USER = 7101;
@@ -217,6 +244,15 @@ export class PaymentDbService {
     return this.prisma.extended.payments.findUnique({
       where: { referenceId },
       include: serviceRefInclude,
+    });
+  }
+
+  async findPaymentDetailForStaff(
+    referenceId: string,
+  ): Promise<StaffPaymentDetail | null> {
+    return this.prisma.extended.payments.findUnique({
+      where: { referenceId },
+      include: staffDetailInclude,
     });
   }
 

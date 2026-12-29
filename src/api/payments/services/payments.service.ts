@@ -34,7 +34,9 @@ import { StaffActor } from '@modules/auth/staff/staff-principal';
 import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
+import { mapAdminPaymentDetail } from '../helpers/admin-payment-detail.helper';
 import {
+  AdminPaymentDetailResponseDTO,
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
   PendingManualRefundResponseDTO,
@@ -358,6 +360,15 @@ export class PaymentApiService {
       throw new ForbiddenException(t('payments.UNAUTHORIZED_VIEW'));
     }
     return mapPaymentToResponse(payment);
+  }
+
+  /** Detalle para staff, con saldo reembolsable y reembolsos. */
+  async getPaymentDetailForStaff(
+    referenceId: string,
+  ): Promise<AdminPaymentDetailResponseDTO> {
+    const payment = await this.dbService.findPaymentDetailForStaff(referenceId);
+    if (!payment) throw new NotFoundException(t('payments.NOT_FOUND'));
+    return mapAdminPaymentDetail(payment);
   }
 
   async updatePayment(
