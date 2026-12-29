@@ -5,7 +5,7 @@ import {
   RequestMethod,
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_CONFIG } from '@core/config/config-loader';
+import { configOptions } from '@core/config/config-options';
 import { ScheduleModule } from '@nestjs/schedule';
 import { I18nModule } from 'nestjs-i18n';
 
@@ -20,11 +20,7 @@ import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: ['.env.local', '.env'],
-      load: [APP_CONFIG],
-    }),
+    ConfigModule.forRoot(configOptions),
     I18nModule.forRoot(I18nConfig.getOptions()),
     HealthModule,
     ScheduleModule.forRoot(),

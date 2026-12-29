@@ -1480,3 +1480,40 @@ Cada dato de ubicación vive en la capa que le corresponde:
 - `app.enableShutdownHooks()` para que el buffer se vacíe con SIGTERM.
 - La colección `geo_tracking_logs` quedó sin uso: `pnpm geo:drop-legacy` informa (dry-run) y con
   `--confirm` la elimina. Ejecución manual por ambiente.
+## Validación de variables al arrancar (2026-12-28)
+
+El schema de `config-schema.ts` estaba definido pero el arranque no lo aplicaba. Ahora se valida
+al instanciar `ConfigModule` (loader `ENV_VALIDATION`): los errores se listan juntos y los mensajes
+nombran la variable, nunca su valor.
+
+**Imprescindibles** (sin ellas no arranca): `NODE_ENV`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`,
+`DATABASE_URL`, `AUDIT_SECRET_PEPPER`, `MONGODB_URI`, `REDIS_HOST`, `REDIS_PORT`.
+
+| Opcionales | Sin ellas |
+|---|---|
+| PROJECT_NAME, PROJECT_DESCRIPTION | valores de package.json |
+| BASE_URL | callbacks de pago a localhost (salvo PAYMENT_GATEWAY_CALLBACK_URL) |
+| FRONTEND_URL | links de correo y CORS del socket a localhost:3001 |
+| PORT | 3000 |
+| ALLOWED_ORIGINS | CORS HTTP solo localhost |
+| ACCESS_TOKEN_EXPIRES, REFRESH_TOKEN_EXPIRES, REFRESH_TOKEN_SHORT_EXPIRES | 15m, 7d, 12h |
+| DATABASE_CONNECTION_STRING | sin efecto: Prisma usa DATABASE_URL |
+| EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD, EMAIL_DIR | el envío de correos falla al usarse |
+| S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET_NAME, S3_REGION | subidas y descargas fallan al usarse |
+| GOOGLE_MAPS_API_KEY | sin consumidor hoy |
+| FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL | push móvil deshabilitado |
+| VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT | Web Push deshabilitado |
+| STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | sin consumidor hoy |
+| TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER | sin consumidor hoy (SMS sin implementar) |
+| SEQ_URL (solo si SEQ_ENABLED=true) | los logs no llegan a Seq |
+
+Cada opcional que falte deja una advertencia al arrancar (`EnvValidation`).
+
+Reglas:
+- Una variable vacía (`CLAVE=`) cuenta como no definida.
+- Un valor definido con formato inválido (URL, número, booleano, duración o enum) sí impide arrancar.
+- `NODE_ENV`: `local`, `develop`, `qa`, `production` o `test`.
+- No se usa `validationSchema` de `ConfigModule`: con ella `ConfigService.get` devuelve una copia
+  convertida del entorno tomada al importar el módulo, y cambian tipos y comportamiento. La
+  validación no modifica ni convierte `process.env`; los `default` del schema son documentales y los
+  efectivos siguen en `config-loader.ts`.

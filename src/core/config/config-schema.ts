@@ -5,25 +5,25 @@ import * as Joi from 'joi';
 const linkTtl = Joi.string().pattern(/^[1-9]\d*[smhd]$/);
 
 export const configSchema = Joi.object({
-  PROJECT_NAME: Joi.string().required(),
-  PROJECT_DESCRIPTION: Joi.string().required(),
-  BASE_URL: Joi.string().uri().required(),
-  PORT: Joi.number().required(),
+  PROJECT_NAME: Joi.string().optional(),
+  PROJECT_DESCRIPTION: Joi.string().optional(),
+  BASE_URL: Joi.string().uri().optional(),
+  PORT: Joi.number().optional(),
   NODE_ENV: Joi.string()
     .required()
-    .valid('local', 'develop', 'qa', 'production'),
-  ALLOWED_ORIGINS: Joi.string().required(),
+    .valid('local', 'develop', 'qa', 'production', 'test'),
+  ALLOWED_ORIGINS: Joi.string().optional(),
   FRONTEND_URL: Joi.string().uri().allow('').optional(),
 
   JWT_PRIVATE_KEY: Joi.string().required(),
   JWT_PUBLIC_KEY: Joi.string().required(),
-  ACCESS_TOKEN_EXPIRES: Joi.string().required(),
+  ACCESS_TOKEN_EXPIRES: Joi.string().optional(),
   LINK_TTL_EMAIL_VERIFICATION: linkTtl.default('24h'),
   LINK_TTL_PASSWORD_RESET: linkTtl.default('1h'),
   LINK_TTL_PASSWORD_CREATE: linkTtl.default('24h'),
   LINK_TOKEN_FORMAT: Joi.string().valid('jwt', 'opaque').default('jwt'),
-  REFRESH_TOKEN_EXPIRES: Joi.string().required(),
-  REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().required(),
+  REFRESH_TOKEN_EXPIRES: Joi.string().optional(),
+  REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().optional(),
 
   // Expiración de contraseña en días. Opcional; sin setear o `0` = expiración indefinida
   // (default ya decidido). Si es > 0, al rotar la contraseña se calcula `expiredAt = ahora + N días`.
@@ -54,14 +54,17 @@ export const configSchema = Joi.object({
   UPLOAD_MAX_MB_PORTFOLIO: Joi.number().min(1).max(9).default(8),
   UPLOAD_MAX_MB_IDENTITY_DOCUMENT: Joi.number().min(1).max(9).default(5),
   SEQ_ENABLED: Joi.boolean().default(false),
-  SEQ_URL: Joi.string().uri().required(),
+  SEQ_URL: Joi.string().when('SEQ_ENABLED', {
+    is: true,
+    then: Joi.string().uri(),
+  }),
 
   // H-01: DSN de GlitchTip (mismo protocolo que Sentry, @sentry/nestjs). Opcional a propósito — si
   // falta, el SDK queda desactivado y la app arranca igual (ver observability/services/sentry-reporter.service.ts).
   GLITCHTIP_DSN: Joi.string().uri().allow('').optional(),
 
   DATABASE_URL: Joi.string().required(),
-  DATABASE_CONNECTION_STRING: Joi.string().required(),
+  DATABASE_CONNECTION_STRING: Joi.string().optional(),
   AUDIT_SECRET_PEPPER: Joi.string().required(),
 
   MONGODB_URI: Joi.string().required(),
@@ -72,24 +75,30 @@ export const configSchema = Joi.object({
   REDIS_PASSWORD: Joi.string().allow('').optional(),
   REDIS_DB: Joi.number().integer().default(0),
 
-  EMAIL_HOST: Joi.string().required(),
-  EMAIL_PORT: Joi.number().required(),
-  EMAIL_USER: Joi.string().required(),
-  EMAIL_PASSWORD: Joi.string().required(),
-  EMAIL_DIR: Joi.string().required(), // Eliminado el validador estricto .email() si representa el remitente general o una ruta de directorio interna de plantillas.
+  EMAIL_HOST: Joi.string().optional(),
+  EMAIL_PORT: Joi.number().optional(),
+  EMAIL_USER: Joi.string().optional(),
+  EMAIL_PASSWORD: Joi.string().optional(),
+  // Remitente de los correos; sin `.email()` porque admite formatos que no lo son.
+  EMAIL_DIR: Joi.string().optional(),
 
-  S3_ACCESS_KEY_ID: Joi.string().required(),
-  S3_SECRET_ACCESS_KEY: Joi.string().required(),
-  S3_BUCKET_NAME: Joi.string().required(),
-  S3_REGION: Joi.string().required(),
+  S3_ACCESS_KEY_ID: Joi.string().optional(),
+  S3_SECRET_ACCESS_KEY: Joi.string().optional(),
+  S3_BUCKET_NAME: Joi.string().optional(),
+  S3_REGION: Joi.string().optional(),
+  // Solo para proveedores S3-compatibles (MinIO, R2).
+  S3_ENDPOINT: Joi.string().uri().optional(),
+  S3_FORCE_PATH_STYLE: Joi.boolean().default(false),
   S3_MAX_CONCURRENCY: Joi.number().integer().default(5),
   S3_RETRY_ATTEMPTS: Joi.number().integer().default(0),
   S3_RETRY_DELAY_MS: Joi.number().integer().default(250),
-  S3_PRESIGNED_URL_EXPIRES_IN: Joi.number().integer().default(900),
+  S3_PRESIGNED_URL_EXPIRES_IN: Joi.number().integer().default(300),
 
-  GOOGLE_MAPS_API_KEY: Joi.string().required(),
+  GOOGLE_MAPS_API_KEY: Joi.string().optional(),
   DEFAULT_RADIUS_KM: Joi.number().integer().default(10),
   MAX_RADIUS_KM: Joi.number().integer().default(50),
+  // Semilla de la ofuscación de posiciones publicadas. Sin valor se deriva de la clave JWT.
+  LOCATION_OBFUSCATION_SECRET: Joi.string().optional(),
   // Almacenamiento de ubicación (ver openspec/decisions.md).
   LOCATION_LIVE_TTL_SEC: Joi.number().integer().min(1).default(300),
   LOCATION_HISTORY_RETENTION_DAYS: Joi.number().integer().min(1).default(90),
@@ -102,23 +111,42 @@ export const configSchema = Joi.object({
   WS_APPROX_BROADCAST_INTERVAL_MS: Joi.number().integer().min(0).default(15000),
   WS_SUBSCRIBER_RECHECK_MS: Joi.number().integer().min(0).default(30000),
 
-  FIREBASE_PROJECT_ID: Joi.string().required(),
-  FIREBASE_PRIVATE_KEY: Joi.string().required(),
-  FIREBASE_CLIENT_EMAIL: Joi.string().required(),
+  FIREBASE_PROJECT_ID: Joi.string().optional(),
+  FIREBASE_PRIVATE_KEY: Joi.string().optional(),
+  FIREBASE_CLIENT_EMAIL: Joi.string().optional(),
 
-  VAPID_PUBLIC_KEY: Joi.string().required(),
-  VAPID_PRIVATE_KEY: Joi.string().required(),
-  VAPID_SUBJECT: Joi.string().required(),
+  VAPID_PUBLIC_KEY: Joi.string().optional(),
+  VAPID_PRIVATE_KEY: Joi.string().optional(),
+  VAPID_SUBJECT: Joi.string().optional(),
 
-  STRIPE_SECRET_KEY: Joi.string().required(),
-  STRIPE_WEBHOOK_SECRET: Joi.string().required(),
+  STRIPE_SECRET_KEY: Joi.string().optional(),
+  STRIPE_WEBHOOK_SECRET: Joi.string().optional(),
   PAYMENT_CURRENCY: Joi.string().default('PYG'),
   PAYMENT_MIN_AMOUNT: Joi.number().integer().default(10000),
   PAYMENT_MAX_AMOUNT: Joi.number().integer().default(1000000),
 
-  TWILIO_ACCOUNT_SID: Joi.string().required(),
-  TWILIO_AUTH_TOKEN: Joi.string().required(),
-  TWILIO_PHONE_NUMBER: Joi.string().required(),
+  TWILIO_ACCOUNT_SID: Joi.string().optional(),
+  TWILIO_AUTH_TOKEN: Joi.string().optional(),
+  TWILIO_PHONE_NUMBER: Joi.string().optional(),
+
+  // Pasarela de pagos (ver modules/payment-gateway). Sin proveedor el checkout responde 503.
+  PAYMENT_GATEWAY_PROVIDER: Joi.string()
+    .valid('dinelco', 'fake')
+    .insensitive()
+    .optional(),
+  PAYMENT_GATEWAY_CALLBACK_URL: Joi.string().uri().optional(),
+  PAYMENT_GATEWAY_TARGET_ORIGIN: Joi.string().optional(),
+  PAYMENT_GATEWAY_TIMEOUT_MS: Joi.number().integer().min(1).default(10000),
+  PAYMENT_RECONCILE_ENABLED: Joi.boolean().default(true),
+  PAYMENT_GATEWAY_FAKE_PROFILE: Joi.string()
+    .valid('dinelco', 'permissive')
+    .default('dinelco'),
+  DINELCO_CHECKOUT_BASE_URL: Joi.string().uri().optional(),
+  DINELCO_CHECKOUT_API_KEY: Joi.string().optional(),
+  DINELCO_MERCHANT_CODE: Joi.string().optional(),
+  DINELCO_BRANCH_CODE: Joi.string().optional(),
+  DINELCO_CHECKOUT_FORM_ACTION: Joi.string().uri().optional(),
+  DINELCO_CHECKOUT_ORIGIN: Joi.string().uri().optional(),
 
   PROGRESS_LOG_MAX_IMAGES_PER_ENTRY: Joi.number().integer().min(1).default(6),
   PROGRESS_LOG_EDIT_WINDOW_MINUTES: Joi.number().integer().min(1).default(15),
