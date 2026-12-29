@@ -47,3 +47,10 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-041 | Pago inexistente y rutas literales | P1 | 404; `summary` sigue en 200 |
 | CP-BE-ADM-042 | Detalle de categoría oculta | P1 | 200 sin relaciones |
 | CP-BE-ADM-043 | Cliente en los dos detalles | P0 | 403 |
+
+## Perfil y detalle de pago (2026-12-29, unitarios)
+
+| ID | Título | Prio | Resultado esperado |
+|---|---|---|---|
+| CP-BE-ADM-044 | Staff existente sin email o nombre | P2 | se completan con `userinfo` sin pisar lo guardado |
+| CP-BE-ADM-045 | Detalle de un pago inexistente | P2 | 404 |

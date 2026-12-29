@@ -765,3 +765,8 @@ Ninguno abierto. Los comportamientos que corrige la rama tienen su prueba (CP-BE
 ## 6. Veredicto
 
 APROBADO CON OBSERVACIONES: unitarios en verde; falta la ejecución e2e.
+
+## Ejecución posterior (2026-12-29, commit `a180bfa`)
+
+`pnpm test`: 199 suites, 2567 casos, 2567 pasaron, 0 fallaron. Lint y prettier sin errores; tipos de
+`tsconfig.build.json` sin errores. Sin medición de cobertura en esta corrida.
