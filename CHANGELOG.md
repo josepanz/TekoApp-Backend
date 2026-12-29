@@ -1,3 +1,7 @@
+## 2.1.0-develop.17 (2026-12-29)
+
+* fix(build): salida del build en dist/main (#74) ([5f413a8](https://github.com/josepanz/TekoApp-Backend/commit/5f413a8)), closes [#74](https://github.com/josepanz/TekoApp-Backend/issues/74)
+
 ## 2.1.0-develop.16 (2026-12-28)
 
 * fix(auth): registra cookie-parser en la app (#73) ([718e794](https://github.com/josepanz/TekoApp-Backend/commit/718e794)), closes [#73](https://github.com/josepanz/TekoApp-Backend/issues/73)
