@@ -1081,3 +1081,12 @@ Precondiciones: dos profesionales aprobados y un pago `COMPLETED` de un cliente 
 | CP-BE-PAY-069 | El profesional ve su cobro sin datos del pagador | `GET /payments/received`, detalle y `?status=FAILED` | 200 con el cobro; sin `userId`, `users`, email ni teléfono; lista vacía |
 | CP-BE-PAY-070 | Aísla los cobros | otro profesional, cliente, sin JWT, id no UUID, `GET /payments/:id` del profesional | 404; 403; 401; 400; 403 |
 | CP-BE-PAY-071 | Avisa el pago a las dos partes | pagar y leer `/notifications` de ambos | `payment_received` y `payment_collected` con `data.referenceId` del pago |
+
+## Avisos y cierre de reembolsos (2026-12-29)
+
+Unitarios en `payments.service.spec.ts`. Prioridad P0.
+
+| ID | Título | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-BE-PAY-072 | No informa éxito si la transacción ya se cerró | la pasarela reembolsa y `complete` devuelve `false` | 409 `REFUND_TRANSACTION_ALREADY_CLOSED`, log con referencias, sin aviso |
+| CP-BE-PAY-073 | El aviso refleja el estado del reembolso | reembolso manual pendiente y luego confirmación | "Reembolso en proceso" y después "Reembolso procesado", ambos `payment_refunded` |

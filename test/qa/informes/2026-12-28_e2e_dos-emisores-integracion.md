@@ -530,11 +530,13 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-_COMPLETAR A MANO: ID `DEF-BE-NNN`, severidad, caso que lo detectó, repro y estado (o "Ninguno")._
+Ninguno registrado en esta corrida: 503 de 503 casos pasaron.
 
 ## 4. Desvíos y observaciones
 
-_COMPLETAR A MANO: flakies, timeouts, entorno y omitidos con su motivo._
+- Omitidos: ninguno. Este informe no registra flakies ni timeouts.
+- El healthcheck respondió 503 durante la corrida porque `memory_heap` superó el umbral de 250 MB
+  (app in-process de jest); es una condición del entorno de prueba (ver sección 7).
 
 ## 5. Evidencia
 
@@ -543,7 +545,8 @@ _COMPLETAR A MANO: flakies, timeouts, entorno y omitidos con su motivo._
 
 ## 6. Veredicto
 
-_COMPLETAR A MANO: APROBADO / APROBADO CON OBSERVACIONES / RECHAZADO, con su criterio._
+**APROBADO**: 503/503 casos pasaron, sin fallos ni omitidos, sin errores no manejados, y las 3
+respuestas 5xx quedan explicadas en la sección 7.
 
 ## 7. Logs de servicios
 
@@ -615,4 +618,12 @@ Ninguna.
 
 ### Revisión
 
-_COMPLETAR A MANO: explicar cada 5xx / error no manejado (esperado por un caso negativo, con su CP) o registrarlo como DEF-BE-NNN en la sección 3._
+Las 3 respuestas 5xx son 503. La asignación a cada caso se deduce del extracto de arriba y del
+código de los tests: los logs no nombran el caso y los artefactos completos no se revisaron.
+
+| 5xx | Explicación | CP |
+|---|---|---|
+| `POST .../checkout-session` (1) | Esperado: caso negativo de pasarela no configurada (`PAYMENT_GATEWAY_NOT_CONFIGURED`) | CP-BE-GW-057 |
+| `GET /api/healthcheck` (2) | Entorno: `memory_heap` por encima del umbral en el proceso de jest. Los dos tests que llaman al healthcheck público no exigen 200 en esa llamada | CP-BE-AUTH-001 (calentamiento), CP-BE-SEC-BORDE-001 |
+
+Los errores de `app-stderr` por monto distinto corresponden al caso negativo CP-BE-GW-046.

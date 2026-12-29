@@ -766,3 +766,9 @@ Ninguno del cambio en la corrida del informe.
 
 APROBADO CON OBSERVACIONES: unitarios en verde, lint, Prettier y tipos de build sin errores; falta
 correr el e2e real.
+
+## Ejecución posterior (2026-12-29, commit `2fdd630`)
+
+`pnpm test`: 195 suites, 2475 casos, 2475 pasaron, 0 fallaron. Lint y prettier sin errores; tipos de
+`tsconfig.build.json` sin errores. Casos nuevos: CP-BE-PAY-072 y 073. Sin medición de cobertura en
+esta corrida.

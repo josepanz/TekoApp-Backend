@@ -1678,5 +1678,9 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   reembolsó y falla el registro, la transacción queda `PROCESSING` (y la solicitud con `processingAt`,
   visible para staff) para conciliar a mano; completar y revertir exigen que siga `PROCESSING`. La
   conciliación automática queda para la integración real de la pasarela.
+  Si al completar la transacción ya no está `PROCESSING`, responde 409
+  `REFUND_TRANSACTION_ALREADY_CLOSED` y no avisa éxito.
+- **Aviso de reembolso:** `payment_refunded` dice "en proceso" mientras está pendiente manual, y se
+  vuelve a avisar al pagador cuando staff lo confirma.
 - **Actor de auditoría:** actualizar roles y asignar roles o permisos registra el `referenceId` de quien
   opera; el historial de estados de un profesional también resuelve al staff externo.
