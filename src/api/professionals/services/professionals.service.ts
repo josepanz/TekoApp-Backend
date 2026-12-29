@@ -419,10 +419,10 @@ export class ProfessionalsService {
     await this.professionalsDb.findById(id); // 404 si no existe
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
-    const { rows, total, actors } =
+    const { rows, total, actors, staffActors } =
       await this.professionalsDb.findStatusHistory(id, page, pageSize);
     return {
-      data: mapStatusHistory(rows, actors),
+      data: mapStatusHistory(rows, actors, staffActors),
       pagination: {
         total,
         page,

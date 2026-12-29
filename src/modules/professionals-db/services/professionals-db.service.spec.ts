@@ -24,6 +24,7 @@ const mockPaginate = PrismaPaginationUtil.paginate as jest.MockedFunction<
 // ─── Mocks de users ───────────────────────────────────────────────────────────
 const mockUsersFindUnique = jest.fn();
 const mockUsersFindMany = jest.fn();
+const mockStaffFindMany = jest.fn();
 const mockAuditFindMany = jest.fn();
 const mockAuditCount = jest.fn();
 
@@ -46,6 +47,7 @@ const mockRatingDelegate = {};
 
 const mockPrisma = {
   extended: {
+    staffMembers: { findMany: mockStaffFindMany },
     users: {
       findUnique: mockUsersFindUnique,
       findMany: mockUsersFindMany,
@@ -597,6 +599,7 @@ describe('ProfessionalsDbService', () => {
       ]);
       mockAuditCount.mockResolvedValue(25);
       mockUsersFindMany.mockResolvedValue([{ id: 7, referenceId: 'ref-x' }]);
+      mockStaffFindMany.mockResolvedValue([{ referenceId: 'ref-admin' }]);
 
       // Act
       const result = await service.findStatusHistory(5, 3, 10);
@@ -637,6 +640,11 @@ describe('ProfessionalsDbService', () => {
       );
       expect(result.total).toBe(25);
       expect(result.actors).toEqual([{ id: 7, referenceId: 'ref-x' }]);
+      expect(mockStaffFindMany).toHaveBeenCalledWith({
+        where: { referenceId: { in: ['ref-admin', '7'] } },
+        select: { referenceId: true, email: true, displayName: true },
+      });
+      expect(result.staffActors).toEqual([{ referenceId: 'ref-admin' }]);
     });
 
     it('no consulta usuarios cuando no hay transiciones', async () => {
@@ -646,7 +654,13 @@ describe('ProfessionalsDbService', () => {
       const result = await service.findStatusHistory(5, 1, 10);
 
       expect(mockUsersFindMany).not.toHaveBeenCalled();
-      expect(result).toEqual({ rows: [], total: 0, actors: [] });
+      expect(mockStaffFindMany).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        rows: [],
+        total: 0,
+        actors: [],
+        staffActors: [],
+      });
     });
   });
 

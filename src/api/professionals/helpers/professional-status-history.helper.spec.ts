@@ -73,6 +73,28 @@ describe('professional-status-history.helper', () => {
       expect(item.actor.email).toBe('admin@tekoapp.com.py');
     });
 
+    it('debe resolver al staff externo por referenceId', () => {
+      const [item] = mapStatusHistory(
+        [row({ changedBy: 'ref-staff' })],
+        [],
+        [{ referenceId: 'ref-staff', email: 's@x.py', displayName: 'Sol' }],
+      );
+      expect(item.actor).toEqual({
+        referenceId: 'ref-staff',
+        name: 'Sol',
+        email: 's@x.py',
+      });
+    });
+
+    it('debe priorizar al usuario de la app sobre el staff', () => {
+      const [item] = mapStatusHistory(
+        [row({})],
+        [admin],
+        [{ referenceId: 'ref-admin', email: 'otro@x.py', displayName: 'Otro' }],
+      );
+      expect(item.actor.email).toBe('admin@tekoapp.com.py');
+    });
+
     it('debe dejar el actor en null si el usuario ya no existe', () => {
       const [item] = mapStatusHistory([row({ changedBy: 'ref-borrado' })], []);
       expect(item.actor).toEqual({

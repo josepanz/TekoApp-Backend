@@ -150,12 +150,12 @@ describe('AdminRolesApiController', () => {
       mockUpdateRole.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.updateRole(paramDTO, dto);
+      const result = await controller.updateRole(paramDTO, dto, 'staff-ref');
 
       // Assert
       expect(result).toEqual(expected);
       expect(mockUpdateRole).toHaveBeenCalledTimes(1);
-      expect(mockUpdateRole).toHaveBeenCalledWith(3, dto, 'system');
+      expect(mockUpdateRole).toHaveBeenCalledWith(3, dto, 'staff-ref');
     });
   });
 });

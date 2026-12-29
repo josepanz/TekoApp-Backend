@@ -52,12 +52,13 @@ describe('AdminUsersRolesApiController', () => {
       const result = await controller.assignRolesToUser(
         paramDTO,
         dto as unknown as AssignRolesToUserRequestDTO,
+        'staff-ref',
       );
 
       // Assert
       expect(result).toEqual(expected);
       expect(mockAssignRolesToUser).toHaveBeenCalledTimes(1);
-      expect(mockAssignRolesToUser).toHaveBeenCalledWith(10, dto, 'system');
+      expect(mockAssignRolesToUser).toHaveBeenCalledWith(10, dto, 'staff-ref');
     });
 
     it('debería extraer el userId del paramDTO y delegarlo al servicio', async () => {
@@ -73,10 +74,11 @@ describe('AdminUsersRolesApiController', () => {
       await controller.assignRolesToUser(
         paramDTO,
         dto as unknown as AssignRolesToUserRequestDTO,
+        'staff-ref',
       );
 
       // Assert
-      expect(mockAssignRolesToUser).toHaveBeenCalledWith(99, dto, 'system');
+      expect(mockAssignRolesToUser).toHaveBeenCalledWith(99, dto, 'staff-ref');
     });
   });
 
@@ -125,6 +127,7 @@ describe('AdminUsersRolesApiController', () => {
       const result = await controller.assignPermissionsToUser(
         paramDTO,
         dto as unknown as AssignPermissionsToUserRequestDTO,
+        'staff-ref',
       );
 
       // Assert
@@ -133,7 +136,7 @@ describe('AdminUsersRolesApiController', () => {
       expect(mockAssignPermissionsToUser).toHaveBeenCalledWith(
         20,
         dto,
-        'system',
+        'staff-ref',
       );
     });
 
@@ -150,13 +153,14 @@ describe('AdminUsersRolesApiController', () => {
       await controller.assignPermissionsToUser(
         paramDTO,
         dto as unknown as AssignPermissionsToUserRequestDTO,
+        'staff-ref',
       );
 
       // Assert
       expect(mockAssignPermissionsToUser).toHaveBeenCalledWith(
         55,
         dto,
-        'system',
+        'staff-ref',
       );
     });
   });

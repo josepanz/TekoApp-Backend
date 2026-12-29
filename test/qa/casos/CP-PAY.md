@@ -1069,3 +1069,24 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Datos de prueba | cardLast4 de 2 dígitos, PAN, mes 13/0/1.5, año de 2 dígitos, accountLast4, walletEmail; claves cardNumber/pan/cvv/cvc |
 | Resultado esperado | 400 para cada inválido y campo no permitido; válido pasa. |
 | Automatizado en | `src/api/payments/dtos/request/payment-method-details.dto.spec.ts` — `CreatePaymentMethodRequestDTO.details (DEF-BE-057)` |
+
+## Cobros del profesional (2026-12-29)
+
+E2E en `test/e2e-real/cobros-profesional.e2e-real-spec.ts`; unitarios en `payments.service.spec.ts`,
+`payment-db.service.spec.ts` y `payment-gateway-flow.service.spec.ts`. Prioridad P0.
+Precondiciones: dos profesionales aprobados y un pago `COMPLETED` de un cliente al primero.
+
+| ID | Título | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-BE-PAY-069 | El profesional ve su cobro sin datos del pagador | `GET /payments/received`, detalle y `?status=FAILED` | 200 con el cobro; sin `userId`, `users`, email ni teléfono; lista vacía |
+| CP-BE-PAY-070 | Aísla los cobros | otro profesional, cliente, sin JWT, id no UUID, `GET /payments/:id` del profesional | 404; 403; 401; 400; 403 |
+| CP-BE-PAY-071 | Avisa el pago a las dos partes | pagar y leer `/notifications` de ambos | `payment_received` y `payment_collected` con `data.referenceId` del pago |
+
+## Avisos y cierre de reembolsos (2026-12-29)
+
+Unitarios en `payments.service.spec.ts`. Prioridad P0.
+
+| ID | Título | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-BE-PAY-072 | No informa éxito si la transacción ya se cerró | la pasarela reembolsa y `complete` devuelve `false` | 409 `REFUND_TRANSACTION_ALREADY_CLOSED`, log con referencias, sin aviso |
+| CP-BE-PAY-073 | El aviso refleja el estado del reembolso | reembolso manual pendiente y luego confirmación | "Reembolso en proceso" y después "Reembolso procesado", ambos `payment_refunded` |

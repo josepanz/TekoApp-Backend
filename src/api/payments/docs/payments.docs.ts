@@ -7,6 +7,8 @@ import {
   PaymentMethodDetailResponseDTO,
   PaymentSummaryResponseDTO,
   PaymentTrendsResponseDTO,
+  ReceivedPaymentResponseDTO,
+  ReceivedPaymentsListResponseDTO,
 } from '../dtos/response';
 
 export const ApiCreatePayment = () =>
@@ -256,4 +258,24 @@ export const ApiGetPaymentStatus = () =>
     }),
     ApiResponse({ status: 200, type: PaymentStatusResponseDTO }),
     ApiResponse({ status: 403, description: 'Ni dueño ni staff' }),
+  );
+
+export const ApiListReceivedPayments = () =>
+  applyDecorators(
+    ApiBearerAuth(),
+    ApiOperation({
+      summary: 'Cobros recibidos por el profesional autenticado',
+      description: 'Paginado. No incluye datos del pagador.',
+    }),
+    ApiResponse({ status: 200, type: ReceivedPaymentsListResponseDTO }),
+    ApiResponse({ status: 403, description: 'El usuario no es profesional' }),
+  );
+
+export const ApiGetReceivedPayment = () =>
+  applyDecorators(
+    ApiBearerAuth(),
+    ApiOperation({ summary: 'Detalle de un cobro propio del profesional' }),
+    ApiResponse({ status: 200, type: ReceivedPaymentResponseDTO }),
+    ApiResponse({ status: 403, description: 'El usuario no es profesional' }),
+    ApiResponse({ status: 404, description: 'Cobro inexistente o ajeno' }),
   );

@@ -51,6 +51,13 @@ export class AdminRefundRequestResponseDTO extends RefundRequestResponseDTO {
   @ApiPropertyOptional({ description: 'referenceId de la transacción REFUND' })
   refundTransactionRef!: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Inicio de un reembolso en curso; null si no hay ninguno',
+    type: Date,
+    nullable: true,
+  })
+  processingAt!: Date | null;
+
   @ApiProperty({ enum: PaymentStatus })
   paymentStatus!: PaymentStatus;
 

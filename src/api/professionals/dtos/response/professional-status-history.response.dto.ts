@@ -16,7 +16,7 @@ export class StatusHistoryActorDTO {
     nullable: true,
     type: String,
     description:
-      'referenceId del usuario que hizo el cambio (null si no quedó registrado)',
+      'referenceId del usuario o del staff que hizo el cambio (null si no quedó registrado)',
   })
   referenceId!: string | null;
 

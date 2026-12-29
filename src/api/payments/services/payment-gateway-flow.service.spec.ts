@@ -19,6 +19,7 @@ import { PaymentGatewayConfig } from '@modules/payment-gateway/services/payment-
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { EmailService } from '@modules/email/services/email.service';
+import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 
 const REF = '11111111-1111-4111-8111-111111111111';
 const user = {
@@ -45,6 +46,8 @@ const mockCurrent = jest.fn(() => mockProvider);
 const mockByName = jest.fn(() => mockProvider);
 const mockNotify = jest.fn().mockResolvedValue(null);
 const mockFindUser = jest.fn().mockResolvedValue(null);
+const mockFindProUser = jest.fn().mockResolvedValue(21);
+const flush = () => new Promise((done) => setImmediate(done));
 
 const payment = (o: Record<string, unknown> = {}) => ({
   id: 5,
@@ -85,6 +88,7 @@ describe('PaymentGatewayFlowService', () => {
             finalizeGatewayPayment: mockFinalize,
             markPaymentVoided: mockVoided,
             findPendingGatewayPayments: mockFindPending,
+            findProfessionalUserId: mockFindProUser,
           },
         },
         {
@@ -190,6 +194,46 @@ describe('PaymentGatewayFlowService', () => {
         authorizationCode: 'A1',
         transactionDate: undefined,
       });
+    });
+
+    it('avisa al pagador y al profesional con el referenceId del pago', async () => {
+      mockFind.mockResolvedValue(payment({ professionalId: 3 }));
+      mockProvider.getSession.mockResolvedValue(approved());
+
+      await service.handleCallback('fake', { clientReferenceId: REF });
+      await flush();
+
+      expect(mockFindProUser).toHaveBeenCalledWith(3);
+      expect(mockNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.PAYMENT_RECEIVED,
+          data: { referenceId: REF },
+        }),
+        7,
+      );
+      expect(mockNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.PAYMENT_COLLECTED,
+          data: { referenceId: REF },
+        }),
+        21,
+      );
+    });
+
+    it('si falla el aviso al pagador, igual avisa al profesional', async () => {
+      mockFind.mockResolvedValue(payment({ professionalId: 3 }));
+      mockProvider.getSession.mockResolvedValue(approved());
+      mockNotify.mockRejectedValueOnce(new Error('sin cola'));
+
+      await service.handleCallback('fake', { clientReferenceId: REF });
+      await flush();
+
+      expect(mockNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.PAYMENT_COLLECTED,
+        }),
+        21,
+      );
     });
 
     it('no confía en el body: aunque diga APPROVED, si la pasarela dice PROCESSING no cambia nada', async () => {

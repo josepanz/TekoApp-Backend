@@ -12,3 +12,6 @@ Automatizados en `test/e2e-real/solicitudes-reembolso.e2e-real-spec.ts`.
 | CP-BE-RR-004 | Cancela solo pendiente | solicitar, cancelar dos veces, aprobar | 200; 409; 409 |
 | CP-BE-RR-005 | Aísla entre usuarios | otro usuario solicita, cancela y lista | 404; 404; lista vacía |
 | CP-BE-RR-006 | Limita la decisión a staff | cliente aprueba, rechaza y lista | 401/403; pago sin cambios |
+| CP-BE-RR-007 | Filtra por pago | dos pagos con solicitud; listar propias y de staff con `paymentReferenceId`; otro usuario; valor no UUID | solo la del pago pedido; lista vacía; 400 |
+| CP-BE-RR-008 | Avisa la decisión con el pago | aprobar o rechazar y leer `/notifications` | `data.referenceId` del pago y `refundRequestReferenceId` |
+| CP-BE-RR-009 | Avisa el reembolso directo | staff reembolsa 1000 Gs y leer `/notifications` | `payment_refunded` con `data.referenceId` del pago |

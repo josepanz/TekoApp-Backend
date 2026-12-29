@@ -17,8 +17,12 @@ export interface RefundSteps {
   reserve: (
     decide: (ctx: RefundDecisionContext) => RefundPlan,
   ) => Promise<ReservedRefund>;
-  complete: (transactionId: number, gatewayReference: string) => Promise<void>;
-  rollback: (transactionId: number, failureReason: string) => Promise<void>;
+  /** `false` si la transacción ya no estaba en proceso y no se registró nada. */
+  complete: (
+    transactionId: number,
+    gatewayReference: string,
+  ) => Promise<boolean>;
+  rollback: (transactionId: number, failureReason: string) => Promise<unknown>;
 }
 
 export interface RefundOutcome {

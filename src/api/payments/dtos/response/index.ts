@@ -8,3 +8,4 @@ export * from './refund-outcome.response.dto';
 export * from './reconcile.response.dto';
 export * from './pending-manual-refund.response.dto';
 export * from './admin-payment-detail.response.dto';
+export * from './received-payment.response.dto';

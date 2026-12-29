@@ -227,7 +227,14 @@ export class RefundRequestsService {
   ): Promise<void> {
     try {
       await this.notifications.create(
-        { ...content, channels: ['in_app', 'push'] },
+        {
+          ...content,
+          data: {
+            referenceId: request.payment.referenceId,
+            refundRequestReferenceId: request.referenceId,
+          },
+          channels: ['in_app', 'push'],
+        },
         request.requestedByUserId,
       );
     } catch (error) {

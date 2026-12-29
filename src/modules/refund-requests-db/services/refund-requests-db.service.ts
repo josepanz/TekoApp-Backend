@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   Payments,
   PaymentTransaction,
@@ -68,6 +68,8 @@ const open = (id: number) => ({
 
 @Injectable()
 export class RefundRequestsDbService {
+  private readonly logger = new Logger(RefundRequestsDbService.name);
+
   constructor(
     private readonly prisma: PrismaDatasource,
     private readonly paymentDb: PaymentDbService,
@@ -116,13 +118,21 @@ export class RefundRequestsDbService {
     data: RefundRequestWithRelations[];
     pagination: PaginationResponseDTO;
   }> {
+    const { paymentReferenceId } = query;
     return PrismaPaginationUtil.paginate<RefundRequestWithRelations>(
       this.prisma.extended.refundRequests,
       query,
       {
         defaultOrderByField: 'createdAt',
         include: refundRequestInclude,
-        ...(requestedByUserId ? { where: { requestedByUserId } } : {}),
+        // No es columna de la tabla: se filtra por la relación y el util la ignora.
+        fieldMapping: { paymentReferenceId: '' },
+        where: {
+          ...(requestedByUserId !== undefined ? { requestedByUserId } : {}),
+          ...(typeof paymentReferenceId === 'string' && paymentReferenceId
+            ? { payment: { referenceId: paymentReferenceId } }
+            : {}),
+        },
       },
     );
   }
@@ -192,18 +202,25 @@ export class RefundRequestsDbService {
     transactionId: number,
     gatewayReference: string,
     decision: RefundDecision,
-  ): Promise<void> {
-    await this.prisma.extended.$transaction(async (client) => {
+  ): Promise<boolean> {
+    return this.prisma.extended.$transaction(async (client) => {
       const tx = client as unknown as Prisma.TransactionClient;
-      await this.paymentDb.completeRefundTransaction(
+      const completed = await this.paymentDb.completeRefundTransaction(
         transactionId,
         gatewayReference,
         tx,
       );
+      if (!completed) {
+        this.logger.warn(
+          `Transacción ${transactionId} ya cerrada: la solicitud ${requestId} no cambia`,
+        );
+        return false;
+      }
       await tx.refundRequests.updateMany({
         where: { id: requestId, status: RefundRequestStatus.PENDING },
         data: this.approved(decision),
       });
+      return true;
     });
   }
 
@@ -217,13 +234,19 @@ export class RefundRequestsDbService {
   }): Promise<void> {
     await this.prisma.extended.$transaction(async (client) => {
       const tx = client as unknown as Prisma.TransactionClient;
-      await this.paymentDb.rollbackRefund(
+      const rolledBack = await this.paymentDb.rollbackRefund(
         input.paymentId,
         input.transactionId,
         input.amount,
         input.failureReason,
         tx,
       );
+      if (!rolledBack) {
+        this.logger.warn(
+          `Transacción ${input.transactionId} ya cerrada: la solicitud ${input.requestId} no cambia`,
+        );
+        return;
+      }
       await tx.refundRequests.updateMany({
         where: { id: input.requestId, status: RefundRequestStatus.PENDING },
         data: { processingAt: null, refundTransactionRef: null },
