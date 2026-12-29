@@ -62,7 +62,8 @@ export class AdminRolesApiController {
   async updateRole(
     @Param() paramDTO: RequestDTO.GetRoleParamDTO,
     @Body() dto: RequestDTO.UpdateRoleRequestDTO,
+    @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.RoleResponseDTO> {
-    return await this.rolesApiService.updateRole(paramDTO.id, dto, 'system');
+    return await this.rolesApiService.updateRole(paramDTO.id, dto, operatorRef);
   }
 }

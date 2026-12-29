@@ -7,6 +7,7 @@ import * as ResponseDTO from '@api/roles-permission/dtos/response';
 import { RolesApiService } from '@api/roles-permission/services/roles-permission-api.service';
 import { UserRolesDocs } from '@api/roles-permission/docs';
 import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
+import { GetUser } from '@modules/auth/decorators';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { Permissions } from '@common/decorators/permissions.decorator';
 
@@ -23,11 +24,12 @@ export class AdminUsersRolesApiController {
   async assignRolesToUser(
     @Param() paramDTO: RequestDTO.GetUserRoleParamDTO,
     @Body() dto: RequestDTO.AssignRolesToUserRequestDTO,
+    @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.UserRoleAssignmentResponseDTO> {
     return await this.rolesApiService.assignRolesToUser(
       paramDTO.userId,
       dto,
-      'system',
+      operatorRef,
     );
   }
 
@@ -50,11 +52,12 @@ export class AdminUsersRolesApiController {
   async assignPermissionsToUser(
     @Param() paramDTO: RequestDTO.GetUserRoleParamDTO,
     @Body() dto: RequestDTO.AssignPermissionsToUserRequestDTO,
+    @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.UserPermissionAssignmentResponseDTO> {
     return await this.rolesApiService.assignPermissionsToUser(
       paramDTO.userId,
       dto,
-      'system',
+      operatorRef,
     );
   }
 }
