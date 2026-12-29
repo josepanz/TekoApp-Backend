@@ -181,13 +181,13 @@ describe('AdminAuthGuard', () => {
   it.each<[string, string[]]>([
     ['sin permisos', []],
     ['solo con el de su propia contraseña', ['user.password:update']],
-  ])('responde 401 a un usuario %s', async (_caso, permissions) => {
+  ])('responde 403 a un usuario %s', async (_caso, permissions) => {
     const req = request();
     asOwnUser(req, permissions);
 
     await expect(
       guard.canActivate(contextFor(AdminStub, 'list', req)),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(req[STAFF_PRINCIPAL]).toBeUndefined();
   });
 

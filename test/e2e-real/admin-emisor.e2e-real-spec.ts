@@ -146,8 +146,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
   });
 
   // CP-BE-ADM-023
-  it('un token de cliente en /admin responde 401', async () => {
-    await http.get(ADMIN_URL).set(bearer(client)).expect(401);
+  it('en transición, un token de cliente en /admin responde 403', async () => {
+    await http.get(ADMIN_URL).set(bearer(client)).expect(403);
   });
 
   // CP-BE-ADM-024
@@ -255,7 +255,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     await http
       .get(`${PREFIX}/ADMIN/Audit-Logs`)
       .set(bearer(client))
-      .expect(401);
+      .expect(403);
   });
 
   // CP-BE-ADM-031

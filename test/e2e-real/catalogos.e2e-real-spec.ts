@@ -391,19 +391,19 @@ describe('M2 Catálogos (e2e real)', () => {
       expect(await listCodes(cliente)).not.toContain(b.code);
     });
     // CP-BE-CAT-024
-    it('cliente_a recibe 401 al crear/editar; sin token 401; referenceId inexistente 404', async () => {
+    it('cliente_a recibe 403 al crear/editar; sin token 401; referenceId inexistente 404', async () => {
       await http
         .post(`${PREFIX}/admin/professional-document-types`)
         .set(bearer(cliente))
         .send(body())
-        .expect(401);
+        .expect(403);
       await http
         .patch(
           `${PREFIX}/admin/professional-document-types/3d1f1b9a-6a54-4b6e-9c52-0b6e2f6a9f11`,
         )
         .set(bearer(cliente))
         .send({ name: 'x' })
-        .expect(401);
+        .expect(403);
       await http.get(`${PREFIX}/professional-document-types`).expect(401);
       await http
         .patch(

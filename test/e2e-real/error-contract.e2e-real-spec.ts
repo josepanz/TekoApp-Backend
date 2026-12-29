@@ -37,7 +37,6 @@ describe('Contrato de error uniforme (e2e real)', () => {
   let http: E2eApp['http'];
   let pem: string;
   let cliente: string;
-  let compliance: string;
 
   beforeAll(async () => {
     ctx = await bootApp();
@@ -45,9 +44,6 @@ describe('Contrato de error uniforme (e2e real)', () => {
     pem = await getPublicKey(http);
     cliente = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
-    ).accessToken;
-    compliance = (
-      await login(http, FIXTURE.compliance.email, FIXTURE.compliance.password)
     ).accessToken;
   });
   afterAll(async () => {
@@ -79,8 +75,8 @@ describe('Contrato de error uniforme (e2e real)', () => {
     ],
     [
       403,
-      'staff sin el permiso en endpoint admin',
-      () => http.get(`${PREFIX}/admin/ai-disclosures`).set(bearer(compliance)),
+      'cliente en endpoint admin',
+      () => http.get(`${PREFIX}/admin/ai-disclosures`).set(bearer(cliente)),
     ],
     [
       404,

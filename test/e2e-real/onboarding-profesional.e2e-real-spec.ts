@@ -507,11 +507,11 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/professional-documents`)
         .set(bearer(clienteA))
-        .expect(401);
+        .expect(403);
       await http
         .get(`${PREFIX}/admin/professionals/${proA.pro.referenceId}/documents`)
         .set(bearer(clienteA))
-        .expect(401);
+        .expect(403);
       const byPro = await http
         .get(`${PREFIX}/admin/professionals/${proA.pro.referenceId}/documents`)
         .set(bearer(admin))

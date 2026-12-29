@@ -122,9 +122,9 @@ export class AdminAuthGuard implements CanActivate {
     if (!this.config.adminAuth.legacyStaffTokens) throw this.invalidToken();
 
     await this.ownJwt.canActivate(context);
-    // Un token de usuario sin permisos de staff no es una credencial válida acá: 401, no 403.
+    // Sesión válida pero sin permisos de staff: 403, para que el cliente no la dé por vencida.
     if (!hasStaffPermission(request.user?.permissions)) {
-      throw this.invalidToken();
+      throw new ForbiddenException(t('auth.NO_PERMISSIONS_ASSIGNED'));
     }
     return request.user;
   }

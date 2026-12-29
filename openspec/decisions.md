@@ -1535,8 +1535,9 @@ queda apagado y se avisa al arrancar.
 
 **Transición**: con `ADMIN_LEGACY_STAFF_TOKENS=true` (default) también entra el JWT propio de un usuario
 con al menos un permiso de staff (cualquiera de la lista de abajo; `user.password:*` no cuenta). Sin
-permisos de staff, o con la transición apagada, la respuesta es 401. Con permiso de staff pero sin el
-requerido por el endpoint, 403. Se apaga cuando existan teko-backoffice y guardian en producción.
+permisos de staff, o con permiso de staff pero sin el requerido por el endpoint, la respuesta es 403
+(la sesión es válida: el cliente no debe darla por vencida). Token inválido, vencido, de otro emisor o
+JWT propio con la transición apagada: 401. Se apaga cuando existan teko-backoffice y guardian en producción.
 
 **Staff**: tabla `staff_members` (`guardian_sub` único), alta en la primera request válida;
 `status = DISABLED` responde 403. `lastSeenAt` se refresca como mucho cada 5 minutos. Un staff externo no

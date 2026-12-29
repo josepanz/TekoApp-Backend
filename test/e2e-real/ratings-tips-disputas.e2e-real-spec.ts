@@ -872,12 +872,12 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     };
 
     // CP-BE-DIS-001
-    it('claim y resolve: un cliente, el profesional del pago y otro profesional reciben 401; sin token 401', async () => {
+    it('claim y resolve: un cliente, el profesional del pago y otro profesional reciben 403; sin token 401', async () => {
       const { c, d } = await newDispute();
       for (const t of [c.token, pro.token, proOther.token]) {
-        await claim(d.referenceId, t).expect(401);
+        await claim(d.referenceId, t).expect(403);
         await resolve(d.referenceId, { resolution: 'NO_REFUND' }, t).expect(
-          401,
+          403,
         );
       }
       await http

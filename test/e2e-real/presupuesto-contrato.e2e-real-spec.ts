@@ -880,11 +880,11 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     });
 
     // CP-BE-CTR-012
-    it('admin/contracts: el staff lista y un cliente común recibe 401', async () => {
+    it('admin/contracts: el staff lista y un cliente común recibe 403', async () => {
       await http
         .get(`${PREFIX}/admin/contracts`)
         .set(bearer(clienteA))
-        .expect(401);
+        .expect(403);
       const res = await http
         .get(`${PREFIX}/admin/contracts`)
         .set(bearer(admin))

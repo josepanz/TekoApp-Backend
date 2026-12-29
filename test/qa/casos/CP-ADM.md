@@ -22,12 +22,12 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-020 | Token externo válido entra a /admin | P0 | 200 |
 | CP-BE-ADM-021 | aud, iss, alg, typ, acr, permissions, vencimiento o kid incorrectos | P0 | 401 |
 | CP-BE-ADM-022 | Permiso insuficiente | P0 | 403 |
-| CP-BE-ADM-023 | Token de cliente en /admin | P0 | 401 |
+| CP-BE-ADM-023 | Token de cliente en /admin (transición activa) | P0 | 403 |
 | CP-BE-ADM-024 | Token externo en ruta de usuario | P0 | 401 |
 | CP-BE-ADM-025 | Alta de staff con requests simultáneas | P0 | 200 y una sola fila |
 | CP-BE-ADM-026 | Staff deshabilitado | P0 | 403 |
 | CP-BE-ADM-027 | Actor de una escritura de staff | P1 | `createdBy` = referenceId del staff |
 | CP-BE-ADM-028 | JWT propio de staff en transición | P1 | 200 |
 | CP-BE-ADM-029 | Recorre las rutas registradas bajo /admin sin token | P0 | 401 en todas |
-| CP-BE-ADM-030 | URL en mayúsculas con token de cliente | P1 | 401 |
+| CP-BE-ADM-030 | URL en mayúsculas con token de cliente | P1 | 403 |
 | CP-BE-ADM-031 | Transición apagada | P0 | JWT propio 401 en /admin; token externo 200 |
