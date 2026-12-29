@@ -11,4 +11,6 @@ export interface IUserDataOnJwt {
   profileStatus: UserProfileStatus;
   permissions: string[];
   roles: string[];
+  /** Solo en rutas `/admin/*` con el emisor externo: PK de `StaffMembers`. */
+  staffId?: number;
 }

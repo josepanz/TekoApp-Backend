@@ -123,7 +123,8 @@ export class PromotionsService {
         dto,
         dto.type,
       )) as Prisma.PromotionUncheckedCreateInput),
-      createdById,
+      // Un staff externo no es un `Users`: sin autor numérico (queda en la auditoría).
+      createdById: createdById > 0 ? createdById : undefined,
       status: PromotionStatus.ACTIVE,
     });
     return this.present(created);

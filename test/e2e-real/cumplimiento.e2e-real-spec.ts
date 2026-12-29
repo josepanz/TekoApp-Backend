@@ -111,7 +111,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
   // ======================= CONSENTIMIENTOS =======================
   describe('Consentimientos legales', () => {
     // CP-BE-CMP-001
-    it('sin token -> 401 en pendientes, aceptar, historial y revocación; un cliente en /admin/legal/* -> 403', async () => {
+    it('sin token -> 401 en pendientes, aceptar, historial y revocación; un cliente en /admin/legal/* -> 401', async () => {
       const probes: Array<[string, string]> = [
         ['get', '/legal/consents/pending'],
         ['post', `/legal/consents/${UNKNOWN_UUID}/accept`],
@@ -130,13 +130,13 @@ describe('M9 Cumplimiento (e2e real)', () => {
         '/admin/legal/consents',
         '/admin/legal/content-consents',
       ]) {
-        expect([url, (await get(url, c.token)).status]).toEqual([url, 403]);
+        expect([url, (await get(url, c.token)).status]).toEqual([url, 401]);
       }
       await http
         .post(`${PREFIX}/admin/legal/document-versions`)
         .set(bearer(c.token))
         .send({})
-        .expect(403);
+        .expect(401);
     });
 
     // CP-BE-CMP-002
@@ -433,7 +433,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       expect(
         audit.data.some((x: any) => x.entityReferenceId === svc.referenceId),
       ).toBe(true);
-      await get('/admin/ai-disclosures', owner.token).expect(403);
+      await get('/admin/ai-disclosures', owner.token).expect(401);
     });
 
     // CP-BE-CMP-010

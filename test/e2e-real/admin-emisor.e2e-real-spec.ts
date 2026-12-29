@@ -1,0 +1,274 @@
+/* eslint-disable */
+/**
+ * Suite: dos emisores — `/admin/*` solo para staff (emisor externo o, en transición, JWT propio con
+ * permisos de staff); el resto de las rutas solo con JWT propio. El emisor externo es un JWKS local
+ * (ES256 generado en el test y servido por http en un puerto libre).
+ * Casos: CP-BE-ADM-020..031 (ver test/qa/casos/CP-ADM.md)
+ * Tipo: e2e   Prioridad: P0
+ * Precondiciones: pnpm e2e:up (con la migración de staff_members) + e2e:seed.
+ * Trazabilidad: openspec/decisions.md "Dos emisores".
+ */
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { ModulesContainer } from '@nestjs/core';
+import { createServer, Server } from 'http';
+import { AddressInfo } from 'net';
+import { exportJWK, generateKeyPair, KeyLike, SignJWT } from 'jose';
+import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
+import {
+  bearer,
+  bootApp,
+  E2eApp,
+  FIXTURE,
+  login,
+  PREFIX,
+  uniqueSuffix,
+  unwrap,
+} from './helpers/e2e-app';
+import { registerUser } from './helpers/w2';
+
+const ISSUER = 'https://guardian.e2e.local';
+const AUDIENCE = 'teko-admin';
+const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
+
+interface TokenOptions {
+  claims?: Record<string, unknown>;
+  header?: Record<string, unknown>;
+  issuer?: string;
+  audience?: string;
+  expiresIn?: string;
+  subject?: string;
+  key?: KeyLike;
+}
+
+describe('Dos emisores en /admin (e2e real)', () => {
+  let jwks: Server;
+  let privateKey: KeyLike;
+  let ctx: E2eApp;
+  let http: E2eApp['http'];
+  let db: PrismaDatasource;
+  let admin: string;
+  let client: string;
+
+  const sign = (o: TokenOptions = {}) =>
+    new SignJWT({
+      acr: 'urn:guardian:acr:2',
+      permissions: ['admin:all'],
+      email: 'staff@guardian.e2e.local',
+      name: 'Staff E2E',
+      ...o.claims,
+    })
+      .setProtectedHeader({
+        alg: 'ES256',
+        kid: 'e2e',
+        typ: 'at+jwt',
+        ...o.header,
+      })
+      .setIssuer(o.issuer ?? ISSUER)
+      .setAudience(o.audience ?? AUDIENCE)
+      .setSubject(o.subject ?? 'e2e-staff')
+      .setIssuedAt()
+      .setExpirationTime(o.expiresIn ?? '5m')
+      .sign(o.key ?? privateKey);
+
+  const boot = async (legacy: boolean) => {
+    process.env.ADMIN_LEGACY_STAFF_TOKENS = String(legacy);
+    ctx = await bootApp();
+    http = ctx.http;
+    db = ctx.app.get(PrismaDatasource);
+  };
+
+  beforeAll(async () => {
+    const pair = await generateKeyPair('ES256');
+    privateKey = pair.privateKey;
+    const jwk = {
+      ...(await exportJWK(pair.publicKey)),
+      kid: 'e2e',
+      alg: 'ES256',
+    };
+    jwks = createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ keys: [jwk] }));
+    });
+    await new Promise<void>((done) => jwks.listen(0, '127.0.0.1', done));
+    process.env.GUARDIAN_ISSUER = ISSUER;
+    process.env.GUARDIAN_JWKS_URI = `http://127.0.0.1:${(jwks.address() as AddressInfo).port}/jwks`;
+    process.env.GUARDIAN_AUDIENCE = AUDIENCE;
+    await boot(true);
+    admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
+      .accessToken;
+    client = (await registerUser(http, 'adm', 'Cliente')).token;
+  });
+
+  afterAll(async () => {
+    await ctx?.close();
+    await new Promise((done) => jwks.close(done));
+    for (const key of [
+      'GUARDIAN_ISSUER',
+      'GUARDIAN_JWKS_URI',
+      'ADMIN_LEGACY_STAFF_TOKENS',
+    ]) {
+      process.env[key] = '';
+    }
+  });
+
+  // CP-BE-ADM-020
+  it('un token válido del emisor externo entra a /admin', async () => {
+    await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign()))
+      .expect(200);
+  });
+
+  // CP-BE-ADM-021
+  it('rechaza con 401 audiencia, emisor, alg, typ, acr, permissions, vencimiento y kid incorrectos', async () => {
+    const rsa = await generateKeyPair('RS256');
+    const cases: Array<[string, TokenOptions]> = [
+      ['aud', { audience: 'otra' }],
+      ['iss', { issuer: 'https://otro.local' }],
+      ['alg', { header: { alg: 'RS256' }, key: rsa.privateKey }],
+      ['typ', { header: { typ: 'JWT' } }],
+      ['acr', { claims: { acr: 'urn:guardian:acr:1' } }],
+      ['sin permissions', { claims: { permissions: undefined } }],
+      ['vencido', { expiresIn: '-1m' }],
+      ['kid', { header: { kid: 'desconocido' } }],
+    ];
+    for (const [name, options] of cases) {
+      const res = await http.get(ADMIN_URL).set(bearer(await sign(options)));
+      expect([name, res.status]).toEqual([name, 401]);
+    }
+  });
+
+  // CP-BE-ADM-022
+  it('con permiso insuficiente responde 403', async () => {
+    const token = await sign({ claims: { permissions: ['dashboard:read'] } });
+    await http.get(ADMIN_URL).set(bearer(token)).expect(403);
+  });
+
+  // CP-BE-ADM-023
+  it('un token de cliente en /admin responde 401', async () => {
+    await http.get(ADMIN_URL).set(bearer(client)).expect(401);
+  });
+
+  // CP-BE-ADM-024
+  it('un token del emisor externo en una ruta de usuario responde 401', async () => {
+    await http
+      .get(`${PREFIX}/auth/me`)
+      .set(bearer(await sign()))
+      .expect(401);
+  });
+
+  // CP-BE-ADM-025
+  it('da de alta al staff una sola vez aunque las primeras requests sean simultáneas', async () => {
+    const subject = `e2e-jit-${uniqueSuffix()}`;
+    const token = await sign({ subject });
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => http.get(ADMIN_URL).set(bearer(token))),
+    );
+
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(
+      await db.extended.staffMembers.count({ where: { guardianSub: subject } }),
+    ).toBe(1);
+  });
+
+  // CP-BE-ADM-026
+  it('un staff deshabilitado recibe 403', async () => {
+    const subject = `e2e-off-${uniqueSuffix()}`;
+    const token = await sign({ subject });
+    await http.get(ADMIN_URL).set(bearer(token)).expect(200);
+    await db.extended.staffMembers.update({
+      where: { guardianSub: subject },
+      data: { status: 'DISABLED' },
+    });
+
+    await http.get(ADMIN_URL).set(bearer(token)).expect(403);
+  });
+
+  // CP-BE-ADM-027
+  it('el actor de una escritura de staff es StaffMembers.referenceId', async () => {
+    const subject = `e2e-actor-${uniqueSuffix()}`;
+    const code = `E2E_ADM_${uniqueSuffix().toUpperCase()}`;
+
+    const res = await http
+      .post(`${PREFIX}/admin/professional-document-types`)
+      .set(bearer(await sign({ subject })))
+      .send({
+        code,
+        name: 'Documento E2E',
+        category: 'QUALIFICATION',
+        isRequired: false,
+      })
+      .expect(201);
+
+    const staff = await db.extended.staffMembers.findUniqueOrThrow({
+      where: { guardianSub: subject },
+    });
+    const row = await db.extended.professionalDocumentTypes.findUniqueOrThrow({
+      where: { referenceId: unwrap(res.body).referenceId },
+    });
+    expect(row.createdBy).toBe(staff.referenceId);
+  });
+
+  // CP-BE-ADM-028
+  it('en transición, el JWT propio de un usuario con permisos de staff entra a /admin', async () => {
+    await http.get(ADMIN_URL).set(bearer(admin)).expect(200);
+  });
+
+  // CP-BE-ADM-029
+  it('ninguna ruta registrada bajo /admin responde sin token algo distinto de 401', async () => {
+    const routes: Array<[string, string]> = [];
+    for (const module of ctx.app.get(ModulesContainer).values()) {
+      for (const wrapper of module.controllers.values()) {
+        const type = wrapper.metatype as any;
+        if (!type) continue;
+        const base = String(Reflect.getMetadata(PATH_METADATA, type) ?? '');
+        for (const name of Object.getOwnPropertyNames(type.prototype)) {
+          const handler = type.prototype[name];
+          const verb =
+            name === 'constructor'
+              ? undefined
+              : Reflect.getMetadata(METHOD_METADATA, handler);
+          if (verb === undefined) continue;
+          const path = `${base}/${Reflect.getMetadata(PATH_METADATA, handler)}`
+            .split('/')
+            .filter(Boolean)
+            .map((s) => (s.startsWith(':') ? '1' : s))
+            .join('/');
+          if (path.startsWith('admin/')) {
+            routes.push([RequestMethod[verb].toLowerCase(), path]);
+          }
+        }
+      }
+    }
+    expect(routes.length).toBeGreaterThan(20);
+
+    for (const [verb, path] of routes) {
+      const res = await (http as any)[verb](`${PREFIX}/${path}`);
+      expect([verb, path, res.status]).toEqual([verb, path, 401]);
+    }
+  });
+
+  // CP-BE-ADM-030
+  it('tampoco entra un cliente cambiando mayúsculas en la URL', async () => {
+    await http
+      .get(`${PREFIX}/ADMIN/Audit-Logs`)
+      .set(bearer(client))
+      .expect(401);
+  });
+
+  // CP-BE-ADM-031
+  it('con la transición apagada el JWT propio responde 401 en /admin (staff y cliente)', async () => {
+    await ctx.close();
+    await boot(false);
+
+    await http.get(ADMIN_URL).set(bearer(admin)).expect(401);
+    await http.get(ADMIN_URL).set(bearer(client)).expect(401);
+    await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign()))
+      .expect(200);
+    await http.get(`${PREFIX}/auth/me`).set(bearer(admin)).expect(200);
+  });
+});

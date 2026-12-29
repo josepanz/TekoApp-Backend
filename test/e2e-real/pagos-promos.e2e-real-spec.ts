@@ -557,7 +557,10 @@ describe('M6 Pagos y promos (e2e real)', () => {
         '/payments/trends',
         '/admin/payments/export',
       ]) {
-        await http.get(`${PREFIX}${path}`).set(bearer(c.token)).expect(403);
+        await http
+          .get(`${PREFIX}${path}`)
+          .set(bearer(c.token))
+          .expect(path.startsWith('/admin') ? 401 : 403);
       }
       const all = unwrap(
         (await http.get(`${PREFIX}/payments`).set(bearer(admin)).expect(200))
@@ -1445,7 +1448,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const d = unwrap(
         (await open(payment.referenceId, c.token).expect(201)).body,
       );
-      await claim(d.referenceId, c.token).expect(403);
+      await claim(d.referenceId, c.token).expect(401);
       const cl = unwrap((await claim(d.referenceId).expect(200)).body);
       expect(cl.status).toBe('UNDER_REVIEW');
       assertEnvelope(await claim(d.referenceId).expect(409));
@@ -1564,7 +1567,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-052
-    it('la cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403', async () => {
+    it('la cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 401', async () => {
       const c = await newClient();
       const { payment } = await completedPayment(c);
       const d = unwrap(
@@ -1573,7 +1576,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/disputes`)
         .set(bearer(c.token))
-        .expect(403);
+        .expect(401);
       const res = await http
         .get(`${PREFIX}/admin/disputes`)
         .query({ status: 'OPEN' })

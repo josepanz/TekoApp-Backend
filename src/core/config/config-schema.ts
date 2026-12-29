@@ -25,6 +25,23 @@ export const configSchema = Joi.object({
   REFRESH_TOKEN_EXPIRES: Joi.string().optional(),
   REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().optional(),
 
+  // Rutas `/admin/*`: emisor externo de staff. Sin issuer queda apagado; con issuer, el JWKS es
+  // obligatorio.
+  GUARDIAN_ISSUER: Joi.string().uri().allow('').optional(),
+  GUARDIAN_JWKS_URI: Joi.string()
+    .uri()
+    .allow('')
+    .when('GUARDIAN_ISSUER', {
+      is: Joi.string().min(1).required(),
+      then: Joi.string().uri().required(),
+    }),
+  GUARDIAN_AUDIENCE: Joi.string().allow('').default('teko-admin'),
+  GUARDIAN_MIN_ACR: Joi.string()
+    .pattern(/\d+$/)
+    .allow('')
+    .default('urn:guardian:acr:2'),
+  ADMIN_LEGACY_STAFF_TOKENS: Joi.boolean().default(true),
+
   // Expiración de contraseña en días. Opcional; sin setear o `0` = expiración indefinida
   // (default ya decidido). Si es > 0, al rotar la contraseña se calcula `expiredAt = ahora + N días`.
   PASSWORD_EXPIRATION_DAYS: Joi.number().integer().min(0).default(0),

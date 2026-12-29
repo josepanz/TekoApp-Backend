@@ -116,7 +116,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/ai-disclosures`)
         .set(bearer(s.accessToken))
-        .expect(403);
+        .expect(401);
     });
   });
 
@@ -419,13 +419,14 @@ describe('M1 Auth y sesión (e2e real)', () => {
       ['GET', '/admin/legal/document-versions'],
       ['POST', '/professionals/1/verify'],
       ['POST', '/professionals/1/suspend'],
-    ])('cliente_a: %s %s -> 403', async (m, path) => {
+    ])('cliente_a: %s %s -> rechazado', async (m, path) => {
       const s = await login(http, FIXTURE.clienteA.email, E2E_PASSWORD);
       const req = (http as any)
         [m.toLowerCase()](`${PREFIX}${path}`)
         .set(bearer(s.accessToken));
       const res = await (m === 'POST' ? req.send({ reason: 'x' }) : req);
-      expect(res.status).toBe(403);
+      // Bajo /admin un usuario sin permisos de staff no es una credencial válida (401).
+      expect(res.status).toBe(path.startsWith('/admin') ? 401 : 403);
     });
 
     // CP-BE-AUTH-033
@@ -485,12 +486,12 @@ describe('M1 Auth y sesión (e2e real)', () => {
     );
 
     // CP-BE-AUTH-038
-    it('cliente_a no accede a la auditoría de consentimientos (403)', async () => {
+    it('cliente_a no accede a la auditoría de consentimientos (401)', async () => {
       const s = await login(http, FIXTURE.clienteA.email, E2E_PASSWORD);
       await http
         .get(`${PREFIX}/admin/legal/consents`)
         .set(bearer(s.accessToken))
-        .expect(403);
+        .expect(401);
     });
   });
 });
