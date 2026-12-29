@@ -8,7 +8,7 @@
 | Commit | `3b111bd` (árbol con cambios sin commitear) |
 | Entorno | compose e2e (docker-compose.e2e.yml, .env.e2e), Node v22.16.0, Docker 29.6.2, build dfc4efb |
 | Comando | `pnpm qa:e2e` |
-| Ejecutor | agente Claude Code (modelo claude-sonnet-5-5) |
+| Ejecutor | ejecución local automatizada |
 
 ## 1. Resumen
 

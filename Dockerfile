@@ -56,7 +56,7 @@ RUN apk update && \
 ENV NODE_ENV=production
 # Offset fijo UTC-3 (Ley 7127 - Paraguay abolio el horario de verano), no la zona IANA
 # America/Asuncion (sigue cargando reglas de DST y depende del tzdata del host - ver
-# .claude/rules/datetime.md). Etc/GMT+3 usa signo invertido por convencion POSIX (GMT+3 = UTC-3).
+# .agents/rules/datetime.md). Etc/GMT+3 usa signo invertido por convencion POSIX (GMT+3 = UTC-3).
 ENV TZ=Etc/GMT+3
 
 WORKDIR /app

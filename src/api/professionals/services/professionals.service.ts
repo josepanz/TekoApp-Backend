@@ -448,7 +448,7 @@ export class ProfessionalsService {
     // updateMany + count en vez de update() incondicional: evita que dos escrituras
     // administrativas concurrentes sobre el mismo profesional (ej. dos admins resolviendo la
     // misma verificación) se pisen sin detectar el conflicto — mismo patrón que
-    // services/payments/professional-documents — ver .claude/rules/typescript.md.
+    // services/payments/professional-documents — ver .agents/rules/typescript.md.
     const updatedCount = await this.applyTransition(
       id,
       [professional.status],

@@ -105,7 +105,7 @@ export class HealthController implements OnModuleDestroy {
 
     return {
       // Offset fijo UTC-3 (Ley 7127), no la zona IANA America/Asuncion (reglas de DST que
-      // Paraguay no tiene, depende del tzdata del host) - ver .claude/rules/datetime.md.
+      // Paraguay no tiene, depende del tzdata del host) - ver .agents/rules/datetime.md.
       date: toZonedTime(new Date(), 'Etc/GMT+3'),
       status: result.status,
       info: result.info,

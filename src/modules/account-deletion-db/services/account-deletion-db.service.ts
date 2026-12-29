@@ -47,7 +47,7 @@ export class AccountDeletionDbService {
 
   /**
    * Solo escribe si el usuario sigue `ACTIVE` — evita pisar un estado que cambió entre la
-   * verificación de bloqueantes y esta escritura (ver `.claude/rules/typescript.md`, convención
+   * verificación de bloqueantes y esta escritura (ver `.agents/rules/typescript.md`, convención
    * de `updateMany` condicional).
    */
   async requestDeletion(

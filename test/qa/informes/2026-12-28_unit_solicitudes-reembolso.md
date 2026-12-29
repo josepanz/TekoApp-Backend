@@ -1,7 +1,7 @@
 # Informe QA — solicitudes de reembolso (unit)
 
 - Fecha: 2026-12-28 · Repo: TekoApp-Backend · Rama: feat/solicitudes-reembolso · Base: aa71112
-- Entorno: Windows 11, Node 22.16.0, sin servicios externos · Ejecutor: agente (claude-sonnet-5-6)
+- Entorno: Windows 11, Node 22.16.0, sin servicios externos · Ejecutor: ejecución local automatizada
 - Comando: `pnpm exec jest --forceExit --json --outputFile=<tmp>.json`
 - Casos: `test/qa/casos/CP-RR.md`
 

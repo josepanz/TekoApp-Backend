@@ -77,7 +77,7 @@ para no mezclar la remoción de una dependencia con un fix de seguridad.
       nadie recibe una alerta.
 - [ ] H2 — Agregar etapa de scan de seguridad al pipeline (`.github/workflows/pipeline.yml`:
       `lint → test → docker → release → deploy`, sin `scan`). Ya estaba documentado como pendiente
-      en `.claude/rules/infra.md`; confirmado que sigue faltando.
+      en `.agents/rules/infra.md`; confirmado que sigue faltando.
 - [ ] **Checkpoint H**: pipeline verde con la etapa nueva.
 
 ## Fase I — Specs de sostenibilidad (documentación, sin código)

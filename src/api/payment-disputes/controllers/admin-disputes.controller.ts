@@ -36,7 +36,7 @@ export class AdminDisputesController {
 
   // `PermissionsGuard` solo lee metadata del HANDLER (`context.getHandler()`), nunca de la
   // clase — `@Permissions` tiene que ir método por método, mismo criterio que
-  // `AdminPaymentsController`/`PaymentController` (ver .claude/rules/typescript.md).
+  // `AdminPaymentsController`/`PaymentController` (ver .agents/rules/typescript.md).
   @Get()
   @Permissions(PERMISSIONS.DISPUTES.ADJUDICATE, PERMISSIONS.ADMIN.ALL)
   @ApiListDisputesQueue()

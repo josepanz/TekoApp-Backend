@@ -5,7 +5,7 @@
 
 Esta guía es para alguien que va a tocar el backend por primera vez. Va de lo general a lo
 concreto: primero los conceptos, después recetas según el tamaño del cambio y al final qué
-verificar antes del PR. Las reglas completas están en [`.claude/rules/`](../.claude/rules/). Si
+verificar antes del PR. Las reglas completas están en [`.agents/rules/`](../.agents/rules/). Si
 esta guía y una regla se contradicen, gana la regla; avisá para corregir la guía.
 
 Contexto de producto (qué es TEKO, hacia dónde va y en qué estado está):
@@ -68,7 +68,7 @@ Ejemplo real y chico para copiar: el dominio de propinas.
 
 Toda entidad de negocio tiene `id` (autoincremental, solo interno) y `referenceId` (UUID, el
 único que sale por la API). Nunca expongas `id` en URLs ni DTOs. Detalle en
-[`database-conventions.md`](../.claude/rules/database-conventions.md).
+[`database-conventions.md`](../.agents/rules/database-conventions.md).
 
 ### Errores: envelope uniforme
 
@@ -103,7 +103,7 @@ pedidos simultáneos pasarían los dos la validación.
 La hora de Paraguay es UTC-3 fija: usá `'Etc/GMT+3'`, nunca `'America/Asuncion'`. No hagas
 `new Date('string sin Z')` con datos del usuario y no mutes fechas compartidas con `setHours`.
 Helpers en `@common/helpers/date.helper.ts`; reglas en
-[`datetime.md`](../.claude/rules/datetime.md).
+[`datetime.md`](../.agents/rules/datetime.md).
 
 ### Configuración
 
@@ -160,7 +160,7 @@ enums, no `allow`). Nunca leas `process.env` directo. El `.env` es local y nunca
 
 1. Creá `src/modules/<dominio>-db/` (módulo, servicio, interfaces y tipos) y su spec.
 2. Creá `src/api/<dominio>/` con la estructura obligatoria de
-   [`typescript.md`](../.claude/rules/typescript.md): `controllers/`, `services/`,
+   [`typescript.md`](../.agents/rules/typescript.md): `controllers/`, `services/`,
    `dtos/request`, `dtos/response`, `docs/` y `helpers/` si hace falta.
 3. Registrá el módulo HTTP en `src/api/api.module.ts`.
 4. Agregá los permisos nuevos a `permissions.enum.ts` y al seed.
@@ -182,7 +182,7 @@ enums, no `allow`). Nunca leas `process.env` directo. El `.env` es local y nunca
   del e2e.
 - Nombres en español que describen el comportamiento:
   `it('debe rechazar con 409 si el pago no está pendiente')`.
-- Reglas completas en [`test.md`](../.claude/rules/test.md).
+- Reglas completas en [`test.md`](../.agents/rules/test.md).
 
 ```bash
 pnpm test                    # todas

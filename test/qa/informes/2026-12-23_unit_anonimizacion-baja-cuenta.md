@@ -8,7 +8,7 @@
 | Commit | `3354777` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `npx jest --json` |
-| Ejecutor | agente Claude Code (modelo claude-sonnet-5-5) |
+| Ejecutor | ejecución local automatizada |
 
 ## 1. Resumen
 

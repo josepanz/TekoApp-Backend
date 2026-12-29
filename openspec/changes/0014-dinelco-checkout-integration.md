@@ -252,7 +252,7 @@ firma (ver §⚠️), la autenticidad se construye del lado nuestro:
    constante contra el nonce persistido; mismatch → 404 sin escribir nada.
 3. **Contraste de monto y moneda** del callback contra lo solicitado.
 4. **Idempotencia** con el patrón `updateMany` condicional que ya es convención del repo (ver
-   `.claude/rules/typescript.md`): el mismo callback N veces produce un solo efecto. Persistir el
+   `.agents/rules/typescript.md`): el mismo callback N veces produce un solo efecto. Persistir el
    `payment.id` y `operationNumber` de la pasarela para poder auditar reintentos.
 5. **Tests obligatorios**: nonce válido aplica el efecto; nonce inválido/ausente devuelve 404 **y no
    escribe en la base**; monto que no coincide se rechaza; callback repetido no duplica el efecto;

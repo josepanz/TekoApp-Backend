@@ -8,7 +8,7 @@
 | Commit | `b6896b2` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm exec jest --coverage` |
-| Ejecutor | agente Claude Code (modelo claude-sonnet-5-6) |
+| Ejecutor | ejecución local automatizada |
 
 ## 1. Resumen
 
