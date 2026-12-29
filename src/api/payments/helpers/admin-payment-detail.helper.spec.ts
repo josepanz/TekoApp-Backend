@@ -4,47 +4,49 @@
  * Precondiciones: ninguna (función pura).
  */
 import { PaymentStatus, TransactionStatus } from '@prisma/client';
+import { StaffPaymentDetail } from '@modules/payments-db/services/payment-db.service';
 import { mapAdminPaymentDetail } from './admin-payment-detail.helper';
 
 const createdAt = new Date('2026-01-10T12:00:00Z');
 
-const payment = (overrides: Record<string, unknown> = {}) => ({
-  id: 9,
-  referenceId: 'pay-ref',
-  userId: 3,
-  status: PaymentStatus.PARTIAL_REFUNDED,
-  totalAmount: 1000,
-  amount: 900,
-  refundDetails: { refundedAmount: 250 },
-  paymentDetails: { cardLast4: '1111' },
-  service: { referenceId: 'service-ref' },
-  users: {
-    id: 3,
-    referenceId: 'user-ref',
-    firstName: 'Ana',
-    lastName: 'Paz',
-    email: 'ana@e2e.local',
-    phoneNumber: '0981000000',
-  },
-  professionals: {
-    id: 4,
-    referenceId: 'pro-ref',
-    user: { firstName: 'Luis', lastName: 'Rey' },
-  },
-  transactions: [
-    {
-      id: 1,
-      referenceId: 'refund-ref',
-      amount: 250,
-      status: TransactionStatus.PENDING,
-      createdAt,
-      processedAt: null,
-      failureReason: null,
-      transactionDetails: { method: 'MANUAL', refundReason: 'fraud' },
+const payment = (overrides: Record<string, unknown> = {}) =>
+  ({
+    id: 9,
+    referenceId: 'pay-ref',
+    userId: 3,
+    status: PaymentStatus.PARTIAL_REFUNDED,
+    totalAmount: 1000,
+    amount: 900,
+    refundDetails: { refundedAmount: 250 },
+    paymentDetails: { cardLast4: '1111' },
+    service: { referenceId: 'service-ref' },
+    users: {
+      id: 3,
+      referenceId: 'user-ref',
+      firstName: 'Ana',
+      lastName: 'Paz',
+      email: 'ana@e2e.local',
+      phoneNumber: '0981000000',
     },
-  ],
-  ...overrides,
-});
+    professionals: {
+      id: 4,
+      referenceId: 'pro-ref',
+      user: { firstName: 'Luis', lastName: 'Rey' },
+    },
+    transactions: [
+      {
+        id: 1,
+        referenceId: 'refund-ref',
+        amount: 250,
+        status: TransactionStatus.PENDING,
+        createdAt,
+        processedAt: null,
+        failureReason: null,
+        transactionDetails: { method: 'MANUAL', refundReason: 'fraud' },
+      },
+    ],
+    ...overrides,
+  }) as unknown as StaffPaymentDetail;
 
 describe('mapAdminPaymentDetail', () => {
   it('expone referencias, saldo reembolsable y reembolsos sin ids internos', () => {
