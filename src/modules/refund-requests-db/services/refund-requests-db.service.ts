@@ -202,8 +202,8 @@ export class RefundRequestsDbService {
     transactionId: number,
     gatewayReference: string,
     decision: RefundDecision,
-  ): Promise<void> {
-    await this.prisma.extended.$transaction(async (client) => {
+  ): Promise<boolean> {
+    return this.prisma.extended.$transaction(async (client) => {
       const tx = client as unknown as Prisma.TransactionClient;
       const completed = await this.paymentDb.completeRefundTransaction(
         transactionId,
@@ -214,12 +214,13 @@ export class RefundRequestsDbService {
         this.logger.warn(
           `Transacción ${transactionId} ya cerrada: la solicitud ${requestId} no cambia`,
         );
-        return;
+        return false;
       }
       await tx.refundRequests.updateMany({
         where: { id: requestId, status: RefundRequestStatus.PENDING },
         data: this.approved(decision),
       });
+      return true;
     });
   }
 

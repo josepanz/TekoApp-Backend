@@ -225,9 +225,10 @@ describe('RefundRequestsDbService', () => {
     mockCompleteRefund.mockResolvedValue(false);
 
     // Act
-    await service.completeApproval(7, 3, 'gw-9', decision);
+    const closed = await service.completeApproval(7, 3, 'gw-9', decision);
 
     // Assert
+    expect(closed).toBe(false);
     expect(mockUpdateMany).not.toHaveBeenCalled();
   });
 

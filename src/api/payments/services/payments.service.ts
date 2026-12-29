@@ -495,28 +495,14 @@ export class PaymentApiService {
         ),
     });
 
-    // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de
-    // que el reembolso se ejecutó y por cuánto. Después de que executeRefund ya resolvió (lock
-    // de fila liberado, ver comentario de ese método).
-    // El dinero ya se movió: un fallo del aviso no puede convertirse en un error de la operación.
-    try {
-      await this.notificationsService.create(
-        {
-          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
-          message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', {
-            amount: dto.amount,
-          }),
-          type: NotificationType.PAYMENT_REFUNDED,
-          data: { referenceId: payment.referenceId },
-          channels: ['in_app', 'push'],
-        },
-        payment.userId,
-      );
-    } catch (error) {
-      this.logger.error(
-        `Notificación de reembolso falló payment=${payment.referenceId}: ${String(error)}`,
-      );
-    }
+    // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita saber del reembolso y
+    // por cuánto. Después de que executeRefund ya resolvió (lock de fila liberado, ver comentario
+    // de ese método).
+    await this.notifyRefund(
+      payment,
+      dto.amount,
+      refund.status === 'PENDING_MANUAL',
+    );
 
     const detail = await this.getPaymentById(id);
     return {
@@ -529,6 +515,31 @@ export class PaymentApiService {
         status: refund.status,
       },
     };
+  }
+
+  /** Aviso al pagador. El dinero ya se movió o quedó reservado: un fallo acá solo se loguea. */
+  private async notifyRefund(
+    payment: { referenceId: string; userId: number },
+    amount: number,
+    pending: boolean,
+  ): Promise<void> {
+    const key = pending ? 'REFUND_PENDING' : 'REFUNDED';
+    try {
+      await this.notificationsService.create(
+        {
+          title: t(`payments.NOTIFICATION_${key}_TITLE`),
+          message: t(`payments.NOTIFICATION_${key}_MESSAGE`, { amount }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: payment.referenceId },
+          channels: ['in_app', 'push'],
+        },
+        payment.userId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Notificación de reembolso falló payment=${payment.referenceId}: ${String(error)}`,
+      );
+    }
   }
 
   /**
@@ -566,13 +577,26 @@ export class PaymentApiService {
         throw error;
       }
       // El dinero ya se movió: un fallo al registrarlo NO se revierte.
+      let closed: boolean;
       try {
-        await steps.complete(reserved.transaction.id, gatewayReference);
+        closed = await steps.complete(
+          reserved.transaction.id,
+          gatewayReference,
+        );
       } catch (error) {
         this.logger.error(
           `Reembolso ejecutado en la pasarela sin cerrar: payment=${paymentReferenceId} transaction=${reserved.transaction.referenceId} gatewayReference=${gatewayReference}`,
         );
         throw error;
+      }
+      if (closed === false) {
+        this.logger.error(
+          `Reembolso ejecutado en la pasarela sobre una transacción ya cerrada: payment=${paymentReferenceId} transaction=${reserved.transaction.referenceId} gatewayReference=${gatewayReference}`,
+        );
+        throw new ConflictException({
+          message: t('payments.REFUND_TRANSACTION_ALREADY_CLOSED'),
+          errorCode: 'REFUND_TRANSACTION_ALREADY_CLOSED',
+        });
       }
       status = 'COMPLETED';
     }
@@ -622,6 +646,7 @@ export class PaymentApiService {
     this.logger.log(
       `Reembolso manual ${refundRef} del pago ${paymentRef} confirmado por staff ${actor.referenceId}`,
     );
+    await this.notifyRefund(payment, Number(confirmed.amount), false);
     return this.getPaymentById(paymentRef);
   }
 

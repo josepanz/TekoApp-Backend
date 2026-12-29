@@ -25,6 +25,7 @@ import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { RefundReason } from '../dtos/request/refund-payment.dto';
+import { t } from '@common/i18n/i18n.helper';
 import type { CreatePaymentDto } from '../dtos/request/create-payment.dto';
 import type { RefundPaymentDto } from '../dtos/request/refund-payment.dto';
 import type { CreatePaymentMethodRequestDTO } from '../dtos/request/create-payment-method.request.dto';
@@ -1160,6 +1161,50 @@ describe('PaymentApiService', () => {
         { actor, note: 'ok' },
       );
     });
+
+    it('avisa al pagador que el reembolso se completó', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1, amount: 50 });
+
+      // Act
+      await service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF);
+
+      // Assert
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
+          message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', { amount: 50 }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: BASE_PAYMENT_REF },
+        }),
+        BASE_USER_ID,
+      );
+    });
+
+    it('conserva la confirmación aunque falle el aviso', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1, amount: 50 });
+      mockNotificationsCreate.mockRejectedValueOnce(new Error('sin cola'));
+
+      // Act & Assert
+      await expect(
+        service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF),
+      ).resolves.toBeDefined();
+    });
+
+    it('no avisa si el reembolso ya estaba confirmado', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF),
+      ).rejects.toThrow(ConflictException);
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
   });
 
   // ============================================================
@@ -1243,6 +1288,10 @@ describe('PaymentApiService', () => {
       // I-05 (#16, IMPRESCINDIBLE): el cliente necesita confirmación del reembolso.
       expect(mockNotificationsCreate).toHaveBeenCalledWith(
         expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUND_PENDING_TITLE'),
+          message: t('payments.NOTIFICATION_REFUND_PENDING_MESSAGE', {
+            amount: 50,
+          }),
           type: NotificationType.PAYMENT_REFUNDED,
           data: { referenceId: BASE_PAYMENT_REF },
         }),
@@ -1324,6 +1373,34 @@ describe('PaymentApiService', () => {
         status: 'COMPLETED',
       });
       expect(result.refund).not.toHaveProperty('reason');
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
+        }),
+        BASE_USER_ID,
+      );
+    });
+
+    it('plan GATEWAY con la transacción ya cerrada: 409 y no avisa éxito', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockResolvedValue({ reference: 'OP-1' }),
+      });
+      mockCompleteRefundTx.mockResolvedValueOnce(false);
+
+      // Act & Assert
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          STAFF,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(mockRollbackRefund).not.toHaveBeenCalled();
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
     });
 
     it('plan GATEWAY con la pasarela caída: revierte la reserva (rollback) y propaga el error', async () => {
