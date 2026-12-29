@@ -1517,3 +1517,51 @@ Reglas:
   convertida del entorno tomada al importar el módulo, y cambian tipos y comportamiento. La
   validación no modifica ni convierte `process.env`; los `default` del schema son documentales y los
   efectivos siguen en `config-loader.ts`.
+
+## Dos emisores: staff por guardian en /admin y usuarios con auth propio (2026-12-28)
+
+**Regla**: toda ruta bajo `/tekoapp-backend/api/v1/admin/*` es solo de staff; el resto solo acepta el JWT
+propio (RS256). El prefijo se decide por la ruta declarada del controller y el método, no por la URL.
+
+**Implementación** (sin tocar controllers): `AdminAuthGuard` es un guard global (`StaffAuthModule`), así
+que un controller admin nuevo queda autenticado aunque no declare guards. `JwtAuthGuard` bajo `admin/`
+exige el resultado de ese guard. `PermissionsGuard` lee `req.user.permissions` en ambos casos.
+
+**Emisor externo (guardian)**: access token `at+jwt` firmado con ES256, verificado contra el JWKS
+(`GUARDIAN_JWKS_URI`, claves cacheadas por `kid`); `iss = GUARDIAN_ISSUER`, `aud` contiene
+`GUARDIAN_AUDIENCE`, `exp`/`nbf` con 5 s de tolerancia, número final de `acr` >= el de
+`GUARDIAN_MIN_ACR` y claim `permissions` (array de strings, obligatorio). Sin issuer o JWKS el emisor
+queda apagado y se avisa al arrancar.
+
+**Transición**: con `ADMIN_LEGACY_STAFF_TOKENS=true` (default) también entra el JWT propio de un usuario
+con al menos un permiso de staff (cualquiera de la lista de abajo; `user.password:*` no cuenta). Sin
+permisos de staff, o con la transición apagada, la respuesta es 401. Con permiso de staff pero sin el
+requerido por el endpoint, 403. Se apaga cuando existan teko-backoffice y guardian en producción.
+
+**Staff**: tabla `staff_members` (`guardian_sub` único), alta en la primera request válida;
+`status = DISABLED` responde 403. `lastSeenAt` se refresca como mucho cada 5 minutos. Un staff externo no
+tiene `Users`: en `req.user`, `id` es `-1` (no existe) y viene `staffId`.
+
+**Auditoría**: en rutas admin el actor (`app.current_user_id`) es `StaffMembers.referenceId` o
+`Users.referenceId`. Las transacciones explícitas fijan las variables dentro de la misma transacción. El
+trigger sigue priorizando `last_changed_by` de la fila cuando ya está cargado.
+
+**Disputas**: `payment_disputes.adjudicated_by_staff_id` para staff externo; `adjudicated_by_user_id`
+sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos casos.
+
+**Contraseña propia**: `PUT /auth/change-password` solo exige sesión, y el email del cuerpo debe ser el de
+la sesión (403 si no).
+
+**Permisos que guardian debe emitir en `permissions` para el cliente `teko-admin`** (según el rol de cada
+persona; `admin:all` habilita todo):
+
+`admin:all`, `dashboard:read`, `user:create`, `user:read`, `user:update`, `user:delete`,
+`user.clients:read`, `role:create`, `role:read`, `role:update`, `role:delete`, `permission:create`,
+`permission:read`, `permission:update`, `permission:delete`, `role.permission.assignment:create`,
+`user.permission.assignment:create`, `user.permission.unassignment:delete`,
+`role.permission.unassignment:delete`, `legal.config:manage`, `legal.consent-audit:read`,
+`ai-disclosure.audit:read`, `service-progress.audit:read`, `professional-document-types.catalog:manage`,
+`professional-documents.review:manage`, `professional-portfolio.review:manage`,
+`professionals.verification:manage`, `categories.catalog:manage`, `material-catalog.catalog:manage`,
+`contracts.audit:read`, `ratings.audit:read`, `payments.audit:read`, `disputes.adjudication:manage`,
+`system.audit:read`.
