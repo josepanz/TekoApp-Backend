@@ -743,7 +743,7 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | Variable | Default | Uso |
 |---|---|---|
 | `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
-| `BFF_FORWARD_SECRET` | vacío (ignora el header) | Clave compartida con el BFF web |
+| `BFF_FORWARD_SECRET` | vacío (ignora el header) | Claves de los BFF, separadas por coma (mín. 32 caracteres cada una) |
 | `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
 | `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
 | `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
@@ -758,6 +758,6 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `GUARDIAN_JWKS_URI` | vacío (obligatoria con issuer) | Claves públicas del emisor de staff |
 | `GUARDIAN_AUDIENCE` | `urn:tekoapp:admin` | Audiencia exigida |
 | `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
-| `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff |
+| `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff (`true/false/1/0`) |
 
 El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).

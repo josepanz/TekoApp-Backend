@@ -74,7 +74,10 @@ export const APP_CONFIG = registerAs('config', () => {
         minAcr: process.env.GUARDIAN_MIN_ACR || 'urn:guardian:acr:2',
       },
       // Transición: acepta en `/admin/*` el JWT propio de un usuario con permisos de staff.
-      legacyStaffTokens: process.env.ADMIN_LEGACY_STAFF_TOKENS !== 'false',
+      // Mismos valores que acepta el schema: `true/false/1/0`, sin distinguir mayúsculas.
+      legacyStaffTokens: !['false', '0'].includes(
+        process.env.ADMIN_LEGACY_STAFF_TOKENS?.toLowerCase() ?? '',
+      ),
     },
     email: {
       host: process.env.EMAIL_HOST,
