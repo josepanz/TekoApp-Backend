@@ -1547,6 +1547,11 @@ tiene `Users`: en `req.user`, `id` es `-1` (no existe) y viene `staffId`.
 `Users.referenceId`. Las transacciones explícitas fijan las variables dentro de la misma transacción. El
 trigger sigue priorizando `last_changed_by` de la fila cuando ya está cargado.
 
+**Actor persistido por las rutas admin**: en campos de texto y metadata (`lastChangedBy`, `createdBy`,
+`changedReason`, `confirmedBy` del reembolso manual) va el `referenceId` del actor, ya no su email ni
+el id numérico. Las FK numéricas a `Users` quedan en `null` para el staff externo
+(`Promotions.createdById`); `confirmedByUserId` solo se guarda con JWT propio.
+
 **Disputas**: `payment_disputes.adjudicated_by_staff_id` para staff externo; `adjudicated_by_user_id`
 sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos casos.
 
@@ -1566,3 +1571,63 @@ persona; `admin:all` habilita todo):
 `professionals.verification:manage`, `categories.catalog:manage`, `material-catalog.catalog:manage`,
 `contracts.audit:read`, `ratings.audit:read`, `payments.audit:read`, `disputes.adjudication:manage`,
 `system.audit:read`.
+
+## Rutas de staff bajo /admin (2026-12-28)
+
+Todo endpoint que exige permisos de staff vive bajo `/api/v1/admin/*`. Mismo verbo, parámetros, DTOs,
+respuesta, guards y `@Permissions`; no quedan alias de las rutas anteriores. `src/api/admin-routes.spec.ts`
+fija la tabla y falla si aparece un `@Permissions` fuera de `/admin` (excepción: la contraseña propia,
+`PUT /auth/change-password`).
+
+| Verbo | Antes | Ahora |
+|---|---|---|
+| GET | `/analytics/dashboard` | `/admin/analytics/dashboard` |
+| GET | `/analytics/categories` | `/admin/analytics/categories` |
+| POST | `/categories` | `/admin/categories` |
+| GET | `/categories/all` | `/admin/categories/all` |
+| PATCH | `/categories/:id` | `/admin/categories/:id` |
+| PATCH | `/categories/:id/status` | `/admin/categories/:id/status` |
+| PATCH | `/categories/:id/toggle-visibility` | `/admin/categories/:id/toggle-visibility` |
+| DELETE | `/categories/:id` | `/admin/categories/:id` |
+| GET | `/payments` | `/admin/payments` |
+| GET | `/payments/summary` | `/admin/payments/summary` |
+| GET | `/payments/trends` | `/admin/payments/trends` |
+| POST | `/payments/:id/refund` | `/admin/payments/:id/refund` |
+| GET | `/professionals/:id/status-history` | `/admin/professionals/:id/status-history` |
+| POST | `/professionals/:id/verify` | `/admin/professionals/:id/verify` |
+| POST | `/professionals/:id/suspend` | `/admin/professionals/:id/suspend` |
+| POST | `/professionals/:id/reactivate` | `/admin/professionals/:id/reactivate` |
+| POST | `/promotions` | `/admin/promotions` |
+| GET | `/promotions/stats` | `/admin/promotions/stats` |
+| PUT | `/promotions/:id` | `/admin/promotions/:id` |
+| DELETE | `/promotions/:id` | `/admin/promotions/:id` |
+| GET | `/ratings` | `/admin/ratings` |
+| POST | `/roles` | `/admin/roles` |
+| GET | `/roles` | `/admin/roles` |
+| GET | `/roles/:id` | `/admin/roles/:id` |
+| PUT | `/roles/:id` | `/admin/roles/:id` |
+| POST | `/users/:userId/roles` | `/admin/users/:userId/roles` |
+| GET | `/users/:userId/roles` | `/admin/users/:userId/roles` |
+| POST | `/users/:userId/permissions` | `/admin/users/:userId/permissions` |
+| GET | `/users` | `/admin/users` |
+| GET | `/users/reference/:referenceId/edit-context` | `/admin/users/reference/:referenceId/edit-context` |
+| PUT | `/users/reference/:referenceId/edit-context` | `/admin/users/reference/:referenceId/edit-context` |
+| GET | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| PUT | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| DELETE | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| GET | `/users/:id` | `/admin/users/:id` |
+| PUT | `/users/:id` | `/admin/users/:id` |
+| PATCH | `/users/:id/block` | `/admin/users/:id/block` |
+| PATCH | `/users/:id/unblock` | `/admin/users/:id/unblock` |
+| GET | `/healthcheck/details` | `/admin/healthcheck/details` |
+
+- Ya estaban bajo `/admin` y no cambiaron: `POST`/`PATCH` de `material-catalog` y de
+  `professional-document-types`.
+- `/admin/healthcheck/details` pasa a estar versionado (`/api/v1/...`); `/api/healthcheck` (probes) no
+  cambia.
+- El limitador de pagos sigue al reembolso en su ruta nueva.
+- Sin colisiones con las rutas admin previas (`admin/payments`: `reconcile`, `refunds/*`, `export`;
+  `admin/professionals`: `export`, `:referenceId/documents`).
+- Algunas rutas anteriores coinciden ahora con una ruta `:id` de usuario (`/payments/summary`,
+  `/categories/all`, `/promotions/stats`): responden el error de validación o 404 de esa ruta.
+- Las rutas de usuario de los mismos recursos no se movieron.

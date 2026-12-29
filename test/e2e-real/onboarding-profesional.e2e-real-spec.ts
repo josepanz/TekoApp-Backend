@@ -299,13 +299,13 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         [suspended, { isVerified: true }],
       ] as const) {
         await http
-          .post(`${PREFIX}/professionals/${x.pro.id}/verify`)
+          .post(`${PREFIX}/admin/professionals/${x.pro.id}/verify`)
           .set(bearer(admin))
           .send(body)
           .expect(201);
       }
       await http
-        .post(`${PREFIX}/professionals/${suspended.pro.id}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${suspended.pro.id}/suspend`)
         .set(bearer(admin))
         .send({ reason: 'e2e' })
         .expect(201);
@@ -734,7 +734,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       body: Record<string, unknown> = { isVerified: true },
     ) =>
       http
-        .post(`${PREFIX}/professionals/${id}/verify`)
+        .post(`${PREFIX}/admin/professionals/${id}/verify`)
         .set(bearer(token))
         .send(body);
     const suspend = (
@@ -743,7 +743,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       body: Record<string, unknown> = { reason: 'Incumplimiento' },
     ) =>
       http
-        .post(`${PREFIX}/professionals/${id}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${id}/suspend`)
         .set(bearer(token))
         .send(body);
 
@@ -753,7 +753,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       body: Record<string, unknown> = { reason: 'Apelación aceptada' },
     ) =>
       http
-        .post(`${PREFIX}/professionals/${id}/reactivate`)
+        .post(`${PREFIX}/admin/professionals/${id}/reactivate`)
         .set(bearer(token))
         .send(body);
 
@@ -790,7 +790,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
 
       expect((await verify(99999999, admin)).status).toBe(404);
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/verify`)
+        .post(`${PREFIX}/admin/professionals/${pro.id}/verify`)
         .send({ isVerified: true })
         .expect(401);
     });
@@ -1037,7 +1037,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         expect((await reactivate(pro.id, token)).status).toBe(403);
       }
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/reactivate`)
+        .post(`${PREFIX}/admin/professionals/${pro.id}/reactivate`)
         .send({ reason: 'x' })
         .expect(401);
       expect((await reactivate(99999999, admin)).status).toBe(404);
@@ -1128,7 +1128,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       query: Record<string, unknown> = {},
     ) =>
       http
-        .get(`${PREFIX}/professionals/${id}/status-history`)
+        .get(`${PREFIX}/admin/professionals/${id}/status-history`)
         .query(query)
         .set(bearer(token));
 
@@ -1201,7 +1201,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         expect((await history(pro.id, token)).status).toBe(403);
       }
       await http
-        .get(`${PREFIX}/professionals/${pro.id}/status-history`)
+        .get(`${PREFIX}/admin/professionals/${pro.id}/status-history`)
         .expect(401);
       expect((await history(99999999, admin)).status).toBe(404);
 

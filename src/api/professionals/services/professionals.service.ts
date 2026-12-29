@@ -67,7 +67,6 @@ const REACTIVATION_BLOCKING_USER_STATUSES: UserStatus[] = [
 
 /** Quien ejecuta una transición de estado: su `referenceId` queda en `changed_by` del audit-log. */
 export interface StatusChangeActor {
-  id: number;
   referenceId: string;
 }
 

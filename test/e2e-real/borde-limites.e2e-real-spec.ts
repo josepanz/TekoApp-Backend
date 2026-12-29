@@ -59,7 +59,9 @@ describe('Borde de la API (e2e real)', () => {
   it('el healthcheck público no expone dependencias ni versión, y el detalle exige sesión', async () => {
     const res = await ctx.http.get('/tekoapp-backend/api/healthcheck');
     expect(JSON.stringify(res.body)).not.toMatch(/postgres|redis|version/i);
-    await ctx.http.get('/tekoapp-backend/api/healthcheck/details').expect(401);
+    await ctx.http
+      .get('/tekoapp-backend/api/v1/admin/healthcheck/details')
+      .expect(401);
   });
 
   // CP-BE-SEC-BORDE-002

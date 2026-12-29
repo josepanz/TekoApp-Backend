@@ -1,4 +1,3 @@
-import { Users } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -31,9 +30,9 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 
 @ApiTags('Users')
 @ApiBearerAuth()
-@Controller('users')
+@Controller('admin/users')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-export class UsersController {
+export class AdminUsersController {
   constructor(private readonly usersApiService: UsersApiService) {}
 
   @Get()
@@ -61,7 +60,7 @@ export class UsersController {
   async updateEditContext(
     @Param('referenceId') referenceId: string,
     @Body() dto: UpdateEditContextRequestDTO,
-    @User() operatorUser: Users,
+    @User() operatorUser: IUserDataOnJwt,
   ): Promise<UpdateEditContextResponseDTO> {
     return await this.usersApiService.updateEditContext(
       referenceId,
@@ -85,12 +84,12 @@ export class UsersController {
   async updateByReference(
     @Param('referenceId') referenceId: string,
     @Body() dto: DTO.UpdateUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
     return await this.usersApiService.updateByReference(
       referenceId,
       dto,
-      user.email,
+      user.referenceId,
     );
   }
 
@@ -99,9 +98,9 @@ export class UsersController {
   @UsersDocs('deleteByReference')
   async deleteByReference(
     @Param('referenceId') referenceId: string,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<void> {
-    await this.usersApiService.deleteByReference(referenceId, user.email);
+    await this.usersApiService.deleteByReference(referenceId, user.referenceId);
   }
 
   @Get(':id')
@@ -119,9 +118,9 @@ export class UsersController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.UpdateUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.update(id, dto, user.email);
+    return await this.usersApiService.update(id, dto, user.referenceId);
   }
 
   @Patch(':id/block')
@@ -130,9 +129,9 @@ export class UsersController {
   async block(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.BlockUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.block(id, dto, user.email);
+    return await this.usersApiService.block(id, dto, user.referenceId);
   }
 
   @Patch(':id/unblock')
@@ -141,8 +140,8 @@ export class UsersController {
   async unblock(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: DTO.UnblockUserRequestDTO,
-    @User() user: Users,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.unblock(id, dto, user.email);
+    return await this.usersApiService.unblock(id, dto, user.referenceId);
   }
 }

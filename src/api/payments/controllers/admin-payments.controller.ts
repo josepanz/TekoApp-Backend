@@ -24,18 +24,31 @@ import {
 import { PaymentApiService } from '../services/payments.service';
 import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import {
   ConfirmManualRefundRequestDTO,
+  PaymentIdParamDTO,
   PaymentListQueryDTO,
   PaymentRefundRefParamDTO,
+  PaymentSummaryQueryDTO,
+  PaymentTrendsQueryDTO,
   ReconcileQueryDTO,
+  RefundPaymentDto,
 } from '../dtos/request';
 import {
   PaymentDetailResponseDTO,
+  PaymentSummaryResponseDTO,
+  PaymentTrendsResponseDTO,
   PendingManualRefundResponseDTO,
   ReconcileResponseDTO,
 } from '../dtos/response';
-import { ApiExportPayments } from '../docs/payments.docs';
+import {
+  ApiExportPayments,
+  ApiGetPayments,
+  ApiGetPaymentSummary,
+  ApiGetPaymentTrends,
+  ApiRefundPayment,
+} from '../docs/payments.docs';
 
 @ApiTags('Pagos (staff)')
 @Controller('admin/payments')
@@ -96,7 +109,7 @@ export class AdminPaymentsController {
       param.id,
       param.refundId,
       dto.note,
-      req.user.id,
+      toStaffActor(req.user),
     );
   }
 
@@ -109,5 +122,50 @@ export class AdminPaymentsController {
     @Query() query: PaymentListQueryDTO,
   ): Promise<IDownloadResponse> {
     return this.service.exportToCsv(query);
+  }
+
+  // Listado sin scope (acepta cualquier userId/professionalId por query) — solo staff con
+  // permiso de auditoría. El listado propio del usuario autenticado es `GET /payments/me`.
+  @Get()
+  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @ApiGetPayments()
+  async findAll(
+    @Query() query: PaymentListQueryDTO,
+  ): Promise<PaymentDetailResponseDTO[]> {
+    return this.service.getPayments(
+      query.userId,
+      query.professionalId,
+      query.status,
+    );
+  }
+
+  @Get('summary')
+  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @ApiGetPaymentSummary()
+  async getSummary(
+    @Query() query: PaymentSummaryQueryDTO,
+  ): Promise<PaymentSummaryResponseDTO> {
+    return this.service.getMetricsSummary(query.userId, query.professionalId);
+  }
+
+  @Get('trends')
+  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @ApiGetPaymentTrends()
+  async getTrends(
+    @Query() query: PaymentTrendsQueryDTO,
+  ): Promise<PaymentTrendsResponseDTO> {
+    return this.service.getMetricsTrends(query.days, query.userId);
+  }
+
+  @Post(':id/refund')
+  @HttpCode(HttpStatus.OK)
+  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @ApiRefundPayment()
+  async refund(
+    @Param() param: PaymentIdParamDTO,
+    @Body() dto: RefundPaymentDto,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<PaymentDetailResponseDTO> {
+    return this.service.refundPayment(param.id, dto, toStaffActor(req.user));
   }
 }

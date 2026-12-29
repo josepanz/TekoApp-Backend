@@ -1259,4 +1259,33 @@ describe('PaymentDbService', () => {
       expect(mockQueryRaw).toHaveBeenCalled();
     });
   });
+
+  describe('confirmManualRefund', () => {
+    it.each([
+      ['staff externo', { referenceId: 'staff-ref', staffId: 4 }, undefined],
+      ['usuario', { referenceId: 'user-ref', userId: 9 }, 9],
+    ])('guarda el autor (%s)', async (_caso, actor, userId) => {
+      const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+      mockTransaction.mockImplementation(
+        (run: (client: unknown) => Promise<unknown>) =>
+          run({
+            paymentTransaction: {
+              findFirst: jest.fn().mockResolvedValue({
+                id: 1,
+                transactionDetails: { method: 'MANUAL' },
+              }),
+              updateMany,
+            },
+          }),
+      );
+
+      await service.confirmManualRefund(1, 'r', { actor, note: 'ok' });
+
+      const [[{ data }]] = updateMany.mock.calls as [
+        [{ data: { transactionDetails: Record<string, unknown> } }],
+      ];
+      expect(data.transactionDetails.confirmedBy).toBe(actor.referenceId);
+      expect(data.transactionDetails.confirmedByUserId).toBe(userId);
+    });
+  });
 });

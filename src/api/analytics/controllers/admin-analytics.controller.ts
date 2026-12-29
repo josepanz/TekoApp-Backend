@@ -1,4 +1,4 @@
-// src/api/analytics/controllers/analytics.controller.ts
+// src/api/analytics/controllers/admin-analytics.controller.ts
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
@@ -14,11 +14,11 @@ import {
   ApplyCategoryPerformanceDocs,
 } from '../docs/analytics.docs';
 
-@Controller('analytics')
+@Controller('admin/analytics')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApplyAnalyticsControllerDocs()
-export class AnalyticsController {
+export class AdminAnalyticsController {
   constructor(private readonly analyticsApiService: AnalyticsApiService) {}
 
   @Get('dashboard')

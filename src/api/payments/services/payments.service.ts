@@ -26,6 +26,7 @@ import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { StaffActor } from '@modules/auth/staff/staff-principal';
 import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
@@ -417,7 +418,7 @@ export class PaymentApiService {
   async refundPayment(
     id: string,
     dto: RefundPaymentDto,
-    userId: number,
+    actor: StaffActor,
   ): Promise<PaymentDetailResponseDTO> {
     // 404 rápido si el pago no existe. La validación real de estado/monto disponible se hace
     // de forma atómica dentro de executeRefund (bajo lock de fila), no acá — un chequeo previo
@@ -428,7 +429,7 @@ export class PaymentApiService {
     // `payment.userId === userId` (que el staff fuera el pagador) lo volvía inutilizable: nunca
     // se podía reembolsar el pago de un cliente.
     this.logger.log(
-      `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff userId=${userId}`,
+      `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff ${actor.referenceId}`,
     );
     // Reserva el monto bajo lock de fila y decide GATEWAY/MANUAL con los datos reales del pago
     // (reembolsado previo, ventana, capacidades del provider).
@@ -515,13 +516,13 @@ export class PaymentApiService {
     paymentRef: string,
     refundRef: string,
     note: string,
-    staffUserId: number,
+    actor: StaffActor,
   ): Promise<PaymentDetailResponseDTO> {
     const payment = await this.getPaymentEntityByRef(paymentRef);
     const confirmed = await this.dbService.confirmManualRefund(
       payment.id,
       refundRef,
-      { userId: staffUserId, note },
+      { actor, note },
     );
     if (!confirmed) {
       throw new ConflictException({
@@ -530,7 +531,7 @@ export class PaymentApiService {
       });
     }
     this.logger.log(
-      `Reembolso manual ${refundRef} del pago ${paymentRef} confirmado por staff userId=${staffUserId}`,
+      `Reembolso manual ${refundRef} del pago ${paymentRef} confirmado por staff ${actor.referenceId}`,
     );
     return this.getPaymentById(paymentRef);
   }

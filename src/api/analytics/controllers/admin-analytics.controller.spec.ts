@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
-import { AnalyticsController } from './analytics.controller';
+import { AdminAnalyticsController } from './admin-analytics.controller';
 import { AnalyticsApiService } from '../services/analytics.service';
 import { AnalyticsQueryRequestDTO } from '../dtos/request/analytics-query.request.dto';
 import { DashboardStatsResponseDTO } from '../dtos/response/dashboard-stats.response.dto';
@@ -9,12 +9,12 @@ import { CategoryPerformanceResponseDTO } from '../dtos/response/category-perfor
 const mockGetDashboardMetrics = jest.fn();
 const mockGetCategoriesPerformanceMetrics = jest.fn();
 
-describe('AnalyticsController', () => {
-  let controller: AnalyticsController;
+describe('AdminAnalyticsController', () => {
+  let controller: AdminAnalyticsController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [AnalyticsController],
+      controllers: [AdminAnalyticsController],
       providers: [
         {
           provide: AnalyticsApiService,
@@ -32,7 +32,7 @@ describe('AnalyticsController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
-    controller = module.get<AnalyticsController>(AnalyticsController);
+    controller = module.get<AdminAnalyticsController>(AdminAnalyticsController);
   });
 
   afterEach(() => jest.clearAllMocks());

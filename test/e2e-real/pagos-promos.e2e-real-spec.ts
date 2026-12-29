@@ -85,7 +85,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     http.get(`${PREFIX}/payments/${ref}`).set(bearer(token));
   const refund = (ref: string, token: string, amount: number) =>
     http
-      .post(`${PREFIX}/payments/${ref}/refund`)
+      .post(`${PREFIX}/admin/payments/${ref}/refund`)
       .set(bearer(token))
       .send({ amount, reason: 'customer_request' });
   /** Confirma el pago como lo haría la pasarela: sesión fake + Aprobar + callback verificado. */
@@ -537,7 +537,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     });
 
     // CP-BE-PAY-018
-    it('/payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría', async () => {
+    it('/payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría', async () => {
       const c = await newClient();
       const { payment } = await completedPayment(c);
       const mine = unwrap(
@@ -552,24 +552,28 @@ describe('M6 Pagos y promos (e2e real)', () => {
         true,
       );
       for (const path of [
-        '/payments',
-        '/payments/summary',
-        '/payments/trends',
+        '/admin/payments',
+        '/admin/payments/summary',
+        '/admin/payments/trends',
         '/admin/payments/export',
       ]) {
         await http.get(`${PREFIX}${path}`).set(bearer(c.token)).expect(403);
       }
       const all = unwrap(
-        (await http.get(`${PREFIX}/payments`).set(bearer(admin)).expect(200))
-          .body,
+        (
+          await http
+            .get(`${PREFIX}/admin/payments`)
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
       ) as any[];
       expect(all.map((p) => p.referenceId)).toContain(payment.referenceId);
       await http
-        .get(`${PREFIX}/payments/summary`)
+        .get(`${PREFIX}/admin/payments/summary`)
         .set(bearer(admin))
         .expect(200);
       await http
-        .get(`${PREFIX}/payments/trends`)
+        .get(`${PREFIX}/admin/payments/trends`)
         .query({ days: 7 })
         .set(bearer(admin))
         .expect(200);
@@ -685,7 +689,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       await refund(p.referenceId, admin, 0).expect(400);
       await refund(p.referenceId, admin, -3).expect(400);
       await http
-        .post(`${PREFIX}/payments/${p.referenceId}/refund`)
+        .post(`${PREFIX}/admin/payments/${p.referenceId}/refund`)
         .set(bearer(admin))
         .send({ amount: 5, reason: 'porque si' })
         .expect(400);
@@ -1001,15 +1005,15 @@ describe('M6 Pagos y promos (e2e real)', () => {
         validUntil: new Date(Date.now() + day).toISOString(),
       };
       const created = await http
-        .post(`${PREFIX}/promotions`)
+        .post(`${PREFIX}/admin/promotions`)
         .set(bearer(u.token))
         .send(body);
       const edited = await http
-        .put(`${PREFIX}/promotions/${promo.id}`)
+        .put(`${PREFIX}/admin/promotions/${promo.id}`)
         .set(bearer(u.token))
         .send({ name: 'pwned' });
       const removed = await http
-        .delete(`${PREFIX}/promotions/${promo.id}`)
+        .delete(`${PREFIX}/admin/promotions/${promo.id}`)
         .set(bearer(u.token));
       expect([created.status, edited.status, removed.status]).toEqual([
         403, 403, 403,
@@ -1032,7 +1036,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
         validUntil: new Date(Date.now() + day).toISOString(),
       };
       const res = await http
-        .post(`${PREFIX}/promotions`)
+        .post(`${PREFIX}/admin/promotions`)
         .set(bearer(admin))
         .send(body);
       expect(res.status).toBe(201);
@@ -1045,7 +1049,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     // ---- DEF-BE-049: reglas de alcance de la promo (persisten y se aplican en validate/apply) ----
     const createByApi = (extra: Record<string, unknown>) =>
       http
-        .post(`${PREFIX}/promotions`)
+        .post(`${PREFIX}/admin/promotions`)
         .set(bearer(admin))
         .send({
           code: code('R'),

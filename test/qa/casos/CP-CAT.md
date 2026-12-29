@@ -4,7 +4,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 
 ## Decisiones y casos no automatizables
 
-- **Endpoints públicos sin guard (intención documentada):** `GET /categories*` (salvo `/categories/all`, que exige JWT), `/service-types`, `/countries`, `/currencies`, `/languages`. Son catálogos de solo lectura que la app necesita antes del login (registro, home, selector de país/idioma); no exponen datos de usuarios. Se verifican sin token.
+- **Endpoints públicos sin guard (intención documentada):** `GET /categories*` (salvo `/admin/categories/all`, que exige JWT), `/service-types`, `/countries`, `/currencies`, `/languages`. Son catálogos de solo lectura que la app necesita antes del login (registro, home, selector de país/idioma); no exponen datos de usuarios. Se verifican sin token.
 - **PlatformCommissionConfig:** ningún controller la expone. Solo la consume `FeeCalculatorService` al calcular pagos (con fallback a "sin comisión" si no hay fila por defecto); ese fallback lo cubre `src/modules/payments-db/services/fee-calculator.service.spec.ts` y se vuelve a validar en M6 (Pagos) a través de un pago real. Por eso no hay caso e2e en M2.
 - **TaxConfig/TipConfig:** el spec respalda las filas, vacía las tablas, valida el fallback y las restaura al final.
 - **Ordenamiento server-side:** no hay (hallazgo de UX del plan maestro); no se prueba.
@@ -19,7 +19,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login admin.<br>2. `POST /categories` con nombre único.<br>3. `GET /categories` y `/categories/main` sin token. |
+| Pasos | 1. Login admin.<br>2. `POST /admin/categories` con nombre único.<br>3. `GET /categories` y `/categories/main` sin token. |
 | Datos de prueba | nombre `E2E Cat <hex>` |
 | Resultado esperado | 201 con slug autogenerado; la categoría aparece en ambos listados públicos. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › admin crea una categoría y aparece en el listado público (sin token)` |
@@ -34,7 +34,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Crear categoría con `isVisible:false`.<br>2. Listados públicos y `GET /categories/slug/:slug`.<br>3. Admin: `GET /categories/all`. |
+| Pasos | 1. Crear categoría con `isVisible:false`.<br>2. Listados públicos y `GET /categories/slug/:slug`.<br>3. Admin: `GET /admin/categories/all`. |
 | Datos de prueba | isVisible=false |
 | Resultado esperado | No aparece en `/categories` ni `/main`; slug 404; el admin la ve en `/all`. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › una categoría oculta (isVisible=false) no aparece...` |
@@ -49,7 +49,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. `PATCH /categories/:id/toggle-visibility` dos veces, verificando el listado público tras cada una. |
+| Pasos | 1. `PATCH /admin/categories/:id/toggle-visibility` dos veces, verificando el listado público tras cada una. |
 | Datos de prueba | — |
 | Resultado esperado | Tras la 1ª desaparece; tras la 2ª reaparece. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › toggle-visibility oculta y vuelve a mostrar la categoría` |
@@ -64,7 +64,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. `PATCH /categories/:id/status?status=INACTIVE`.<br>2. `GET /categories`. |
+| Pasos | 1. `PATCH /admin/categories/:id/status?status=INACTIVE`.<br>2. `GET /categories`. |
 | Datos de prueba | status=INACTIVE |
 | Resultado esperado | No aparece en el listado público. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › una categoría INACTIVE no aparece en el listado público` |
@@ -79,7 +79,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. `PATCH /categories/:id` con `description`.<br>2. `GET /categories/:id`. |
+| Pasos | 1. `PATCH /admin/categories/:id` con `description`.<br>2. `GET /categories/:id`. |
 | Datos de prueba | descripción e2e |
 | Resultado esperado | 200 y el cambio persiste. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › admin actualiza una categoría (PATCH) y el cambio se refleja` |
@@ -109,7 +109,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. `DELETE /categories/:id`.<br>2. `GET /categories/:id`. |
+| Pasos | 1. `DELETE /admin/categories/:id`.<br>2. `GET /categories/:id`. |
 | Datos de prueba | — |
 | Resultado esperado | 204; luego 404 y ya no aparece en el listado. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › admin elimina una categoría sin relaciones: 204 y luego 404` |
@@ -139,7 +139,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. `POST /categories` sin token.<br>2. `GET /categories/999999`.<br>3. `PATCH /categories/999999` como admin. |
+| Pasos | 1. `POST /admin/categories` sin token.<br>2. `GET /categories/999999`.<br>3. `PATCH /admin/categories/999999` como admin. |
 | Datos de prueba | — |
 | Resultado esperado | 401, 404, 404. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › mutaciones sin token -> 401; id inexistente -> 404` |
@@ -154,7 +154,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login cliente_a.<br>2. `POST /categories` con su Bearer. |
+| Pasos | 1. Login cliente_a.<br>2. `POST /admin/categories` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 201 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › cliente sin permiso admin (403 esperado) › DEF-BE-002: cliente_a NO debe poder ...` |
@@ -169,7 +169,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login cliente_a.<br>2. `PATCH /categories/:id` con su Bearer. |
+| Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › cliente sin permiso admin (403 esperado) › DEF-BE-002: cliente_a NO debe poder ...` |
@@ -184,7 +184,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login cliente_a.<br>2. `PATCH /categories/:id/toggle-visibility` con su Bearer. |
+| Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id/toggle-visibility` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › cliente sin permiso admin (403 esperado) › DEF-BE-002: cliente_a NO debe poder ...` |
@@ -199,7 +199,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login cliente_a.<br>2. `PATCH /categories/:id/status?status=INACTIVE` con su Bearer. |
+| Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id/status?status=INACTIVE` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › cliente sin permiso admin (403 esperado) › DEF-BE-002: cliente_a NO debe poder ...` |
@@ -214,7 +214,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login cliente_a.<br>2. `DELETE /categories/:id` con su Bearer. |
+| Pasos | 1. Login cliente_a.<br>2. `DELETE /admin/categories/:id` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 204 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías › cliente sin permiso admin (403 esperado) › DEF-BE-002: cliente_a NO debe poder ...` |
@@ -499,10 +499,10 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-009 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
-| Pasos | 1. Login admin.<br>2. `GET /users?pageSize=100000`. |
+| Pasos | 1. Login admin.<br>2. `GET /admin/users?pageSize=100000`. |
 | Datos de prueba | pageSize=100000 |
 | Resultado esperado | pageSize efectivo <= 100 o 400/422. Antes del fix: se acepta tal cual. |
-| Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Paginación: pageSize enorme › DEF-BE-009: GET /users?pageSize=100000 (admin) ...` |
+| Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Paginación: pageSize enorme › DEF-BE-009: GET /admin/users?pageSize=100000 (admin) ...` |
 
 ### CP-BE-CAT-033 — Un pageSize inválido (-1 / abc) da 400/422
 
@@ -519,32 +519,32 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Resultado esperado | 400/422. Antes del fix: 500. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Paginación: pageSize enorme › DEF-BE-001: pageSize inválido (-1 / abc)...` |
 
-### CP-BE-CAT-034 — GET /categories/all (admin) respeta page y pageSize
+### CP-BE-CAT-034 — GET /admin/categories/all (admin) respeta page y pageSize
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-CAT-034 |
-| Título | GET /categories/all (admin) respeta page y pageSize [DEF-BE-012: Corregido (d80e84a); caso `it` normal] |
+| Título | GET /admin/categories/all (admin) respeta page y pageSize [DEF-BE-012: Corregido (d80e84a); caso `it` normal] |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M2 del plan maestro (§3); DEF-BE-012 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Fixture admin. |
-| Pasos | 1. Login admin y crear 3 categorías.<br>2. `GET /categories/all?page=1&pageSize=2`.<br>3. Última página.<br>4. `?pageSize=101`. |
+| Pasos | 1. Login admin y crear 3 categorías.<br>2. `GET /admin/categories/all?page=1&pageSize=2`.<br>3. Última página.<br>4. `?pageSize=101`. |
 | Datos de prueba | 3 categorías nuevas, page=1&pageSize=2; pageSize=101 |
 | Resultado esperado | 200 con `{data (2 ítems), pagination:{total,page,pageSize,totalPages}}`; última página con el resto; pageSize>100 -> 400. Antes del fix: devolvía todo. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías: paginación admin y nombre vacío › DEF-BE-012...` |
 
-### CP-BE-CAT-035 — POST/PATCH /categories rechaza name vacío o solo espacios
+### CP-BE-CAT-035 — POST/PATCH /admin/categories rechaza name vacío o solo espacios
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-CAT-035 |
-| Título | POST/PATCH /categories rechaza name vacío o solo espacios [DEF-BE-013: Corregido (cba23fa); caso `it` normal] |
+| Título | POST/PATCH /admin/categories rechaza name vacío o solo espacios [DEF-BE-013: Corregido (cba23fa); caso `it` normal] |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P3 |
 | Trazabilidad | M2 del plan maestro (§3); DEF-BE-013 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Fixture admin. |
-| Pasos | 1. Login admin.<br>2. `POST /categories` con `name` vacío y con espacios.<br>3. `PATCH /categories/:id` con `name: "  "`. |
+| Pasos | 1. Login admin.<br>2. `POST /admin/categories` con `name` vacío y con espacios.<br>3. `PATCH /admin/categories/:id` con `name: "  "`. |
 | Datos de prueba | name `""` y `"   "` |
 | Resultado esperado | 400 en los tres. Antes del fix: 201. |
 | Automatizado en | `test/e2e-real/catalogos.e2e-real-spec.ts` — `Categorías: paginación admin y nombre vacío › DEF-BE-013...` |
@@ -558,5 +558,5 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | DEF-BE-008 | Medio | Corregido (dcf2657) |
 | DEF-BE-009 | Medio | Corregido (c0c7d8f): tope `pageSize` = 100 |
 | DEF-BE-010 | Medio | Corregido (9b11879) |
-| DEF-BE-012 | Medio | Corregido (d80e84a): `/categories/all` paginado, tope 100 |
+| DEF-BE-012 | Medio | Corregido (d80e84a): `/admin/categories/all` paginado, tope 100 |
 | DEF-BE-013 | Bajo | Corregido (cba23fa): `name` con trim + `@IsNotEmpty()` |

@@ -243,14 +243,14 @@ describe('UsersApiService', () => {
 
       // Act
       const result = await service.updateEditContext('ref-001', dto, {
-        email: 'op@test.com',
+        referenceId: 'op-ref',
       });
 
       // Assert
       expect(mockUpdateUserWithContext).toHaveBeenCalledWith(
         mockUserBase,
         dto,
-        'op@test.com',
+        'op-ref',
       );
       expect(result.message).toBe('Usuario actualizado correctamente');
     });

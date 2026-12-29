@@ -677,7 +677,7 @@ describe('M4 Marketplace (e2e real)', () => {
       await applyAsProfessional(http, pending.token, categoryId).expect(201);
       const suspended = await createApprovedPro(http, admin, categoryId);
       await http
-        .post(`${PREFIX}/professionals/${suspended.proId}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${suspended.proId}/suspend`)
         .set(bearer(admin))
         .send({ reason: 'e2e' })
         .expect(201);
@@ -839,7 +839,7 @@ describe('M4 Marketplace (e2e real)', () => {
       }
       await start(inProgress.referenceId, proS.token).expect(201);
       await http
-        .post(`${PREFIX}/professionals/${proS.proId}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${proS.proId}/suspend`)
         .set(bearer(admin))
         .send({ reason: 'e2e a mitad de servicio' })
         .expect(201);

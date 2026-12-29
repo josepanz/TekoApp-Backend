@@ -200,7 +200,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         (await get(`/ratings/${ratingRef}`, admin).expect(200)).body,
       );
       expect(adm.userId).toBe(a.pk);
-      const all = list(await get('/ratings', admin).expect(200));
+      const all = list(await get('/admin/ratings', admin).expect(200));
       expect(all.find((x) => x.referenceId === ratingRef).userId).toBe(a.pk);
     });
 
@@ -382,11 +382,11 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     });
 
     // CP-BE-RAT-013
-    it('sin token -> 401 en todos los endpoints de ratings; cliente común en GET /ratings -> 403', async () => {
+    it('sin token -> 401 en todos los endpoints de ratings; cliente común en GET /admin/ratings -> 403', async () => {
       const probes: Array<[string, string]> = [
         ['post', '/ratings'],
         ['post', '/ratings/professional-to-client'],
-        ['get', '/ratings'],
+        ['get', '/admin/ratings'],
         ['get', '/ratings/recent'],
         ['get', '/ratings/me/stats'],
         ['get', `/ratings/${UNKNOWN_UUID}`],
@@ -403,7 +403,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         assertEnvelope(res);
       }
       const c = await registerUser(http, 'w4c', 'Comun');
-      assertEnvelope(await get('/ratings', c.token).expect(403));
+      assertEnvelope(await get('/admin/ratings', c.token).expect(403));
     });
   });
 

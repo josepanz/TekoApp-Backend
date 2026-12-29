@@ -513,7 +513,7 @@ export class UsersDBService {
   async updateUserWithContext(
     user: Users,
     dto: UpdateEditContextRequestDTO,
-    operatorUserEmail: string,
+    operatorReferenceId: string,
   ): Promise<void> {
     await this.prisma.extended.$transaction(async (tx) => {
       if (dto.user) {
@@ -528,7 +528,7 @@ export class UsersDBService {
             isLdap: dto.user.isLdap,
             status: dto.user.status,
             changedReason: dto.user.changedReason ?? null,
-            lastChangedBy: operatorUserEmail,
+            lastChangedBy: operatorReferenceId,
             lastChangedAt: new Date(),
           },
         });
@@ -538,7 +538,7 @@ export class UsersDBService {
         await this.userRolesDBService.replaceUserRoles(
           user.id,
           dto.roleIds,
-          operatorUserEmail,
+          operatorReferenceId,
           tx as unknown as Prisma.TransactionClient,
         );
       }
