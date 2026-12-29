@@ -196,6 +196,11 @@ docker-compose up -d
 
 Crea `.env` en la raíz (usa `.env.example` como referencia):
 
+El arranque valida las variables. Solo son obligatorias `NODE_ENV`, `JWT_PRIVATE_KEY`,
+`JWT_PUBLIC_KEY`, `DATABASE_URL`, `AUDIT_SECRET_PEPPER`, `MONGODB_URI`, `REDIS_HOST` y `REDIS_PORT`.
+Las demás, si faltan, dejan una advertencia en el log; si tienen un formato inválido, el backend no
+arranca. Detalle en `openspec/decisions.md`.
+
 ```properties
 # App
 PORT=3000

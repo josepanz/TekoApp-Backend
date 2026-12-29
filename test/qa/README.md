@@ -30,6 +30,7 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..027 |
 | `casos/CP-SEC.md` | Seguridad W4 (roles, tipos de token, analytics, lockout) | CP-BE-SEC-001..006 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
+| `casos/CP-CFG.md` | Validación de variables de entorno al arrancar | CP-BE-CFG-001..007 |
 
 ## Cómo correr cada tipo de prueba
 
