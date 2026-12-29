@@ -48,13 +48,13 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   it('DEF-BE-067: un cliente común recibe 403 en TODOS los endpoints de roles y de asignación de permisos', async () => {
     const c = await registerUser(http, 'sec', 'Comun');
     const calls: Array<[string, string, object?]> = [
-      ['post', '/roles', { name: `Hack${Date.now()}` }],
-      ['get', '/roles'],
-      ['get', '/roles/1'],
-      ['put', '/roles/1', { name: 'x' }],
-      ['post', '/users/1/roles', { roleIds: [1] }],
-      ['get', '/users/1/roles'],
-      ['post', '/users/1/permissions', { permissionIds: [1] }],
+      ['post', '/admin/roles', { name: `Hack${Date.now()}` }],
+      ['get', '/admin/roles'],
+      ['get', '/admin/roles/1'],
+      ['put', '/admin/roles/1', { name: 'x' }],
+      ['post', '/admin/users/1/roles', { roleIds: [1] }],
+      ['get', '/admin/users/1/roles'],
+      ['post', '/admin/users/1/permissions', { permissionIds: [1] }],
     ];
     for (const [m, url, body] of calls) {
       const res = await (http as any)
@@ -77,12 +77,12 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       select: { id: true },
     });
     await http
-      .post(`${PREFIX}/users/${me.id}/roles`)
+      .post(`${PREFIX}/admin/users/${me.id}/roles`)
       .set(bearer(c.token))
       .send({ roleIds: [adminRole.id] })
       .expect(403);
     const roles = await http
-      .get(`${PREFIX}/roles`)
+      .get(`${PREFIX}/admin/roles`)
       .set(bearer(admin))
       .expect(200);
     expect(unwrap(roles.body)).toBeDefined();
@@ -99,7 +99,9 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       .get(`${PREFIX}/auth/scope`)
       .set(bearer(adminRefresh));
     expect(res.status).toBe(401);
-    const roles = await http.get(`${PREFIX}/roles`).set(bearer(adminRefresh));
+    const roles = await http
+      .get(`${PREFIX}/admin/roles`)
+      .set(bearer(adminRefresh));
     expect(roles.status).toBe(401);
     const q = await http.get(
       `${PREFIX}/auth/scope?access_token=${adminRefresh}`,
@@ -120,9 +122,12 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   });
 
   // CP-BE-SEC-005
-  it('DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede', async () => {
+  it('DEF-BE-069: /admin/analytics/dashboard y /admin/analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede', async () => {
     const c = await registerUser(http, 'sec', 'Comun');
-    for (const url of ['/analytics/dashboard', '/analytics/categories']) {
+    for (const url of [
+      '/admin/analytics/dashboard',
+      '/admin/analytics/categories',
+    ]) {
       expect([url, (await http.get(`${PREFIX}${url}`)).status]).toEqual([
         url,
         401,
@@ -135,6 +140,21 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect([url, ok.status]).toEqual([url, 200]);
     }
   });
+
+  it.each([
+    ['get', '/users'],
+    ['get', '/analytics/dashboard'],
+    ['post', '/professionals/1/verify'],
+  ] as const)(
+    'la ruta de staff sin prefijo /admin ya no existe: %s %s -> 404 aun con sesión de admin',
+    async (method, path) => {
+      // Act
+      const res = await http[method](`${PREFIX}${path}`).set(bearer(admin));
+
+      // Assert
+      expect(res.status).toBe(404);
+    },
+  );
 
   describe('DEF-BE-070: bloqueo temporal con backoff exponencial', () => {
     const forceUnlock = (email: string) =>

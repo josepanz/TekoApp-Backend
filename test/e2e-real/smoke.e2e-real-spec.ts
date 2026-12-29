@@ -42,7 +42,7 @@ describe('Smoke E2E real', () => {
     await http.get('/tekoapp-backend/api/healthcheck');
     const admin = await loginToken(ADMIN.email, ADMIN.password);
     const res = await http
-      .get('/tekoapp-backend/api/healthcheck/details')
+      .get('/tekoapp-backend/api/v1/admin/healthcheck/details')
       .set(bearer(admin));
     // 503 es válido si SOLO falla `storage_disk` (umbral de disco del host de desarrollo, ajeno a
     // la app); lo que se verifica es que la infraestructura Docker del E2E esté realmente arriba.

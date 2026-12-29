@@ -415,10 +415,10 @@ describe('M1 Auth y sesión (e2e real)', () => {
     it.each([
       ['GET', '/admin/ai-disclosures'],
       ['GET', '/admin/audit-logs'],
-      ['GET', '/users'],
+      ['GET', '/admin/users'],
       ['GET', '/admin/legal/document-versions'],
-      ['POST', '/professionals/1/verify'],
-      ['POST', '/professionals/1/suspend'],
+      ['POST', '/admin/professionals/1/verify'],
+      ['POST', '/admin/professionals/1/suspend'],
     ])('cliente_a: %s %s -> 403', async (m, path) => {
       const s = await login(http, FIXTURE.clienteA.email, E2E_PASSWORD);
       const req = (http as any)
@@ -438,7 +438,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
         const s = await login(http, u.email, u.password);
         for (const action of ['verify', 'suspend']) {
           await http
-            .post(`${PREFIX}/professionals/1/${action}`)
+            .post(`${PREFIX}/admin/professionals/1/${action}`)
             .set(bearer(s.accessToken))
             .send({ reason: 'x' })
             .expect(403);
@@ -473,7 +473,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
     });
 
     // CP-BE-AUTH-037
-    it.each(['/users', '/admin/audit-logs', '/admin/ai-disclosures'])(
+    it.each(['/admin/users', '/admin/audit-logs', '/admin/ai-disclosures'])(
       'compliance recibe 403 en endpoint admin ajeno GET %s',
       async (path) => {
         const s = await login(http, FIXTURE.compliance.email, E2E_PASSWORD);

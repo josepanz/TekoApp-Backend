@@ -134,7 +134,7 @@ export async function createApprovedPro(
   );
   const pro = unwrap(res.body);
   await http
-    .post(`${PREFIX}/professionals/${pro.id}/verify`)
+    .post(`${PREFIX}/admin/professionals/${pro.id}/verify`)
     .set(bearer(adminToken))
     .send({ isVerified: true })
     .expect(201);

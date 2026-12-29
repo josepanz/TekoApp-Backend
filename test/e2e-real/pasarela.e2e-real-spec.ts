@@ -91,7 +91,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       .send(body as object);
   const refund = (ref: string, amount: number) =>
     http
-      .post(`${PREFIX}/payments/${ref}/refund`)
+      .post(`${PREFIX}/admin/payments/${ref}/refund`)
       .set(bearer(admin))
       .send({ amount, reason: 'customer_request' });
 
