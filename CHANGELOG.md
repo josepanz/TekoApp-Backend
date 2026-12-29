@@ -1,3 +1,7 @@
+## 2.1.0-develop.23 (2026-12-29)
+
+* feat(admin): api de staff para el backoffice (#80) ([8c9fc73](https://github.com/josepanz/TekoApp-Backend/commit/8c9fc73)), closes [#80](https://github.com/josepanz/TekoApp-Backend/issues/80)
+
 ## 2.1.0-develop.22 (2026-12-29)
 
 * feat(payments): solicitudes de reembolso con decisión de staff (#79) ([b6df40d](https://github.com/josepanz/TekoApp-Backend/commit/b6df40d)), closes [#79](https://github.com/josepanz/TekoApp-Backend/issues/79)
