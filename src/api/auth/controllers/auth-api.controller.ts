@@ -23,13 +23,10 @@ import * as DTO from '@api/auth/dtos';
 import { IAuthenticatedRequest } from '@api/auth/interfaces';
 
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
 import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
 
 import { User } from '@common/decorators/user.decorator';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -88,13 +85,13 @@ export class AuthApiController {
 
   @Put('change-password')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions(PERMISSIONS.USER.PASSWORD.UPDATE, PERMISSIONS.ADMIN.ALL)
+  @UseGuards(JwtAuthGuard)
   @AuthDocs('changePassword')
   async changePassword(
     @Body() dto: DTO.UpdateUserPasswordDTO,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.PasswordResponseDTO> {
-    return await this.authApiService.updatePassword(dto);
+    return await this.authApiService.updatePassword(dto, user.email);
   }
 
   @Put('change-expired-password')

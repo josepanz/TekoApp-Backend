@@ -454,6 +454,19 @@ describe('AuthApiService', () => {
   // ─── updatePassword ───────────────────────────────────────────────────────
 
   describe('updatePassword', () => {
+    it('rechaza cambiar la contraseña de un email distinto al de la sesión', async () => {
+      const payload = {
+        email: 'otro@test.com',
+        encryptedOldPassword: 'oldPass',
+        encryptedNewPassword: 'newPass',
+      };
+
+      await expect(
+        service.updatePassword(payload, 'usuario@test.com'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockChangePassword).not.toHaveBeenCalled();
+    });
+
     it('delega el cambio de contraseña al AuthService y retorna el resultado', async () => {
       const payload = {
         email: 'usuario@test.com',
@@ -467,7 +480,7 @@ describe('AuthApiService', () => {
       });
       mockSendEmailByType.mockResolvedValue(undefined);
 
-      const result = await service.updatePassword(payload);
+      const result = await service.updatePassword(payload, payload.email);
 
       expect(result).toEqual({
         success: true,
@@ -492,7 +505,7 @@ describe('AuthApiService', () => {
       mockSendEmailByType.mockResolvedValue(undefined);
 
       // Act
-      await service.updatePassword(payload);
+      await service.updatePassword(payload, payload.email);
       await Promise.resolve();
 
       // Assert
