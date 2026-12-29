@@ -3,7 +3,7 @@ import { Users } from '@prisma/client';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
-import { UsersController } from './users.controller';
+import { AdminUsersController } from './admin-users.controller';
 import { UsersApiService } from '@api/users/services/users-api.service';
 import * as DTO from '@api/users/dtos';
 import { UpdateEditContextRequestDTO } from '@api/users/dtos/request/edit-context.request.dto';
@@ -28,12 +28,12 @@ const mockJwtUser = {
 } as unknown as IUserDataOnJwt;
 const mockOperatorUser = { id: 1, email: 'admin@test.com' } as unknown as Users;
 
-describe('UsersController', () => {
-  let controller: UsersController;
+describe('AdminUsersController', () => {
+  let controller: AdminUsersController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [UsersController],
+      controllers: [AdminUsersController],
       providers: [
         {
           provide: UsersApiService,
@@ -58,7 +58,7 @@ describe('UsersController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
-    controller = module.get<UsersController>(UsersController);
+    controller = module.get<AdminUsersController>(AdminUsersController);
   });
 
   afterEach(() => jest.clearAllMocks());

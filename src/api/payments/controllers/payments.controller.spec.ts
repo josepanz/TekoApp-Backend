@@ -1,29 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
-import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaymentController } from '@api/payments/controllers/payments.controller';
 import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import { PaymentApiService } from '@api/payments/services/payments.service';
 import {
   CreatePaymentDto,
   UpdatePaymentDto,
-  RefundPaymentDto,
   UpdatePaymentMethodDto,
   PaymentIdParamDTO,
   PaymentMethodIdParamDTO,
-  PaymentListQueryDTO,
-  PaymentSummaryQueryDTO,
-  PaymentTrendsQueryDTO,
   CreatePaymentMethodRequestDTO,
 } from '@api/payments/dtos/request';
-import { RefundReason } from '@api/payments/dtos/request/refund-payment.dto';
 import {
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
-  PaymentSummaryResponseDTO,
-  PaymentTrendsResponseDTO,
 } from '@api/payments/dtos/response';
 import { PaymentProvider, PaymentStatus } from '@prisma/client';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -31,13 +21,9 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 // --- Mocks nivel módulo ---
 const mockCreatePayment = jest.fn();
 const mockGetPayments = jest.fn();
-const mockGetMetricsSummary = jest.fn();
-const mockGetMetricsTrends = jest.fn();
-const mockGetPaymentById = jest.fn();
 const mockGetPaymentByIdForViewer = jest.fn();
 const mockUpdatePayment = jest.fn();
 const mockCancelPayment = jest.fn();
-const mockRefundPayment = jest.fn();
 const mockGetPaymentMethods = jest.fn();
 const mockCreatePaymentMethod = jest.fn();
 const mockUpdatePaymentMethod = jest.fn();
@@ -71,13 +57,9 @@ describe('PaymentController', () => {
           useValue: {
             createPayment: mockCreatePayment,
             getPayments: mockGetPayments,
-            getMetricsSummary: mockGetMetricsSummary,
-            getMetricsTrends: mockGetMetricsTrends,
-            getPaymentById: mockGetPaymentById,
             getPaymentByIdForViewer: mockGetPaymentByIdForViewer,
             updatePayment: mockUpdatePayment,
             cancelPayment: mockCancelPayment,
-            refundPayment: mockRefundPayment,
             getPaymentMethods: mockGetPaymentMethods,
             createPaymentMethod: mockCreatePaymentMethod,
             updatePaymentMethod: mockUpdatePaymentMethod,
@@ -139,83 +121,6 @@ describe('PaymentController', () => {
 
       // Assert
       expect(mockCreatePayment).toHaveBeenCalledWith(mockUser.id, dto);
-      expect(result).toBe(expected);
-    });
-  });
-
-  // ==================== findAll ====================
-  describe('findAll', () => {
-    it('debe retornar la lista de pagos filtrada por los parámetros de query', async () => {
-      // Arrange
-      const query: PaymentListQueryDTO = {
-        userId: 1,
-        status: PaymentStatus.PENDING,
-      };
-      const expected: PaymentDetailResponseDTO[] = [
-        { id: 'pay-1' },
-      ] as unknown as PaymentDetailResponseDTO[];
-      mockGetPayments.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.findAll(query);
-
-      // Assert
-      expect(mockGetPayments).toHaveBeenCalledWith(
-        query.userId,
-        query.professionalId,
-        query.status,
-      );
-      expect(result).toBe(expected);
-    });
-  });
-
-  // ==================== getSummary ====================
-  describe('getSummary', () => {
-    it('debe retornar el resumen de métricas de pagos', async () => {
-      // Arrange
-      const query: PaymentSummaryQueryDTO = {
-        userId: 1,
-      };
-      const expected: PaymentSummaryResponseDTO = {
-        totalPayments: 5,
-        successfulPayments: 4,
-        totalAmount: 500,
-        successRate: 80,
-        averageAmount: 100,
-      } as PaymentSummaryResponseDTO;
-      mockGetMetricsSummary.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.getSummary(query);
-
-      // Assert
-      expect(mockGetMetricsSummary).toHaveBeenCalledWith(
-        query.userId,
-        query.professionalId,
-      );
-      expect(result).toBe(expected);
-    });
-  });
-
-  // ==================== getTrends ====================
-  describe('getTrends', () => {
-    it('debe retornar las tendencias de pagos para los días indicados', async () => {
-      // Arrange
-      const query: PaymentTrendsQueryDTO = { days: 30, userId: 1 };
-      const expected: PaymentTrendsResponseDTO = {
-        trends: [],
-        days: 30,
-      };
-      mockGetMetricsTrends.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.getTrends(query);
-
-      // Assert
-      expect(mockGetMetricsTrends).toHaveBeenCalledWith(
-        query.days,
-        query.userId,
-      );
       expect(result).toBe(expected);
     });
   });
@@ -304,48 +209,6 @@ describe('PaymentController', () => {
 
       // Assert
       expect(mockCancelPayment).toHaveBeenCalledWith(param.id, mockUser.id);
-      expect(result).toBe(expected);
-    });
-  });
-
-  // ==================== refund ====================
-  describe('refund', () => {
-    it('debe requerir el permiso de auditoría de pagos o admin:all', () => {
-      // Arrange & Act
-      const requiredPermissions = new Reflector().get<string[]>(
-        PERMISSIONS_KEY,
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata, nunca se invoca desatado de la instancia
-        controller.refund,
-      );
-
-      // Assert
-      expect(requiredPermissions).toEqual([
-        PERMISSIONS.PAYMENTS.AUDIT_VIEW,
-        PERMISSIONS.ADMIN.ALL,
-      ]);
-    });
-
-    it('debe procesar un reembolso acotado al usuario autenticado y retornar el pago actualizado', async () => {
-      // Arrange
-      const param: PaymentIdParamDTO = { id: 'pay-1' };
-      const dto = {
-        amount: 50,
-        reason: RefundReason.SERVICE_NOT_PROVIDED,
-      } as RefundPaymentDto;
-      const expected: PaymentDetailResponseDTO = {
-        id: 'pay-1',
-      } as unknown as PaymentDetailResponseDTO;
-      mockRefundPayment.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.refund(param, dto, { user: mockUser });
-
-      // Assert
-      expect(mockRefundPayment).toHaveBeenCalledWith(
-        param.id,
-        dto,
-        mockUser.id,
-      );
       expect(result).toBe(expected);
     });
   });
@@ -440,17 +303,5 @@ describe('PaymentController', () => {
       );
       expect(result).toBeUndefined();
     });
-  });
-
-  // ==================== handleWebhooks ====================
-  // Removido junto con la ruta (auditoría 2026-09-04, Fase A): el endpoint permitía a cualquier
-  // usuario con sesión flipear el estado de un pago desde un `externalId` del body, sin verificar
-  // firma. El webhook de la pasarela real se especifica en
-  // openspec/changes/0014-dinelco-checkout-integration.md.
-  it('no expone un endpoint de webhook: la ruta fue removida por seguridad', () => {
-    // Arrange & Act & Assert
-    expect(
-      (controller as unknown as Record<string, unknown>).handleWebhooks,
-    ).toBeUndefined();
   });
 });

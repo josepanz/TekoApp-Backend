@@ -119,7 +119,7 @@ describe('AppModule', () => {
           { path: 'payments', method: RequestMethod.POST },
           { path: 'payments/:id', method: RequestMethod.PUT },
           { path: 'payments/:id/cancel', method: RequestMethod.POST },
-          { path: 'payments/:id/refund', method: RequestMethod.POST },
+          { path: 'admin/payments/:id/refund', method: RequestMethod.POST },
         ]),
       );
       expect(paymentCall?.routes).not.toEqual(

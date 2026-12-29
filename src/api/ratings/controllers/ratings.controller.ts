@@ -15,9 +15,6 @@ import {
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { RatingsService } from '../services/ratings.service';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@auth/guards/permissions.guard';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@auth/interfaces/user-data-on-jwt.interface';
 import {
   CreateRatingRequestDTO,
@@ -40,7 +37,6 @@ import {
 import {
   CreateRatingDocs,
   CreateProfessionalToClientRatingDocs,
-  FindAllRatingsDocs,
   GetRecentRatingsDocs,
   GetTopRatedProfessionalsDocs,
   FindByUserDocs,
@@ -93,16 +89,6 @@ export class RatingsController {
       req.user.id,
       dto,
     );
-  }
-
-  // Único endpoint sin masking de identidad — ve TODO (trazabilidad legal/disputas), por eso
-  // requiere un permiso de auditoría explícito, no solo estar logueado.
-  @Get()
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.RATINGS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @FindAllRatingsDocs()
-  async findAll(): Promise<RatingDetailResponseDTO[]> {
-    return this.ratingsService.findAll();
   }
 
   @Get('recent')

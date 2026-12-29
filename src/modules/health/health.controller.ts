@@ -42,7 +42,7 @@ const packageJson = JSON.parse(
 ) as PackageJson;
 
 @ApiTags('Healthcheck')
-@Controller('healthcheck')
+@Controller()
 export class HealthController implements OnModuleDestroy {
   private readonly redisClient: Redis;
 
@@ -74,7 +74,7 @@ export class HealthController implements OnModuleDestroy {
     this.redisClient.disconnect();
   }
 
-  @Get()
+  @Get('healthcheck')
   // Version-neutral a propósito: los manifiestos de K8s (ci/{develop,qa,master}/1_deployment.yml,
   // probes de startup/readiness/liveness) y el health check de Render (configurado fuera del
   // repo, en el dashboard) apuntan a /tekoapp-backend/api/healthcheck SIN /v1. Si este endpoint
@@ -94,8 +94,8 @@ export class HealthController implements OnModuleDestroy {
     return { status };
   }
 
-  @Get('details')
-  @Version(VERSION_NEUTRAL)
+  // Detalle para staff: bajo `/api/v1/admin/*`, como el resto de las rutas de staff.
+  @Get('admin/healthcheck/details')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.ADMIN.ALL)
   @ApiBearerAuth('JWT-auth')

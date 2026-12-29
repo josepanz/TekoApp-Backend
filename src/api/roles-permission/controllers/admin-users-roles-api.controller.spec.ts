@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsersRolesApiController } from './users-roles-api.controller';
+import { AdminUsersRolesApiController } from './admin-users-roles-api.controller';
 import { RolesApiService } from '../services/roles-permission-api.service';
 import { JwtAuthGuard } from '../../../modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../modules/auth/guards/permissions.guard';
@@ -10,12 +10,12 @@ const mockAssignRolesToUser = jest.fn();
 const mockGetUserWithRoles = jest.fn();
 const mockAssignPermissionsToUser = jest.fn();
 
-describe('UsersRolesApiController', () => {
-  let controller: UsersRolesApiController;
+describe('AdminUsersRolesApiController', () => {
+  let controller: AdminUsersRolesApiController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [UsersRolesApiController],
+      controllers: [AdminUsersRolesApiController],
       providers: [
         {
           provide: RolesApiService,
@@ -33,7 +33,9 @@ describe('UsersRolesApiController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
-    controller = module.get<UsersRolesApiController>(UsersRolesApiController);
+    controller = module.get<AdminUsersRolesApiController>(
+      AdminUsersRolesApiController,
+    );
   });
 
   afterEach(() => jest.clearAllMocks());

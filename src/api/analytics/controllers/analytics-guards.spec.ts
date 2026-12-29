@@ -8,7 +8,7 @@
 import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
 import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
 
-import { AnalyticsController } from './analytics.controller';
+import { AdminAnalyticsController } from './admin-analytics.controller';
 
 type Ctor = new (...args: never[]) => object;
 
@@ -23,7 +23,7 @@ const handlersOf = (controller: Ctor): string[] =>
     (name) => name !== 'constructor',
   );
 
-describe.each([['AnalyticsController', AnalyticsController]])(
+describe.each([['AdminAnalyticsController', AdminAnalyticsController]])(
   '%s',
   (_name, controller) => {
     it('debe declarar JwtAuthGuard y PermissionsGuard a nivel de clase', () => {

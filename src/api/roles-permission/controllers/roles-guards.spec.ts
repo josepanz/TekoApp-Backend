@@ -8,8 +8,8 @@
 import { JwtAuthGuard, PermissionsGuard } from '@modules/auth/guards';
 import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
 
-import { RolesApiController } from './roles-api.controller';
-import { UsersRolesApiController } from './users-roles-api.controller';
+import { AdminRolesApiController } from './admin-roles-api.controller';
+import { AdminUsersRolesApiController } from './admin-users-roles-api.controller';
 
 type Ctor = new (...args: never[]) => object;
 
@@ -25,8 +25,8 @@ const handlersOf = (controller: Ctor): string[] =>
   );
 
 describe.each([
-  ['RolesApiController', RolesApiController],
-  ['UsersRolesApiController', UsersRolesApiController],
+  ['AdminRolesApiController', AdminRolesApiController],
+  ['AdminUsersRolesApiController', AdminUsersRolesApiController],
 ])('%s', (_name, controller) => {
   it('debe declarar JwtAuthGuard y PermissionsGuard a nivel de clase', () => {
     // Arrange & Act

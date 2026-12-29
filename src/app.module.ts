@@ -129,7 +129,7 @@ export class AppModule implements NestModule {
       { path: 'payments', method: RequestMethod.POST },
       { path: 'payments/:id', method: RequestMethod.PUT },
       { path: 'payments/:id/cancel', method: RequestMethod.POST },
-      { path: 'payments/:id/refund', method: RequestMethod.POST },
+      { path: 'admin/payments/:id/refund', method: RequestMethod.POST },
       { path: 'payments/:id/tip', method: RequestMethod.POST },
       { path: 'payments/methods', method: RequestMethod.POST },
       { path: 'payments/methods/:id', method: RequestMethod.PUT },

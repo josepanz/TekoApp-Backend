@@ -16,7 +16,6 @@ import {
 
 const mockCreate = jest.fn();
 const mockCreateProfessionalToClientRating = jest.fn();
-const mockFindAll = jest.fn();
 const mockGetRecentRatings = jest.fn();
 const mockGetTopRatedProfessionals = jest.fn();
 const mockFindByUser = jest.fn();
@@ -55,7 +54,6 @@ describe('RatingsController', () => {
             create: mockCreate,
             createProfessionalToClientRating:
               mockCreateProfessionalToClientRating,
-            findAll: mockFindAll,
             getRecentRatings: mockGetRecentRatings,
             getTopRatedProfessionals: mockGetTopRatedProfessionals,
             findByUser: mockFindByUser,
@@ -151,21 +149,6 @@ describe('RatingsController', () => {
           {} as CreateProfessionalToClientRatingRequestDTO,
         ),
       ).rejects.toThrow('Solo un profesional puede calificar a un cliente');
-    });
-  });
-
-  describe('findAll', () => {
-    it('debe retornar todas las calificaciones', async () => {
-      // Arrange
-      const expected = [{ id: 'uuid-1', rating: 4 }];
-      mockFindAll.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.findAll();
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockFindAll).toHaveBeenCalled();
     });
   });
 

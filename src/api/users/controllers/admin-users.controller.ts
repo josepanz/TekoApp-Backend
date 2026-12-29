@@ -31,9 +31,9 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 
 @ApiTags('Users')
 @ApiBearerAuth()
-@Controller('users')
+@Controller('admin/users')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-export class UsersController {
+export class AdminUsersController {
   constructor(private readonly usersApiService: UsersApiService) {}
 
   @Get()

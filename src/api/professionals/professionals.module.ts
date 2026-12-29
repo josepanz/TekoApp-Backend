@@ -4,6 +4,7 @@ import { ProfessionalPositionDbModule } from '@modules/professional-position-db/
 import { ReportModule } from '@modules/report/report.module';
 import { NotificationsApiModule } from '@api/notifications/notifications.module';
 import { ProfessionalsController } from './controllers/professionals.controller';
+import { AdminProfessionalsController } from './controllers/admin-professionals.controller';
 import { AdminProfessionalsExportController } from './controllers/admin-professionals-export.controller';
 import { ProfessionalsService } from './services/professionals.service';
 
@@ -19,7 +20,11 @@ import { LocationHistoryDbModule } from '@modules/location-history-db/location-h
     ReportModule,
     NotificationsApiModule,
   ],
-  controllers: [ProfessionalsController, AdminProfessionalsExportController],
+  controllers: [
+    ProfessionalsController,
+    AdminProfessionalsController,
+    AdminProfessionalsExportController,
+  ],
   providers: [ProfessionalsService],
   exports: [ProfessionalsService],
 })

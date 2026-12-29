@@ -22,10 +22,10 @@ import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { Permissions } from '@common/decorators/permissions.decorator';
 
 @ApiTags('Roles')
-@Controller('roles')
+@Controller('admin/roles')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-export class RolesApiController {
+export class AdminRolesApiController {
   constructor(private readonly rolesApiService: RolesApiService) {}
 
   @Post()

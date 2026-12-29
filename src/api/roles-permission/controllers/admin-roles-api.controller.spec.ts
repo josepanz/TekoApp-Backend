@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { RolesApiController } from './roles-api.controller';
+import { AdminRolesApiController } from './admin-roles-api.controller';
 import { RolesApiService } from '../services/roles-permission-api.service';
 import { JwtAuthGuard } from '../../../modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../modules/auth/guards/permissions.guard';
@@ -10,12 +10,12 @@ const mockGetAllRoles = jest.fn();
 const mockGetRoleById = jest.fn();
 const mockUpdateRole = jest.fn();
 
-describe('RolesApiController', () => {
-  let controller: RolesApiController;
+describe('AdminRolesApiController', () => {
+  let controller: AdminRolesApiController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [RolesApiController],
+      controllers: [AdminRolesApiController],
       providers: [
         {
           provide: RolesApiService,
@@ -34,7 +34,7 @@ describe('RolesApiController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
-    controller = module.get<RolesApiController>(RolesApiController);
+    controller = module.get<AdminRolesApiController>(AdminRolesApiController);
   });
 
   afterEach(() => jest.clearAllMocks());
