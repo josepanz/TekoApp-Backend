@@ -542,7 +542,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Login cliente_a.<br>2. Llamar `GET /admin/ai-disclosures`, `GET /admin/audit-logs`, `GET /users`, `GET /admin/legal/document-versions`, `POST /professionals/1/verify`, `POST /professionals/1/suspend`. |
+| Pasos | 1. Login cliente_a.<br>2. Llamar `GET /admin/ai-disclosures`, `GET /admin/audit-logs`, `GET /admin/users`, `GET /admin/legal/document-versions`, `POST /admin/professionals/1/verify`, `POST /admin/professionals/1/suspend`. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 en los 6. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Guards de autorización › cliente_a: <método> <ruta> -> 403` (it.each) |
@@ -557,7 +557,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Login del usuario.<br>2. `POST /professionals/1/verify` y `/suspend` con `{reason}`. |
+| Pasos | 1. Login del usuario.<br>2. `POST /admin/professionals/1/verify` y `/suspend` con `{reason}`. |
 | Datos de prueba | pro_aprobado, compliance |
 | Resultado esperado | 403. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Guards de autorización › <fixture> sin permiso no puede verify/suspend de professionals (403)` (it.each) |
@@ -617,7 +617,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Login compliance.<br>2. `GET /users`, `/admin/audit-logs`, `/admin/ai-disclosures`. |
+| Pasos | 1. Login compliance.<br>2. `GET /admin/users`, `/admin/audit-logs`, `/admin/ai-disclosures`. |
 | Datos de prueba | compliance |
 | Resultado esperado | 403 en los 3. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Rol COMPLIANCE › compliance recibe 403 en endpoint admin ajeno GET <ruta>` (it.each) |

@@ -290,20 +290,20 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Resultado esperado | El dueño y admin lo ven; otro usuario 403/404; sin JWT 401; inexistente 404 |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `GET /payments/:id: el dueño y admin lo ven; otro usuario 403/404; sin JWT 401; inexistente 404` |
 
-### CP-BE-PAY-018 — /payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría
+### CP-BE-PAY-018 — /payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-PAY-018 |
-| Título | /payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría |
+| Título | /payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
-| Resultado esperado | /payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría |
-| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `/payments/me solo devuelve lo propio; GET /payments (global), summary, trends y export exigen permiso de auditoría` |
+| Resultado esperado | /payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría |
+| Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `/payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría` |
 
 ### CP-BE-PAY-019 — PUT /payments/:id por un usuario que no es el dueño -> 403 y el pago no cambia
 
@@ -855,7 +855,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Prioridad | P1 |
 | Trazabilidad | DEF-BE-049 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); `.env.e2e` con `PAYMENT_GATEWAY_PROVIDER=fake`. Clientes, profesional, servicios y pagos se crean por API (sufijo único por corrida). |
-| Pasos | POST /promotions con `applicableCategories: [no-existe-xyz]`.<br>POST con `isClientOnly` e `isProfessionalOnly` en true. |
+| Pasos | POST /admin/promotions con `applicableCategories: [no-existe-xyz]`.<br>POST con `isClientOnly` e `isProfessionalOnly` en true. |
 | Datos de prueba | códigos únicos por corrida |
 | Resultado esperado | 400 (con `errorCode: PROMOTION_UNKNOWN_CATEGORY` en el primero); la promo no existe en DB. |
 | Automatizado en | `test/e2e-real/pagos-promos.e2e-real-spec.ts` — `DEF-BE-049: una categoría inexistente o isClientOnly + isProfessionalOnly ...` |

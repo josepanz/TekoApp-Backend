@@ -284,7 +284,7 @@ TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
 - **Escalado:** HPA (Horizontal Pod Autoscaler) por CPU/memoria
 - **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER 1001` (numérico) antes de `CMD`
 - **Health checks:** probes de cada Deployment y de Render sobre `/tekoapp-backend/api/healthcheck`
-  (solo estado; detalle en `/healthcheck/details` para administradores)
+  (solo estado; detalle en `/api/v1/admin/healthcheck/details` para administradores)
 - **CI/CD:** Pipeline `lint → test → build → scan → deploy`; seguridad automática (CodeQL, Semgrep, gitleaks, Trivy, SBOM, Hadolint, kube-linter) y Dependabot — ver `.github/SECURITY.md`
 
 Los manifiestos YAML de infraestructura se encuentran en `/ci`.

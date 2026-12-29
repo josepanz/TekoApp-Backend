@@ -62,20 +62,20 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer |
 | Automatizado en | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` — `DEF-BE-068: un token temporal (verificación/recuperación) firmado y vigente tampoco sirve de Bearer` |
 
-### CP-BE-SEC-005 — DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede
+### CP-BE-SEC-005 — DEF-BE-069: /admin/analytics/dashboard y /admin/analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-005 |
-| Título | DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede |
+| Título | DEF-BE-069: /admin/analytics/dashboard y /admin/analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede |
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (lockout permanente, CORREGIDO: bloqueo temporal con backoff). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede |
-| Automatizado en | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` — `DEF-BE-069: /analytics/dashboard y /analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede` |
+| Resultado esperado | DEF-BE-069: /admin/analytics/dashboard y /admin/analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede |
+| Automatizado en | `test/e2e-real/seguridad-w4.e2e-real-spec.ts` — `DEF-BE-069: /admin/analytics/dashboard y /admin/analytics/categories exigen sesión (401) y permiso (403 al cliente); el admin sí accede` |
 
 ### CP-BE-SEC-006 — 4 fallos bloquean el login 5 min con 429 + Retry-After; nunca queda BLOCKED; aviso por email
 

@@ -212,20 +212,20 @@ Anonimato en todas las respuestas, doble calificación, IDOR en el alta, ciclo d
 | Resultado esperado | mass assignment: campos no declarados (userId, createdBy, isReported) se rechazan con 400 |
 | Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `mass assignment: campos no declarados (userId, createdBy, isReported) se rechazan con 400` |
 
-### CP-BE-RAT-013 — sin token -> 401 en todos los endpoints de ratings; cliente común en GET /ratings -> 403
+### CP-BE-RAT-013 — sin token -> 401 en todos los endpoints de ratings; cliente común en GET /admin/ratings -> 403
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-RAT-013 |
-| Título | sin token -> 401 en todos los endpoints de ratings; cliente común en GET /ratings -> 403 |
+| Título | sin token -> 401 en todos los endpoints de ratings; cliente común en GET /admin/ratings -> 403 |
 | Tipo / Nivel | e2e |
 | Prioridad | P2 |
 | Trazabilidad | M7 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); S2-A01 (IDOR en ratings, propinas y disputas); DEF-BE-061..066 y 071 (esta ola). |
 | Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes, profesionales, servicios y pagos se crean por API en cada corrida (nombre único por autor para detectar fugas de identidad por texto). Los pagos se confirman por el camino real de la pasarela FAKE (helper gatewayDecide). |
 | Pasos | Reproducir las llamadas HTTP/WebSocket del test indicado en «Automatizado en» (cada `it` es un flujo completo con sus datos creados por API); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
-| Resultado esperado | sin token -> 401 en todos los endpoints de ratings; cliente común en GET /ratings -> 403 |
-| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `sin token -> 401 en todos los endpoints de ratings; cliente común en GET /ratings -> 403` |
+| Resultado esperado | sin token -> 401 en todos los endpoints de ratings; cliente común en GET /admin/ratings -> 403 |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `sin token -> 401 en todos los endpoints de ratings; cliente común en GET /admin/ratings -> 403` |
 
 ### CP-BE-RAT-014 — DEF-BE-062: otro cliente NO puede calificar un servicio ajeno -> 403/404 y no se crea
 
