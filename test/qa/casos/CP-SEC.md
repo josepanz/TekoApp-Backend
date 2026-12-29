@@ -302,3 +302,10 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
 | Resultado esperado | Rechaza un avatar sobre el tope (413) |
 | Automatizado en | `test/e2e-real/uploads-presigned.e2e-real-spec.ts` |
+
+## Límites por dominio (2026-12-29)
+
+| ID | Título | Prio | Resultado esperado | Automatizado en |
+|---|---|---|---|---|
+| CP-BE-SEC-BORDE-005 | Límites de pagos, subidas y búsqueda | P1 | 429 al pasar el cupo | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
+| CP-BE-SEC-BORDE-006 | Enrutado de los limitadores | P1 | corren sobre las URL con `/v1` | `src/app.module.spec.ts` |
