@@ -107,9 +107,10 @@ export class PrismaPaginationUtil {
             ? mapping[field]
             : field;
         if (isSafeField && direction) {
-          orderBy = {
-            [targetOrderField]: direction.toLowerCase() as 'asc' | 'desc',
-          };
+          // fromEntries define una propiedad propia: la clave nunca toca el prototipo.
+          orderBy = Object.fromEntries([
+            [targetOrderField, direction.toLowerCase() as 'asc' | 'desc'],
+          ]);
         }
       }
 
