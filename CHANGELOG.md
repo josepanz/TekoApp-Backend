@@ -1,3 +1,8 @@
+## 2.1.0-develop.25 (2026-12-29)
+
+* ci: migra el repo a la organización tekoapp (#83) ([3533b83](https://github.com/tekoapp/TekoApp-Backend/commit/3533b83)), closes [#83](https://github.com/tekoapp/TekoApp-Backend/issues/83)
+* chore: usa nombres genéricos para la configuración de agentes (#82) ([43c07a7](https://github.com/tekoapp/TekoApp-Backend/commit/43c07a7)), closes [#82](https://github.com/tekoapp/TekoApp-Backend/issues/82)
+
 ## 2.1.0-develop.24 (2026-12-29)
 
 * fix(payments): pendientes de reembolsos, cobros y notificaciones (#81) ([301e82b](https://github.com/tekoapp/TekoApp-Backend/commit/301e82b)), closes [#81](https://github.com/tekoapp/TekoApp-Backend/issues/81)
