@@ -1,3 +1,7 @@
+## 2.1.0-develop.24 (2026-12-29)
+
+* fix(payments): pendientes de reembolsos, cobros y notificaciones (#81) ([301e82b](https://github.com/josepanz/TekoApp-Backend/commit/301e82b)), closes [#81](https://github.com/josepanz/TekoApp-Backend/issues/81)
+
 ## 2.1.0-develop.23 (2026-12-29)
 
 * feat(admin): api de staff para el backoffice (#80) ([8c9fc73](https://github.com/josepanz/TekoApp-Backend/commit/8c9fc73)), closes [#80](https://github.com/josepanz/TekoApp-Backend/issues/80)
