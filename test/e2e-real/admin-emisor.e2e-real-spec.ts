@@ -27,7 +27,6 @@ import {
 } from './helpers/e2e-app';
 import { registerUser } from './helpers/w2';
 
-const ISSUER = 'https://guardian.e2e.local';
 const AUDIENCE = 'urn:tekoapp:admin';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
@@ -44,6 +43,8 @@ interface TokenOptions {
 describe('Dos emisores en /admin (e2e real)', () => {
   let jwks: Server;
   let privateKey: KeyLike;
+  // El propio servidor del JWKS hace de emisor, para que `userinfo` sea alcanzable.
+  let issuer: string;
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let db: PrismaDatasource;
@@ -64,7 +65,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
         typ: 'at+jwt',
         ...o.header,
       })
-      .setIssuer(o.issuer ?? ISSUER)
+      .setIssuer(o.issuer ?? issuer)
       .setAudience(o.audience ?? AUDIENCE)
       .setSubject(o.subject ?? 'e2e-staff')
       .setIssuedAt()
@@ -86,13 +87,28 @@ describe('Dos emisores en /admin (e2e real)', () => {
       kid: 'e2e',
       alg: 'ES256',
     };
-    jwks = createServer((_req, res) => {
+    jwks = createServer((req, res) => {
       res.setHeader('content-type', 'application/json');
+      if (req.url === '/userinfo') {
+        const [, payload] = String(req.headers.authorization).split('.');
+        const { sub } = JSON.parse(
+          Buffer.from(payload, 'base64url').toString(),
+        );
+        res.end(
+          JSON.stringify({
+            sub,
+            email: `${sub}@guardian.e2e.local`,
+            name: 'Perfil E2E',
+          }),
+        );
+        return;
+      }
       res.end(JSON.stringify({ keys: [jwk] }));
     });
     await new Promise<void>((done) => jwks.listen(0, '127.0.0.1', done));
-    process.env.GUARDIAN_ISSUER = ISSUER;
-    process.env.GUARDIAN_JWKS_URI = `http://127.0.0.1:${(jwks.address() as AddressInfo).port}/jwks`;
+    issuer = `http://127.0.0.1:${(jwks.address() as AddressInfo).port}`;
+    process.env.GUARDIAN_ISSUER = issuer;
+    process.env.GUARDIAN_JWKS_URI = `${issuer}/jwks`;
     process.env.GUARDIAN_AUDIENCE = AUDIENCE;
     await boot(true);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
@@ -193,6 +209,23 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .expect(403);
     // Con el permiso de reembolso pasa la autorización y recién ahí no encuentra el pago.
     await http.post(`${payment}/refund`).set(refunder).send(refund).expect(404);
+  });
+
+  // CP-BE-ADM-036
+  it('el alta de un staff sin email en el token lo completa desde userinfo', async () => {
+    const subject = `e2e-info-${uniqueSuffix()}`;
+    const token = await sign({
+      subject,
+      claims: { email: undefined, name: undefined },
+    });
+
+    await http.get(ADMIN_URL).set(bearer(token)).expect(200);
+
+    const staff = await db.extended.staffMembers.findUniqueOrThrow({
+      where: { guardianSub: subject },
+    });
+    expect(staff.email).toBe(`${subject}@guardian.e2e.local`);
+    expect(staff.displayName).toBe('Perfil E2E');
   });
 
   // CP-BE-ADM-023

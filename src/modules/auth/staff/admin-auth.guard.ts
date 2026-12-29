@@ -26,6 +26,7 @@ import {
   GuardianTokenVerifier,
   GuardianUnavailableError,
 } from './guardian-token.verifier';
+import { GuardianUserInfoClient } from './guardian-userinfo.client';
 import { hasStaffPermission } from './staff-permissions';
 import {
   STAFF_PRINCIPAL,
@@ -55,6 +56,7 @@ export class AdminAuthGuard implements CanActivate {
     private readonly config: ConfigType<AppConfigType>,
     private readonly verifier: GuardianTokenVerifier,
     private readonly staffDb: StaffMembersDbService,
+    private readonly userInfo: GuardianUserInfoClient,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -104,11 +106,14 @@ export class AdminAuthGuard implements CanActivate {
       throw this.invalidToken();
     }
 
-    const staff = await this.staffDb.resolveOnAccess({
-      guardianSub: claims.sub,
-      email: claims.email,
-      displayName: claims.name,
-    });
+    const staff = await this.staffDb.resolveOnAccess(
+      {
+        guardianSub: claims.sub,
+        email: claims.email,
+        displayName: claims.name,
+      },
+      () => this.userInfo.fetchProfile(token, claims.sub),
+    );
     if (staff.status !== StaffMemberStatus.ACTIVE) {
       throw new ForbiddenException(t('auth.NO_PERMISSIONS_ASSIGNED'));
     }

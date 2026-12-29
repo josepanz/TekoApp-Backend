@@ -10,6 +10,7 @@ import {
   GUARDIAN_KEY_RESOLVER,
   GuardianTokenVerifier,
 } from './guardian-token.verifier';
+import { GuardianUserInfoClient } from './guardian-userinfo.client';
 
 export function createGuardianKeyResolver(
   config: ConfigType<AppConfigType>,
@@ -33,6 +34,7 @@ export function createGuardianKeyResolver(
       useFactory: createGuardianKeyResolver,
     },
     GuardianTokenVerifier,
+    GuardianUserInfoClient,
     { provide: APP_GUARD, useClass: AdminAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: AdminAuditInterceptor },
   ],

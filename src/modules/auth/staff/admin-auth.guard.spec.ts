@@ -79,6 +79,7 @@ describe('AdminAuthGuard', () => {
       mockConfig as never,
       mockVerifier as never,
       mockStaffDb as never,
+      { fetchProfile: jest.fn() } as never,
     );
     ownCanActivate = jest.fn();
     (guard as unknown as { ownJwt: unknown }).ownJwt = {
@@ -140,11 +141,14 @@ describe('AdminAuthGuard', () => {
 
     await guard.canActivate(contextFor(AdminStub, 'list', req));
 
-    expect(mockStaffDb.resolveOnAccess).toHaveBeenCalledWith({
-      guardianSub: 'sub-1',
-      email: undefined,
-      displayName: undefined,
-    });
+    expect(mockStaffDb.resolveOnAccess).toHaveBeenCalledWith(
+      {
+        guardianSub: 'sub-1',
+        email: undefined,
+        displayName: undefined,
+      },
+      expect.any(Function),
+    );
     expect(req.user).toMatchObject({
       id: -1,
       staffId: 7,

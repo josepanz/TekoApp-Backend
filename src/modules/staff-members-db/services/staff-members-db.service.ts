@@ -23,16 +23,23 @@ export class StaffMembersDbService {
    * simultáneas no crean dos filas: la que pierde recibe P2002 y relee. Devuelve también los
    * deshabilitados (quien llama decide); a esos no se les actualiza `lastSeenAt`.
    */
-  async resolveOnAccess(identity: StaffIdentity): Promise<StaffMembers> {
+  async resolveOnAccess(
+    identity: StaffIdentity,
+    loadProfile?: () => Promise<Pick<StaffIdentity, 'email' | 'displayName'>>,
+  ): Promise<StaffMembers> {
     const existing = await this.findByGuardianSub(identity.guardianSub);
     if (existing) return this.touch(existing, identity);
+
+    // Solo en el alta y si el token no trae email.
+    const profile =
+      !identity.email && loadProfile ? await loadProfile() : undefined;
 
     try {
       return await this.prisma.extended.staffMembers.create({
         data: {
           guardianSub: identity.guardianSub,
-          email: identity.email,
-          displayName: identity.displayName,
+          email: identity.email ?? profile?.email,
+          displayName: identity.displayName ?? profile?.displayName,
           lastSeenAt: new Date(),
           createdBy: CREATED_BY,
         },

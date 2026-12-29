@@ -49,6 +49,38 @@ describe('StaffMembersDbService.resolveOnAccess', () => {
     });
   });
 
+  it('completa email y nombre al dar de alta a un staff sin email', async () => {
+    mockStaffMembers.findUnique.mockResolvedValue(null);
+    mockStaffMembers.create.mockResolvedValue({ id: 1 });
+    const loadProfile = jest
+      .fn()
+      .mockResolvedValue({ email: 'u@b.test', displayName: 'Ana' });
+
+    await service.resolveOnAccess({ guardianSub: 'sub-1' }, loadProfile);
+
+    const data: unknown = expect.objectContaining<Record<string, unknown>>({
+      email: 'u@b.test',
+      displayName: 'Ana',
+    });
+    expect(mockStaffMembers.create).toHaveBeenCalledWith({ data });
+  });
+
+  it.each<[string, object | null, object]>([
+    ['ya existe', { status: 'ACTIVE', lastSeenAt: new Date() }, {}],
+    ['trae email en el token', null, { email: 'a@b.test' }],
+  ])('no consulta el perfil si el staff %s', async (_caso, row, extra) => {
+    mockStaffMembers.findUnique.mockResolvedValue(row);
+    mockStaffMembers.create.mockResolvedValue({ id: 1 });
+    const loadProfile = jest.fn();
+
+    await service.resolveOnAccess(
+      { guardianSub: 'sub-1', ...extra },
+      loadProfile,
+    );
+
+    expect(loadProfile).not.toHaveBeenCalled();
+  });
+
   it('ante P2002 en el alta relee la fila que ganó la carrera', async () => {
     mockStaffMembers.findUnique
       .mockResolvedValueOnce(null)
