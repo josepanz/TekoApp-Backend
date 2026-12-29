@@ -245,3 +245,19 @@ El backend es la fuente de verdad del contrato. Antes de mergear un cambio que l
    patch; `test:`/`chore:` no generan versión. Ramas, promociones y hotfixes:
    [`gitflow.md`](../openspec/ecosystem/gitflow.md).
 7. Si el cambio afecta a Web o Mobile, enlazá sus PRs (§6).
+
+## 8. GitHub Actions: interruptores
+
+Variables del repo o de la organización (Settings → Secrets and variables → Actions → Variables).
+
+| Variable | Efecto | Sin definir |
+| --- | --- | --- |
+| `ACTIONS_ENABLED` | con `false` apaga todos los jobs | encendido |
+| `ACTIONS_ON_PRIVATE` | con `true` permite correr con el repo privado | en privado no corre nada |
+| `SECURITY_SCAN_ENABLED` | con `false` apaga los análisis de `security.yml` y el escaneo de imagen | encendido |
+| `SECURITY_SCHEDULE_ENABLED` | con `true` corre el análisis semanal programado | apagado |
+| `RELEASE_ENABLED` | con `false` apaga release y deploy | encendido |
+| `DOCKER_ENABLED` | con `false` apaga la validación, publicación y escaneo de la imagen | encendido |
+
+Las corridas programadas no informan la visibilidad del repo: dependen solo de las variables.
+Con el plan Free, las variables y los secretos de organización no llegan a repos privados: cargarlos en el propio repo.
