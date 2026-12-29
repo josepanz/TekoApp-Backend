@@ -1,0 +1,11 @@
+{
+  "NOTIFICATION_APPROVED_TITLE": "Reembolso aprobado",
+  "NOTIFICATION_APPROVED_MESSAGE": "Aprobamos tu solicitud de reembolso de {amount}. Motivo: {reason}",
+  "NOTIFICATION_REJECTED_TITLE": "Solicitud de reembolso rechazada",
+  "NOTIFICATION_REJECTED_MESSAGE": "Rechazamos tu solicitud de reembolso. Motivo: {reason}",
+  "NOT_FOUND": "Solicitud de reembolso no encontrada",
+  "ALREADY_PENDING": "Ya existe una solicitud de reembolso pendiente para este pago",
+  "PAYMENT_NOT_REFUNDABLE": "Solo un pago completado o con reembolso parcial admite una solicitud de reembolso",
+  "AMOUNT_EXCEEDS_REFUNDABLE": "El monto supera lo que queda por reembolsar",
+  "NOT_PENDING": "La solicitud ya no está pendiente o se está procesando"
+}

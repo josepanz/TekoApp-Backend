@@ -651,8 +651,9 @@ export class PaymentDbService {
   async completeRefundTransaction(
     transactionId: number,
     gatewayReference: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    await this.prisma.extended.paymentTransaction.update({
+    await (tx ?? this.prisma.extended).paymentTransaction.update({
       where: { id: transactionId },
       data: {
         status: TransactionStatus.COMPLETED,
@@ -671,8 +672,9 @@ export class PaymentDbService {
     transactionId: number,
     amount: number,
     failureReason: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    await this.prisma.extended.$transaction(async (client) => {
+    const run = async (client: Prisma.TransactionClient) => {
       const locked = await client.$queryRaw<
         {
           refund_details: Prisma.JsonValue | null;
@@ -704,7 +706,12 @@ export class PaymentDbService {
           failureReason,
         },
       });
-    });
+    };
+
+    if (tx) return run(tx);
+    await this.prisma.extended.$transaction((innerTx) =>
+      run(innerTx as unknown as Prisma.TransactionClient),
+    );
   }
 
   /** Reembolsos manuales a la espera de que staff confirme la transferencia. */

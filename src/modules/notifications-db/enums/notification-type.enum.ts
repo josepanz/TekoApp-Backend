@@ -13,6 +13,8 @@ export enum NotificationType {
   CONTRACT_AWAITING_SIGNATURE = 'contract_awaiting_signature',
   CONTRACT_SIGNED = 'contract_signed',
   PAYMENT_REFUNDED = 'payment_refunded',
+  REFUND_REQUEST_APPROVED = 'refund_request_approved',
+  REFUND_REQUEST_REJECTED = 'refund_request_rejected',
   DOCUMENT_APPROVED = 'document_approved',
   DOCUMENT_REJECTED = 'document_rejected',
   DISPUTE_OPENED = 'dispute_opened',

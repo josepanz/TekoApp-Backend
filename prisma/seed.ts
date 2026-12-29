@@ -138,6 +138,25 @@ async function main() {
     });
   }
 
+  // Decisión de reembolsos: solo staff; el rol ADMIN la recibe de forma explícita.
+  const refundDecide = await prisma.permissions.findUniqueOrThrow({
+    where: { name: PERMISSIONS.PAYMENTS.REFUND_DECIDE },
+  });
+  await prisma.rolePermissions.upsert({
+    where: {
+      roleId_permissionId: {
+        roleId: adminRole.id,
+        permissionId: refundDecide.id,
+      },
+    },
+    update: {},
+    create: {
+      roleId: adminRole.id,
+      permissionId: refundDecide.id,
+      createdBy: 'seed',
+    },
+  });
+
   // ─── Rol COMPLIANCE (auditoría legal) ───────────────────────────────────────
   // Pedido en TekoApp-Frontend-Web/PENDING.md: versiones legales + políticas de retención
   // (`legal.config:manage`) y auditoría de consentimientos (`legal.consent-audit:read`).
