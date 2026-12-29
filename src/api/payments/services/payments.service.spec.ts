@@ -45,6 +45,7 @@ const mockFindPromotionUsageForService = jest.fn();
 const mockCreatePaymentWithTransaction = jest.fn();
 const mockFindAllPayments = jest.fn();
 const mockFindPaymentByReferenceId = jest.fn();
+const mockFindPaymentDetailForStaff = jest.fn();
 const mockUpdatePayment = jest.fn();
 const mockUpdatePaymentConditional = jest.fn();
 const mockReserveRefund = jest.fn();
@@ -187,6 +188,7 @@ describe('PaymentApiService', () => {
             createPaymentWithTransaction: mockCreatePaymentWithTransaction,
             findAllPayments: mockFindAllPayments,
             findPaymentByReferenceId: mockFindPaymentByReferenceId,
+            findPaymentDetailForStaff: mockFindPaymentDetailForStaff,
             updatePayment: mockUpdatePayment,
             updatePaymentConditional: mockUpdatePaymentConditional,
             reserveRefund: mockReserveRefund,
@@ -1007,6 +1009,21 @@ describe('PaymentApiService', () => {
   // ============================================================
   // cancelPayment
   // ============================================================
+
+  describe('getPaymentDetailForStaff', () => {
+    it('lanza NotFoundException si el pago no existe', async () => {
+      // Arrange
+      mockFindPaymentDetailForStaff.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getPaymentDetailForStaff(BASE_PAYMENT_REF),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindPaymentDetailForStaff).toHaveBeenCalledWith(
+        BASE_PAYMENT_REF,
+      );
+    });
+  });
 
   describe('updatePayment', () => {
     it('DEF-BE-037: debe lanzar ForbiddenException si quien edita no es el dueño del pago y no escribir', async () => {

@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { Permissions } from '@common/decorators/permissions.decorator';
@@ -19,6 +19,7 @@ import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaginationQueryDTO } from '@common/dtos/pagination.dto';
 import { PaginatedResponse } from '@common/dtos/response-with-pagination.dto';
 import { CategoriesService } from '../services/categories.service';
+import { mapCategoryDetail } from '../helpers/category-detail.helper';
 import { CreateCategoryDto } from '../dtos/request/create-category.dto';
 import { UpdateCategoryDto } from '../dtos/request/update-category.dto';
 import {
@@ -63,6 +64,20 @@ export class AdminCategoriesController {
       query.page,
       query.pageSize,
     ) as unknown as Promise<PaginatedResponse<CategoryDetailResponseDTO>>;
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
+  @ApiOperation({
+    summary: 'Detalle de una categoría, incluidas las ocultas o inactivas',
+  })
+  @ApiResponse({ status: 200, type: CategoryDetailResponseDTO })
+  @ApiResponse({ status: 404, description: 'Categoría inexistente' })
+  async findOne(
+    @Param() param: CategoryIdParamDTO,
+  ): Promise<CategoryDetailResponseDTO> {
+    return mapCategoryDetail(await this.categoriesService.findOne(param.id));
   }
 
   @Patch(':id')

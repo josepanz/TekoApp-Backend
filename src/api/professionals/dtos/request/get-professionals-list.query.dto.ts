@@ -1,3 +1,4 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import {
   IsBoolean,
   IsInt,
@@ -8,7 +9,7 @@ import {
   Max,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 
 export class GetProfessionalsListQueryDTO extends PaginatedRequest<GetProfessionalsListQueryDTO> {
@@ -75,7 +76,7 @@ export class GetProfessionalsListQueryDTO extends PaginatedRequest<GetProfession
     example: true,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
+  @BooleanQuery()
   @IsBoolean()
   isAvailable?: boolean;
 

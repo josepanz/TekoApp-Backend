@@ -814,3 +814,15 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Datos de prueba | Coordenadas ficticias; sin datos reales. |
 | Resultado esperado | Sin posición en Redis ni puntos en location_pings. |
 | Automatizado en | `test/e2e-real/ubicacion-almacenamiento.e2e-real-spec.ts` |
+
+### CP-BE-LOC-048 — Los booleanos de la búsqueda cercana distinguen verdadero de falso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-048 |
+| Título | Los booleanos de la búsqueda cercana distinguen verdadero de falso |
+| Tipo / Nivel | unitaria |
+| Prioridad | P2 |
+| Datos de prueba | `true`, `1`, `false`, `0`, `si` |
+| Resultado esperado | `true`/`1` y `false`/`0` se interpretan; otro valor es inválido; sin enviar queda en `true`. |
+| Automatizado en | `src/api/locations/dtos/request/find-nearby-query.dto.spec.ts` |

@@ -118,6 +118,7 @@ export class AppModule implements NestModule {
         version: '1',
       });
 
+    // Toda ruta declara `version`: sin ella Nest monta el limitador en una URL sin `/v1` y no corre.
     // Rutas enumeradas explícitamente (nada de comodín `*`): este stack usa Express 5, cuyo
     // `path-to-regexp` v8 exige comodines con nombre (`*splat`) y Nest resuelve `forRoutes()` con
     // su propio matcher interno — mezclar versiones de comodín es justo el tipo de discrepancia
@@ -126,33 +127,57 @@ export class AppModule implements NestModule {
       // El árbol de payments/* que muta (creación, transición de estado, métodos de pago,
       // propinas). Las lecturas (GET) quedan fuera: 20/hora sería demasiado estricto para
       // listados/consultas.
-      { path: 'payments', method: RequestMethod.POST },
-      { path: 'payments/:id', method: RequestMethod.PUT },
-      { path: 'payments/:id/cancel', method: RequestMethod.POST },
-      { path: 'admin/payments/:id/refund', method: RequestMethod.POST },
-      { path: 'payments/:id/tip', method: RequestMethod.POST },
-      { path: 'payments/methods', method: RequestMethod.POST },
-      { path: 'payments/methods/:id', method: RequestMethod.PUT },
-      { path: 'payments/methods/:id', method: RequestMethod.DELETE },
+      { path: 'payments', method: RequestMethod.POST, version: '1' },
+      { path: 'payments/:id', method: RequestMethod.PUT, version: '1' },
+      { path: 'payments/:id/cancel', method: RequestMethod.POST, version: '1' },
+      {
+        path: 'admin/payments/:id/refund',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      { path: 'payments/:id/tip', method: RequestMethod.POST, version: '1' },
+      { path: 'payments/methods', method: RequestMethod.POST, version: '1' },
+      { path: 'payments/methods/:id', method: RequestMethod.PUT, version: '1' },
+      {
+        path: 'payments/methods/:id',
+        method: RequestMethod.DELETE,
+        version: '1',
+      },
     );
 
+    // Las lecturas (`uploads/presigned-url`, `uploads/info`) quedan fuera: los clientes piden una URL
+    // por imagen mostrada y 10/hora las dejaría sin poder ver archivos.
     consumer.apply(limiters.upload).forRoutes(
       // uploads/* (imagen, documento, avatar, docs de comercio) + los dos endpoints multipart de
       // documentos y portafolio profesional (usan FileInterceptor, no viven bajo /uploads).
-      { path: 'uploads/image', method: RequestMethod.POST },
-      { path: 'uploads/document', method: RequestMethod.POST },
-      { path: 'uploads/avatar', method: RequestMethod.POST },
-      { path: 'uploads/merchant-docs', method: RequestMethod.POST },
-      { path: 'uploads/presigned-url', method: RequestMethod.GET },
-      { path: 'uploads/info/:filename', method: RequestMethod.GET },
-      { path: 'uploads/:filename', method: RequestMethod.DELETE },
-      { path: 'professionals/me/documents', method: RequestMethod.POST },
-      { path: 'professionals/me/portfolio', method: RequestMethod.POST },
+      { path: 'uploads/image', method: RequestMethod.POST, version: '1' },
+      { path: 'uploads/document', method: RequestMethod.POST, version: '1' },
+      { path: 'uploads/avatar', method: RequestMethod.POST, version: '1' },
+      {
+        path: 'uploads/merchant-docs',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      { path: 'uploads/:filename', method: RequestMethod.DELETE, version: '1' },
+      {
+        path: 'professionals/me/documents',
+        method: RequestMethod.POST,
+        version: '1',
+      },
+      {
+        path: 'professionals/me/portfolio',
+        method: RequestMethod.POST,
+        version: '1',
+      },
     );
 
     consumer
       .apply(limiters.search)
       // El listado más pesado (Haversine sobre `professionals`, ver D-01).
-      .forRoutes({ path: 'locations/nearby', method: RequestMethod.GET });
+      .forRoutes({
+        path: 'locations/nearby',
+        method: RequestMethod.GET,
+        version: '1',
+      });
   }
 }

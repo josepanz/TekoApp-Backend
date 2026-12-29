@@ -1,3 +1,4 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { LegalDocumentType } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -19,7 +20,7 @@ export class GetLegalDocumentVersionsQueryDTO {
     description: 'Filtrar por versiones activas/inactivas',
   })
   @IsOptional()
-  @Type(() => Boolean)
+  @BooleanQuery()
   @IsBoolean()
   isActive?: boolean;
 }

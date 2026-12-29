@@ -33,6 +33,33 @@ const serviceRefInclude = {
   tip: true,
 } satisfies Prisma.PaymentsInclude;
 
+// Detalle para staff: partes con su referenceId y los reembolsos del pago.
+const staffDetailInclude = {
+  service: { select: { referenceId: true } },
+  users: {
+    select: {
+      referenceId: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+    },
+  },
+  professionals: {
+    select: {
+      referenceId: true,
+      user: { select: { firstName: true, lastName: true } },
+    },
+  },
+  transactions: {
+    where: { type: TransactionType.REFUND },
+    orderBy: { createdAt: 'asc' },
+  },
+} satisfies Prisma.PaymentsInclude;
+
+export type StaffPaymentDetail = Prisma.PaymentsGetPayload<{
+  include: typeof staffDetailInclude;
+}>;
+
 export type ReceivedPaymentWithRelations = Prisma.PaymentsGetPayload<{
   include: typeof serviceRefInclude;
 }>;
@@ -223,6 +250,15 @@ export class PaymentDbService {
     return this.prisma.extended.payments.findUnique({
       where: { referenceId },
       include: serviceRefInclude,
+    });
+  }
+
+  async findPaymentDetailForStaff(
+    referenceId: string,
+  ): Promise<StaffPaymentDetail | null> {
+    return this.prisma.extended.payments.findUnique({
+      where: { referenceId },
+      include: staffDetailInclude,
     });
   }
 

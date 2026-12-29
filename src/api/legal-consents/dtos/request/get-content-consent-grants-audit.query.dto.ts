@@ -1,7 +1,7 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { AiDisclosureEntityType, ContentUsageScope } from '@prisma/client';
 import { IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
-import { Type } from 'class-transformer';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 
 export class GetContentConsentGrantsAuditQueryDTO extends PaginatedRequest<GetContentConsentGrantsAuditQueryDTO> {
@@ -19,7 +19,7 @@ export class GetContentConsentGrantsAuditQueryDTO extends PaginatedRequest<GetCo
     description: 'true = vigente (sin revocar), false = revocado',
   })
   @IsOptional()
-  @Type(() => Boolean)
+  @BooleanQuery()
   @IsBoolean()
   revoked?: boolean;
 

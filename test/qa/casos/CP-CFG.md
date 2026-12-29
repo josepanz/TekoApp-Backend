@@ -104,3 +104,11 @@
 | Datos de prueba | Entorno armado en el test, sin secretos reales |
 | Resultado esperado | El loader está registrado |
 | Automatizado en | `src/core/config/env-validation.spec.ts` — `queda conectada al ConfigModule de la aplicación` |
+
+## Configuración y query del backoffice (2026-12-29)
+
+| ID | Título | Prio | Resultado esperado | Automatizado en |
+|---|---|---|---|---|
+| CP-BE-CFG-008..009 | `ADMIN_LEGACY_STAFF_TOKENS` booleano | P1 | `true/false/1/0` sin mayúsculas; otro valor no arranca | `src/core/config/env-validation.spec.ts` |
+| CP-BE-CFG-010 | Varias claves de BFF | P1 | mínimo 32 caracteres cada una | `src/core/config/env-validation.spec.ts` |
+| CP-BE-CFG-011 | Booleanos en query | P1 | `false`/`0` es falso; otro valor 400 | `src/common/decorators/boolean-query.decorator.spec.ts` |

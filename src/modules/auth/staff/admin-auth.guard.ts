@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
@@ -23,7 +24,9 @@ import { isAdminRoute } from './admin-route.helper';
 import {
   GuardianClaims,
   GuardianTokenVerifier,
+  GuardianUnavailableError,
 } from './guardian-token.verifier';
+import { GuardianUserInfoClient } from './guardian-userinfo.client';
 import { hasStaffPermission } from './staff-permissions';
 import {
   STAFF_PRINCIPAL,
@@ -53,6 +56,7 @@ export class AdminAuthGuard implements CanActivate {
     private readonly config: ConfigType<AppConfigType>,
     private readonly verifier: GuardianTokenVerifier,
     private readonly staffDb: StaffMembersDbService,
+    private readonly userInfo: GuardianUserInfoClient,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -84,6 +88,17 @@ export class AdminAuthGuard implements CanActivate {
           code: 'TOKEN_EXPIRED',
         });
       }
+      if (error instanceof GuardianUnavailableError) {
+        this.logger.error(
+          `Claves del emisor de staff no disponibles: ${error.message}`,
+        );
+        throw new ServiceUnavailableException({
+          statusCode: 503,
+          message: t('auth.AUTH_PROVIDER_UNAVAILABLE'),
+          error: 'Service Unavailable',
+          errorCode: 'AUTH_PROVIDER_UNAVAILABLE',
+        });
+      }
       // Solo el código del error: nunca el token.
       this.logger.warn(
         `Token de staff rechazado: ${(error as { code?: string }).code ?? 'ERR'}`,
@@ -91,11 +106,14 @@ export class AdminAuthGuard implements CanActivate {
       throw this.invalidToken();
     }
 
-    const staff = await this.staffDb.resolveOnAccess({
-      guardianSub: claims.sub,
-      email: claims.email,
-      displayName: claims.name,
-    });
+    const staff = await this.staffDb.resolveOnAccess(
+      {
+        guardianSub: claims.sub,
+        email: claims.email,
+        displayName: claims.name,
+      },
+      () => this.userInfo.fetchProfile(token, claims.sub),
+    );
     if (staff.status !== StaffMemberStatus.ACTIVE) {
       throw new ForbiddenException(t('auth.NO_PERMISSIONS_ASSIGNED'));
     }

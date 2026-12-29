@@ -9,6 +9,11 @@ import { Request, Response } from 'express';
 
 import { t } from '@common/i18n/i18n.helper';
 
+const SESSION_ERROR_CODES = new Set<unknown>([
+  'TOKEN_EXPIRED',
+  'INVALID_TOKEN',
+]);
+
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost) {
@@ -52,6 +57,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if ('errorCode' in resp) {
         const raw = resp['errorCode'];
         errorCode = typeof raw === 'string' ? raw : undefined;
+      } else if (SESSION_ERROR_CODES.has(resp['code'])) {
+        // Los guards de sesión informan el motivo en `code`: el cliente lo necesita para decidir
+        // entre refrescar o cerrar la sesión.
+        errorCode = resp['code'] as string;
       }
       if ('details' in resp) {
         details = resp['details'];

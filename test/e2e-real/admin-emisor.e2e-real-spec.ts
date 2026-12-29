@@ -31,8 +31,7 @@ import {
   registerUser,
 } from './helpers/w2';
 
-const ISSUER = 'https://guardian.e2e.local';
-const AUDIENCE = 'teko-admin';
+const AUDIENCE = 'urn:tekoapp:admin';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
 interface TokenOptions {
@@ -48,6 +47,8 @@ interface TokenOptions {
 describe('Dos emisores en /admin (e2e real)', () => {
   let jwks: Server;
   let privateKey: KeyLike;
+  // El propio servidor del JWKS hace de emisor, para que `userinfo` sea alcanzable.
+  let issuer: string;
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let db: PrismaDatasource;
@@ -68,7 +69,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
         typ: 'at+jwt',
         ...o.header,
       })
-      .setIssuer(o.issuer ?? ISSUER)
+      .setIssuer(o.issuer ?? issuer)
       .setAudience(o.audience ?? AUDIENCE)
       .setSubject(o.subject ?? 'e2e-staff')
       .setIssuedAt()
@@ -90,13 +91,28 @@ describe('Dos emisores en /admin (e2e real)', () => {
       kid: 'e2e',
       alg: 'ES256',
     };
-    jwks = createServer((_req, res) => {
+    jwks = createServer((req, res) => {
       res.setHeader('content-type', 'application/json');
+      if (req.url === '/userinfo') {
+        const [, payload] = String(req.headers.authorization).split('.');
+        const { sub } = JSON.parse(
+          Buffer.from(payload, 'base64url').toString(),
+        );
+        res.end(
+          JSON.stringify({
+            sub,
+            email: `${sub}@guardian.e2e.local`,
+            name: 'Perfil E2E',
+          }),
+        );
+        return;
+      }
       res.end(JSON.stringify({ keys: [jwk] }));
     });
     await new Promise<void>((done) => jwks.listen(0, '127.0.0.1', done));
-    process.env.GUARDIAN_ISSUER = ISSUER;
-    process.env.GUARDIAN_JWKS_URI = `http://127.0.0.1:${(jwks.address() as AddressInfo).port}/jwks`;
+    issuer = `http://127.0.0.1:${(jwks.address() as AddressInfo).port}`;
+    process.env.GUARDIAN_ISSUER = issuer;
+    process.env.GUARDIAN_JWKS_URI = `${issuer}/jwks`;
     process.env.GUARDIAN_AUDIENCE = AUDIENCE;
     await boot(true);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
@@ -147,6 +163,73 @@ describe('Dos emisores en /admin (e2e real)', () => {
   it('con permiso insuficiente responde 403', async () => {
     const token = await sign({ claims: { permissions: ['dashboard:read'] } });
     await http.get(ADMIN_URL).set(bearer(token)).expect(403);
+  });
+
+  // CP-BE-ADM-032
+  it('el permiso escrito como lo emite el emisor externo abre la ruta que lo exige', async () => {
+    const refunds = `${PREFIX}/admin/refund-requests`;
+    const allowed = await sign({
+      claims: { permissions: ['payments:refund:manage'] },
+    });
+    const unknown = await sign({
+      claims: { permissions: ['payments:inventado:manage'] },
+    });
+
+    await http.get(refunds).set(bearer(allowed)).expect(200);
+    await http.get(refunds).set(bearer(unknown)).expect(403);
+  });
+
+  // CP-BE-ADM-033
+  it('el 401 informa si el token venció o si es inválido', async () => {
+    const expired = await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign({ expiresIn: '-1m' })))
+      .expect(401);
+    const invalid = await http
+      .get(ADMIN_URL)
+      .set(bearer(await sign({ audience: 'otra' })))
+      .expect(401);
+
+    expect(expired.body.error.errorCode).toBe('TOKEN_EXPIRED');
+    expect(invalid.body.error.errorCode).toBe('INVALID_TOKEN');
+  });
+
+  // CP-BE-ADM-035
+  it('ver pagos no alcanza para reembolsar ni confirmar reembolsos', async () => {
+    const payment = `${PREFIX}/admin/payments/00000000-0000-4000-8000-000000000000`;
+    const refund = { amount: 1000, reason: 'customer_request' };
+    const reader = bearer(
+      await sign({ claims: { permissions: ['payments:audit:read'] } }),
+    );
+    const refunder = bearer(
+      await sign({ claims: { permissions: ['payments:refund:manage'] } }),
+    );
+
+    await http.post(`${payment}/refund`).set(reader).send(refund).expect(403);
+    await http
+      .post(`${payment}/refunds/00000000-0000-4000-8000-000000000001/confirm`)
+      .set(reader)
+      .send({ note: 'transferido' })
+      .expect(403);
+    // Con el permiso de reembolso pasa la autorización y recién ahí no encuentra el pago.
+    await http.post(`${payment}/refund`).set(refunder).send(refund).expect(404);
+  });
+
+  // CP-BE-ADM-036
+  it('el alta de un staff sin email en el token lo completa desde userinfo', async () => {
+    const subject = `e2e-info-${uniqueSuffix()}`;
+    const token = await sign({
+      subject,
+      claims: { email: undefined, name: undefined },
+    });
+
+    await http.get(ADMIN_URL).set(bearer(token)).expect(200);
+
+    const staff = await db.extended.staffMembers.findUniqueOrThrow({
+      where: { guardianSub: subject },
+    });
+    expect(staff.email).toBe(`${subject}@guardian.e2e.local`);
+    expect(staff.displayName).toBe('Perfil E2E');
   });
 
   // CP-BE-ADM-023
@@ -260,6 +343,25 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .get(`${PREFIX}/ADMIN/Audit-Logs`)
       .set(bearer(client))
       .expect(403);
+  });
+
+  // CP-BE-ADM-034
+  it('si las claves del emisor no responden devuelve 503, no 401', async () => {
+    const jwksUri = process.env.GUARDIAN_JWKS_URI;
+    await ctx.close();
+    process.env.GUARDIAN_JWKS_URI = 'http://127.0.0.1:1/jwks';
+    try {
+      await boot(true);
+      const res = await http
+        .get(ADMIN_URL)
+        .set(bearer(await sign()))
+        .expect(503);
+      expect(res.body.error.errorCode).toBe('AUTH_PROVIDER_UNAVAILABLE');
+    } finally {
+      await ctx.close();
+      process.env.GUARDIAN_JWKS_URI = jwksUri;
+      await boot(true);
+    }
   });
 
   const staffOf = async (subject: string) =>

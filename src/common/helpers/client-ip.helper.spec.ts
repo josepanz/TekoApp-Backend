@@ -45,6 +45,32 @@ describe('client-ip.helper', () => {
     });
 
     it.each([
+      ['la primera', 'a'.repeat(32)],
+      ['la segunda', 'b'.repeat(32)],
+    ])('debe aceptar %s de varias claves separadas por coma', (_caso, key) => {
+      const secrets = `${'a'.repeat(32)}, ${'b'.repeat(32)}`;
+
+      const req = run(secrets, {
+        [BFF_KEY_HEADER]: key,
+        [CLIENT_IP_HEADER]: '203.0.113.7',
+      });
+
+      expect(getClientIp(req)).toBe('203.0.113.7');
+    });
+
+    it.each(['', ',', `${'a'.repeat(32)},${'b'.repeat(32)}`])(
+      'no debe aceptar como clave %j con varias configuradas',
+      (key) => {
+        const req = run(`${'a'.repeat(32)},,${'b'.repeat(32)}`, {
+          [BFF_KEY_HEADER]: key,
+          [CLIENT_IP_HEADER]: '203.0.113.7',
+        });
+
+        expect(getClientIp(req)).toBe('10.0.0.1');
+      },
+    );
+
+    it.each([
       ['la clave no coincide', SECRET, 'x'.repeat(32), '203.0.113.7'],
       ['la clave tiene otro largo', SECRET, 'corta', '203.0.113.7'],
       ['no hay secreto configurado', undefined, SECRET, '203.0.113.7'],
