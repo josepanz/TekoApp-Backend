@@ -1662,3 +1662,21 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - El aprobar o rechazar notifica al usuario (`refund_request_approved` / `refund_request_rejected`,
   in-app y push, es/en).
 - `POST /payments/:id/refund` sigue existiendo para reembolsos iniciados por staff.
+
+## Cobros del profesional y pendientes de reembolsos (2026-12-29)
+
+- **Cobros:** `GET /payments/received` (paginado, `status`, fechas) y `GET /payments/received/:referenceId`.
+  Requieren perfil profesional (403 si no); un cobro ajeno responde 404. El DTO es explícito y no lleva
+  ningún dato del pagador: importes, estado, `serviceId`, propina y `refundedAmount`. `GET /payments/:id`
+  sigue siendo el contrato del pagador.
+- **Avisos:** tipo nuevo `payment_collected` para el profesional (Mobile rutea por tipo).
+  `payment_received`, `payment_collected`, `payment_refunded` y `refund_request_*` llevan
+  `data.referenceId` = referenceId del **pago**; los de solicitudes agregan `refundRequestReferenceId`.
+- **Canal `push`:** despacha Web Push y FCM; si la llamada ya trae `fcm` no se duplica.
+- **Filtro:** `paymentReferenceId` en `GET /refund-requests/me` y `GET /admin/refund-requests`.
+- **Cierre de un reembolso por pasarela:** solo se revierte si falla la pasarela. Si la pasarela
+  reembolsó y falla el registro, la transacción queda `PROCESSING` (y la solicitud con `processingAt`,
+  visible para staff) para conciliar a mano; completar y revertir exigen que siga `PROCESSING`. La
+  conciliación automática queda para la integración real de la pasarela.
+- **Actor de auditoría:** actualizar roles y asignar roles o permisos registra el `referenceId` de quien
+  opera; el historial de estados de un profesional también resuelve al staff externo.

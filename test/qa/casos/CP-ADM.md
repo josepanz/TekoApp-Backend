@@ -31,3 +31,13 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-029 | Recorre las rutas registradas bajo /admin sin token | P0 | 401 en todas |
 | CP-BE-ADM-030 | URL en mayúsculas con token de cliente | P1 | 403 |
 | CP-BE-ADM-031 | Transición apagada | P0 | JWT propio 401 en /admin; token externo 200 |
+
+## Actor de las escrituras de staff (2026-12-29)
+
+E2E en `test/e2e-real/admin-emisor.e2e-real-spec.ts`, con token del emisor externo. Prioridad P1.
+
+| ID | Título | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-BE-ADM-050 | Actualizar un rol registra al staff | crear y actualizar un rol | `lastChangedBy` y `audit_logs.changedBy` = referenceId del staff |
+| CP-BE-ADM-051 | Asignar roles y permisos registra al staff | asignar un rol y un permiso a un usuario | `assignedBy` y `createdBy` = referenceId del staff |
+| CP-BE-ADM-052 | El historial resuelve al staff | suspender y reactivar un profesional, leer `status-history` | actor con referenceId, nombre y email del staff |
