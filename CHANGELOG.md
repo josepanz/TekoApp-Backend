@@ -1,3 +1,7 @@
+## 2.1.0-develop.20 (2026-12-29)
+
+* feat(auth): staff por emisor externo en /admin y transición con el jwt propio (#76) ([9b2d966](https://github.com/josepanz/TekoApp-Backend/commit/9b2d966)), closes [#76](https://github.com/josepanz/TekoApp-Backend/issues/76)
+
 ## 2.1.0-develop.19 (2026-12-29)
 
 * ci(deps): excepción temporal de trivy para node-forge (#77) ([351e9cd](https://github.com/josepanz/TekoApp-Backend/commit/351e9cd)), closes [#77](https://github.com/josepanz/TekoApp-Backend/issues/77)
