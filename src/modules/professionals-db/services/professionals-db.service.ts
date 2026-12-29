@@ -40,6 +40,12 @@ export interface ProfessionalStatusActor {
   lastName: string;
 }
 
+export interface ProfessionalStatusStaffActor {
+  referenceId: string;
+  email: string | null;
+  displayName: string | null;
+}
+
 @Injectable()
 export class ProfessionalsDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -276,7 +282,8 @@ export class ProfessionalsDbService {
    * Transiciones de estado de un profesional, tomadas de `audit_logs` (las escribe el trigger de
    * auditoría): solo UPDATE donde `old_data.status != new_data.status`, más recientes primero.
    * El filtro se arma con los pares (from, to) del enum porque Prisma no compara dos paths JSON entre sí.
-   * `actors` resuelve `changed_by` (referenceId; filas viejas pueden traer el id numérico) a usuarios.
+   * `actors` resuelve `changed_by` (referenceId; filas viejas pueden traer el id numérico) a usuarios
+   * y `staffActors` al staff externo.
    */
   async findStatusHistory(
     professionalId: number,
@@ -286,6 +293,7 @@ export class ProfessionalsDbService {
     rows: AuditLogs[];
     total: number;
     actors: ProfessionalStatusActor[];
+    staffActors: ProfessionalStatusStaffActor[];
   }> {
     const statuses = Object.values(ProfessionalStatus);
     const where: Prisma.AuditLogsWhereInput = {
@@ -315,24 +323,32 @@ export class ProfessionalsDbService {
 
     const changedBy = [...new Set(rows.map((r) => r.changedBy))];
     const numericIds = changedBy.filter((c) => /^\d+$/.test(c)).map(Number);
-    const actors = changedBy.length
-      ? await this.prisma.extended.users.findMany({
-          where: {
-            OR: [
-              { referenceId: { in: changedBy } },
-              ...(numericIds.length ? [{ id: { in: numericIds } }] : []),
-            ],
-          },
-          select: {
-            id: true,
-            referenceId: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        })
-      : [];
-    return { rows, total, actors };
+    if (!changedBy.length) {
+      return { rows, total, actors: [], staffActors: [] };
+    }
+    const [actors, staffActors] = await Promise.all([
+      this.prisma.extended.users.findMany({
+        where: {
+          OR: [
+            { referenceId: { in: changedBy } },
+            ...(numericIds.length ? [{ id: { in: numericIds } }] : []),
+          ],
+        },
+        select: {
+          id: true,
+          referenceId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+        },
+      }),
+      // Staff del emisor externo: no es usuario de la app.
+      this.prisma.extended.staffMembers.findMany({
+        where: { referenceId: { in: changedBy } },
+        select: { referenceId: true, email: true, displayName: true },
+      }),
+    ]);
+    return { rows, total, actors, staffActors };
   }
 
   async findServices(

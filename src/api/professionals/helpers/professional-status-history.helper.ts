@@ -1,5 +1,8 @@
 import { AuditLogs, ProfessionalStatus } from '@prisma/client';
-import { ProfessionalStatusActor } from '@modules/professionals-db/services/professionals-db.service';
+import {
+  ProfessionalStatusActor,
+  ProfessionalStatusStaffActor,
+} from '@modules/professionals-db/services/professionals-db.service';
 import {
   ProfessionalStatusHistoryItemDTO,
   StatusHistoryAction,
@@ -31,7 +34,9 @@ const jsonField = (data: unknown, key: string): unknown =>
 export function mapStatusHistory(
   rows: AuditLogs[],
   actors: ProfessionalStatusActor[],
+  staffActors: ProfessionalStatusStaffActor[] = [],
 ): ProfessionalStatusHistoryItemDTO[] {
+  const staffByRef = new Map(staffActors.map((a) => [a.referenceId, a]));
   const byRef = new Map(actors.map((a) => [a.referenceId, a]));
   const byId = new Map(actors.map((a) => [String(a.id), a]));
   return rows.map((row) => {
@@ -39,6 +44,7 @@ export function mapStatusHistory(
     const to = jsonField(row.newData, 'status') as ProfessionalStatus;
     const reason = jsonField(row.newData, 'changed_reason');
     const user = byRef.get(row.changedBy) ?? byId.get(row.changedBy);
+    const staff = user ? undefined : staffByRef.get(row.changedBy);
     return {
       id: row.id.toString(),
       action: resolveStatusAction(from, to),
@@ -47,9 +53,11 @@ export function mapStatusHistory(
       reason: typeof reason === 'string' && reason !== '' ? reason : null,
       changedAt: row.changedAt,
       actor: {
-        referenceId: user?.referenceId ?? null,
-        name: user ? `${user.firstName} ${user.lastName}`.trim() : null,
-        email: user?.email ?? null,
+        referenceId: user?.referenceId ?? staff?.referenceId ?? null,
+        name: user
+          ? `${user.firstName} ${user.lastName}`.trim()
+          : (staff?.displayName ?? null),
+        email: user?.email ?? staff?.email ?? null,
       },
       ipAddress: row.ipAddress,
       userAgent: row.userAgent,
