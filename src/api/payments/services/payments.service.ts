@@ -17,6 +17,10 @@ import {
   RefundDecisionContext,
   RefundPlan,
 } from '@modules/payments-db/helpers/refund-plan.helper';
+import {
+  RefundOutcome,
+  RefundSteps,
+} from '../interfaces/refund-steps.interface';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -431,42 +435,24 @@ export class PaymentApiService {
     this.logger.log(
       `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff ${actor.referenceId}`,
     );
-    // Reserva el monto bajo lock de fila y decide GATEWAY/MANUAL con los datos reales del pago
-    // (reembolsado previo, ventana, capacidades del provider).
-    const reserved = await this.dbService.reserveRefund(
-      payment.id,
-      dto.amount,
-      dto.reason,
-      { decide: (ctx) => this.decideRefund(ctx) },
-    );
-    let refundStatus: 'COMPLETED' | 'PENDING_MANUAL' = 'PENDING_MANUAL';
-    if (reserved.plan.method === 'GATEWAY') {
-      try {
-        const provider = this.gatewayRegistry.byName(
-          reserved.payment.gatewayProvider ?? '',
-        );
-        const res = await provider.refund({
-          operationNumber: reserved.payment.gatewayOperationNumber ?? '',
-          clientReferenceId: payment.referenceId,
-          amount: dto.amount,
-        });
-        await this.dbService.completeRefundTransaction(
-          reserved.transaction.id,
-          res.reference,
-        );
-        refundStatus = 'COMPLETED';
-      } catch (error) {
-        // La pasarela falló después de reservar: se devuelve el saldo reembolsable (no queda un
-        // reembolso fantasma) y el error ya mapeado (502/504 + errorCode) llega al cliente.
-        await this.dbService.rollbackRefund(
+    const refund = await this.runRefund(payment.referenceId, dto.amount, {
+      reserve: (decide) =>
+        this.dbService.reserveRefund(payment.id, dto.amount, dto.reason, {
+          decide,
+        }),
+      complete: (transactionId, gatewayReference) =>
+        this.dbService.completeRefundTransaction(
+          transactionId,
+          gatewayReference,
+        ),
+      rollback: (transactionId, failureReason) =>
+        this.dbService.rollbackRefund(
           payment.id,
-          reserved.transaction.id,
+          transactionId,
           dto.amount,
-          error instanceof Error ? error.message : 'gateway refund failed',
-        );
-        throw error;
-      }
-    }
+          failureReason,
+        ),
+    });
 
     // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de
     // que el reembolso se ejecutó y por cuánto. Después de que executeRefund ya resolvió (lock
@@ -487,12 +473,56 @@ export class PaymentApiService {
     return {
       ...detail,
       refund: {
-        transactionId: reserved.transaction.referenceId,
+        transactionId: refund.transactionId,
         amount: dto.amount,
-        method: reserved.plan.method,
-        ...(reserved.plan.reason ? { reason: reserved.plan.reason } : {}),
-        status: refundStatus,
+        method: refund.method,
+        ...(refund.reason ? { reason: refund.reason } : {}),
+        status: refund.status,
       },
+    };
+  }
+
+  /**
+   * Ejecuta un reembolso: reserva el monto bajo lock de fila (que decide GATEWAY/MANUAL con los
+   * datos reales del pago) y, si va por pasarela, lo completa o lo revierte. La persistencia la
+   * aportan los `steps`, para que otro dominio (solicitudes de reembolso) pueda escribir lo suyo
+   * en las mismas transacciones.
+   */
+  async runRefund(
+    paymentReferenceId: string,
+    amount: number,
+    steps: RefundSteps,
+  ): Promise<RefundOutcome> {
+    const reserved = await steps.reserve((ctx) => this.decideRefund(ctx));
+    let status: RefundOutcome['status'] = 'PENDING_MANUAL';
+    if (reserved.plan.method === 'GATEWAY') {
+      try {
+        const provider = this.gatewayRegistry.byName(
+          reserved.payment.gatewayProvider ?? '',
+        );
+        const res = await provider.refund({
+          operationNumber: reserved.payment.gatewayOperationNumber ?? '',
+          clientReferenceId: paymentReferenceId,
+          amount,
+        });
+        await steps.complete(reserved.transaction.id, res.reference);
+        status = 'COMPLETED';
+      } catch (error) {
+        // La pasarela falló después de reservar: se devuelve el saldo reembolsable (no queda un
+        // reembolso fantasma) y el error ya mapeado (502/504 + errorCode) llega al cliente.
+        await steps.rollback(
+          reserved.transaction.id,
+          error instanceof Error ? error.message : 'gateway refund failed',
+        );
+        throw error;
+      }
+    }
+
+    return {
+      transactionId: reserved.transaction.referenceId,
+      method: reserved.plan.method,
+      ...(reserved.plan.reason ? { reason: reserved.plan.reason } : {}),
+      status,
     };
   }
 

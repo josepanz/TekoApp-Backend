@@ -1,0 +1,11 @@
+{
+  "NOTIFICATION_APPROVED_TITLE": "Refund approved",
+  "NOTIFICATION_APPROVED_MESSAGE": "We approved your refund request for {amount}. Reason: {reason}",
+  "NOTIFICATION_REJECTED_TITLE": "Refund request rejected",
+  "NOTIFICATION_REJECTED_MESSAGE": "We rejected your refund request. Reason: {reason}",
+  "NOT_FOUND": "Refund request not found",
+  "ALREADY_PENDING": "There is already a pending refund request for this payment",
+  "PAYMENT_NOT_REFUNDABLE": "Only a completed or partially refunded payment accepts a refund request",
+  "AMOUNT_EXCEEDS_REFUNDABLE": "The amount exceeds what is left to refund",
+  "NOT_PENDING": "The request is no longer pending or is being processed"
+}

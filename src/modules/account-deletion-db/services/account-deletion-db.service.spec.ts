@@ -357,6 +357,10 @@ describe('AccountDeletionDbService', () => {
       await service.anonymizeUser(buildUserDue({ id: 7 }));
 
       // Assert
+      expect(tx.fn('refundRequests', 'updateMany')).toHaveBeenCalledWith({
+        where: { requestedByUserId: 7 },
+        data: { reason: 'Contenido eliminado' },
+      });
       expect(tx.fn('payments', 'updateMany')).toHaveBeenCalledWith({
         where: { userId: 7 },
         data: { paymentDetails: Prisma.DbNull, description: null },

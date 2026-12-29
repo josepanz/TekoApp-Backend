@@ -380,6 +380,10 @@ export class AccountDeletionDbService {
         resolutionNotes: null,
       },
     });
+    await tx.refundRequests.updateMany({
+      where: { requestedByUserId: userId },
+      data: { reason: 'Contenido eliminado' },
+    });
     await tx.payments.updateMany({
       where: { userId },
       data: { paymentDetails: Prisma.DbNull, description: null },

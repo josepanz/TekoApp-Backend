@@ -1631,3 +1631,34 @@ fija la tabla y falla si aparece un `@Permissions` fuera de `/admin` (excepción
 - Algunas rutas anteriores coinciden ahora con una ruta `:id` de usuario (`/payments/summary`,
   `/categories/all`, `/promotions/stats`): responden el error de validación o 404 de esa ruta.
 - Las rutas de usuario de los mismos recursos no se movieron.
+
+## Solicitudes de reembolso (2026-12-28)
+
+Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con motivo.
+
+| Ruta | Quién |
+|---|---|
+| `POST /payments/:paymentReferenceId/refund-requests` `{ reason, amount? }` | el pagador |
+| `GET /refund-requests/me` (paginado, `status`, fechas) | el usuario |
+| `POST /refund-requests/:referenceId/cancel` | quien la pidió, solo pendiente |
+| `GET /admin/refund-requests`, `GET /admin/refund-requests/:referenceId` | staff |
+| `POST /admin/refund-requests/:referenceId/approve` o `/reject` `{ decisionReason }` | staff |
+
+- Permiso nuevo `payments.refund:manage` (o `admin:all`); el seed lo asigna al rol ADMIN. **El emisor
+  de identidad de staff tiene que emitirlo** en el claim `permissions`.
+- Estados `PENDING | APPROVED | REJECTED | CANCELLED`, transiciones con `updateMany` condicional. Un
+  índice único parcial (solo en SQL) admite una sola `PENDING` por pago.
+- `amount` opcional: sin monto se reembolsa el saldo disponible al aprobar.
+- Aprobar usa la misma lógica que el reembolso directo (`PaymentApiService.runRefund`). La reserva del
+  monto y la toma de la solicitud van en una transacción; si la pasarela falla se devuelve el saldo y
+  la solicitud sigue `PENDING`. Un reembolso `MANUAL` deja la solicitud `APPROVED` y la transferencia
+  en la cola de reembolsos manuales.
+- La columna `processing_at` marca un reembolso en curso: mientras esté puesta no se puede aprobar,
+  rechazar ni cancelar. **Límite conocido**: si el proceso se cae entre la reserva y la respuesta de
+  la pasarela, la solicitud queda `PENDING` con `processing_at`; hay que revisar la transacción
+  (`refund_transaction_ref`) en la pasarela y resolverla a mano.
+- El motivo guardado en el pago y la transacción es el de staff, no el texto del usuario. El texto del
+  usuario se reemplaza al anonimizar la cuenta.
+- El aprobar o rechazar notifica al usuario (`refund_request_approved` / `refund_request_rejected`,
+  in-app y push, es/en).
+- `POST /payments/:id/refund` sigue existiendo para reembolsos iniciados por staff.

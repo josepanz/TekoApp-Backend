@@ -35,6 +35,7 @@ import { AccountDeletionModule } from '@/api/account-deletion/account-deletion.m
 import { PaymentDisputesModule } from '@/api/payment-disputes/payment-disputes.module';
 import { PaymentGatewayApiModule } from '@/api/payment-gateway/payment-gateway-api.module';
 import { NotificationPreferencesModule } from '@/api/notification-preferences/notification-preferences.module';
+import { RefundRequestsModule } from '@/api/refund-requests/refund-requests.module';
 
 @Module({
   imports: [
@@ -72,6 +73,7 @@ import { NotificationPreferencesModule } from '@/api/notification-preferences/no
     AuditLogModule,
     AccountDeletionModule,
     PaymentDisputesModule,
+    RefundRequestsModule,
     PaymentGatewayApiModule,
     NotificationPreferencesModule,
   ],

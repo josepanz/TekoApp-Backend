@@ -79,6 +79,7 @@ export const PERMISSIONS = {
   },
   PAYMENTS: {
     AUDIT_VIEW: 'payments.audit:read',
+    REFUND_DECIDE: 'payments.refund:manage',
   },
   DISPUTES: {
     ADJUDICATE: 'disputes.adjudication:manage',
