@@ -8,6 +8,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { parseEnv } from '../../../scripts/e2e/env';
+import { APP_CONFIG } from './config-loader';
 import { configOptions } from './config-options';
 import { configSchema } from './config-schema';
 import {
@@ -175,6 +176,45 @@ describe('validación de variables de entorno', () => {
     expect(configOptions.load).toContain(ENV_VALIDATION);
     expect(readFileSync(resolve(ROOT, 'src/app.module.ts'), 'utf8')).toContain(
       'ConfigModule.forRoot(configOptions)',
+    );
+  });
+
+  // CP-BE-CFG-008
+  it.each<[string, boolean]>([
+    ['true', true],
+    ['TRUE', true],
+    ['1', true],
+    ['', true],
+    ['false', false],
+    ['False', false],
+    ['0', false],
+  ])('ADMIN_LEGACY_STAFF_TOKENS=%j equivale a %s', (value, expected) => {
+    const env = { ...minimalEnv(), ADMIN_LEGACY_STAFF_TOKENS: value };
+    const previous = process.env.ADMIN_LEGACY_STAFF_TOKENS;
+    process.env.ADMIN_LEGACY_STAFF_TOKENS = value;
+
+    expect(errorOf(env)).toBe('');
+    expect(APP_CONFIG().adminAuth.legacyStaffTokens).toBe(expected);
+
+    if (previous === undefined) delete process.env.ADMIN_LEGACY_STAFF_TOKENS;
+    else process.env.ADMIN_LEGACY_STAFF_TOKENS = previous;
+  });
+
+  // CP-BE-CFG-009
+  it('rechaza un ADMIN_LEGACY_STAFF_TOKENS que no es booleano', () => {
+    const env = { ...minimalEnv(), ADMIN_LEGACY_STAFF_TOKENS: 'si' };
+
+    expect(errorOf(env)).toContain('ADMIN_LEGACY_STAFF_TOKENS');
+  });
+
+  // CP-BE-CFG-010
+  it('acepta varias claves de BFF y exige el mínimo a cada una', () => {
+    const ok = `${'a'.repeat(32)},${'b'.repeat(32)}`;
+    const short = `${'a'.repeat(32)},corta`;
+
+    expect(errorOf({ ...minimalEnv(), BFF_FORWARD_SECRET: ok })).toBe('');
+    expect(errorOf({ ...minimalEnv(), BFF_FORWARD_SECRET: short })).toContain(
+      'BFF_FORWARD_SECRET',
     );
   });
 });

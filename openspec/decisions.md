@@ -1558,8 +1558,10 @@ sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos cas
 **Contraseña propia**: `PUT /auth/change-password` solo exige sesión, y el email del cuerpo debe ser el de
 la sesión (403 si no).
 
-**Permisos que guardian debe emitir en `permissions` para el cliente `teko-admin`** (según el rol de cada
-persona; `admin:all` habilita todo):
+**Permisos que guardian debe emitir en `permissions` para el recurso `urn:tekoapp:admin`** (audiencia
+por defecto, `GUARDIAN_AUDIENCE`; según el rol de cada persona; `admin:all` habilita todo). El emisor
+no admite `.` en sus claves: allí se registran con `:` (`payments:refund:manage`) y el backend las
+traduce al verificar:
 
 `admin:all`, `dashboard:read`, `user:create`, `user:read`, `user:update`, `user:delete`,
 `user.clients:read`, `role:create`, `role:read`, `role:update`, `role:delete`, `permission:create`,
@@ -1662,3 +1664,26 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - El aprobar o rechazar notifica al usuario (`refund_request_approved` / `refund_request_rejected`,
   in-app y push, es/en).
 - `POST /payments/:id/refund` sigue existiendo para reembolsos iniciados por staff.
+
+## API de staff para el backoffice (2026-12-29)
+
+- **Permisos del emisor externo**: no admite `.` en sus claves. El backend, solo para sus tokens,
+  convierte todos los `:` menos el último en `.` (`payments:refund:manage` → `payments.refund:manage`).
+- **Mover dinero**: `POST /admin/payments/:id/refund` y la confirmación de reembolsos manuales exigen
+  `payments.refund:manage` (o `admin:all`). `payments.audit:read` queda solo para lectura. El seed no
+  cambia: `ADMIN` ya tiene los dos permisos de dinero y ningún rol sembrado tenía solo el de lectura.
+  Los roles creados a mano con solo `payments.audit:read` dejan de poder reembolsar.
+- **Lecturas nuevas**: `GET /admin/payments/:referenceId` (`payments.audit:read`; partes, saldo
+  reembolsable y reembolsos, sin datos del medio de pago) y `GET /admin/categories/:id`
+  (`categories.catalog:manage`; incluye ocultas e inactivas, id numérico como el resto).
+- **Errores de sesión**: `error.errorCode` informa `TOKEN_EXPIRED` o `INVALID_TOKEN`. Si no se pueden
+  obtener las claves del emisor la respuesta es 503 `AUTH_PROVIDER_UNAVAILABLE`, no 401.
+- **Perfil del staff**: el access token no trae email ni nombre. En el alta se consultan en
+  `<GUARDIAN_ISSUER>/userinfo` con el mismo token (2 s como máximo, sin redirecciones); si falla, el
+  staff queda sin esos datos y la request sigue. No se reintenta después.
+- **BFF**: `BFF_FORWARD_SECRET` admite varias claves separadas por coma, una por BFF.
+- **Límites de uso**: cada ruta declara `version: '1'`, así los de pagos (20/h), subidas (10/h) y
+  búsqueda (30/min) se aplican. Las lecturas `uploads/presigned-url` y `uploads/info` quedan solo bajo
+  el límite general: los clientes piden una por imagen. La clave es la IP, por lo que cada BFF tiene
+  que reenviar la del navegador (`BFF_FORWARD_SECRET`).
+- **Booleanos en query**: `true|1` y `false|0`; cualquier otro valor responde 400.

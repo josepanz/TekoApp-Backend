@@ -17,10 +17,25 @@ export interface GuardianClaims {
   permissions: string[];
 }
 
+/** No se pudieron obtener las claves del emisor: no dice nada sobre el token. */
+export class GuardianUnavailableError extends Error {}
+
 /** Nivel de autenticación: el número final de `acr` (`urn:guardian:acr:2` -> 2). */
 export function acrLevel(acr: unknown): number | null {
   const match = typeof acr === 'string' ? /(\d+)$/.exec(acr) : null;
   return match ? Number(match[1]) : null;
+}
+
+/**
+ * El emisor externo no admite `.` en sus claves: escribe `payments:refund:manage` donde el
+ * catálogo propio usa `payments.refund:manage`. Todos los `:` menos el último vuelven a `.`.
+ * Solo vale para tokens de ese emisor.
+ */
+export function normalizeGuardianPermission(code: string): string {
+  const parts = code.split(':');
+  if (parts.length < 3) return code;
+  const action = parts.pop();
+  return `${parts.join('.')}:${action}`;
 }
 
 const optionalString = (value: unknown): string | undefined =>
@@ -59,12 +74,29 @@ export class GuardianTokenVerifier implements OnModuleInit {
     }
   }
 
+  /** Separa "el token no corresponde a ninguna clave" de "no hay claves para comparar". */
+  private readonly resolveKey: JWTVerifyGetKey = async (header, token) => {
+    try {
+      return await this.keys(header, token);
+    } catch (error) {
+      if (
+        error instanceof errors.JWKSNoMatchingKey ||
+        error instanceof errors.JWKSMultipleMatchingKeys
+      ) {
+        throw error;
+      }
+      throw new GuardianUnavailableError(
+        (error as { code?: string }).code ?? 'ERR',
+      );
+    }
+  };
+
   /** Verifica firma y claims; lanza si algo no cumple. */
   async verify(token: string): Promise<GuardianClaims> {
     if (!this.enabled) throw new errors.JWTInvalid('issuer disabled');
     const { issuer, audience, minAcr } = this.config.adminAuth.guardian;
 
-    const { payload } = await jwtVerify(token, this.keys, {
+    const { payload } = await jwtVerify(token, this.resolveKey, {
       issuer,
       audience,
       algorithms: [ALGORITHM],
@@ -98,7 +130,7 @@ export class GuardianTokenVerifier implements OnModuleInit {
       sub: payload.sub,
       email: optionalString(payload['email']),
       name: optionalString(payload['name']),
-      permissions: permissions,
+      permissions: permissions.map(normalizeGuardianPermission),
     };
   }
 }

@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { errors } from 'jose';
 import { AdminAuthGuard } from './admin-auth.guard';
+import { GuardianUnavailableError } from './guardian-token.verifier';
 import { STAFF_PRINCIPAL, StaffRequest } from './staff-principal';
 
 const mockVerifier = {
@@ -78,6 +79,7 @@ describe('AdminAuthGuard', () => {
       mockConfig as never,
       mockVerifier as never,
       mockStaffDb as never,
+      { fetchProfile: jest.fn() } as never,
     );
     ownCanActivate = jest.fn();
     (guard as unknown as { ownJwt: unknown }).ownJwt = {
@@ -94,6 +96,17 @@ describe('AdminAuthGuard', () => {
       req.user = { id: 3, referenceId: 'user-ref', permissions } as never;
       return Promise.resolve(true);
     });
+
+  it('responde 503 si las claves del emisor no se pueden obtener', async () => {
+    mockVerifier.claimsToBeIssuer.mockReturnValue(true);
+    mockVerifier.verify.mockRejectedValue(new GuardianUnavailableError('x'));
+    const context = contextFor(AdminStub, 'list', request());
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 503,
+      response: { errorCode: 'AUTH_PROVIDER_UNAVAILABLE' },
+    });
+  });
 
   it('no actúa fuera de admin/, ni con un segmento admin que no es el primero', async () => {
     const req = request('');
@@ -128,11 +141,14 @@ describe('AdminAuthGuard', () => {
 
     await guard.canActivate(contextFor(AdminStub, 'list', req));
 
-    expect(mockStaffDb.resolveOnAccess).toHaveBeenCalledWith({
-      guardianSub: 'sub-1',
-      email: undefined,
-      displayName: undefined,
-    });
+    expect(mockStaffDb.resolveOnAccess).toHaveBeenCalledWith(
+      {
+        guardianSub: 'sub-1',
+        email: undefined,
+        displayName: undefined,
+      },
+      expect.any(Function),
+    );
     expect(req.user).toMatchObject({
       id: -1,
       staffId: 7,

@@ -14,6 +14,8 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-012..014 | Alta just-in-time sin duplicados | P0 | una sola fila; P2002 relee | `src/modules/staff-members-db/services/staff-members-db.service.spec.ts` |
 | CP-BE-ADM-015 | Las transacciones explícitas conservan atomicidad con actor | P1 | variables fijadas dentro de la transacción | `src/core/database/services/prisma-audit-transaction.spec.ts` |
 | CP-BE-ADM-016 | El módulo de staff resuelve sus dependencias | P1 | emisor apagado sin configuración | `src/modules/auth/staff/staff-auth.module.spec.ts` |
+| CP-BE-ADM-017..018 | Perfil del staff desde `userinfo` | P1 | email y nombre; vacío ante fallo o 2 s | `src/modules/auth/staff/guardian-userinfo.client.spec.ts` |
+| CP-BE-ADM-040..041 | Mapea el detalle de pago para staff | P1 | saldo y reembolsos, sin ids internos | `src/api/payments/helpers/admin-payment-detail.helper.spec.ts` |
 
 ## E2E (`test/e2e-real/admin-emisor.e2e-real-spec.ts`)
 
@@ -31,3 +33,24 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-029 | Recorre las rutas registradas bajo /admin sin token | P0 | 401 en todas |
 | CP-BE-ADM-030 | URL en mayúsculas con token de cliente | P1 | 403 |
 | CP-BE-ADM-031 | Transición apagada | P0 | JWT propio 401 en /admin; token externo 200 |
+| CP-BE-ADM-032 | Permiso escrito como lo emite el emisor externo | P0 | 200; permiso desconocido 403 |
+| CP-BE-ADM-033 | Motivo del 401 | P0 | `errorCode` `TOKEN_EXPIRED` o `INVALID_TOKEN` |
+| CP-BE-ADM-034 | Claves del emisor sin respuesta | P0 | 503 `AUTH_PROVIDER_UNAVAILABLE` |
+| CP-BE-ADM-035 | Permiso de lectura de pagos intentando reembolsar o confirmar | P0 | 403; con permiso de reembolso pasa |
+| CP-BE-ADM-036 | Alta de staff sin email en el token | P1 | email y nombre tomados de `userinfo` |
+
+## E2E (`test/e2e-real/admin-lecturas.e2e-real-spec.ts`)
+
+| ID | Título | Prio | Resultado esperado |
+|---|---|---|---|
+| CP-BE-ADM-040 | Detalle de pago antes y después de reembolsar | P1 | saldo y reembolsos actualizados |
+| CP-BE-ADM-041 | Pago inexistente y rutas literales | P1 | 404; `summary` sigue en 200 |
+| CP-BE-ADM-042 | Detalle de categoría oculta | P1 | 200 sin relaciones |
+| CP-BE-ADM-043 | Cliente en los dos detalles | P0 | 403 |
+
+## Perfil y detalle de pago (2026-12-29, unitarios)
+
+| ID | Título | Prio | Resultado esperado |
+|---|---|---|---|
+| CP-BE-ADM-044 | Staff existente sin email o nombre | P2 | se completan con `userinfo` sin pisar lo guardado |
+| CP-BE-ADM-045 | Detalle de un pago inexistente | P2 | 404 |

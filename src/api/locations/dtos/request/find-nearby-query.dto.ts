@@ -7,7 +7,8 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 
 export class FindNearbyQueryDTO {
   @ApiProperty({
@@ -79,7 +80,7 @@ export class FindNearbyQueryDTO {
     example: true,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
+  @BooleanQuery()
   @IsBoolean()
   readonly availableOnly: boolean = true;
 
@@ -89,7 +90,7 @@ export class FindNearbyQueryDTO {
     example: true,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
+  @BooleanQuery()
   @IsBoolean()
   readonly onlineOnly: boolean = true;
 }

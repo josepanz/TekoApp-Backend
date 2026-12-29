@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Suite: límites y exposición en el borde de la API (healthcheck, IP del cliente, canales).
- * Casos: CP-BE-SEC-BORDE-001..004 (ver test/qa/casos/CP-SEC.md)
+ * Casos: CP-BE-SEC-BORDE-001..005 (ver test/qa/casos/CP-SEC.md)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: stack e2e arriba. Fuerza límites bajos en process.env solo en este archivo y
  *        limpia las claves `rl:*` de Redis antes y después.
@@ -93,6 +93,21 @@ describe('Borde de la API (e2e real)', () => {
     await failed('203.0.113.99').expect(429);
     // Con la clave, cada navegador tiene su propio cupo.
     await failed('198.51.100.1', overrides.BFF_FORWARD_SECRET).expect(401);
+    await clearLimiterKeys();
+  });
+
+  // CP-BE-SEC-BORDE-005
+  it.each<['get' | 'post', string, number]>([
+    ['post', 'admin/payments/00000000-0000-4000-8000-000000000000/refund', 20],
+    ['post', 'uploads/image', 10],
+    ['get', 'locations/nearby', 30],
+  ])('%s %s responde 429 al pasar su cupo de %i', async (verb, path, max) => {
+    await clearLimiterKeys();
+    const send = () => ctx.http[verb](`${PREFIX}/${path}`);
+
+    // Sin sesión: el limitador corre antes que los guards.
+    for (let i = 1; i <= max; i++) expect((await send()).status).not.toBe(429);
+    await send().expect(429);
     await clearLimiterKeys();
   });
 

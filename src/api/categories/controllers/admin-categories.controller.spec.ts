@@ -210,4 +210,26 @@ describe('AdminCategoriesController', () => {
       await expect(controller.remove(param)).rejects.toThrow(NotFoundException);
     });
   });
+
+  describe('findOne', () => {
+    it('devuelve una categoría oculta sin sus relaciones ni campos internos', async () => {
+      const findOne = jest.fn().mockResolvedValue({
+        id: 5,
+        name: 'Oculta',
+        isVisible: false,
+        professionals: [{ id: 1 }],
+        services: [{ id: 2 }],
+        checksum: 'x',
+      });
+      const target = new AdminCategoriesController({ findOne } as never);
+
+      const result = await target.findOne({ id: 5 });
+
+      expect(findOne).toHaveBeenCalledWith(5);
+      expect(result).toMatchObject({ id: 5, name: 'Oculta', isVisible: false });
+      expect(result).not.toHaveProperty('professionals');
+      expect(result).not.toHaveProperty('services');
+      expect(result).not.toHaveProperty('checksum');
+    });
+  });
 });

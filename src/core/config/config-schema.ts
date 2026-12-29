@@ -1,5 +1,6 @@
 // src/config/config-schema.ts
 import * as Joi from 'joi';
+import { parseBffSecrets } from '../../common/helpers/client-ip.helper';
 
 /** Duración de un link: número positivo con unidad (ej. `30m`, `24h`). */
 const linkTtl = Joi.string().pattern(/^[1-9]\d*[smhd]$/);
@@ -35,12 +36,16 @@ export const configSchema = Joi.object({
       is: Joi.string().min(1).required(),
       then: Joi.string().uri().required(),
     }),
-  GUARDIAN_AUDIENCE: Joi.string().allow('').default('teko-admin'),
+  GUARDIAN_AUDIENCE: Joi.string().allow('').default('urn:tekoapp:admin'),
   GUARDIAN_MIN_ACR: Joi.string()
     .pattern(/\d+$/)
     .allow('')
     .default('urn:guardian:acr:2'),
-  ADMIN_LEGACY_STAFF_TOKENS: Joi.boolean().default(true),
+  ADMIN_LEGACY_STAFF_TOKENS: Joi.boolean()
+    .truthy('1')
+    .falsy('0')
+    .empty('')
+    .default(true),
 
   // Expiración de contraseña en días. Opcional; sin setear o `0` = expiración indefinida
   // (default ya decidido). Si es > 0, al rotar la contraseña se calcula `expiredAt = ahora + N días`.
@@ -52,8 +57,16 @@ export const configSchema = Joi.object({
   RATE_LIMIT_MULTIPLIER: Joi.number().min(1).optional(),
   // Proxies de confianza delante del backend. Sin valor: 1 en production, loopback en el resto.
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(5).optional(),
-  // Clave compartida con el BFF web para aceptar la IP del navegador. Sin valor se ignora.
-  BFF_FORWARD_SECRET: Joi.string().min(32).allow('').optional(),
+  // Claves de los BFF para aceptar la IP del navegador, una por BFF y separadas por coma (mínimo 32
+  // caracteres cada una). Sin valor se ignora.
+  BFF_FORWARD_SECRET: Joi.string()
+    .custom((value: string, helpers) =>
+      parseBffSecrets(value).every((secret) => secret.length >= 32)
+        ? value
+        : helpers.error('string.min', { limit: 32 }),
+    )
+    .allow('')
+    .optional(),
   // Límites de uso (ver RateLimitConfig).
   AUTH_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(5),
   AUTH_RATE_LIMIT_WINDOW_MINUTES: Joi.number().integer().min(1).default(15),

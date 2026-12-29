@@ -26,6 +26,7 @@ import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.serv
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { toStaffActor } from '@modules/auth/staff/staff-principal';
 import {
+  AdminPaymentReferenceParamDTO,
   ConfirmManualRefundRequestDTO,
   PaymentIdParamDTO,
   PaymentListQueryDTO,
@@ -36,6 +37,7 @@ import {
   RefundPaymentDto,
 } from '../dtos/request';
 import {
+  AdminPaymentDetailResponseDTO,
   PaymentDetailResponseDTO,
   PaymentSummaryResponseDTO,
   PaymentTrendsResponseDTO,
@@ -92,7 +94,7 @@ export class AdminPaymentsController {
 
   @Post(':id/refunds/:refundId/confirm')
   @HttpCode(HttpStatus.OK)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @Permissions(PERMISSIONS.PAYMENTS.REFUND_DECIDE, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Confirmar un reembolso MANUAL (PENDING_MANUAL -> COMPLETED)',
     description:
@@ -159,7 +161,7 @@ export class AdminPaymentsController {
 
   @Post(':id/refund')
   @HttpCode(HttpStatus.OK)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @Permissions(PERMISSIONS.PAYMENTS.REFUND_DECIDE, PERMISSIONS.ADMIN.ALL)
   @ApiRefundPayment()
   async refund(
     @Param() param: PaymentIdParamDTO,
@@ -167,5 +169,19 @@ export class AdminPaymentsController {
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO> {
     return this.service.refundPayment(param.id, dto, toStaffActor(req.user));
+  }
+
+  // Al final: las rutas GET literales de arriba tienen que ganarle a `:referenceId`.
+  @Get(':referenceId')
+  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @ApiOperation({
+    summary: 'Detalle de un pago con su saldo reembolsable y sus reembolsos',
+  })
+  @ApiResponse({ status: 200, type: AdminPaymentDetailResponseDTO })
+  @ApiResponse({ status: 404, description: 'Pago inexistente' })
+  async findOne(
+    @Param() param: AdminPaymentReferenceParamDTO,
+  ): Promise<AdminPaymentDetailResponseDTO> {
+    return this.service.getPaymentDetailForStaff(param.referenceId);
   }
 }

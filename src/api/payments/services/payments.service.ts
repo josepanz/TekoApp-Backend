@@ -34,7 +34,9 @@ import { StaffActor } from '@modules/auth/staff/staff-principal';
 import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
+import { mapAdminPaymentDetail } from '../helpers/admin-payment-detail.helper';
 import {
+  AdminPaymentDetailResponseDTO,
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
   PendingManualRefundResponseDTO,
@@ -360,6 +362,15 @@ export class PaymentApiService {
     return mapPaymentToResponse(payment);
   }
 
+  /** Detalle para staff, con saldo reembolsable y reembolsos. */
+  async getPaymentDetailForStaff(
+    referenceId: string,
+  ): Promise<AdminPaymentDetailResponseDTO> {
+    const payment = await this.dbService.findPaymentDetailForStaff(referenceId);
+    if (!payment) throw new NotFoundException(t('payments.NOT_FOUND'));
+    return mapAdminPaymentDetail(payment);
+  }
+
   async updatePayment(
     id: string,
     dto: UpdatePaymentDto,
@@ -428,7 +439,7 @@ export class PaymentApiService {
     // de forma atómica dentro de executeRefund (bajo lock de fila), no acá — un chequeo previo
     // sin lock sería una condición de carrera si dos reembolsos llegan al mismo tiempo.
     const payment = await this.getPaymentEntityByRef(id);
-    // DEF-BE-038: el endpoint ya exige `payments.audit:read`/`admin:all` (guard del controller), o
+    // DEF-BE-038: el endpoint ya exige `payments.refund:manage`/`admin:all` (guard del controller), o
     // sea que quien llega acá es staff reembolsando el pago de un cliente. Exigir además
     // `payment.userId === userId` (que el staff fuera el pagador) lo volvía inutilizable: nunca
     // se podía reembolsar el pago de un cliente.
