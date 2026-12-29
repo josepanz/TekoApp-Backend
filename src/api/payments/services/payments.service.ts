@@ -428,7 +428,7 @@ export class PaymentApiService {
     // de forma atómica dentro de executeRefund (bajo lock de fila), no acá — un chequeo previo
     // sin lock sería una condición de carrera si dos reembolsos llegan al mismo tiempo.
     const payment = await this.getPaymentEntityByRef(id);
-    // DEF-BE-038: el endpoint ya exige `payments.audit:read`/`admin:all` (guard del controller), o
+    // DEF-BE-038: el endpoint ya exige `payments.refund:manage`/`admin:all` (guard del controller), o
     // sea que quien llega acá es staff reembolsando el pago de un cliente. Exigir además
     // `payment.userId === userId` (que el staff fuera el pagador) lo volvía inutilizable: nunca
     // se podía reembolsar el pago de un cliente.

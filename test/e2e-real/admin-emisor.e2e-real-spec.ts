@@ -174,6 +174,27 @@ describe('Dos emisores en /admin (e2e real)', () => {
     expect(invalid.body.error.errorCode).toBe('INVALID_TOKEN');
   });
 
+  // CP-BE-ADM-035
+  it('ver pagos no alcanza para reembolsar ni confirmar reembolsos', async () => {
+    const payment = `${PREFIX}/admin/payments/00000000-0000-4000-8000-000000000000`;
+    const refund = { amount: 1000, reason: 'customer_request' };
+    const reader = bearer(
+      await sign({ claims: { permissions: ['payments:audit:read'] } }),
+    );
+    const refunder = bearer(
+      await sign({ claims: { permissions: ['payments:refund:manage'] } }),
+    );
+
+    await http.post(`${payment}/refund`).set(reader).send(refund).expect(403);
+    await http
+      .post(`${payment}/refunds/00000000-0000-4000-8000-000000000001/confirm`)
+      .set(reader)
+      .send({ note: 'transferido' })
+      .expect(403);
+    // Con el permiso de reembolso pasa la autorización y recién ahí no encuentra el pago.
+    await http.post(`${payment}/refund`).set(refunder).send(refund).expect(404);
+  });
+
   // CP-BE-ADM-023
   it('en transición, un token de cliente en /admin responde 403', async () => {
     await http.get(ADMIN_URL).set(bearer(client)).expect(403);

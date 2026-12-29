@@ -244,21 +244,6 @@ describe('AdminPaymentsController', () => {
 
   // ==================== refund ====================
   describe('refund', () => {
-    it('debe requerir el permiso de auditoría de pagos o admin:all', () => {
-      // Arrange & Act
-      const requiredPermissions = new Reflector().get<string[]>(
-        PERMISSIONS_KEY,
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata, nunca se invoca desatado de la instancia
-        controller.refund,
-      );
-
-      // Assert
-      expect(requiredPermissions).toEqual([
-        PERMISSIONS.PAYMENTS.AUDIT_VIEW,
-        PERMISSIONS.ADMIN.ALL,
-      ]);
-    });
-
     it('debe procesar un reembolso acotado al usuario autenticado y retornar el pago actualizado', async () => {
       // Arrange
       const param: PaymentIdParamDTO = { id: 'pay-1' };
@@ -280,6 +265,26 @@ describe('AdminPaymentsController', () => {
         userId: mockUser.id,
       });
       expect(result).toBe(expected);
+    });
+  });
+
+  describe('permisos de las acciones que mueven dinero', () => {
+    const permissionsOf = (handler: keyof AdminPaymentsController) =>
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        (
+          AdminPaymentsController.prototype as unknown as Record<string, object>
+        )[handler],
+      ) as string[];
+
+    it.each<[keyof AdminPaymentsController]>([
+      ['refund'],
+      ['confirmManualRefund'],
+    ])('%s exige el permiso de reembolso, no el de lectura', (handler) => {
+      expect(permissionsOf(handler)).toEqual([
+        PERMISSIONS.PAYMENTS.REFUND_DECIDE,
+        PERMISSIONS.ADMIN.ALL,
+      ]);
     });
   });
 });

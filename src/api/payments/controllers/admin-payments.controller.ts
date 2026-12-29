@@ -92,7 +92,7 @@ export class AdminPaymentsController {
 
   @Post(':id/refunds/:refundId/confirm')
   @HttpCode(HttpStatus.OK)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @Permissions(PERMISSIONS.PAYMENTS.REFUND_DECIDE, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Confirmar un reembolso MANUAL (PENDING_MANUAL -> COMPLETED)',
     description:
@@ -159,7 +159,7 @@ export class AdminPaymentsController {
 
   @Post(':id/refund')
   @HttpCode(HttpStatus.OK)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @Permissions(PERMISSIONS.PAYMENTS.REFUND_DECIDE, PERMISSIONS.ADMIN.ALL)
   @ApiRefundPayment()
   async refund(
     @Param() param: PaymentIdParamDTO,
