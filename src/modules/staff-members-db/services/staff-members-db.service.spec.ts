@@ -113,6 +113,69 @@ describe('StaffMembersDbService.resolveOnAccess', () => {
     expect(mockStaffMembers.update).not.toHaveBeenCalled();
   });
 
+  const stale = (extra: object) => ({
+    id: 3,
+    referenceId: 'ref',
+    status: 'ACTIVE',
+    lastSeenAt: null,
+    email: null,
+    displayName: null,
+    ...extra,
+  });
+  const updatedData = () => {
+    const [[args]] = mockStaffMembers.update.mock.calls as [
+      [{ data: Record<string, unknown> }],
+    ];
+    return args.data;
+  };
+
+  it.each<[string, object, object]>([
+    [
+      'email',
+      { displayName: 'Previo' },
+      { email: 'u@b.test', displayName: undefined },
+    ],
+    ['nombre', { email: 'p@b.test' }, { email: undefined, displayName: 'Ana' }],
+  ])(
+    'completa con userinfo al staff existente sin %s, sin pisar el resto',
+    async (_dato, row, expected) => {
+      mockStaffMembers.findUnique.mockResolvedValue(stale(row));
+      const loadProfile = jest
+        .fn()
+        .mockResolvedValue({ email: 'u@b.test', displayName: 'Ana' });
+
+      await service.resolveOnAccess({ guardianSub: 'sub-1' }, loadProfile);
+
+      expect(updatedData()).toMatchObject(expected);
+    },
+  );
+
+  it('no consulta el perfil si el staff ya tiene email y nombre', async () => {
+    mockStaffMembers.findUnique.mockResolvedValue(
+      stale({ email: 'u@b.test', displayName: 'Ana' }),
+    );
+    const loadProfile = jest.fn();
+
+    await service.resolveOnAccess({ guardianSub: 'sub-1' }, loadProfile);
+
+    expect(loadProfile).not.toHaveBeenCalled();
+  });
+
+  it('actualiza lastSeenAt aunque userinfo no devuelva datos', async () => {
+    mockStaffMembers.findUnique.mockResolvedValue(stale({}));
+
+    await service.resolveOnAccess(
+      { guardianSub: 'sub-1' },
+      jest.fn().mockResolvedValue({}),
+    );
+
+    expect(updatedData()).toMatchObject({
+      email: undefined,
+      displayName: undefined,
+      lastChangedBy: 'ref',
+    });
+  });
+
   it('refresca lastSeenAt cuando quedó viejo', async () => {
     mockStaffMembers.findUnique.mockResolvedValue({
       id: 3,

@@ -12,6 +12,10 @@ export interface StaffIdentity {
   displayName?: string;
 }
 
+type ProfileLoader = () => Promise<
+  Pick<StaffIdentity, 'email' | 'displayName'>
+>;
+
 const CREATED_BY = 'guardian-jit';
 
 @Injectable()
@@ -25,10 +29,10 @@ export class StaffMembersDbService {
    */
   async resolveOnAccess(
     identity: StaffIdentity,
-    loadProfile?: () => Promise<Pick<StaffIdentity, 'email' | 'displayName'>>,
+    loadProfile?: ProfileLoader,
   ): Promise<StaffMembers> {
     const existing = await this.findByGuardianSub(identity.guardianSub);
-    if (existing) return this.touch(existing, identity);
+    if (existing) return this.touch(existing, identity, loadProfile);
 
     // Solo en el alta y si el token no trae email.
     const profile =
@@ -65,17 +69,26 @@ export class StaffMembersDbService {
   private async touch(
     staff: StaffMembers,
     identity: StaffIdentity,
+    loadProfile?: ProfileLoader,
   ): Promise<StaffMembers> {
     const fresh =
       staff.lastSeenAt &&
       Date.now() - staff.lastSeenAt.getTime() < STAFF_LAST_SEEN_REFRESH_MS;
     if (fresh || staff.status !== StaffMemberStatus.ACTIVE) return staff;
 
+    // Completa lo que falte en la fila y el token tampoco traiga.
+    const incomplete =
+      !(staff.email || identity.email) ||
+      !(staff.displayName || identity.displayName);
+    const profile = incomplete ? await loadProfile?.() : undefined;
+
     return this.prisma.extended.staffMembers.update({
       where: { id: staff.id },
       data: {
-        email: identity.email,
-        displayName: identity.displayName,
+        email: identity.email ?? (staff.email ? undefined : profile?.email),
+        displayName:
+          identity.displayName ??
+          (staff.displayName ? undefined : profile?.displayName),
         lastSeenAt: new Date(),
         lastChangedBy: staff.referenceId,
       },
