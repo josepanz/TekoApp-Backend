@@ -1,6 +1,6 @@
-# graphify reference: commit hook and native CLAUDE.md integration
+# graphify reference: commit hook
 
-Load this when the user asked to install the post-commit hook or wire graphify into a project's CLAUDE.md.
+Load this when the user asked to install the post-commit hook.
 
 ## For git commit hook
 
@@ -17,17 +17,3 @@ After every `git commit`, the hook detects which code files changed (via `git di
 If a post-commit hook already exists, graphify appends to it rather than replacing it.
 
 ---
-
-## For native CLAUDE.md integration
-
-Run once per project to make graphify always-on in Claude Code sessions:
-
-```bash
-graphify claude install
-```
-
-This writes a `## graphify` section to the local `CLAUDE.md` that instructs Claude to check the graph before answering codebase questions and rebuild it after code changes. No manual `/graphify` needed in future sessions.
-
-```bash
-graphify claude uninstall  # remove the section
-```

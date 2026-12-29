@@ -62,8 +62,8 @@
 - `src/api/professionals/dtos/request/search-by-skills.query.dto.ts`
 - `src/api/professionals/dtos/request/get-professional-services.query.dto.ts`
 - `src/api/professionals/dtos/request/get-professional-reviews.query.dto.ts`
-- `.claude/rules/typescript.md`
-- `.claude/documentation/context.md`
+- `.agents/rules/typescript.md`
+- `.agents/documentation/context.md`
 
 **Eliminados:**
 - `src/api/professionals/professionals.controller.ts` (movido a /controllers/)

@@ -4,7 +4,7 @@
 - Repo: TekoApp-Backend · rama `fix/sec-borde-limites` · commit `8dfe008` (más docs y specs de este informe)
 - Entorno: local Windows, Node v22.16.0, sin Docker ni servicios
 - Comando: `npx jest --forceExit --json`
-- Ejecutor: agente (Claude Sonnet 5.6)
+- Ejecutor: ejecución local automatizada
 
 ## 1. Resumen
 

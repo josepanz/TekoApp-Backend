@@ -21,7 +21,7 @@
   - `categories-db.module.ts`: ídem
   - `app.module.ts`: `ConfigModule.forRoot({ load: [APP_CONFIG] })` — sin esto `EmailService` fallaba al inyectar `APP_CONFIG.KEY`
   - `nest-cli.json`: `"webpack": false` — evita errores de path resolution en bundle
-- Reorganizado `.claude/`: CLAUDE.md actualizado, `db-adivisor.md` renombrado a `db-advisor.md`, `rules/test.md` enriquecido, `documentation/context.md` llenado, `memory/memory.md` limpiado
+- Reorganizado `.agents/`: AGENTS.md actualizado, `db-adivisor.md` renombrado a `db-advisor.md`, `rules/test.md` enriquecido, `documentation/context.md` llenado, `memory/memory.md` limpiado
 
 ## Decisiones tomadas
 
@@ -50,12 +50,12 @@
 - `src/core/database/helpers/sequelize-register-uppercase-hooks.ts` — // @ts-nocheck
 - `nest-cli.json` — webpack: false
 - Eliminados 8 archivos `src/api/*/entities/*.entity.ts`
-- `.claude/CLAUDE.md` — dominio actualizado, Testing section eliminada
-- `.claude/agents/db-advisor.md` — creado (renombrado desde db-adivisor.md)
-- `.claude/agents/testing-agent.md` — npm → pnpm, referencias rules
-- `.claude/rules/test.md` — enriquecido con mocks, comandos, AAA
-- `.claude/documentation/context.md` — llenado con contexto real
-- `.claude/memory/memory.md` — limpiado, referencias corregidas
+- `.agents/AGENTS.md` — dominio actualizado, Testing section eliminada
+- `.agents/agents/db-advisor.md` — creado (renombrado desde db-adivisor.md)
+- `.agents/agents/testing-agent.md` — npm → pnpm, referencias rules
+- `.agents/rules/test.md` — enriquecido con mocks, comandos, AAA
+- `.agents/documentation/context.md` — llenado con contexto real
+- `.agents/memory/memory.md` — limpiado, referencias corregidas
 
 ## Próximos pasos
 

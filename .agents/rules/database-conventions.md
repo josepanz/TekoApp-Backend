@@ -11,7 +11,7 @@ API a TekoApp-Frontend-Web o TekoApp-Mobile) debe tener:
   se comparte entre endpoints, frontend, y la futura app móvil.
 
 Patrón ya aplicado en `Users`, `Professionals`, `Roles`, `Category` (ver
-`.claude/rules/typescript.md`).
+`.agents/rules/typescript.md`).
 
 ## Corrección (2026-08-08): la "excepción" de abajo ya no existe en el schema real
 

@@ -76,7 +76,7 @@ export class LegalConsentsDbService {
 
   /**
    * Documentos activos que un usuario todavía no aceptó. Hoy `Users` no tiene un campo de país
-   * (el negocio es Paraguay-only, ver `.claude/rules/datetime.md`) — se filtra solo contra
+   * (el negocio es Paraguay-only, ver `.agents/rules/datetime.md`) — se filtra solo contra
    * versiones `countryId: null` (internacionales/paraguas) hasta que exista un país por usuario;
    * cuando se agregue, esta query extiende a `OR countryId: user.countryId` sin romper nada.
    */

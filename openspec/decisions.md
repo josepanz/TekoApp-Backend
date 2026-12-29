@@ -52,7 +52,7 @@ duplicarlo.
 
 **`RequiresActiveConsentGuard` vive en `src/api/legal-consents/guards/`, no en `common/` como decía
 la spec original.** La spec de diseño (`data-and-media-consent.md`) decía "en `common/`" en un
-sentido conceptual (compartido/reusable), pero `CLAUDE.md` de este repo prohíbe explícitamente
+sentido conceptual (compartido/reusable), pero `AGENTS.md` de este repo prohíbe explícitamente
 conexiones a DB o lógica de negocio en `common/` ("solo para utilidades compartidas"). El guard
 necesita consultar `UserConsents` (vía `LegalConsentsDbService` inyectado), así que es lógica de
 negocio real — se sigue el patrón ya existente de `PermissionsGuard` (vive en
@@ -63,7 +63,7 @@ en `api/legal-consents/guards/`, exportado desde `LegalConsentsModule` para que 
 importen cuando se implementen.
 
 **Limitación real, documentada, no resuelta**: `Users` no tiene ningún campo de país hoy (el
-negocio es Paraguay-only, ver `.claude/rules/datetime.md`). La spec asume "documentos pendientes
+negocio es Paraguay-only, ver `.agents/rules/datetime.md`). La spec asume "documentos pendientes
 por país del usuario" — sin ese campo, `findPendingVersionsForUser`/`hasActiveConsent` filtran
 únicamente contra `LegalDocumentVersions.countryId: null` (versión internacional/paraguas). No se
 agregó un campo de país a `Users` en esta fase (sería scope creep de una feature de consentimiento
@@ -212,7 +212,7 @@ ya documentado arriba, antes de escribir código.
 - **`professionalDocumentTypeReferenceId` (UUID), no un id numérico**, en
   `CreateProfessionalDocumentRequestDTO` — la spec original tenía `{ documentTypeId, issuedAt? }`
   con `documentTypeId` Int. Corregido contra la regla global del proyecto (nunca exponer el `id`
-  interno en un DTO público, `.claude/rules/database-conventions.md`) — la spec de esta fase
+  interno en un DTO público, `.agents/rules/database-conventions.md`) — la spec de esta fase
   puntual no la respetaba, aplicada igual.
 - **Catálogo NO paginado** (`GET /professional-document-types` devuelve `{data: [...]}` plano) —
   mismo criterio que `Category`/`findAll()`, que tampoco pagina: es un catálogo acotado (decenas de
@@ -414,7 +414,7 @@ Mobile lo necesitara.
 **Idempotencia de `generateContract`**: `Contracts.budgetOptionId` es `@unique` — un segundo
 intento de generar contrato para la misma opción no falla, devuelve el contrato ya existente
 (mismo criterio que la protección P2002 de `ratings.service.ts` documentada en
-`.claude/rules/typescript.md`).
+`.agents/rules/typescript.md`).
 
 **Verificado**: 102 suites/1209 tests, `pnpm run build`/`lint`/`format` en 0 warnings, boot real
 contra la DB de desarrollo confirmando que las 6 rutas nuevas se registran
@@ -426,7 +426,7 @@ la línea al `.sql`, mismo procedimiento que fases anteriores).
 ## Fase 0008 — id/referenceId estandarizado (2026-08-28)
 
 Ver `openspec/changes/0008-id-referenceid-standardization.md` para el detalle completo. Resumen:
-ejecuta la "Decisión final (2026-08-08)" de `.claude/rules/database-conventions.md`, pendiente
+ejecuta la "Decisión final (2026-08-08)" de `.agents/rules/database-conventions.md`, pendiente
 desde esa fecha. Alcance real verificado contra código (no coincidía 100% con el backlog
 original): 5 dominios (Services, ServiceRequests, PaymentMethodEntity, Payments, Rating) tenían un
 mapper de respuesta (`exposeReferenceAsId` o reimplementación manual del mismo patrón) que borraba
@@ -925,7 +925,7 @@ servicio en curso, MongoDB con índice `2dsphere`). Clases renombradas en consec
 `TrackingDbModule`→`GeoTrackingDbModule`), imports actualizados en `src/api/locations` y
 `src/api/tracking`, y cada módulo lleva ahora un docstring explicando su división de
 responsabilidad respecto del otro (la falta de esa explicación era el hallazgo original de T-03).
-Actualizados también el árbol de módulos de `README.md` y el ejemplo de `.claude/CLAUDE.md` que
+Actualizados también el árbol de módulos de `README.md` y el ejemplo de `.agents/AGENTS.md` que
 mencionaban el nombre viejo.
 
 No se tocaron los comentarios dentro de `prisma/migrations/**` (registro histórico inmutable) que
@@ -1168,7 +1168,7 @@ necesita para deshabilitar el método en el selector en vez de mostrar un mensaj
 
 **`createPaymentMethod` ahora calcula y persiste `expiresAt`** cuando el tipo es tarjeta y
 `details` trae `cardExpMonth`/`cardExpYear` (mismos campos no sensibles de presentación que ya
-documenta `.claude/rules/typescript.md` sobre PCI — marca, últimos 4, mes/año). Sin tipo tarjeta
+documenta `.agents/rules/typescript.md` sobre PCI — marca, últimos 4, mes/año). Sin tipo tarjeta
 o sin esos campos, `expiresAt` queda `null` (igual que antes).
 
 Commit: `242812d`. Verificado: 138 suites / 1520 tests en verde (+7 tests); format/lint/build

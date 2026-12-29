@@ -75,7 +75,7 @@ PostgreSQL local vía Prisma. Cada módulo `-db` encapsula su dominio.
 ## graphify
 
 Este proyecto tiene un grafo de conocimiento en `graphify-out/` (god nodes, comunidades,
-relaciones cross-file), generado 2026-07-21 sobre `src/`, `.claude/`, `prisma/`, `ci/`, etc.
+relaciones cross-file), generado 2026-07-21 sobre `src/`, `.agents/`, `prisma/`, `ci/`, etc.
 (se excluyó `docs/`, output auto-generado de compodoc).
 
 - Para preguntas sobre el código, primero correr `graphify query "<pregunta>"` cuando

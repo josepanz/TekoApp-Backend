@@ -158,6 +158,6 @@ que se elija (local o el de Render).
   `.env` real de esta máquina apunta a MinIO local para S3.
 - `TekoApp-Frontend-Mobile/dart_defines.local.json` (gitignored) — valores para
   `flutter run --dart-define-from-file=`.
-- Ver `.claude/rules/database-conventions.md` (decisión final `id`/`referenceId`) y
+- Ver `.agents/rules/database-conventions.md` (decisión final `id`/`referenceId`) y
   `TekoApp-Frontend-Mobile/openspec/decisions.md` (backlog de features grandes pedidas) para lo que
   quedó documentado pero no implementado todavía.

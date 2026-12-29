@@ -46,6 +46,6 @@ reinventar inline en cada service):
 `fn_audit_generic_trigger()` seteaba incondicionalmente `NEW.created_at`/`NEW.last_changed_at` a
 `CURRENT_TIMESTAMP`, pisando cualquier valor que la app ya hubiera calculado explícitamente. Ya
 corregido (el trigger solo cae a `CURRENT_TIMESTAMP` cuando el caller no seteó el campo) — ver
-`.claude/rules/typescript.md` sección "Lecciones de la limpieza de schema". Portal-comercios-backend
+`.agents/rules/typescript.md` sección "Lecciones de la limpieza de schema". Portal-comercios-backend
 documentó el mismo bug de forma independiente el 2026-07-13, confirmando que es un patrón real y
 no una coincidencia de este proyecto.

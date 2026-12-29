@@ -25,7 +25,7 @@
   encontraste, y seguí con la siguiente.
 - Los hallazgos marcados **[VERIFICADO A MANO]** los confirmé abriendo el archivo yo mismo.
   Los demás vienen de auditoría delegada y por eso traen verificación previa obligatoria.
-- **Este repo ya tiene historia de backlogs que envejecieron mal.** `.claude/rules/database-conventions.md`
+- **Este repo ya tiene historia de backlogs que envejecieron mal.** `.agents/rules/database-conventions.md`
   lo dice explícitamente sobre sí mismo, y esta auditoría lo confirmó dos veces más (ver §2,
   "descartados"). Verificá siempre antes de accionar.
 
@@ -126,7 +126,7 @@ real definida es **Dinelco Checkout (BEPSA)**, todavía no integrada — ver
 
 ### 1.1 Convenciones NO negociables
 
-1. **Los commits NUNCA llevan `Co-Authored-By`, ni referencia a Claude, a un modelo o a IA.**
+1. **Los commits NUNCA llevan `Co-Authored-By`, ni referencia a un asistente, a un modelo o a IA.**
    Autoría exclusiva de `josepanz`.
 2. **Conventional Commits en español**, porque semantic-release lee los prefijos.
 3. **Nunca commitear directo a `develop`/`qa`/`master`.** Todo va en `audit/2026-09-04`.
@@ -452,7 +452,7 @@ mandar bodies de request completos, headers de auth, ni el contenido de
 **Síntoma**: los stages son `lint → test → docker (validate) → release → deploy`. No hay
 `scan`. Ninguna dependencia vulnerable ni secreto commiteado se detecta automáticamente.
 
-**Causa raíz**: `.claude/rules/infra.md` define el estándar como
+**Causa raíz**: `.agents/rules/infra.md` define el estándar como
 `lint → test → build → scan → deploy` y anota explícitamente que el `scan` *"sigue sin
 implementarse hoy — pendiente real"*. **Confirmado que sigue faltando.**
 

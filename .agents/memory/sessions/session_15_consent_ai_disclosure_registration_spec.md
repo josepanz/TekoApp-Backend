@@ -43,5 +43,5 @@
 - Confirmar el riesgo de `GET /auth/user-verify` antes de implementar la Fase 0007.
 - Roadmap en curso: puntos 5 (bitácora de trabajo), 6 (documentos profesionales), 7 (auditoría
   legal en Web), 8 (presupuestos multi-opción), 9 (contratos) — ver
-  `C:\Users\josep\.claude\plans\staged-booping-pillow.md` para el detalle completo y el orden
+  `C:\Users\josep\.agents\plans\staged-booping-pillow.md` para el detalle completo y el orden
   acordado con José.

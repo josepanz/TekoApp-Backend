@@ -459,7 +459,7 @@ export class PaymentApiService {
 
     // updateMany + count en vez de update() incondicional: evita que dos escrituras
     // concurrentes (ej. esta cancelación y el webhook de confirmación) pisen el estado sin
-    // detectar el conflicto — ver .claude/rules/typescript.md.
+    // detectar el conflicto — ver .agents/rules/typescript.md.
     const updatedCount = await this.dbService.updatePaymentConditional(
       payment.id,
       [PaymentStatus.PENDING],

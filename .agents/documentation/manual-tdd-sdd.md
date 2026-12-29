@@ -18,7 +18,7 @@
 7. [Mocking: base de datos, proveedores y servicios externos](#7-mocking-base-de-datos-proveedores-y-servicios-externos)
 8. [Tests E2E con Supertest](#8-tests-e2e-con-supertest)
 9. [Configuración del CI/CD para testing](#9-configuración-del-cicd-para-testing)
-10. [Integración con Claude Code y `.claude/`](#10-integración-con-claude-code-y-claude)
+10. [Integración con el agente de IA y `.agents/`](#10-integración-con-el-agente-de-ia-y-agents)
 11. [Convenciones y estructura de archivos](#11-convenciones-y-estructura-de-archivos)
 12. [Checklist por nivel de seniority](#12-checklist-por-nivel-de-seniority)
 13. [Errores comunes y cómo evitarlos](#13-errores-comunes-y-cómo-evitarlos)
@@ -1078,11 +1078,11 @@ coverageThresholds: {
 
 ---
 
-## 10. Integración con Claude Code y `.claude/`
+## 10. Integración con el agente de IA y `.agents/`
 
-### 10.1 Actualizar el `CLAUDE.md` de cada proyecto
+### 10.1 Actualizar el `AGENTS.md` de cada proyecto
 
-Agregar la sección de testing al `CLAUDE.md` existente en cada proyecto:
+Agregar la sección de testing al `AGENTS.md` existente en cada proyecto:
 
 ```markdown
 ## Testing
@@ -1112,9 +1112,9 @@ Los mocks reutilizables viven en `test/mocks/`:
 - `npm run test:e2e` → tests end-to-end
 ```
 
-### 10.2 Crear o actualizar el agent de testing en `.claude/agents/`
+### 10.2 Crear o actualizar el agent de testing en `.agents/agents/`
 
-Crear el archivo `.claude/agents/testing-agent.md`:
+Crear el archivo `.agents/agents/testing-agent.md`:
 
 ```markdown
 # Agent: Testing
@@ -1122,7 +1122,7 @@ Crear el archivo `.claude/agents/testing-agent.md`:
 ## Rol
 Soy el agente responsable de generar, revisar y mantener los tests del proyecto.
 Conozco la arquitectura de capas (api/, modules/, common/, providers/) y
-las convenciones de testing definidas en CLAUDE.md.
+las convenciones de testing definidas en AGENTS.md.
 
 ## Cuándo me usan
 - Al crear un nuevo service, repository o provider
@@ -1161,9 +1161,9 @@ Cuando se me pide revisar tests:
 Siempre genero el archivo completo `.spec.ts`, listo para ejecutar.
 ```
 
-### 10.3 Actualizar `.claude/rules` con reglas de testing
+### 10.3 Actualizar `.agents/rules` con reglas de testing
 
-Agregar a `.claude/rules` (o al archivo de reglas existente):
+Agregar a `.agents/rules` (o al archivo de reglas existente):
 
 ```markdown
 ## Reglas de Testing

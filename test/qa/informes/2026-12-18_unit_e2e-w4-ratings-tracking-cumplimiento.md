@@ -8,7 +8,7 @@
 | Commit | `101235a` (árbol con cambios sin commitear) |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
-| Ejecutor | Claude Sonnet 5.5 (agente ejecutor W4) |
+| Ejecutor | ejecución local automatizada |
 
 ## 1. Resumen
 

@@ -53,7 +53,7 @@ async function main() {
   });
 
   // Cliente móvil (Basic Auth) — TekoApp-Frontend-Mobile no tiene BFF, así que este secreto vive
-  // embebido en el binario/config de la app (ver TekoApp-Frontend-Mobile/.claude/rules/auth.md,
+  // embebido en el binario/config de la app (ver TekoApp-Frontend-Mobile/.agents/rules/auth.md,
   // "Qué NO replicar del BFF de TekoApp-Web"). Faltaba: sin este registro, `POST /auth/nonce` y
   // `/auth/login` rechazan a mobile con INVALID_CLIENT_ID pese a que el código Flutter ya lee
   // BASIC_AUTH_CLIENT_ID/SECRET vía --dart-define desde la Fase 0002.

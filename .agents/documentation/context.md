@@ -112,7 +112,7 @@ src/
 ### CI/CD
 - 3 ramas activas con pipeline propio: `develop` (`1.0.0-develop.10`), `qa` (`1.0.0-qa.2`),
   `master` (`1.0.1`) — versionado vía `semantic-release`, ver `.releaserc.json`
-- Historial de git reescrito el 2026-07-20 (autoría unificada, sin referencias a Claude ni al
+- Historial de git reescrito el 2026-07-20 (autoría unificada, sin referencias al asistente de IA ni al
   email del empleador anterior) — ver `memory/sessions/session_13_git_history_cleanup_ci_notes_fix.md`
   si se necesita entender por qué las notes de `refs/notes/semantic-release-*` importan para el CI
 - `jest.config.ts` / `tsconfig.json` / `package.json` (flags de recursos de test) en paridad entre
@@ -125,7 +125,7 @@ src/
 - `node dist/main` — Arranca, todos los módulos DI inicializan correctamente
 - Errores en runtime (esperados, sin .env): MongoDB/PostgreSQL/Redis retry
 
-> Historial de sesiones detallado: `.claude/projects/.../memory/sessions/` y `/archive/`
+> Historial de sesiones detallado: `.agents/projects/.../memory/sessions/` y `/archive/`
 
 ### Módulos -db activos
 

@@ -1,7 +1,7 @@
 # Contexto del proyecto (backend)
 
-Ver `.claude/CLAUDE.md` (dominio, estructura de carpetas, clientes, proveedores externos, auth,
-base de datos, reglas críticas) y `.claude/rules/*.md` (typescript, database-conventions, test,
+Ver `.agents/AGENTS.md` (dominio, estructura de carpetas, clientes, proveedores externos, auth,
+base de datos, reglas críticas) y `.agents/rules/*.md` (typescript, database-conventions, test,
 datetime, infra) — este archivo no los repite, solo ancla qué asume esta carpeta `openspec/` sin
 tener que releer todo:
 
@@ -11,7 +11,7 @@ tener que releer todo:
 - Patrón de identificadores: `id Int @id @default(autoincrement())` (uso interno, nunca expuesto
   en URLs/DTOs públicos) + `referenceId String @unique @default(uuid())` (id público) — obligatorio
   para toda tabla nueva que represente una entidad de negocio, ver
-  `.claude/rules/database-conventions.md`.
+  `.agents/rules/database-conventions.md`.
 - Transiciones de estado: siempre `updateMany` condicional + chequeo de `count === 0` →
   `ConflictException`, nunca `findUnique` + `update` incondicional (patrón TOCTOU-safe ya aplicado
   en `services.service.ts`/`payments.service.ts`/`promotions.service.ts`).

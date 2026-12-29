@@ -26,7 +26,7 @@ describe('TaxService', () => {
   describe('getConfig', () => {
     it('debe retornar la config activa mapeada', async () => {
       // Arrange — los campos Decimal de Prisma ya llegan normalizados a `number` por el
-      // `$extends` de PrismaDatasource (ver .claude/rules/typescript.md), nunca se mockea acá.
+      // `$extends` de PrismaDatasource (ver .agents/rules/typescript.md), nunca se mockea acá.
       mockFindActiveConfig.mockResolvedValue({
         id: 1,
         countryId: null,

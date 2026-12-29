@@ -14,7 +14,7 @@ tools: read, write, bash
 
 Responsible for generating, reviewing, and maintaining tests across the project.
 Knows the layered architecture (`api/`, `modules/`, `common/`, `providers/`) and
-the testing conventions defined in `CLAUDE.md`.
+the testing conventions defined in `AGENTS.md`.
 
 ## When to invoke
 

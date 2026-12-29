@@ -248,8 +248,7 @@ export function buildReport(
     kind === 'e2e'
       ? `compose e2e (docker-compose.e2e.yml, .env.e2e), Node ${process.version}${dockerV}`
       : `local, Jest con mocks (sin infraestructura), Node ${process.version}`;
-  const executor =
-    process.env.QA_EXECUTOR ?? 'agente Claude Code (modelo claude-sonnet-5-5)';
+  const executor = process.env.QA_EXECUTOR ?? 'ejecución local automatizada';
   const caseMap = loadCaseMap();
   const sourceCases = new Map<string, SourceCase[]>();
   const caseOf = (file: string, title: string): string => {

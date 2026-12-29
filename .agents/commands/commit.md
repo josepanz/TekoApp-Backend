@@ -26,17 +26,17 @@ tipo(alcance): descripción
 - Descripción en **español**, minúsculas, sin punto final, **sin nombres de archivos ni rutas**
 - Describí el **qué y el por qué** del cambio, no el cómo ni los archivos tocados
 - Una línea, máximo ~72 caracteres (el header tiene límite duro de 100 en este repo — ver `header-max-length` de commitlint)
-- El alcance es el área de negocio/dominio afectado (`auth`, `payments`, `services`, `professionals`, `claude`…)
+- El alcance es el área de negocio/dominio afectado (`auth`, `payments`, `services`, `professionals`, `agentes`…)
 
 **Bien — describe intención:**
 
 - `feat(payments): agregar retrofit TOCTOU a las transiciones de estado`
 - `fix(auth): corregir expiración de contraseña sin chequear en el refresh`
-- `chore(claude): instalar graphify y reglas de auditoría comparativa`
+- `chore(agentes): instalar graphify y reglas de auditoría comparativa`
 
 **Mal — nombra archivos o es demasiado literal:**
 
-- `chore(claude): eliminar merchant-context-guard.ts y sus 3 usos`
+- `chore(agentes): eliminar merchant-context-guard.ts y sus 3 usos`
 - `feat(payments): modificar payment-db.service.ts para agregar retry`
 
 ## Pasos
@@ -49,4 +49,4 @@ tipo(alcance): descripción
    b. Ejecutá `git commit -m "mensaje"` **directamente, sin pedir confirmación**.
 5. Al terminar todos los commits, mostrá `git log --oneline -10`.
 6. **No pushees** salvo pedido explícito.
-7. **Sin** `Co-Authored-By` ni ninguna atribución de Claude.
+7. **Sin** `Co-Authored-By` ni ninguna atribución a agentes de IA.

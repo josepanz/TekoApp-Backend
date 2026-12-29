@@ -84,7 +84,7 @@ ninguna herramienta avisa en tiempo real cuando algo falla — hay que ir a mira
   email/Slack, sin el volumen limitado de un free tier de terceros.
 - **Costo**: sin costo de licencia, pero corre en infraestructura propia (un contenedor Docker +
   Postgres) — hay que sumarle el costo de hosting (¿el mismo K3s que ya corre esta API, según
-  `.claude/rules/infra.md`? sería el camino más barato) y el tiempo de mantenerlo actualizado.
+  `.agents/rules/infra.md`? sería el camino más barato) y el tiempo de mantenerlo actualizado.
 - **Qué implica**: mismo SDK que la Opción A del lado del código (`@sentry/nestjs`), cambia solo el
   DSN de destino — más trabajo de infraestructura, cero costo recurrente de SaaS, dato 100% en
   infra propia (relevante si el scrubbing de datos sensibles falla en algún caso — el radio de

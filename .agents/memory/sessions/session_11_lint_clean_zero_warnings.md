@@ -97,8 +97,8 @@ function buildUser(overrides: Record<string, unknown> = {}): Users {
 - `src/modules/users-db/services/user-roles-db.service.spec.ts`
 
 ### Reglas actualizadas
-- `.claude/rules/test.md` — añadida regla: "0 WARNINGS y 0 ERRORES tanto de test, format o lint"
-- `.claude/rules/typescript.md` — actualización menor
+- `.agents/rules/test.md` — añadida regla: "0 WARNINGS y 0 ERRORES tanto de test, format o lint"
+- `.agents/rules/typescript.md` — actualización menor
 
 ## Estado al cerrar
 

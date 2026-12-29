@@ -13,12 +13,12 @@ camelCase/number que el resto de la API promete. Encontrado al construir el mapa
 mobile. Fix: `NearbyProfessionalRow` (tipo de la fila cruda) + `NearbyProfessionalResponseDTO` +
 mapper (`mapNearbyProfessionalRow`) en `locations.service.ts`.
 
-### 2. Recaída del trailer `Co-Authored-By: Claude` — limpiado de nuevo, `develop` reescrito
+### 2. Recaída del trailer `Co-Authored-By` de IA — limpiado de nuevo, `develop` reescrito
 
 La Sesión 13 (2026-07-20) ya había limpiado todo el historial con `git-filter-repo`, pero un
 commit del 2026-08-08 (`fix: allow a second partial refund on the same payment`) volvió a traer la
 trailer — confirma que el filtro limpia lo ya existente pero no evita que se vuelva a colar en
-commits futuros (ver `[[feedback_no_coauthor_claude_trailer]]` en memoria persistente). Se
+commits futuros (ver `[[feedback_sin_atribucion_ia_en_commits]]` en memoria persistente). Se
 re-corrió `git filter-repo --force --message-callback` sobre `develop` (después de mergear las PRs
 abiertas de ese momento, para no dejarlas con conflictos de base) y se force-pusheó. **`master`/
 `qa` NO se tocaron** — quedó pedido explícitamente acotado a `develop` por ahora.
@@ -39,7 +39,7 @@ ya usa `TekoApp-Frontend-Mobile` — se creó por primera vez acá (`README.md`,
 
 **Error a mitad de tarea, corregido**: un agente delegado para escribir esto primero lo puso en
 `docs/specs/` — `docs/` en este repo está reservado para el output auto-generado de compodoc (ver
-`CLAUDE.md`/`.claude/CLAUDE.md`), quedó mezclado con basura autogenerada. Corregido mandándole un
+`AGENTS.md`/`.agents/AGENTS.md`), quedó mezclado con basura autogenerada. Corregido mandándole un
 mensaje de continuación al mismo agente (no relanzando uno nuevo) para que migrara todo a
 `openspec/` y borrara lo mal ubicado — confirmado que `docs/` quedó intacto.
 

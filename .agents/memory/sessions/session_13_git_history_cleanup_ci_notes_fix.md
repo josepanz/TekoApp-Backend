@@ -1,4 +1,4 @@
-# Sesión 13 — 2026-07-20 — Limpieza de historial git + fix de semantic-release + auditoría .claude
+# Sesión 13 — 2026-07-20 — Limpieza de historial git + fix de semantic-release + auditoría .agents
 
 ## Qué se hizo
 
@@ -7,7 +7,7 @@
   - Autor unificado a `josepanz <43452127+josepanz@users.noreply.github.com>` en los 14 commits
     previamente firmados como `Jose Panza <correo-corporativo-redactado>` / `<usuario-local-redactado>`
   - Eliminados los trailers `Co-authored-by: Jose Panza <jpanza@...>` / `<panzerpy@...>` y
-    `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` de los mensajes de commit
+    `Co-Authored-By` de un agente de IA de los mensajes de commit
   - `Co-authored-by: github-actions[bot]` se dejó intacto (no es referencia personal)
 - Force-push de las 8 ramas + 11 tags a `origin` (ya era el remoto personal `github.com/josepanz/...`)
 - Verificado: 0 PRs abiertos afectados (las 14 PRs del repo ya estaban todas mergeadas)
@@ -45,12 +45,12 @@
   `chore(release): X [skip ci]` con versión incorrecta (reseteada a `.1`) antes de fallar en el
   paso de crear el tag — se descartaron con `force-with-lease` en cada iteración
 
-### 5. Auditoría general de `.claude/` y del proyecto
-- `.claude/documentation/context.md` estaba desactualizado (última sesión registrada: sesión 11,
+### 5. Auditoría general de `.agents/` y del proyecto
+- `.agents/documentation/context.md` estaba desactualizado (última sesión registrada: sesión 11,
   2026-06-09) pese a haber 40+ commits posteriores de CI/CD (reconstruidos en sesión 12) y el
   commit `chore: jest improve` (2026-07-15) sin loguear
 - Agregado `.engram/` a `.gitignore` (directorio local del MCP server `engram` configurado en
-  `.claude/.mcp.json`, no debía poder colarse al repo)
+  `.agents/.mcp.json`, no debía poder colarse al repo)
 - Confirmado: `pnpm lint` (0 errores/warnings), `pnpm test` (59 suites, 867 tests, todos PASS),
   `pnpm build` — sin regresiones tras todos los cambios
 
@@ -65,8 +65,8 @@
 - `.github/workflows/pipeline.yml` — fetch de tags explícito en el step de semantic-release
 - `.gitignore` — agregado `.engram/`
 - `jest.config.ts`, `tsconfig.json`, `package.json` (en `qa` y `master`) — paridad con `develop`
-- `.claude/memory/sessions/session_12_cicd_pipeline_reconstruido.md` — creado (reconstrucción)
-- `.claude/memory/sessions/session_13_git_history_cleanup_ci_notes_fix.md` — este archivo
+- `.agents/memory/sessions/session_12_cicd_pipeline_reconstruido.md` — creado (reconstrucción)
+- `.agents/memory/sessions/session_13_git_history_cleanup_ci_notes_fix.md` — este archivo
 
 ## Próximos pasos
 - [ ] Frontend web (TekoApp-Web) — el backend queda como base estable para arrancarlo
