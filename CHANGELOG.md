@@ -1,3 +1,7 @@
+## 2.1.0-develop.21 (2026-12-29)
+
+* feat(api): rutas de staff bajo /admin (#78) ([95c5baa](https://github.com/josepanz/TekoApp-Backend/commit/95c5baa)), closes [#78](https://github.com/josepanz/TekoApp-Backend/issues/78)
+
 ## 2.1.0-develop.20 (2026-12-29)
 
 * feat(auth): staff por emisor externo en /admin y transición con el jwt propio (#76) ([9b2d966](https://github.com/josepanz/TekoApp-Backend/commit/9b2d966)), closes [#76](https://github.com/josepanz/TekoApp-Backend/issues/76)
