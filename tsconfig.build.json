@@ -7,6 +7,8 @@
     "**/*spec.ts",
     "prisma/seed.ts",
     "prisma/seed-dummy.ts",
+    "prisma/seed-e2e.ts",
+    "scripts",
     "docs",
     "console",
     "**/*.spec.ts",
