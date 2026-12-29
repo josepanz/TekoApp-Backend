@@ -3,7 +3,7 @@
  * Suite: dos emisores — `/admin/*` solo para staff (emisor externo o, en transición, JWT propio con
  * permisos de staff); el resto de las rutas solo con JWT propio. El emisor externo es un JWKS local
  * (ES256 generado en el test y servido por http en un puerto libre).
- * Casos: CP-BE-ADM-020..031 (ver test/qa/casos/CP-ADM.md)
+ * Casos: CP-BE-ADM-020..031 y 050..052 (ver test/qa/casos/CP-ADM.md)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up (con la migración de staff_members) + e2e:seed.
  * Trazabilidad: openspec/decisions.md "Dos emisores".
@@ -25,7 +25,11 @@ import {
   uniqueSuffix,
   unwrap,
 } from './helpers/e2e-app';
-import { registerUser } from './helpers/w2';
+import {
+  createApprovedPro,
+  plomeriaCategoryId,
+  registerUser,
+} from './helpers/w2';
 
 const ISSUER = 'https://guardian.e2e.local';
 const AUDIENCE = 'teko-admin';
@@ -256,6 +260,126 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .get(`${PREFIX}/ADMIN/Audit-Logs`)
       .set(bearer(client))
       .expect(403);
+  });
+
+  const staffOf = async (subject: string) =>
+    db.extended.staffMembers.findUniqueOrThrow({
+      where: { guardianSub: subject },
+    });
+  const lastAudit = (tableName: string, recordId: number) =>
+    db.extended.auditLogs.findFirst({
+      where: { tableName, recordId: String(recordId) },
+      orderBy: { id: 'desc' },
+    });
+
+  // CP-BE-ADM-050
+  it('actualizar un rol registra como actor al staff', async () => {
+    const subject = `e2e-role-${uniqueSuffix()}`;
+    const token = await sign({ subject });
+    const created = unwrap(
+      (
+        await http
+          .post(`${PREFIX}/admin/roles`)
+          .set(bearer(token))
+          .send({ name: `E2eRole${uniqueSuffix()}` })
+          .expect(201)
+      ).body,
+    );
+
+    await http
+      .put(`${PREFIX}/admin/roles/${created.id}`)
+      .set(bearer(token))
+      .send({ description: 'Actualizado por e2e' })
+      .expect(200);
+
+    const staff = await staffOf(subject);
+    const role = await db.extended.roles.findUniqueOrThrow({
+      where: { id: created.id },
+    });
+    expect(role.lastChangedBy).toBe(staff.referenceId);
+    expect((await lastAudit('roles', created.id))?.changedBy).toBe(
+      staff.referenceId,
+    );
+  });
+
+  // CP-BE-ADM-051
+  it('asignar roles y permisos a un usuario registra como actor al staff', async () => {
+    const subject = `e2e-assign-${uniqueSuffix()}`;
+    const token = await sign({ subject });
+    const user = await registerUser(http, 'adm', 'Asignado');
+    const { id: userId } = await db.extended.users.findUniqueOrThrow({
+      where: { email: user.email },
+    });
+    const role = unwrap(
+      (
+        await http
+          .post(`${PREFIX}/admin/roles`)
+          .set(bearer(token))
+          .send({ name: `E2eAssign${uniqueSuffix()}` })
+          .expect(201)
+      ).body,
+    );
+    const permission = await db.extended.permissions.findFirstOrThrow();
+
+    const roles = await http
+      .post(`${PREFIX}/admin/users/${userId}/roles`)
+      .set(bearer(token))
+      .send({ roles: [{ id: role.id }] })
+      .expect(201);
+    await http
+      .post(`${PREFIX}/admin/users/${userId}/permissions`)
+      .set(bearer(token))
+      .send({ permissions: [{ id: permission.id }] })
+      .expect(201);
+
+    const { referenceId } = await staffOf(subject);
+    expect(unwrap(roles.body).assignedBy).toBe(referenceId);
+    const userRole = await db.extended.userRoles.findFirstOrThrow({
+      where: { userId, roleId: role.id },
+    });
+    const userPermission = await db.extended.userPermissions.findFirstOrThrow({
+      where: { userId, permissionId: permission.id },
+    });
+    expect([userRole.createdBy, userPermission.createdBy]).toEqual([
+      referenceId,
+      referenceId,
+    ]);
+  });
+
+  // CP-BE-ADM-052
+  it('el historial de estados resuelve al staff que suspendió y reactivó', async () => {
+    const subject = `e2e-hist-${uniqueSuffix()}`;
+    const token = await sign({ subject });
+    const pro = await createApprovedPro(
+      http,
+      admin,
+      await plomeriaCategoryId(http),
+    );
+    for (const action of ['suspend', 'reactivate']) {
+      await http
+        .post(`${PREFIX}/admin/professionals/${pro.proId}/${action}`)
+        .set(bearer(token))
+        .send({ reason: 'Prueba de historial' })
+        .expect(201);
+    }
+
+    const history = unwrap(
+      (
+        await http
+          .get(`${PREFIX}/admin/professionals/${pro.proId}/status-history`)
+          .set(bearer(token))
+          .expect(200)
+      ).body,
+    );
+
+    const { referenceId } = await staffOf(subject);
+    for (const item of history.data.slice(0, 2)) {
+      expect(item.actor).toEqual({
+        referenceId,
+        name: 'Staff E2E',
+        email: 'staff@guardian.e2e.local',
+      });
+    }
   });
 
   // CP-BE-ADM-031

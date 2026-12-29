@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Suite: solicitudes de reembolso (el pagador solicita, staff aprueba o rechaza) con la pasarela fake.
- * Casos: CP-BE-RR-001..006 (ver test/qa/casos/CP-RR.md)
+ * Casos: CP-BE-RR-001..009 (ver test/qa/casos/CP-RR.md)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; PAYMENT_GATEWAY_PROVIDER=fake; migración
  *        20261228120000_add_refund_requests aplicada.
@@ -24,6 +24,7 @@ import {
   NewUser,
 } from './helpers/w2';
 import { completedPaymentFor } from './helpers/w4';
+import { waitForNotification } from './helpers/notifications';
 
 const reason = 'El profesional no terminó el trabajo acordado';
 const decisionReason = 'Revisado con las dos partes del servicio';
@@ -181,6 +182,88 @@ describe('Solicitudes de reembolso (e2e real)', () => {
       .set(bearer(other.token))
       .expect(404);
     expect((await mine(other.token)).data).toHaveLength(0);
+  });
+
+  // CP-BE-RR-007
+  it('filtra por paymentReferenceId las propias y las de staff', async () => {
+    const { client, payment } = await paidClient();
+    const { payment: second } = await completedPaymentFor(
+      http,
+      client,
+      pro,
+      categoryId,
+      serviceTypeId,
+    );
+    await ask(client.token, payment.referenceId).expect(201);
+    await ask(client.token, second.referenceId).expect(201);
+    const listBy = (token: string, path: string, ref: string) =>
+      http
+        .get(`${PREFIX}/${path}?paymentReferenceId=${ref}`)
+        .set(bearer(token));
+
+    for (const [token, path] of [
+      [client.token, 'refund-requests/me'],
+      [admin, 'admin/refund-requests'],
+    ]) {
+      const list = unwrap(
+        (await listBy(token, path, payment.referenceId).expect(200)).body,
+      );
+      expect(list.data.map((r: any) => r.paymentReferenceId)).toEqual([
+        payment.referenceId,
+      ]);
+    }
+    const other = await registerUser(http, 'rr', 'Otro');
+    const foreign = unwrap(
+      (
+        await listBy(
+          other.token,
+          'refund-requests/me',
+          payment.referenceId,
+        ).expect(200)
+      ).body,
+    );
+    expect(foreign.data).toEqual([]);
+    await listBy(client.token, 'refund-requests/me', 'no-es-uuid').expect(400);
+  });
+
+  // CP-BE-RR-008
+  it.each([
+    ['approve', 'refund_request_approved'],
+    ['reject', 'refund_request_rejected'],
+  ] as const)(
+    '%s avisa con el referenceId del pago y el de la solicitud',
+    async (action, type) => {
+      const { client, payment } = await paidClient();
+      const created = unwrap(
+        (await ask(client.token, payment.referenceId).expect(201)).body,
+      );
+
+      await decide(admin, created.referenceId, action).expect(200);
+      const notification = await waitForNotification(http, client.token, type);
+
+      expect(notification.data).toEqual({
+        referenceId: payment.referenceId,
+        refundRequestReferenceId: created.referenceId,
+      });
+    },
+  );
+
+  // CP-BE-RR-009
+  it('el reembolso directo de staff avisa con el referenceId del pago', async () => {
+    const { client, payment } = await paidClient();
+
+    await http
+      .post(`${PREFIX}/admin/payments/${payment.referenceId}/refund`)
+      .set(bearer(admin))
+      .send({ amount: 1000, reason: 'other' })
+      .expect(200);
+    const notification = await waitForNotification(
+      http,
+      client.token,
+      'payment_refunded',
+    );
+
+    expect(notification.data).toEqual({ referenceId: payment.referenceId });
   });
 
   // CP-BE-RR-006
