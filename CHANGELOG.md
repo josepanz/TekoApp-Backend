@@ -1,3 +1,7 @@
+## 2.1.0-develop.19 (2026-12-29)
+
+* ci(deps): excepción temporal de trivy para node-forge (#77) ([351e9cd](https://github.com/josepanz/TekoApp-Backend/commit/351e9cd)), closes [#77](https://github.com/josepanz/TekoApp-Backend/issues/77)
+
 ## 2.1.0-develop.18 (2026-12-29)
 
 * fix(config): valida las variables de entorno al arrancar (#75) ([67c8fcd](https://github.com/josepanz/TekoApp-Backend/commit/67c8fcd)), closes [#75](https://github.com/josepanz/TekoApp-Backend/issues/75)
