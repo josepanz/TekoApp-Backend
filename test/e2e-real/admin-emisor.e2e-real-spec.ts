@@ -145,6 +145,20 @@ describe('Dos emisores en /admin (e2e real)', () => {
     await http.get(ADMIN_URL).set(bearer(token)).expect(403);
   });
 
+  // CP-BE-ADM-032
+  it('el permiso escrito como lo emite el emisor externo abre la ruta que lo exige', async () => {
+    const refunds = `${PREFIX}/admin/refund-requests`;
+    const allowed = await sign({
+      claims: { permissions: ['payments:refund:manage'] },
+    });
+    const unknown = await sign({
+      claims: { permissions: ['payments:inventado:manage'] },
+    });
+
+    await http.get(refunds).set(bearer(allowed)).expect(200);
+    await http.get(refunds).set(bearer(unknown)).expect(403);
+  });
+
   // CP-BE-ADM-023
   it('en transición, un token de cliente en /admin responde 403', async () => {
     await http.get(ADMIN_URL).set(bearer(client)).expect(403);

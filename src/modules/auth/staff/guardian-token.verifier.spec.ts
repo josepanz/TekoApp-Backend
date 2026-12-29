@@ -100,6 +100,24 @@ describe('GuardianTokenVerifier', () => {
     await expect(verifier.verify(token)).rejects.toThrow();
   });
 
+  it.each<[string, string]>([
+    ['payments:refund:manage', 'payments.refund:manage'],
+    ['role:permission:assignment:create', 'role.permission.assignment:create'],
+    [
+      'professional-documents:review:manage',
+      'professional-documents.review:manage',
+    ],
+    ['admin:all', 'admin:all'],
+    ['payments.refund:manage', 'payments.refund:manage'],
+    ['sin-separador', 'sin-separador'],
+  ])('normaliza el permiso %s a %s', async (emitted, expected) => {
+    const token = await sign({ claims: { permissions: [emitted] } });
+
+    const claims = await verifier.verify(token);
+
+    expect(claims.permissions).toEqual([expected]);
+  });
+
   it('rechaza un token vencido informando JWTExpired', async () => {
     const token = await sign({ expiresIn: '-1m' });
 

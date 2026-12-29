@@ -23,6 +23,18 @@ export function acrLevel(acr: unknown): number | null {
   return match ? Number(match[1]) : null;
 }
 
+/**
+ * El emisor externo no admite `.` en sus claves: escribe `payments:refund:manage` donde el
+ * catálogo propio usa `payments.refund:manage`. Todos los `:` menos el último vuelven a `.`.
+ * Solo vale para tokens de ese emisor.
+ */
+export function normalizeGuardianPermission(code: string): string {
+  const parts = code.split(':');
+  if (parts.length < 3) return code;
+  const action = parts.pop();
+  return `${parts.join('.')}:${action}`;
+}
+
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined;
 
@@ -98,7 +110,7 @@ export class GuardianTokenVerifier implements OnModuleInit {
       sub: payload.sub,
       email: optionalString(payload['email']),
       name: optionalString(payload['name']),
-      permissions: permissions,
+      permissions: permissions.map(normalizeGuardianPermission),
     };
   }
 }
