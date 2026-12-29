@@ -68,9 +68,9 @@ La documentación compartida por los tres repos vive en [`openspec/ecosystem/`](
 
 | Componente | Repositorio | Stack |
 |------------|-------------|-------|
-| **Backend Core** | [TekoApp-Backend](https://github.com/josepanz/TekoApp-Backend) | NestJS 10, Prisma, Mongoose, Redis, Sharp |
-| **Mobile App** | [TekoApp-Mobile](https://github.com/josepanz/TekoApp-Frontend-Mobile) | Flutter 3, Riverpod, go_router, dio |
-| **Web Admin** | [TekoApp-Web](https://github.com/josepanz/TekoApp-Frontend-Web) | Next.js 16, shadcn/ui, TanStack Query |
+| **Backend Core** | [TekoApp-Backend](https://github.com/tekoapp/TekoApp-Backend) | NestJS 10, Prisma, Mongoose, Redis, Sharp |
+| **Mobile App** | [TekoApp-Mobile](https://github.com/tekoapp/TekoApp-Frontend-Mobile) | Flutter 3, Riverpod, go_router, dio |
+| **Web Admin** | [TekoApp-Web](https://github.com/tekoapp/TekoApp-Frontend-Web) | Next.js 16, shadcn/ui, TanStack Query |
 
 ---
 
@@ -175,7 +175,7 @@ src/
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Backend.git
+git clone https://github.com/tekoapp/TekoApp-Backend.git
 cd TekoApp-Backend
 ```
 
@@ -443,7 +443,7 @@ TekoApp-Web/
 **Requisitos:** Node.js 22+, pnpm.
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Frontend-Web.git
+git clone https://github.com/tekoapp/TekoApp-Frontend-Web.git
 cd TekoApp-Frontend-Web
 
 pnpm install
@@ -672,7 +672,7 @@ dev_dependencies:
 **Requisitos:** Flutter 3.19+, Dart 3.3+, Android Studio / Xcode.
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Frontend-Mobile.git
+git clone https://github.com/tekoapp/TekoApp-Frontend-Mobile.git
 cd TekoApp-Frontend-Mobile
 
 flutter pub get

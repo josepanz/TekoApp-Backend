@@ -37,6 +37,7 @@ jobs:
   # ---------------------------------------------------------------
   codeql:
     name: CodeQL
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -62,6 +63,7 @@ jobs:
   # ---------------------------------------------------------------
   semgrep:
     name: Semgrep
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -106,6 +108,7 @@ jobs:
   # ---------------------------------------------------------------
   gitleaks:
     name: Gitleaks (historia completa)
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -125,6 +128,7 @@ jobs:
   # ---------------------------------------------------------------
   trivy-fs:
     name: Trivy (dependencias e IaC) + SBOM
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -174,6 +178,7 @@ jobs:
   # ---------------------------------------------------------------
   dependencias:
     name: pnpm audit (producción)
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -197,6 +202,7 @@ jobs:
   # ---------------------------------------------------------------
   infra:
     name: Hadolint + kube-linter
+    if: vars.ACTIONS_ENABLED != 'false' && (github.event.repository.private != true || vars.ACTIONS_ON_PRIVATE == 'true') && vars.SECURITY_SCAN_ENABLED != 'false' && (github.event_name != 'schedule' || vars.SECURITY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
