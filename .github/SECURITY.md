@@ -45,4 +45,4 @@ Excepciones temporales de `pnpm.auditConfig` (JSON no admite comentarios):
 
 | Advisory | Paquete | Motivo | Revisar |
 |---|---|---|---|
-| GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr | `node-forge` (vía `firebase-admin`) | La versión corregida (1.5.0) se publicó el 2026-12-27 y la política local de instalación exige 7 días de antigüedad. Se fuerza con `pnpm.overrides` en cuanto cumpla el plazo. | 2027-01-03 |
+| GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr, GHSA-6jp5-wpxx-g65c, GHSA-wh4r-fjr5-fj52, GHSA-7v6x-962f-pq9p, GHSA-54mv-5qqw-jjmg | `node-forge` (vía `firebase-admin`) | La versión corregida (1.5.0) se publicó el 2026-12-27 y la política local de instalación exige 7 días de antigüedad. Se fuerza con `pnpm.overrides` en cuanto cumpla el plazo. | 2027-01-03 |
