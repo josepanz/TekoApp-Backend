@@ -449,9 +449,16 @@ export class AccountDeletionDbService {
       select,
     });
     const sessions = await tx.userSession.findMany({ where, select });
+    const mfa = await tx.userMfa.findMany({ where, select });
+    const mfaCodes = await tx.userMfaRecoveryCode.findMany({
+      where: { mfa: where },
+      select,
+    });
 
     await tx.userCredentials.deleteMany({ where });
     await tx.userSession.deleteMany({ where });
+    await tx.userMfaRecoveryCode.deleteMany({ where: { mfa: where } });
+    await tx.userMfa.deleteMany({ where });
     await tx.pushSubscriptions.deleteMany({ where });
     await tx.fcmTokens.deleteMany({ where });
     await tx.paymentMethodEntity.deleteMany({ where });
@@ -461,6 +468,8 @@ export class AccountDeletionDbService {
       audit: [
         ['user_credentials', credentials.map((c) => c.id)],
         ['user_sessions', sessions.map((s) => s.id)],
+        ['user_mfa', mfa.map((m) => m.id)],
+        ['user_mfa_recovery_codes', mfaCodes.map((c) => c.id)],
         ['push_subscriptions', push.map((p) => p.id)],
         ['fcm_tokens', fcm.map((f) => f.id)],
         ['notification_preferences', preferences.map((p) => p.id)],
