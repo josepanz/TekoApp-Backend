@@ -20,7 +20,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Login del usuario con hash dinámico y nonce.',
       description:
-        'Correo inexistente, contraseña incorrecta y cuenta sin contraseña responden el mismo 401 (errorCode INVALID_CREDENTIALS); a una cuenta sin contraseña se le envía el link para crearla. Los estados de la cuenta solo se informan con la contraseña correcta. El bloqueo temporal (429 ACCOUNT_TEMPORARILY_LOCKED) aplica por correo, exista o no.',
+        'Correo inexistente, contraseña incorrecta, cuenta sin contraseña y correo sin verificar responden el mismo 401 (errorCode INVALID_CREDENTIALS). Después de responder, a una cuenta sin contraseña se le envía el link para crearla y, con la contraseña correcta, a una sin verificar se le reenvía la verificación. Los estados de la cuenta solo se informan con la contraseña correcta. El bloqueo temporal (429 ACCOUNT_TEMPORARILY_LOCKED) aplica por correo, exista o no.',
     }),
     ApiOkResponse({
       description: 'Usuario logueado exitosamente.',
@@ -69,7 +69,7 @@ export const AuthApiDocs = {
     }),
     ApiUnauthorizedResponse({
       description:
-        'INVALID_CREDENTIALS: mismo 401 para usuario inexistente, sin contraseña o contraseña actual incorrecta.',
+        'INVALID_CREDENTIALS: mismo 401 para usuario inexistente, sin contraseña, sin verificar (se reenvía la verificación) o contraseña actual incorrecta.',
     }),
     ApiBadRequestResponse({
       description: 'La nueva contraseña no cumple la política de complejidad.',
@@ -146,7 +146,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Refresca el token de acceso usando el token de refresco.',
       description:
-        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
+        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Exige el correo verificado. Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
     }),
     ApiResponse({
       status: 200,

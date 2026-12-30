@@ -20,7 +20,10 @@ import {
   ISessionClient,
 } from '@modules/auth/interfaces/session.interface';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
-import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
+import {
+  InvalidCredentialsException,
+  UnverifiedEmailException,
+} from '@modules/auth/exceptions/invalid-credentials.exception';
 import { LoginAttemptsRepository } from '@modules/auth/repositories';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -43,9 +46,12 @@ export class AuthService {
   /**
    * Procesa el login completo de un usuario.
    *
-   * Un correo sin credencial (inexistente o sin contraseña) recorre los mismos pasos que una cuenta
-   * real y devuelve `success: false`; el estado de la cuenta solo se revela con la contraseña
-   * correcta.
+   * Un correo sin credencial (inexistente o sin contraseña) o sin verificar recorre los mismos pasos
+   * que una cuenta real y devuelve `success: false`; `pending` dice qué correo falta mandarle. El
+   * estado de la cuenta solo se revela con la contraseña correcta.
+   *
+   * Esos correos cuentan sus fallos por correo y no en la credencial, también con la contraseña
+   * correcta: si no, registrar un correo y probar la contraseña delataría si ya tenía cuenta.
    */
   async login(payload: {
     email: string;
@@ -55,6 +61,7 @@ export class AuthService {
     rembemberMe: boolean;
   }): Promise<{
     success: boolean;
+    pending?: 'PASSWORD_CREATION' | 'EMAIL_VERIFICATION';
     accessToken?: string;
     refreshToken?: string;
     // Tarea 6 (platform-hardening-2026-09): el caller (AuthApiService) lo usa para el aviso de
@@ -65,12 +72,17 @@ export class AuthService {
       payload.email,
     );
 
+    const unverified =
+      userCredentials?.user.status === UserStatus.PENDING_VERIFICATION;
+    // Credencial que puede abrir sesión; sin ella el contador va por correo.
+    const loginCredentials = unverified ? null : userCredentials;
+
     // DEF-BE-070: bloqueo temporal vigente => se rechaza SIN mirar la contraseña ni contar el intento.
     this.assertNotLocked(
-      userCredentials
-        ? userCredentials.lockedUntil
+      loginCredentials
+        ? loginCredentials.lockedUntil
         : await this.loginAttempts.findLockedUntil(payload.email),
-      userCredentials?.user,
+      loginCredentials?.user,
     );
 
     // Desencriptar y parsear el payload: { password, nonce }
@@ -89,7 +101,7 @@ export class AuthService {
     if (!userCredentials) {
       this.authPasswordService.simulatePasswordCheck(password);
       await this.countUnknownFailure(payload.email);
-      return { success: false };
+      return { success: false, pending: 'PASSWORD_CREATION' };
     }
 
     // Validar contraseña (texto plano ya extraído del payload)
@@ -97,6 +109,13 @@ export class AuthService {
       password,
       userCredentials.passwordHash,
     );
+
+    if (unverified) {
+      await this.countUnknownFailure(payload.email);
+      return isPasswordValid
+        ? { success: false, pending: 'EMAIL_VERIFICATION' }
+        : { success: false };
+    }
 
     if (!isPasswordValid) {
       await this.rejectFailedPassword(userCredentials);
@@ -197,8 +216,8 @@ export class AuthService {
    * complejidad a la nueva y rota manteniendo el histórico. La nueva credencial
    * queda con `expiredAt = null`, restaurando el acceso.
    *
-   * Cualquier fallo de identificación (usuario, credencial, contraseña actual o
-   * cifrado) responde el mismo 401.
+   * Cualquier fallo de identificación (usuario, credencial, contraseña actual, cifrado o correo
+   * sin verificar) responde el mismo 401.
    */
   async changeExpiredPassword(payload: {
     email: string;
@@ -235,6 +254,10 @@ export class AuthService {
       )
     ) {
       throw new InvalidCredentialsException();
+    }
+
+    if (user.status === UserStatus.PENDING_VERIFICATION) {
+      throw new UnverifiedEmailException();
     }
 
     await this.authPasswordService.changePassword(
@@ -369,8 +392,8 @@ export class AuthService {
       case UserStatus.DELETED:
         throw new UnauthorizedException(t('auth.USER_DELETED'));
       case UserStatus.PENDING_VERIFICATION:
-        this.logger.warn('El usuario no ha verificado su cuenta.');
-        return;
+        // El login lo corta antes, con la respuesta genérica.
+        throw new InvalidCredentialsException();
       case UserStatus.PENDING_DELETION:
         // Ventana de gracia de borrado de cuenta (I-01) — login permitido a propósito: alguien
         // que se arrepiente necesita poder entrar para cancelar el pedido.
@@ -378,33 +401,6 @@ export class AuthService {
       case UserStatus.ACTIVE:
         return;
     }
-  }
-
-  async validateUser(
-    email: string,
-    password: string,
-  ): Promise<UserCredentialsWithUser> {
-    const userCredential =
-      await this.userRepository.findCredentialsByEmail(email);
-
-    if (userCredential) {
-      this.validateUserStatus(userCredential.user.status);
-    } else {
-      this.logger.log(
-        'No se encontraron datos para los parámetros proporcionados.',
-      );
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
-    }
-    const isPasswordValid = this.authPasswordService.validateEncryptedPassword(
-      password,
-      userCredential.passwordHash,
-    );
-
-    if (!isPasswordValid) {
-      await this.rejectFailedPassword(userCredential);
-    }
-
-    return userCredential;
   }
 
   /**

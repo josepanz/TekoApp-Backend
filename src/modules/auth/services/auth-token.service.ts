@@ -12,6 +12,7 @@ import {
   SessionRevocationReason,
   UserSession,
   Users,
+  UserStatus,
 } from '@prisma/client';
 
 import { PrismaDatasource } from '@core/database/services/prisma.service';
@@ -201,7 +202,11 @@ export class AuthTokenService {
     if (!user) {
       throw new UnauthorizedException(t('auth.USER_DOES_NOT_EXIST'));
     }
-    if (!SESSION_USER_STATUSES.includes(user.status)) {
+    // Sin el correo verificado no se renueva la sesión, igual que no se puede abrir.
+    if (
+      !SESSION_USER_STATUSES.includes(user.status) ||
+      user.status === UserStatus.PENDING_VERIFICATION
+    ) {
       throw new UnauthorizedException(t('auth.USER_INACTIVE_CONTACT_SUPPORT'));
     }
 

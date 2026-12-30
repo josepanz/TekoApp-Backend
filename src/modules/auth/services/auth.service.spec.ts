@@ -9,6 +9,7 @@ import { AuthPasswordService } from './auth-password.service';
 import { NonceService } from './nonce.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserCredentialsWithUser } from '@/modules/auth/types';
+import { UnverifiedEmailException } from '@modules/auth/exceptions/invalid-credentials.exception';
 import { LoginAttemptsRepository } from '@modules/auth/repositories';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 
@@ -24,7 +25,6 @@ const mockVerifyUser = jest.fn();
 
 // ─── Mocks de AuthPasswordService ────────────────────────────────────────────
 
-const mockValidateEncryptedPassword = jest.fn();
 const mockValidatePassword = jest.fn();
 const mockDecryptLoginPayload = jest.fn();
 const mockHandleFailedAttempt = jest.fn();
@@ -165,7 +165,6 @@ describe('AuthService', () => {
         {
           provide: AuthPasswordService,
           useValue: {
-            validateEncryptedPassword: mockValidateEncryptedPassword,
             validatePassword: mockValidatePassword,
             decryptLoginPayload: mockDecryptLoginPayload,
             handleFailedAttempt: mockHandleFailedAttempt,
@@ -261,7 +260,10 @@ describe('AuthService', () => {
 
         const result = await service.login(loginPayload);
 
-        expect(result).toEqual({ success: false });
+        expect(result).toEqual({
+          success: false,
+          pending: 'PASSWORD_CREATION',
+        });
         expect(mockNonceConsume).toHaveBeenCalledWith('nonce-123');
         expect(mockSimulatePasswordCheck).toHaveBeenCalledWith('plain');
         expect(mockRegisterUnknownFailure).toHaveBeenCalledWith(
@@ -309,6 +311,57 @@ describe('AuthService', () => {
       });
     });
 
+    describe('cuenta con el correo sin verificar (anti enumeración)', () => {
+      const arrange = (passwordOk: boolean) => {
+        mockFindCredentialsByEmail.mockResolvedValue(
+          buildCredentials(UserStatus.PENDING_VERIFICATION),
+        );
+        mockFindLockedUntil.mockResolvedValue(null);
+        mockDecryptLoginPayload.mockReturnValue({ password: 'p', nonce: 'n' });
+        mockNonceConsume.mockResolvedValue(true);
+        mockValidatePassword.mockReturnValue(passwordOk);
+        mockRegisterUnknownFailure.mockResolvedValue({
+          lockedUntil: null,
+          newlyLocked: false,
+        });
+      };
+
+      it('no debe abrir sesión con la contraseña correcta: la cuenta como un fallo y pide reenviar la verificación', async () => {
+        arrange(true);
+
+        await expect(service.login(loginPayload)).resolves.toEqual({
+          success: false,
+          pending: 'EMAIL_VERIFICATION',
+        });
+        expect(mockRegisterUnknownFailure).toHaveBeenCalledWith(
+          'user@test.com',
+          expect.any(Date),
+        );
+        expect(mockGenerateTokens).not.toHaveBeenCalled();
+        expect(mockResetFailedAttempts).not.toHaveBeenCalled();
+      });
+
+      it('no debe pedir ningún correo con la contraseña incorrecta', async () => {
+        arrange(false);
+
+        await expect(service.login(loginPayload)).resolves.toEqual({
+          success: false,
+        });
+        expect(mockRegisterUnknownFailure).toHaveBeenCalled();
+        expect(mockHandleFailedAttempt).not.toHaveBeenCalled();
+      });
+
+      it('debe bloquear por el contador del correo, como si la cuenta no existiera', async () => {
+        arrange(true);
+        mockFindLockedUntil.mockResolvedValue(new Date(Date.now() + 60_000));
+
+        await expect(service.login(loginPayload)).rejects.toBeInstanceOf(
+          AccountLockedException,
+        );
+        expect(mockValidatePassword).not.toHaveBeenCalled();
+      });
+    });
+
     it('debe informar errorCode INVALID_CREDENTIALS cuando la contraseña es incorrecta', async () => {
       mockFindCredentialsByEmail.mockResolvedValue(buildCredentials());
       mockDecryptLoginPayload.mockReturnValue({ password: 'p', nonce: 'n' });
@@ -318,7 +371,7 @@ describe('AuthService', () => {
 
       await expect(service.login(loginPayload)).rejects.toMatchObject({
         response: {
-          message: t('auth.INVALID_CREDENTIALS'),
+          message: t('auth.INVALID_LOGIN_CREDENTIALS'),
           errorCode: 'INVALID_CREDENTIALS',
         },
       });
@@ -628,6 +681,21 @@ describe('AuthService', () => {
       expect(mockChangePasswordPlain).not.toHaveBeenCalled();
     });
 
+    it('debe responder el mismo 401 con la contraseña correcta de una cuenta sin verificar, sin cambiarla', async () => {
+      arrange(buildUser(UserStatus.PENDING_VERIFICATION));
+
+      const error = await service
+        .changeExpiredPassword(payload)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnverifiedEmailException);
+      expect(error).toMatchObject({
+        status: 401,
+        response: { errorCode: 'INVALID_CREDENTIALS' },
+      });
+      expect(mockChangePasswordPlain).not.toHaveBeenCalled();
+    });
+
     it('debe responder el mismo 401 cuando no se puede descifrar la contraseña', async () => {
       arrange();
       mockDecryptPassword.mockImplementation(() => {
@@ -882,55 +950,4 @@ describe('AuthService', () => {
 
   // ──────────────────────────────────────────────────────────────────────────
   // checkVerificationStatus
-  // ──────────────────────────────────────────────────────────────────────────
-
-  describe('validateUser', () => {
-    it('debe retornar las credenciales cuando el usuario y la contraseña son válidos', async () => {
-      // Arrange
-      const credentials = buildCredentials();
-      mockFindCredentialsByEmail.mockResolvedValue(credentials);
-      mockValidateEncryptedPassword.mockReturnValue(true);
-
-      // Act
-      const result = await service.validateUser('user@test.com', 'enc_pass');
-
-      // Assert
-      expect(result).toBe(credentials);
-    });
-
-    it('debe lanzar UnauthorizedException cuando no se encuentran credenciales', async () => {
-      // Arrange
-      mockFindCredentialsByEmail.mockResolvedValue(null);
-
-      // Act & Assert
-      await expect(
-        service.validateUser('noexiste@test.com', 'enc_pass'),
-      ).rejects.toThrow(UnauthorizedException);
-    });
-
-    it('debe lanzar UnauthorizedException cuando la contraseña es incorrecta', async () => {
-      // Arrange
-      const credentials = buildCredentials();
-      mockFindCredentialsByEmail.mockResolvedValue(credentials);
-      mockValidateEncryptedPassword.mockReturnValue(false);
-      mockHandleFailedAttempt.mockResolvedValue(NOT_LOCKED);
-
-      // Act & Assert
-      await expect(
-        service.validateUser('user@test.com', 'wrong_pass'),
-      ).rejects.toThrow(UnauthorizedException);
-      expect(mockHandleFailedAttempt).toHaveBeenCalledWith(credentials);
-    });
-
-    it('debe lanzar UnauthorizedException cuando el usuario está bloqueado', async () => {
-      // Arrange
-      const credentials = buildCredentials(UserStatus.BLOCKED);
-      mockFindCredentialsByEmail.mockResolvedValue(credentials);
-
-      // Act & Assert
-      await expect(
-        service.validateUser('user@test.com', 'enc_pass'),
-      ).rejects.toThrow(UnauthorizedException);
-    });
-  });
 });

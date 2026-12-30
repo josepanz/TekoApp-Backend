@@ -17,6 +17,7 @@ import { UploadsService } from '@api/uploads/services/uploads.service';
 import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
 import { APP_CONFIG } from '@core/config/config-loader';
 import * as DTO from '@api/auth/dtos';
+import { UnverifiedEmailException } from '@modules/auth/exceptions/invalid-credentials.exception';
 import { t } from '@common/i18n/i18n.helper';
 
 // ─── Mock functions (module-scope standalone, evita @typescript-eslint/unbound-method) ───
@@ -291,35 +292,40 @@ describe('AuthApiService', () => {
       );
     });
 
-    it('debe responder el 401 genérico cuando la cuenta no tiene credencial y enviar en segundo plano el link para crearla', async () => {
+    it.each([
+      ['PASSWORD_CREATION', EmailTypeEnum.CREATE_PASSWORD],
+      ['EMAIL_VERIFICATION', EmailTypeEnum.VERIFICATION],
+    ])(
+      'debe responder el 401 genérico y enviar en segundo plano el correo que falta (%s)',
+      async (pending, type) => {
+        mockLogin.mockResolvedValue({ success: false, pending });
+        mockTryAcquire.mockResolvedValue(true);
+        mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+        mockSendEmailByType.mockResolvedValue(undefined);
+
+        await expect(service.handleLogin(loginDto)).rejects.toMatchObject({
+          status: 401,
+          response: { errorCode: 'INVALID_CREDENTIALS' },
+        });
+        await flush();
+
+        expect(mockSendEmailByType).toHaveBeenCalledWith(
+          loginDto.email,
+          type,
+          mockUser,
+        );
+      },
+    );
+
+    it('debe responder el mismo 401 sin enviar nada cuando no falta ningún correo', async () => {
       mockLogin.mockResolvedValue({ success: false });
-      mockTryAcquire.mockResolvedValue(true);
-      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
-      mockSendEmailByType.mockResolvedValue(undefined);
 
       await expect(service.handleLogin(loginDto)).rejects.toMatchObject({
-        status: 401,
         response: { errorCode: 'INVALID_CREDENTIALS' },
       });
       await flush();
 
-      expect(mockSendEmailByType).toHaveBeenCalledWith(
-        loginDto.email,
-        EmailTypeEnum.CREATE_PASSWORD,
-        mockUser,
-      );
-    });
-
-    it('debe responder el mismo 401 sin enviar nada cuando el correo no existe', async () => {
-      mockLogin.mockResolvedValue({ success: false });
-      mockTryAcquire.mockResolvedValue(true);
-      mockFindActiveUserByEmail.mockResolvedValue(null);
-
-      await expect(service.handleLogin(loginDto)).rejects.toMatchObject({
-        response: { errorCode: 'INVALID_CREDENTIALS' },
-      });
-      await flush();
-
+      expect(mockTryAcquire).not.toHaveBeenCalled();
       expect(mockSendEmailByType).not.toHaveBeenCalled();
     });
   });
@@ -568,6 +574,34 @@ describe('AuthApiService', () => {
       expect(mockSendEmailByType).toHaveBeenCalledWith(
         mockUser.email,
         EmailTypeEnum.PASSWORD_CHANGED,
+        mockUser,
+      );
+    });
+  });
+
+  describe('changeExpiredPassword con el correo sin verificar', () => {
+    it('debe propagar el 401 genérico y reenviar la verificación en segundo plano', async () => {
+      mockChangeExpiredPassword.mockRejectedValue(
+        new UnverifiedEmailException(),
+      );
+      mockTryAcquire.mockResolvedValue(true);
+      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+      mockSendEmailByType.mockResolvedValue(undefined);
+
+      await expect(
+        service.changeExpiredPassword({
+          email: mockUser.email,
+          encryptedOldPassword: 'a',
+          encryptedNewPassword: 'b',
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'INVALID_CREDENTIALS' },
+      });
+      await flush();
+
+      expect(mockSendEmailByType).toHaveBeenCalledWith(
+        mockUser.email,
+        EmailTypeEnum.VERIFICATION,
         mockUser,
       );
     });

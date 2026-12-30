@@ -15,7 +15,10 @@ import { AuthService } from '@modules/auth/services/auth.service';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailQuotaService } from '@modules/email/services/email-quota.service';
-import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
+import {
+  InvalidCredentialsException,
+  UnverifiedEmailException,
+} from '@modules/auth/exceptions/invalid-credentials.exception';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { UploadsService } from '@api/uploads/services/uploads.service';
@@ -129,9 +132,16 @@ export class AuthApiService {
     }
 
     if (!loginResult.success) {
-      // Cuenta sin contraseña: se le manda el link para crearla después de responder, con el mismo
-      // 401 que recibe un correo inexistente.
-      this.sendAccountEmail(dto.email, EmailTypeEnum.CREATE_PASSWORD);
+      // El correo que le falta a la cuenta (crear la contraseña o verificarse) sale después de
+      // responder, con el mismo 401 que recibe un correo inexistente.
+      if (loginResult.pending) {
+        this.sendAccountEmail(
+          dto.email,
+          loginResult.pending === 'EMAIL_VERIFICATION'
+            ? EmailTypeEnum.VERIFICATION
+            : EmailTypeEnum.CREATE_PASSWORD,
+        );
+      }
       throw new InvalidCredentialsException();
     }
 
@@ -193,7 +203,15 @@ export class AuthApiService {
   async changeExpiredPassword(
     dto: DTO.ChangeExpiredPasswordDTO,
   ): Promise<{ success: boolean; message: string }> {
-    const result = await this.authService.changeExpiredPassword(dto);
+    let result: Awaited<ReturnType<AuthService['changeExpiredPassword']>>;
+    try {
+      result = await this.authService.changeExpiredPassword(dto);
+    } catch (error) {
+      if (error instanceof UnverifiedEmailException) {
+        this.sendAccountEmail(dto.email, EmailTypeEnum.VERIFICATION);
+      }
+      throw error;
+    }
     this.sendSecurityEmail(
       result.user.email,
       EmailTypeEnum.PASSWORD_CHANGED,

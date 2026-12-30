@@ -420,11 +420,7 @@ describe('AuthTokenService', () => {
       mockSessionRotate.mockResolvedValue(true);
     });
 
-    it.each([
-      UserStatus.ACTIVE,
-      UserStatus.PENDING_VERIFICATION,
-      UserStatus.PENDING_DELETION,
-    ])(
+    it.each([UserStatus.ACTIVE, UserStatus.PENDING_DELETION])(
       'permite refrescar a un usuario %s (igual que el login)',
       async (status) => {
         mockFindUnique.mockResolvedValue(buildUser({ status }));
@@ -440,6 +436,7 @@ describe('AuthTokenService', () => {
       UserStatus.INACTIVE,
       UserStatus.DELETED,
       UserStatus.REFUSED,
+      UserStatus.PENDING_VERIFICATION,
     ])('rechaza a un usuario %s', async (status) => {
       mockFindUnique.mockResolvedValue(buildUser({ status }));
 
