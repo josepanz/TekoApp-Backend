@@ -210,7 +210,11 @@
         "GHSA-7pqw-9j4j-h8q3",
         "GHSA-p6mc-m468-83gw",
         "GHSA-9qhm-wq3j-j774",
-        "GHSA-q5xr-2c22-5qfr"
+        "GHSA-q5xr-2c22-5qfr",
+        "GHSA-6jp5-wpxx-g65c",
+        "GHSA-wh4r-fjr5-fj52",
+        "GHSA-7v6x-962f-pq9p",
+        "GHSA-54mv-5qqw-jjmg"
       ]
     },
     "patchedDependencies": {
