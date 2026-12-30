@@ -66,6 +66,7 @@ El login exige el correo verificado; sin verificar responde el 401 genérico y r
 - Un solo uso; pedir otro correo del mismo tipo invalida el anterior. Éxito: 200 (201 en crear
   contraseña). Token inválido, usado, vencido o de otro tipo: 401, y la pantalla ofrece reenviar
   (`POST /auth/email/send-verification`, `send-password-reset` o `send-create-password`).
+- Completar `forgot-password` o `create-password` también verifica el correo.
 - La verificación responde 200 aunque el usuario ya estuviera verificado, si el link sigue vigente.
 - La Web llama a través de su BFF: `auth/email/verify` debe estar en sus rutas con Basic Auth.
 - Las 3 pantallas todavía no existen en Web ni en Mobile.

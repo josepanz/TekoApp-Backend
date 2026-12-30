@@ -1760,3 +1760,8 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Se eliminaron `validateUser`, `LocalStrategy` y `LocalAuthGuard` (sin uso, saltaban este control).
 - Las cuentas reales que hoy sigan sin verificar tienen que abrir el link que les llega al intentar
   entrar. No hace falta migración.
+- Completar el restablecimiento o la creación de contraseña desde un link enviado por correo también
+  verifica la dirección (`PENDING_VERIFICATION` → `ACTIVE`): prueba que es suya y, de paso, anula la
+  contraseña y las sesiones de un tercero que la hubiera registrado antes.
+- El correo de verificación avisa que, si no se creó la cuenta, se ignore.
+

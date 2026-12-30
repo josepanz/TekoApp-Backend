@@ -36,6 +36,7 @@ Las comparaciones ignoran `timestamp`, `lockedUntil` y `retryAfter`.
 | CP-BE-ENUM-021 | Registrar y probar la contraseña, con correo nuevo y con cuenta | e2e | P0 | Misma secuencia 401, 401, 401, 429, 429, contando un intento previo al registro |
 | CP-BE-ENUM-022 | Contraseña correcta repetida sin verificar | e2e | P0 | Bloquea como un fallo; al verificar el correo se puede entrar |
 | CP-BE-ENUM-023 | Contraseña expirada y refresh sin verificar | e2e | P0 | 401 en ambos |
+| CP-BE-ENUM-024 | Recuperar o crear la contraseña por link en una cuenta sin verificar | e2e | P0 | Queda `ACTIVE`, entra con la contraseña nueva y la de quien la registró deja de servir |
 
 La igualdad de tiempos no se automatiza: depende del host. Se apoya en que el envío ocurre después de
 responder y en que los caminos sin cuenta ejecutan un bcrypt equivalente.
