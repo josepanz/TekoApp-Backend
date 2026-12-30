@@ -1,3 +1,8 @@
+## <small>2.0.1 (2026-12-30)</small>
+
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general ([852474e](https://github.com/tekoapp/TekoApp-Backend/commit/852474e))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#85) ([46e2c09](https://github.com/tekoapp/TekoApp-Backend/commit/46e2c09)), closes [#85](https://github.com/tekoapp/TekoApp-Backend/issues/85) [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 2.0.0 (2026-09-18)
 
 * fix(api): corregir el nivel de version del corte a /v1 en master (#49) ([43c6641](https://github.com/josepanz/TekoApp-Backend/commit/43c6641)), closes [#49](https://github.com/josepanz/TekoApp-Backend/issues/49)
