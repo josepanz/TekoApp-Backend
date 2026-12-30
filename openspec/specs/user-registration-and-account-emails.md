@@ -45,6 +45,8 @@ incluye SMS.
 | `POST /auth/create-password` | `BasicAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
 | `POST /auth/email/send-create-password` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email para crear contraseña |
 
+El login exige el correo verificado; sin verificar responde el 401 genérico y reenvía la verificación.
+
 `GET /auth/verification-status` se eliminó (ningún cliente lo consumía y delataba cuentas).
 
 ### Contrato de los links de correo

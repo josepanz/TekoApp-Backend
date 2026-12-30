@@ -109,8 +109,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
 | Pasos | 1. Obtener la clave pública (`GET /auth/public-key`).<br>2. Cifrar la password con RSA-OAEP sha256.<br>3. `POST /onboarding` con Basic web. |
 | Datos de prueba | email `reg_<hex>@e2e.tekoapp.local` (único por corrida), password `E2e-Passw0rd!` |
-| Resultado esperado | 202 `{accepted:true}`; el usuario inicia sesión y `GET /auth/me` muestra `status` PENDING_VERIFICATION. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › registra un usuario nuevo (202, queda PENDING_VERIFICATION)` |
+| Resultado esperado | 202 `{accepted:true}`; tras abrir el link de verificación inicia sesión y `GET /auth/me` muestra `status` ACTIVE. |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › registra un usuario nuevo (202) que entra al verificar su correo` |
 
 ### CP-BE-AUTH-008 — Un email duplicado responde igual que uno nuevo
 
@@ -157,20 +157,20 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Resultado esperado | 400 o 422 con el envelope de error estándar. Antes del fix: 500 `{statusCode,message}` (el `exceptionFactory` del ValidationPipe devuelve un objeto plano, no una HttpException). |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › DEF-BE-001: body inválido debe responder 400/422` |
 
-### CP-BE-AUTH-011 — Un usuario recién registrado inicia sesión en estado PENDING_VERIFICATION sin acceso admin
+### CP-BE-AUTH-011 — Un usuario recién registrado no inicia sesión hasta verificar su correo
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-AUTH-011 |
-| Título | Un usuario recién registrado inicia sesión en estado PENDING_VERIFICATION sin acceso admin |
+| Título | Un usuario recién registrado no inicia sesión hasta verificar su correo |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Registrar usuario.<br>2. Login RSA+nonce.<br>3. Decodificar el accessToken.<br>4. `GET /admin/ai-disclosures` con ese token. |
+| Pasos | 1. Registrar usuario.<br>2. Login RSA+nonce: 401.<br>3. Abrir el link de verificación.<br>4. Login y `GET /admin/ai-disclosures`. |
 | Datos de prueba | usuario único por corrida |
-| Resultado esperado | Login 200/201 con accessToken cuyo `userStatus` es PENDING_VERIFICATION (comportamiento actual por diseño); el admin responde 403. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › un usuario recién registrado inicia sesión...` |
+| Resultado esperado | 401 `INVALID_CREDENTIALS` antes de verificar; después entra y el admin responde 403. |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › un usuario recién registrado no puede iniciar sesión hasta verificar su correo` |
 
 ### CP-BE-AUTH-012 — Rechaza login con password incorrecta
 

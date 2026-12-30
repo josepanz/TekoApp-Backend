@@ -1745,7 +1745,18 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   dirección porque cuenta pedidos, exista o no la cuenta.
 - `change-expired-password`: todo fallo de identificación responde el mismo 401.
 - Se eliminaron `GET /auth/verification-status` y `UserByEmailLoaderGuard`.
-- **Límite conocido**: como una cuenta sin verificar puede iniciar sesión, registrar un correo y
-  entrar con esa contraseña todavía indica si el correo era nuevo. Cerrarlo exige decidir si el
-  login requiere el correo verificado.
 
+### El login exige el correo verificado (2026-12-30)
+
+- Una cuenta `PENDING_VERIFICATION` no abre sesión. Con la contraseña correcta recibe el mismo 401
+  `INVALID_CREDENTIALS` (un código propio volvería a delatar correos registrando y probando) y se le
+  reenvía la verificación, dentro del cupo por dirección.
+- Sus intentos, también los correctos, cuentan en el contador por correo de Redis, igual que un
+  correo inexistente: así el contador continúa al registrarse. Al verificar pasa al contador de la
+  credencial y queda sin bloqueo.
+- El refresh exige correo verificado: las sesiones abiertas por cuentas sin verificar terminan al
+  vencer el access token. `change-expired-password` responde el mismo 401.
+- El mensaje genérico (`auth.INVALID_LOGIN_CREDENTIALS`) menciona la confirmación del correo.
+- Se eliminaron `validateUser`, `LocalStrategy` y `LocalAuthGuard` (sin uso, saltaban este control).
+- Las cuentas reales que hoy sigan sin verificar tienen que abrir el link que les llega al intentar
+  entrar. No hace falta migración.
