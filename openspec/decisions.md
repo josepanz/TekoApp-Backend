@@ -1765,3 +1765,24 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   contraseña y las sesiones de un tercero que la hubiera registrado antes.
 - El correo de verificación avisa que, si no se creó la cuenta, se ignore.
 
+## AUTH-1: captcha en las rutas públicas de cuenta (2026-12-30)
+
+- El motor es el de guardian (`POST {issuer}/captcha/v1/siteverify`, compatible con Turnstile). El
+  backend solo habla con él; el proveedor externo y el failover al motor local los resuelve guardian.
+- `CAPTCHA_MODE`: `off` (default) no verifica; `shadow` verifica y registra sin bloquear; `enforce`
+  exige `X-Captcha-Token`. El resto de las variables solo se valida con `shadow` o `enforce`.
+- Acciones: `login` (login y `change-expired-password`), `register` (`onboarding`), `reset`
+  (`send-password-reset`) y `email` (`send-verification` y `send-create-password`).
+- Token ausente, rechazado o de otra acción: un único 403 `CAPTCHA_REQUIRED`. Verificador caído, con
+  error, sin respuesta a tiempo, con 4xx/5xx o que rechaza nuestro secreto: 503
+  `CAPTCHA_UNAVAILABLE`. `enforce` falla cerrado; para abrir ante una caída se pasa a `shadow`.
+- Se comprueba la acción si el verificador la devuelve y el hostname si hay
+  `CAPTCHA_ALLOWED_HOSTNAMES`. Se envía la IP de cliente que ya resuelve el backend. El uso único del
+  token es responsabilidad de guardian.
+- La verificación es un guard: corre después del Basic Auth y antes de validar el cuerpo y de buscar
+  el correo, así que la respuesta no depende de la cuenta. Todo intento consume el token: el cliente
+  pide uno nuevo antes de reintentar.
+- `GET /v1/auth/captcha-config` entrega modo, sitekey, issuer y acciones a los clientes.
+- Se escribió un verificador propio en vez de usar `@josepanz/guardian-nestjs/captcha`: la versión
+  publicada no cumplía la antigüedad mínima de dependencias del repo y responde 401 en vez del
+  contrato 403/503.

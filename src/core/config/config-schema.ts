@@ -5,6 +5,15 @@ import { parseBffSecrets } from '../../common/helpers/client-ip.helper';
 /** Duración de un link: número positivo con unidad (ej. `30m`, `24h`). */
 const linkTtl = Joi.string().pattern(/^[1-9]\d*[smhd]$/);
 
+const httpUrl = Joi.string().uri({ scheme: ['http', 'https'] });
+
+/** Valida la clave solo con el captcha activo; apagado se ignora. */
+const whenCaptchaActive = (schema: Joi.Schema) =>
+  Joi.any().when('CAPTCHA_MODE', {
+    is: Joi.valid('shadow', 'enforce').required(),
+    then: schema,
+  });
+
 export const configSchema = Joi.object({
   PROJECT_NAME: Joi.string().optional(),
   PROJECT_DESCRIPTION: Joi.string().optional(),
@@ -32,6 +41,15 @@ export const configSchema = Joi.object({
     .min(0)
     .max(300)
     .default(30),
+
+  // Captcha de las rutas públicas de cuenta (ver modules/captcha).
+  CAPTCHA_MODE: Joi.string().valid('off', 'shadow', 'enforce').default('off'),
+  CAPTCHA_SITEVERIFY_URL: whenCaptchaActive(httpUrl.required()),
+  CAPTCHA_SECRET: whenCaptchaActive(Joi.string().required()),
+  CAPTCHA_SITE_KEY: whenCaptchaActive(Joi.string().required()),
+  CAPTCHA_ISSUER: whenCaptchaActive(httpUrl.required()),
+  CAPTCHA_ALLOWED_HOSTNAMES: Joi.string().allow('').optional(),
+  CAPTCHA_TIMEOUT_MS: whenCaptchaActive(Joi.number().integer().min(1)),
 
   // Rutas `/admin/*`: emisor externo de staff. Sin issuer queda apagado; con issuer, el JWKS es
   // obligatorio.

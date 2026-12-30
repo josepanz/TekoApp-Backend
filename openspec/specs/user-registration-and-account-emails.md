@@ -115,3 +115,10 @@ El login exige el correo verificado; sin verificar responde el 401 genérico y r
   dentro de los templates de `modules/email` (no en esta spec) — verificar que coincida
   exactamente con lo que implementa `TekoApp-Frontend-Web` al llegar a esa fase, un desalineamiento
   ahí rompe el link del email en silencio (sin error visible hasta que un usuario real lo clickea).
+
+## Captcha
+
+Con `CAPTCHA_MODE=enforce`, el registro y los `send-*` exigen la cabecera `X-Captcha-Token`
+(acciones `register`, `reset` y `email`): 403 `CAPTCHA_REQUIRED` o 503 `CAPTCHA_UNAVAILABLE`. Los
+clientes leen `GET /v1/auth/captcha-config` y piden un token nuevo en cada intento. Ver
+`openspec/decisions.md`.

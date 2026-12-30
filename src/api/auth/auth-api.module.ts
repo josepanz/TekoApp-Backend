@@ -3,6 +3,7 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 
 import { DatabaseModule } from '@core/database/database.module';
+import { CaptchaModule } from '@modules/captcha/captcha.module';
 
 import { UsersDBModule } from '@modules/users-db/users-db.module';
 import { AuthModule } from '@modules/auth/auth.module';
@@ -22,6 +23,7 @@ import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
   imports: [
     DatabaseModule,
     AuthModule,
+    CaptchaModule,
     UsersDBModule,
     EmailModule,
     LinkTokenModule,
