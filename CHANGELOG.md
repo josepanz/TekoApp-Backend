@@ -1,3 +1,8 @@
+## 2.1.0-develop.27 (2026-12-30)
+
+* feat(auth): sesiones de usuario y rotación del token de refresco (#87) ([abdefd8](https://github.com/tekoapp/TekoApp-Backend/commit/abdefd8)), closes [#87](https://github.com/tekoapp/TekoApp-Backend/issues/87)
+* chore(security): excepciones temporales de node-forge hasta que cumpla los 7 días (#88) ([76ba1cb](https://github.com/tekoapp/TekoApp-Backend/commit/76ba1cb)), closes [#88](https://github.com/tekoapp/TekoApp-Backend/issues/88)
+
 ## 2.1.0-develop.26 (2026-12-30)
 
 * fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#84) ([021f8ab](https://github.com/tekoapp/TekoApp-Backend/commit/021f8ab)), closes [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
