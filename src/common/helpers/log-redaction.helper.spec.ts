@@ -6,6 +6,7 @@
  * Trazabilidad: OBS-W4-04 (logs que incluían tokens)
  */
 import {
+  redactMfaBody,
   REDACTED,
   isSensitiveKey,
   redactHeaders,
@@ -175,5 +176,39 @@ describe('log-redaction.helper', () => {
       // Assert
       expect(result).toBe(`fallo con Basic ${REDACTED}`);
     });
+  });
+});
+
+describe('redacción de las rutas de MFA', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it.each([
+    '/tekoapp-backend/api/v1/auth/login/mfa',
+    '/tekoapp-backend/api/v1/auth/mfa/enroll/confirm',
+    '/v1/auth/mfa/disable',
+  ])('debe tapar el código TOTP en %s', (url) => {
+    const body = redactMfaBody(url, { code: '123456', rememberMe: true });
+
+    expect(body).toEqual({ code: REDACTED, rememberMe: true });
+  });
+
+  it('no debe tocar el campo code de otras rutas', () => {
+    const body = { code: 'PROMO10' };
+
+    expect(redactMfaBody('/v1/promotions', body)).toBe(body);
+    expect(redactMfaBody(undefined, body)).toBe(body);
+    expect(redactMfaBody('/v1/auth/mfa', undefined)).toBeUndefined();
+  });
+
+  it('debe tapar el secreto, la URI otpauth, los códigos de recuperación y el mfaToken', () => {
+    const redacted = redactSensitive({
+      secret: 'ABC',
+      otpauthUri: 'otpauth://totp/x?secret=ABC',
+      recoveryCode: 'a-b',
+      recoveryCodes: ['a-b'],
+      mfaToken: 't',
+    }) as Record<string, unknown>;
+
+    expect(new Set(Object.values(redacted))).toEqual(new Set([REDACTED]));
   });
 });
