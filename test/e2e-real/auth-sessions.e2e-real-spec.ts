@@ -209,6 +209,13 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
     /** Usuario con dos dispositivos abiertos. */
     const twoDevices = async () => {
       const first = await newSession();
+      // `registerUser` deja su propio login abierto: se borra para contar solo estos dispositivos.
+      await db.extended.userSession.deleteMany({
+        where: {
+          user: { referenceId: first.referenceId },
+          familyId: { not: claims(first.cookie).sid },
+        },
+      });
       const second = await login(http, first.email, E2E_PASSWORD);
       return { first, second };
     };
