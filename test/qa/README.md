@@ -29,6 +29,7 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-DIS.md` | M7 Disputas: transiciones, IDs y permisos | CP-BE-DIS-001..007 |
 | `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..027 |
 | `casos/CP-SEC.md` | Seguridad W4 (roles, tipos de token, analytics, lockout) | CP-BE-SEC-001..006 |
+| `casos/CP-SES.md` | Sesiones de usuario y rotación del refresh token | CP-BE-SES-001..014, 020..026 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
 | `casos/CP-CFG.md` | Validación de variables de entorno al arrancar | CP-BE-CFG-001..007 |
 

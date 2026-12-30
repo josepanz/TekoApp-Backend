@@ -11,6 +11,7 @@ const mockTxUpdate = jest.fn();
 const mockFindFirst = jest.fn();
 const mockFindMany = jest.fn();
 const mockUpdate = jest.fn();
+const mockTxSessionUpdateMany = jest.fn();
 
 const mockTx = {
   userCredentials: {
@@ -18,6 +19,9 @@ const mockTx = {
     create: mockTxCreate,
     findUniqueOrThrow: mockTxFindUniqueOrThrow,
     update: mockTxUpdate,
+  },
+  userSession: {
+    updateMany: mockTxSessionUpdateMany,
   },
 };
 
@@ -62,7 +66,12 @@ describe('CredentialsRepository', () => {
       mockTxCreate.mockResolvedValue(created);
 
       // Act
-      const result = await repository.rotatePassword(10, 'new_hash');
+      const result = await repository.rotatePassword(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_CHANGED',
+      );
 
       // Assert
       expect(mockTransaction).toHaveBeenCalledTimes(1);
@@ -90,7 +99,12 @@ describe('CredentialsRepository', () => {
       mockTxCreate.mockResolvedValue(created);
 
       // Act
-      const result = await repository.rotatePassword(10, 'new_hash', expiredAt);
+      const result = await repository.rotatePassword(
+        10,
+        'new_hash',
+        expiredAt,
+        'PASSWORD_RESET',
+      );
 
       // Assert
       expect(mockTxCreate).toHaveBeenCalledWith({
@@ -103,6 +117,28 @@ describe('CredentialsRepository', () => {
         },
       });
       expect(result).toBe(created);
+    });
+  });
+
+  describe('rotatePassword: sesiones', () => {
+    it.each(['PASSWORD_CHANGED', 'PASSWORD_RESET'] as const)(
+      'revoca todas las sesiones vigentes en la misma transacción (%s)',
+      async (reason) => {
+        await repository.rotatePassword(10, 'new_hash', null, reason);
+
+        expect(mockTxSessionUpdateMany).toHaveBeenCalledWith({
+          where: { userId: 10, revokedAt: null },
+          data: { revokedAt: expect.any(Date) as Date, revokedReason: reason },
+        });
+      },
+    );
+
+    it('si no puede revocar las sesiones, falla todo el cambio', async () => {
+      mockTxSessionUpdateMany.mockRejectedValueOnce(new Error('db'));
+
+      await expect(
+        repository.rotatePassword(10, 'new_hash', null, 'PASSWORD_RESET'),
+      ).rejects.toThrow('db');
     });
   });
 

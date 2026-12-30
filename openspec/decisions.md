@@ -1708,3 +1708,13 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   vuelve a avisar al pagador cuando staff lo confirma.
 - **Actor de auditoría:** actualizar roles y asignar roles o permisos registra el `referenceId` de quien
   opera; el historial de estados de un profesional también resuelve al staff externo.
+
+## AUTH-1: sesiones de usuario y rotación del refresh token (2026-12-30)
+
+- Cada login abre una fila en `user_sessions`; solo se guardan hashes SHA-256 del `jti`.
+- El refresh rota en cada uso. El token anterior sigue dando access token durante
+  `REFRESH_REUSE_GRACE_SECONDS` (30) para peticiones paralelas; después, reusarlo revoca la sesión.
+- Rotar no extiende la sesión: vence cuando vencía el token del login.
+- Cambiar, crear o resetear la contraseña revoca todas las sesiones, incluida la actual.
+- Los refresh sin `sid` se aceptan una vez y migran, salvo que la contraseña haya cambiado después.
+- El access token ya emitido sigue válido hasta su vencimiento (15 min).

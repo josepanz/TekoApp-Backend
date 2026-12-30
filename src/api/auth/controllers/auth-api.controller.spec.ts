@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { Users } from '@prisma/client';
 
@@ -40,6 +40,7 @@ const mockSendPasswordResetEmail = jest.fn();
 
 const mockSetAccessToken = jest.fn();
 const mockSetRefreshToken = jest.fn();
+const mockSetRotatedRefreshToken = jest.fn();
 
 describe('AuthApiController', () => {
   let controller: AuthApiController;
@@ -78,6 +79,7 @@ describe('AuthApiController', () => {
           useValue: {
             setAccessToken: mockSetAccessToken,
             setRefreshToken: mockSetRefreshToken,
+            setRotatedRefreshToken: mockSetRotatedRefreshToken,
             clearSession: mockClearSession,
           },
         },
@@ -110,6 +112,7 @@ describe('AuthApiController', () => {
     };
     const req = {
       headers: { 'user-agent': 'Mozilla/5.0' },
+      ip: '10.0.0.9',
     } as unknown as Request;
 
     it('debe establecer accessToken y refreshToken via cookieService y retornar datos de sesión cuando el login es exitoso', async () => {
@@ -126,7 +129,11 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
-      expect(mockHandleLogin).toHaveBeenCalledWith(dto, 'Mozilla/5.0');
+      expect(mockHandleLogin).toHaveBeenCalledWith(
+        dto,
+        'Mozilla/5.0',
+        '10.0.0.9',
+      );
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'at-token');
       expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt-token', false);
       expect(result).toEqual({
@@ -421,6 +428,8 @@ describe('AuthApiController', () => {
     it('debe generar nuevo accessToken via authApiService, establecer su cookie y retornar el token', async () => {
       const req = {
         cookies: { refreshToken: 'old-rt' },
+        headers: { 'user-agent': 'ua' },
+        ip: '10.0.0.9',
       } as unknown as IAuthenticatedRequest;
       mockRefreshAccessToken.mockResolvedValue({ accessToken: 'new-at' });
 
@@ -429,7 +438,11 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
-      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt');
+      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt', {
+        userAgent: 'ua',
+        ipAddress: '10.0.0.9',
+      });
+      expect(mockSetRotatedRefreshToken).not.toHaveBeenCalled();
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'new-at');
       expect(result).toEqual({
         message: 'Token actualizado',
@@ -444,6 +457,34 @@ describe('AuthApiController', () => {
         controller.refreshToken(req, res as unknown as Response),
       ).rejects.toThrow(new UnauthorizedException('No se provee el token.'));
       expect(mockRefreshAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('debe setear la cookie de refresh rotada sin exponerla en el cuerpo', async () => {
+      const req = {
+        cookies: { refreshToken: 'old-rt' },
+        headers: {},
+      } as unknown as IAuthenticatedRequest;
+      const refreshExpiresAt = new Date(Date.now() + 60_000);
+      mockRefreshAccessToken.mockResolvedValue({
+        accessToken: 'new-at',
+        refreshToken: 'new-rt',
+        refreshExpiresAt,
+      });
+
+      const result = await controller.refreshToken(
+        req,
+        res as unknown as Response,
+      );
+
+      expect(mockSetRotatedRefreshToken).toHaveBeenCalledWith(
+        res,
+        'new-rt',
+        refreshExpiresAt,
+      );
+      expect(result).toEqual({
+        message: 'Token actualizado',
+        accessToken: 'new-at',
+      });
     });
 
     it('debe lanzar UnauthorizedException cuando cookies es undefined', async () => {

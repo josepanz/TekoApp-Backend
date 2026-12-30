@@ -448,8 +448,10 @@ export class AccountDeletionDbService {
       where,
       select,
     });
+    const sessions = await tx.userSession.findMany({ where, select });
 
     await tx.userCredentials.deleteMany({ where });
+    await tx.userSession.deleteMany({ where });
     await tx.pushSubscriptions.deleteMany({ where });
     await tx.fcmTokens.deleteMany({ where });
     await tx.paymentMethodEntity.deleteMany({ where });
@@ -458,6 +460,7 @@ export class AccountDeletionDbService {
     return {
       audit: [
         ['user_credentials', credentials.map((c) => c.id)],
+        ['user_sessions', sessions.map((s) => s.id)],
         ['push_subscriptions', push.map((p) => p.id)],
         ['fcm_tokens', fcm.map((f) => f.id)],
         ['notification_preferences', preferences.map((p) => p.id)],

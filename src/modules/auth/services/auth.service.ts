@@ -15,6 +15,10 @@ import {
   LoginLockoutHelper,
   PasswordExpirationHelper,
 } from '@modules/auth/helpers';
+import {
+  IRefreshResult,
+  ISessionClient,
+} from '@modules/auth/interfaces/session.interface';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -40,6 +44,7 @@ export class AuthService {
     email: string;
     encryptedPassword: string;
     userAgent?: string;
+    ipAddress?: string;
     rembemberMe: boolean;
   }): Promise<{
     success: boolean;
@@ -112,9 +117,11 @@ export class AuthService {
     await this.userRepository.updateLastLogin(userCredentials.userId);
 
     // Generar tokens
-    const tokens = this.authTokenService.generateTokens({
+    const tokens = await this.authTokenService.generateTokens({
       user: userCredentials.user,
       rememberMe: payload.rembemberMe,
+      userAgent: payload.userAgent,
+      ipAddress: payload.ipAddress,
     });
 
     return {
@@ -256,19 +263,15 @@ export class AuthService {
     };
   }
 
-  /**
-   * Refresca el access token
-   */
+  /** Renueva la sesión (rota el refresh token). Ver `AuthTokenService.refreshSession`. */
   async refreshAccessToken(
     refreshToken: string,
-  ): Promise<{ accessToken: string }> {
-    const newAccessToken =
-      await this.authTokenService.generateAccessTokenFromRefresh(refreshToken);
-
-    return { accessToken: newAccessToken };
+    client?: ISessionClient,
+  ): Promise<IRefreshResult> {
+    return await this.authTokenService.refreshSession(refreshToken, client);
   }
 
-  /** Revoca el refresh token (logout). Ver `AuthTokenService.revokeRefreshToken`. */
+  /** Cierra la sesión (logout). Ver `AuthTokenService.revokeRefreshToken`. */
   async logout(refreshToken: string): Promise<void> {
     await this.authTokenService.revokeRefreshToken(refreshToken);
   }
@@ -340,6 +343,7 @@ export class AuthService {
           errorCode: 'USER_BLOCKED',
         });
       case UserStatus.INACTIVE:
+      case UserStatus.REFUSED:
         throw new UnauthorizedException(t('auth.USER_NOT_ACTIVE'));
       case UserStatus.DELETED:
         throw new UnauthorizedException(t('auth.USER_DELETED'));

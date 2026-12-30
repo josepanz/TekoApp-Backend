@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
-import { UserCredentials } from '@prisma/client';
+import { SessionRevocationReason, UserCredentials } from '@prisma/client';
 
 @Injectable()
 export class CredentialsRepository {
@@ -43,16 +43,25 @@ export class CredentialsRepository {
    * de `PASSWORD_EXPIRATION_DAYS`): `null` = expiración indefinida (default), lo
    * que además "limpia" cualquier expiración previa; una fecha = expira en ese
    * instante.
+   *
+   * En la misma transacción revoca todas las sesiones del usuario (`revokedReason`): no puede quedar
+   * la contraseña cambiada con sesiones anteriores vivas.
    */
   async rotatePassword(
     userId: number,
     passwordHash: string,
-    expiredAt: Date | null = null,
+    expiredAt: Date | null,
+    revokedReason: SessionRevocationReason,
   ): Promise<UserCredentials> {
     return await this.prisma.extended.$transaction(async (tx) => {
       await tx.userCredentials.updateMany({
         where: { userId, isActive: true },
         data: { isActive: false },
+      });
+
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason },
       });
 
       return await tx.userCredentials.create({

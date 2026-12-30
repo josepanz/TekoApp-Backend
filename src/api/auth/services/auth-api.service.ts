@@ -19,6 +19,10 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 import { UploadsService } from '@api/uploads/services/uploads.service';
 import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
 import { LinkTokenService } from '@modules/link-token/link-token.service';
+import {
+  IRefreshResult,
+  ISessionClient,
+} from '@modules/auth/interfaces/session.interface';
 import { TokenType } from '@common/enum/token-type.enum';
 import { t } from '@common/i18n/i18n.helper';
 
@@ -90,6 +94,7 @@ export class AuthApiService {
   async handleLogin(
     dto: DTO.LoginUserDTO,
     userAgent?: string,
+    ipAddress?: string,
   ): Promise<DTO.LoginUserResponseDTO> {
     let loginResult: Awaited<ReturnType<AuthService['login']>>;
     try {
@@ -97,6 +102,7 @@ export class AuthApiService {
         email: dto.email,
         encryptedPassword: dto.encryptedPassword,
         userAgent,
+        ipAddress,
         rembemberMe: dto.rememberMe,
       });
     } catch (error) {
@@ -277,10 +283,11 @@ export class AuthApiService {
     return result;
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<{
-    accessToken: string;
-  }> {
-    return await this.authService.refreshAccessToken(refreshToken);
+  async refreshAccessToken(
+    refreshToken: string,
+    client?: ISessionClient,
+  ): Promise<IRefreshResult> {
+    return await this.authService.refreshAccessToken(refreshToken, client);
   }
 
   async logout(refreshToken: string): Promise<void> {

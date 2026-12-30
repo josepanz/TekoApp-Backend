@@ -56,6 +56,9 @@ export const APP_CONFIG = registerAs('config', () => {
       refreshTokenExpires: process.env.REFRESH_TOKEN_EXPIRES ?? '7d',
       shortRefreshTokenExpires:
         process.env.REFRESH_TOKEN_SHORT_EXPIRES ?? '12h',
+      refreshReuseGraceSeconds: Number(
+        process.env.REFRESH_REUSE_GRACE_SECONDS || 30,
+      ),
       // 0 (o sin setear) = expiración indefinida.
       passwordExpirationDays: process.env.PASSWORD_EXPIRATION_DAYS
         ? parseInt(process.env.PASSWORD_EXPIRATION_DAYS)

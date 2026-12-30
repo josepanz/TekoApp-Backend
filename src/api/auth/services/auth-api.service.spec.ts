@@ -173,6 +173,7 @@ describe('AuthApiService', () => {
         email: loginDto.email,
         encryptedPassword: loginDto.encryptedPassword,
         userAgent: undefined,
+        ipAddress: undefined,
         rembemberMe: false,
       });
     });
@@ -703,11 +704,14 @@ describe('AuthApiService', () => {
         accessToken: 'new-access-token',
       });
 
-      const result = await service.refreshAccessToken('valid-refresh-token');
+      const result = await service.refreshAccessToken('valid-refresh-token', {
+        ipAddress: '1.1.1.1',
+      });
 
       expect(result).toEqual({ accessToken: 'new-access-token' });
       expect(mockAuthRefreshAccessToken).toHaveBeenCalledWith(
         'valid-refresh-token',
+        { ipAddress: '1.1.1.1' },
       );
     });
   });

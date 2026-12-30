@@ -400,7 +400,12 @@ describe('AuthPasswordService', () => {
       await service.createOrUpdatePassword(10, VALID_PASSWORD);
 
       // Assert
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hash', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_RESET',
+      );
     });
 
     it('debe lanzar BadRequestException y no rotar cuando la contraseña no cumple la complejidad', async () => {
@@ -437,7 +442,12 @@ describe('AuthPasswordService', () => {
         'encrypted_pass',
         'sha256',
       );
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'hashed', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'hashed',
+        null,
+        'PASSWORD_RESET',
+      );
     });
   });
 
@@ -504,7 +514,12 @@ describe('AuthPasswordService', () => {
       await service.changePassword(credentials, 'old_pass', VALID_PASSWORD);
 
       // Assert
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hash', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_CHANGED',
+      );
     });
 
     it('debe lanzar UnauthorizedException cuando la contraseña anterior es incorrecta', async () => {
@@ -557,7 +572,12 @@ describe('AuthPasswordService', () => {
       // Assert
       // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(CryptoHelper.decrypt).toHaveBeenCalledTimes(2);
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hashed', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hashed',
+        null,
+        'PASSWORD_CHANGED',
+      );
     });
 
     it('debe propagar UnauthorizedException si la contraseña anterior desencriptada no coincide', async () => {
@@ -610,7 +630,12 @@ describe('AuthPasswordService', () => {
       await service.createOrUpdatePassword(10, VALID_PASSWORD);
 
       // Assert
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hash', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_RESET',
+      );
     });
 
     it('no debe bloquear en el flujo de primera contraseña (sin historial previo)', async () => {
@@ -623,7 +648,12 @@ describe('AuthPasswordService', () => {
       await service.createOrUpdatePassword(10, VALID_PASSWORD);
 
       // Assert
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hash', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_RESET',
+      );
     });
   });
 
@@ -642,7 +672,12 @@ describe('AuthPasswordService', () => {
       await service.createOrUpdatePassword(10, VALID_PASSWORD);
 
       // Assert
-      expect(mockRotatePassword).toHaveBeenCalledWith(10, 'new_hash', null);
+      expect(mockRotatePassword).toHaveBeenCalledWith(
+        10,
+        'new_hash',
+        null,
+        'PASSWORD_RESET',
+      );
     });
 
     it('debe rotar con expiredAt calculado cuando PASSWORD_EXPIRATION_DAYS es > 0', async () => {

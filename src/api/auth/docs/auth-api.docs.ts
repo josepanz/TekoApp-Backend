@@ -136,11 +136,15 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Refresca el token de acceso usando el token de refresco.',
       description:
-        'Endpoint para obtener un nuevo token de acceso a partir de un token de refresco válido.',
+        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
     }),
     ApiResponse({
       status: 200,
       description: 'Tokens renovados con éxito.',
+      type: DTO.RefreshTokenResponseDTO,
+    }),
+    ApiUnauthorizedResponse({
+      description: 'Refresh token inválido, expirado o sesión revocada.',
     }),
   ),
 

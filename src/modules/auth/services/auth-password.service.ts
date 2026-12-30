@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
+import { SessionRevocationReason } from '@prisma/client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { CryptoHelper } from '@common/helpers/crypto-helpers';
 import { UserCredentialsWithUser } from '@modules/auth/types';
@@ -196,6 +197,7 @@ export class AuthPasswordService {
       userId,
       hash,
       this.resolveExpiresAt(),
+      SessionRevocationReason.PASSWORD_RESET,
     );
   }
 
@@ -241,6 +243,7 @@ export class AuthPasswordService {
       userCredentials.userId,
       hash,
       this.resolveExpiresAt(),
+      SessionRevocationReason.PASSWORD_CHANGED,
     );
   }
 
