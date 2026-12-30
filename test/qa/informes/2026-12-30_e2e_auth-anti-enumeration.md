@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 16:28 |
+| Fecha y hora | 2026-12-30 17:29 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-anti-enumeration` |
-| Commit | `15bc4f0` (árbol con cambios sin commitear) |
+| Commit | `eabdcdc` |
 | Entorno | compose e2e (docker-compose.e2e.yml, .env.e2e), Node v22.16.0, Docker 29.6.2, build dfc4efb |
 | Comando | `pnpm qa:e2e` |
 | Ejecutor | ejecución local automatizada |
@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 26 (0 con fallo) | 550 | 550 | 0 | 0 | 11 min 7 s |
+| 26 (0 con fallo) | 554 | 554 | 0 | 0 | 12 min 2 s |
 
 ## 2. Resultados por caso
 
@@ -52,6 +52,10 @@
 | CP-BE-ENUM-013 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) POST /auth/login inexistente, sin credencial y contraseña incorrecta reciben el mismo 401 | passed |
 | CP-BE-ENUM-014 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) POST /auth/login el bloqueo temporal se dispara igual con un correo inexistente | passed |
 | CP-BE-ENUM-015 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) POST /auth/login el estado BLOCKED solo se informa con la contraseña correcta | passed |
+| CP-BE-ENUM-020 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) correo sin verificar con la contraseña correcta responde como un correo inexistente y reenvía la verificación | passed |
+| CP-BE-ENUM-021 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) correo sin verificar registrar y probar la contraseña no distingue un correo nuevo de uno con cuenta | passed |
+| CP-BE-ENUM-022 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) correo sin verificar la contraseña correcta de una cuenta sin verificar cuenta para el bloqueo y verificar la libera | passed |
+| CP-BE-ENUM-023 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) correo sin verificar no deja cambiar la contraseña expirada ni renovar una sesión | passed |
 | CP-BE-ENUM-016 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) PUT /auth/change-expired-password todos los fallos de identificación responden el mismo 401 | passed |
 | CP-BE-ENUM-017 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) POST /onboarding un correo ya registrado recibe la misma respuesta, sin tocar la cuenta y con aviso al dueño | passed |
 | CP-BE-ENUM-018 | `test/e2e-real/auth-enumeration.e2e-real-spec.ts` | Anti enumeración de cuentas (e2e real) POST /onboarding una contraseña débil falla igual con correo nuevo o registrado y no crea la cuenta | passed |
@@ -79,11 +83,11 @@
 | CP-BE-SES-042 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones responde el mismo 404 para inexistente, ajena, ya cerrada o vencida | passed |
 | CP-BE-SES-043 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones revoke-others cierra las demás y conserva la actual | passed |
 | CP-BE-SES-044 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones un access token sin sid sigue funcionando y revoke-others responde 409 | passed |
-| CP-BE-AUTH-007 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding registra un usuario nuevo (202, queda PENDING_VERIFICATION) | passed |
+| CP-BE-AUTH-007 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding registra un usuario nuevo (202) que entra al verificar su correo | passed |
 | CP-BE-AUTH-008 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding un email duplicado responde igual que uno nuevo (202) | passed |
 | CP-BE-AUTH-009 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding rechaza passwords que no coinciden con 400 | passed |
 | CP-BE-AUTH-010 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding DEF-BE-001: body inválido debe responder 400/422 | passed |
-| CP-BE-AUTH-011 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding un usuario recién registrado inicia sesión con estado PENDING_VERIFICATION y sin acceso admin | passed |
+| CP-BE-AUTH-011 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Registro POST /onboarding un usuario recién registrado no puede iniciar sesión hasta verificar su correo | passed |
 | CP-BE-AUTH-012 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Login password incorrecta -> 401 | passed |
 | CP-BE-AUTH-013 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Login DEF-BE-003: email inexistente debe dar 401 como la password incorrecta | passed |
 | CP-BE-AUTH-014 | `test/e2e-real/auth.e2e-real-spec.ts` | M1 Auth y sesión (e2e real) Login DEF-BE-001: login con body vacío debe dar 400/422 | passed |
@@ -577,11 +581,11 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-Ninguno.
+Ninguno en la aplicación.
 
 ## 4. Desvíos y observaciones
 
-- El árbol figura con cambios sin commitear solo por el informe unitario recién generado; el código es el de `15bc4f0`.
+- Una corrida anterior dio 553/554: el helper de verificación usaba un link ya anulado por el reenvío. Corregido en `eabdcdc` (defecto del test).
 - La igualdad de tiempos entre cuentas existentes e inexistentes no se mide en estos tests (ver CP-ENUM).
 
 ## 5. Evidencia
@@ -591,7 +595,7 @@ Ninguno.
 
 ## 6. Veredicto
 
-APROBADO: 550/550 en verde; los 5xx de los logs corresponden a casos negativos ajenos a este cambio.
+APROBADO: 554/554 en verde; los 5xx de los logs corresponden a casos negativos ajenos a este cambio.
 
 ## 7. Logs de servicios
 
@@ -599,13 +603,13 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 
 | Servicio | Archivo | Líneas | ERROR/FATAL | 5xx | No manejados | WARN |
 |---|---|---|---|---|---|---|
-| app | `app.log` | 704537 | 3 (0 fatal) | 4 | 0 | 839 |
-| app-stderr | `app-stderr.log` | 50326 | 7 (0 fatal) | 0 | 0 | 0 |
-| mailhog | `mailhog.log` | 309522 | 0 (0 fatal) | 0 | 0 | 0 |
+| app | `app.log` | 746913 | 3 (0 fatal) | 4 | 0 | 860 |
+| app-stderr | `app-stderr.log` | 53311 | 7 (0 fatal) | 0 | 0 | 0 |
+| mailhog | `mailhog.log` | 280189 | 0 (0 fatal) | 0 | 0 | 0 |
 | minio | `minio.log` | 24 | 0 (0 fatal) | 0 | 0 | 0 |
-| mongo | `mongo.log` | 5268 | 0 (0 fatal) | 0 | 0 | 3 |
-| postgres | `postgres.log` | 174 | 54 (0 fatal) | 0 | 0 | 0 |
-| redis | `redis.log` | 32 | 0 (0 fatal) | 0 | 0 | 1 |
+| mongo | `mongo.log` | 5515 | 0 (0 fatal) | 0 | 0 | 3 |
+| postgres | `postgres.log` | 207 | 49 (0 fatal) | 0 | 0 | 0 |
+| redis | `redis.log` | 27 | 0 (0 fatal) | 0 | 0 | 1 |
 
 **Atención: 4 respuesta(s) 5xx y 0 error(es) no manejado(s) en los logs. Con tests en verde igual impiden el veredicto APROBADO hasta explicarlos (caso negativo esperado, con su CP) o registrarlos como DEF.**
 
@@ -614,22 +618,22 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 #### app
 
 ```text
-ERROR: Error | POST /tekoapp-backend/api/v1/payments/91c3e9be-8adc-4d4b-8947-c491bf115a03/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: 0f229bc8-35a8-4bf5-8f8f-311c64cb7bf4
-5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: 5f7df761-9400-40f0-b541-7ad88d3dd165
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 12d34d84-7822-4256-a8df-897cd8797dd9
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 4abec65c-23b3-48ff-8724-3201e5c38d92
+ERROR: Error | POST /tekoapp-backend/api/v1/payments/0339b60c-dd4b-4646-b4cc-9b179e4a4a82/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: 20e76114-2d4a-483f-9f72-0356700c7482
+5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: aec1aebf-0fed-449c-b94f-2ad14cebb94e
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: d96f70e7-70c2-4a6e-bc64-2cef79060fd5
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 97f4f6d1-0d71-49a1-b84d-23da1d7f34eb
 ```
 
 #### app-stderr
 
 ```text
-ERROR: [Nest] 8108  - 30/12/2026, 4:22:37 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=38e5fbc8-d937-47a9-8ed3-77f5032a1dff provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 8108  - 30/12/2026, 4:22:37 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=38e5fbc8-d937-47a9-8ed3-77f5032a1dff provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 8108  - 30/12/2026, 4:22:40 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=38e5fbc8-d937-47a9-8ed3-77f5032a1dff provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 8108  - 30/12/2026, 4:27:02 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
-ERROR: [Nest] 8108  - 30/12/2026, 4:28:12 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used ...
-ERROR: [Nest] 8108  - 30/12/2026, 4:28:12 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used ...
-ERROR: [Nest] 8108  - 30/12/2026, 4:28:24 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used ...
+ERROR: [Nest] 27400  - 30/12/2026, 5:21:18 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=87e707d2-1e60-4872-a468-f4ba51a6b593 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 27400  - 30/12/2026, 5:21:18 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=87e707d2-1e60-4872-a468-f4ba51a6b593 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 27400  - 30/12/2026, 5:21:24 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=87e707d2-1e60-4872-a468-f4ba51a6b593 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 27400  - 30/12/2026, 5:28:23 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
+ERROR: [Nest] 27400  - 30/12/2026, 5:29:09 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 27400  - 30/12/2026, 5:29:10 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 27400  - 30/12/2026, 5:29:16 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
 ```
 
 #### mailhog
@@ -647,16 +651,16 @@ Ninguna.
 #### postgres
 
 ```text
-ERROR: 2026-12-30 19:19:41.185 UTC [493] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:41.877 UTC [212] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:42.518 UTC [493] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:43.161 UTC [493] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:43.772 UTC [213] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:44.376 UTC [418] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:45.037 UTC [493] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:45.659 UTC [213] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:46.270 UTC [213] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 19:19:46.926 UTC [212] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:48.324 UTC [379] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:49.389 UTC [396] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:50.276 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:51.202 UTC [379] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:52.088 UTC [140] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:52.961 UTC [379] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:53.847 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:54.712 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:55.583 UTC [396] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 20:19:56.484 UTC [379] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
 ```
 
 #### redis
@@ -665,4 +669,4 @@ Ninguna.
 
 ### Revisión
 
-Los 4 5xx son casos negativos de suites previas: `checkout-session` 503 sin pasarela disponible (CP-GW), `admin/audit-logs` 503 sin claves del emisor de staff (CP-ADM) y 2 `healthcheck` 503 por memoria/disco del host. Sin errores no manejados. En `app-stderr`, los errores son de esos casos y de la aprobación con importe distinto (CP-GW). En Postgres, las violaciones de unicidad son de los casos de concurrencia; las 3 de `users_email_key` son los registros repetidos a propósito (CP-BE-AUTH-008, CP-BE-ENUM-017 y 019). Ningún envío en segundo plano falló.
+Los 4 5xx son casos negativos de suites previas: `checkout-session` 503 sin pasarela disponible (CP-GW), `admin/audit-logs` 503 sin claves del emisor de staff (CP-ADM) y 2 `healthcheck` 503 por memoria/disco del host. Sin errores no manejados. En `app-stderr`, los errores son de esos casos y de la aprobación con importe distinto (CP-GW). En Postgres, las violaciones de unicidad son de los casos de concurrencia; las de `users_email_key` son los registros repetidos a propósito (CP-ENUM). Ningún envío en segundo plano falló.

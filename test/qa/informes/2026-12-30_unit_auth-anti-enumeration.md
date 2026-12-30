@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 16:16 |
+| Fecha y hora | 2026-12-30 16:57 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-anti-enumeration` |
-| Commit | `15bc4f0` |
+| Commit | `b198ade` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | ejecución local automatizada |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 205 (0 con fallo) | 2676 | 2676 | 0 | 0 | 27.7 s |
+| 205 (0 con fallo) | 2678 | 2678 | 0 | 0 | 55.1 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 85.34% | 8406/9850 | 80% | cumple |
-| branches | 71.53% | 4659/6513 | 70% | cumple |
-| functions | 79.18% | 1788/2258 | 80% | INCUMPLE |
-| lines | 85.55% | 7669/8964 | 80% | cumple |
+| statements | 85.51% | 8410/9834 | 80% | cumple |
+| branches | 71.62% | 4668/6517 | 70% | cumple |
+| functions | 79.24% | 1787/2255 | 80% | INCUMPLE |
+| lines | 85.71% | 7673/8952 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -37,7 +37,7 @@
 | `src/api/ai-disclosures` | 1 | 11 | 0 | 0 |
 | `src/api/analytics` | 3 | 15 | 0 | 0 |
 | `src/api/audit-log` | 2 | 4 | 0 | 0 |
-| `src/api/auth` | 5 | 94 | 0 | 0 |
+| `src/api/auth` | 5 | 96 | 0 | 0 |
 | `src/api/budgets` | 1 | 15 | 0 | 0 |
 | `src/api/categories` | 3 | 58 | 0 | 0 |
 | `src/api/contracts` | 2 | 29 | 0 | 0 |
@@ -168,7 +168,7 @@
 |---|---|---|---|---|---|
 | `src/api/auth/controllers/auth-api.controller.spec.ts` | 29 | 29 | 0 | 0 | OK |
 | `src/api/auth/controllers/auth-sessions-api.controller.spec.ts` | 4 | 4 | 0 | 0 | OK |
-| `src/api/auth/services/auth-api.service.spec.ts` | 47 | 47 | 0 | 0 | OK |
+| `src/api/auth/services/auth-api.service.spec.ts` | 49 | 49 | 0 | 0 | OK |
 | `src/api/auth/services/auth-cookie.service.spec.ts` | 8 | 8 | 0 | 0 | OK |
 | `src/api/auth/services/auth-sessions-api.service.spec.ts` | 6 | 6 | 0 | 0 | OK |
 
@@ -765,8 +765,8 @@ Ninguno.
 
 ## 4. Desvíos y observaciones
 
-- La cobertura global de funciones (79,18 %) sigue por debajo del umbral de 80 % y por eso `qa:unit` termina con código 1. Ya estaba así antes de este cambio (79,10 % en el informe de la rama base).
-- Corrida sobre `15bc4f0`.
+- La cobertura global de funciones (79,24 %) sigue por debajo del umbral de 80 % y por eso `qa:unit` termina con código 1. Ya estaba así antes (79,10 % en el informe de la rama base).
+- Corrida sobre `b198ade`; los commits posteriores solo tocan e2e e informes.
 
 ## 5. Evidencia
 
@@ -774,4 +774,4 @@ Ninguno.
 
 ## 6. Veredicto
 
-APROBADO CON OBSERVACIONES: 2676/2676 en verde. Observación: umbral de cobertura de funciones previo.
+APROBADO CON OBSERVACIONES: 2678/2678 en verde. Observación: umbral de cobertura de funciones previo.
