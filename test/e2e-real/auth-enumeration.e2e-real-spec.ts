@@ -8,6 +8,8 @@
  * Trazabilidad: AUTH-1 (anti enumeración), openspec/decisions.md
  */
 import Redis from 'ioredis';
+import { TokenType } from '../../src/common/enum/token-type.enum';
+import { LinkTokenService } from '../../src/modules/link-token/link-token.service';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
   basic,
@@ -308,6 +310,48 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
       await verifyEmail(http, email);
       await login(http, email, E2E_PASSWORD);
     });
+
+    // CP-BE-ENUM-024
+    it.each([
+      ['recuperar', TokenType.PASSWORD_RESET],
+      ['crear', TokenType.PASSWORD_CREATE],
+    ] as const)(
+      '%s la contraseña por link verifica el correo y anula la contraseña de quien registró',
+      async (_name, type) => {
+        const email = unknownEmail();
+        await register(email).expect(202);
+        const { referenceId } = await db.extended.users.findFirstOrThrow({
+          where: { email },
+          select: { referenceId: true },
+        });
+        const links = ctx.app.get(LinkTokenService, { strict: false });
+        const token = await links.issue(type, referenceId, '10m');
+        const password = 'Duenio-Passw0rd!5';
+        const encrypted = rsaEncrypt(pem, password);
+
+        if (type === TokenType.PASSWORD_RESET) {
+          await basic(http.put(`${PREFIX}/auth/forgot-password`))
+            .send({
+              token,
+              encryptedNewPassword: encrypted,
+              encryptedConfirmPassword: encrypted,
+            })
+            .expect(200);
+        } else {
+          await basic(http.post(`${PREFIX}/auth/create-password`))
+            .send({ token, encryptedPassword: encrypted })
+            .expect(201);
+        }
+
+        const user = await db.extended.users.findFirstOrThrow({
+          where: { email },
+          select: { status: true },
+        });
+        expect(user.status).toBe('ACTIVE');
+        await login(http, email, password);
+        expect((await rawLogin(http, email, E2E_PASSWORD)).status).toBe(401);
+      },
+    );
 
     // CP-BE-ENUM-023
     it('no deja cambiar la contraseña expirada ni renovar una sesión', async () => {
