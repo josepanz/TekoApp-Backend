@@ -45,6 +45,7 @@ Arquitectura en dos capas: `src/api/` (capa HTTP — controllers, DTOs, services
 JWT custom — access token + refresh token + cookies. Basic Auth para endpoints pre-login (onboarding, recuperación de contraseña).
 Siempre usar guards y decorators de `modules/auth`. Nunca implementar autenticación inline.
 El refresh token pertenece a una sesión (`user_sessions`, claim `sid`) y se rota en cada uso; el cliente debe conservar la cookie nueva. Todo cambio de contraseña pasa por `CredentialsRepository.rotatePassword`, que revoca las sesiones en la misma transacción.
+Las rutas públicas de cuenta (login, `send-*`, registro, contraseña expirada) no revelan si un correo existe: misma respuesta y trabajo comparable; nunca agregar ahí un 404/409 ni un envío que la respuesta espere. Ver `openspec/decisions.md`.
 El usuario administra sus dispositivos en `/auth/sessions` (listar, cerrar una, cerrar las demás); el access token lleva `sid` para marcar la sesión actual.
 
 ## Base de datos

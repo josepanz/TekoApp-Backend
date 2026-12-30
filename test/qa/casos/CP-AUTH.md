@@ -109,23 +109,23 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
 | Pasos | 1. Obtener la clave pública (`GET /auth/public-key`).<br>2. Cifrar la password con RSA-OAEP sha256.<br>3. `POST /onboarding` con Basic web. |
 | Datos de prueba | email `reg_<hex>@e2e.tekoapp.local` (único por corrida), password `E2e-Passw0rd!` |
-| Resultado esperado | 201; `status` PENDING_VERIFICATION; devuelve `referenceId` y `email`. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › registra un usuario nuevo (201, PENDING_VERIFICATION)` |
+| Resultado esperado | 202 `{accepted:true}`; el usuario inicia sesión y `GET /auth/me` muestra `status` PENDING_VERIFICATION. |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › registra un usuario nuevo (202, queda PENDING_VERIFICATION)` |
 
-### CP-BE-AUTH-008 — Rechaza registro con email duplicado (USER_ALREADY_EXISTS)
+### CP-BE-AUTH-008 — Un email duplicado responde igual que uno nuevo
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-AUTH-008 |
-| Título | Rechaza registro con email duplicado (USER_ALREADY_EXISTS) |
+| Título | Un email duplicado responde igual que uno nuevo |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
-| Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
+| Trazabilidad | AUTH-1 (anti enumeración); CP-ENUM |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Registrar un email nuevo (201).<br>2. Repetir el mismo `POST /onboarding`. |
+| Pasos | 1. Registrar un email nuevo.<br>2. Repetir el mismo `POST /onboarding`. |
 | Datos de prueba | email único por corrida |
-| Resultado esperado | 409 con envelope de error y mensaje "Usuario ya existe.". |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › rechaza email duplicado con 409 (USER_ALREADY_EXISTS)` |
+| Resultado esperado | 202 con el mismo cuerpo en los dos casos. |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › un email duplicado responde igual que uno nuevo (202)` |
 
 ### CP-BE-AUTH-009 — Rechaza registro con passwords que no coinciden
 

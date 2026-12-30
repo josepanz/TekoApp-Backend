@@ -258,19 +258,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | La IP reenviada solo cuenta con la clave del BFF |
 | Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
 
-### CP-BE-SEC-BORDE-004 — Limita los envíos por correo de destino
+### CP-BE-SEC-BORDE-004 — Superar el cupo de correos de una dirección sigue respondiendo 202
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-BORDE-004 |
-| Título | Limita los envíos por correo de destino |
+| Título | Superar el cupo de correos de una dirección sigue respondiendo 202 |
 | Tipo / Nivel | e2e |
 | Prioridad | P1 |
 | Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
 | Precondiciones | stack e2e arriba con seed |
 | Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
-| Resultado esperado | Limita los envíos por correo de destino |
+| Resultado esperado | Superar el cupo de correos de una dirección sigue respondiendo 202 |
 | Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
 
 ### CP-BE-UPL-019 — Rechaza asignarse el avatar subido por otro (403)

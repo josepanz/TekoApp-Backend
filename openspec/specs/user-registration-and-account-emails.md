@@ -18,7 +18,7 @@ por correo, y notificaciones de eventos de servicio por correo.
 
 **Incluye**:
 - Documentar el contrato real de `POST /onboarding`, `PUT /auth/forgot-password`,
-  `POST /auth/create-password`, `POST /auth/email/verify`, `GET /auth/verification-status`, y los 3
+  `POST /auth/create-password`, `POST /auth/email/verify` y los 3
   endpoints `POST /auth/email/send-*` — todos YA IMPLEMENTADOS, sin cambios de contrato en esta
   fase salvo lo listado en "Gaps a cerrar".
 - `EmailTypeEnum.WELCOME` — email de bienvenida nuevo, disparado tras verificación exitosa (no en
@@ -37,14 +37,15 @@ incluye SMS.
 
 | Endpoint | Guard | DTO / query | Qué hace |
 |---|---|---|---|
-| `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | Crea `Users` en `PENDING_VERIFICATION`, credenciales, dispara email `VERIFICATION` |
-| `POST /auth/email/send-verification` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Reenvía el email de verificación |
+| `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | 202 `{ accepted, message }`. Correo nuevo: crea `Users` en `PENDING_VERIFICATION` y credenciales, envía `VERIFICATION`. Correo registrado: no toca la cuenta y envía `REGISTRATION_ATTEMPT` al dueño |
+| `POST /auth/email/send-verification` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | 202 `{ accepted, message }` siempre; envía después de responder si la cuenta existe |
 | `POST /auth/email/verify` | `BasicAuthGuard` (pre-login) | `VerifyEmailDTO { token }` | Consume el link de verificación y activa al usuario pendiente |
-| `GET /auth/verification-status` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `VerificationStatusQueryDTO` (query, por email) | Consulta si un email ya está verificado, sin necesitar sesión |
-| `POST /auth/email/send-password-reset` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de "olvidé mi contraseña" |
+| `POST /auth/email/send-password-reset` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email de recuperación |
 | `PUT /auth/forgot-password` | `BasicAuthGuard` (pre-login) | `ForgotUserPasswordDTO { token, encryptedNewPassword, encryptedConfirmPassword }` | Aplica la nueva contraseña — `token` es el JWT temporal del email, `encrypted*` cifrados RSA-OAEP |
 | `POST /auth/create-password` | `BasicAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
-| `POST /auth/email/send-create-password` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de invitación/crear contraseña |
+| `POST /auth/email/send-create-password` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email para crear contraseña |
+
+`GET /auth/verification-status` se eliminó (ningún cliente lo consumía y delataba cuentas).
 
 ### Contrato de los links de correo
 

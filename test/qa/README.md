@@ -30,6 +30,7 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..027 |
 | `casos/CP-SEC.md` | Seguridad W4 (roles, tipos de token, analytics, lockout) | CP-BE-SEC-001..006 |
 | `casos/CP-SES.md` | Sesiones de usuario, rotación del refresh token y cierre de dispositivos | CP-BE-SES-001..014, 020..026, 030..045 |
+| `casos/CP-ENUM.md` | Anti enumeración de cuentas en las rutas públicas | CP-BE-ENUM-001..019 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
 | `casos/CP-CFG.md` | Validación de variables de entorno al arrancar | CP-BE-CFG-001..007 |
 

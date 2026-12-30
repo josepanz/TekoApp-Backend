@@ -1727,3 +1727,25 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - En las tres rutas de `/auth/sessions`, si el token trae `sid` la sesión debe seguir vigente y ser
   del usuario; si no, 401 igual que un token expirado. Así un dispositivo ya cerrado no puede cerrar
   las sesiones del dueño. El resto de la API no consulta la sesión.
+
+## AUTH-1: las rutas públicas de cuenta no revelan si un correo existe (2026-12-30)
+
+- `POST /auth/email/send-*` y `POST /onboarding` responden 202 `{accepted:true, message}` siempre; la
+  búsqueda y el envío de `send-*` ocurren después de responder.
+- Login: correo inexistente, contraseña incorrecta y cuenta sin contraseña reciben el mismo 401
+  (`INVALID_CREDENTIALS`) con un bcrypt de por medio. A la cuenta sin contraseña se le envía el link
+  para crearla. Desapareció `requiredNewPassword`.
+- Los estados de la cuenta solo se informan con la contraseña correcta. El bloqueo temporal aplica
+  también a correos sin cuenta: contador en Redis con los mismos umbral y duraciones, que se
+  descarta tras 30 días sin fallos (el de las cuentas reales no vence).
+- El contador de Redis usa el correo tal como lo busca la base (distingue mayúsculas). Normalizarlo
+  solo ahí volvería a distinguir las cuentas reales.
+- El cupo de correos por dirección de los `send-*` y del aviso de registro se aplica en silencio
+  (`EmailQuotaService`); un 429 queda solo para los límites por IP. `onboarding` conserva su 429 por
+  dirección porque cuenta pedidos, exista o no la cuenta.
+- `change-expired-password`: todo fallo de identificación responde el mismo 401.
+- Se eliminaron `GET /auth/verification-status` y `UserByEmailLoaderGuard`.
+- **Límite conocido**: como una cuenta sin verificar puede iniciar sesión, registrar un correo y
+  entrar con esa contraseña todavía indica si el correo era nuevo. Cerrarlo exige decidir si el
+  login requiere el correo verificado.
+
