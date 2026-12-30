@@ -284,12 +284,12 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
         .expect(200);
 
       const attempts = [
-        http.get(sessionsUrl),
-        http.post(`${sessionsUrl}/revoke-others`),
-        http.delete(`${sessionsUrl}/${current.referenceId}`),
+        () => http.get(sessionsUrl),
+        () => http.post(`${sessionsUrl}/revoke-others`),
+        () => http.delete(`${sessionsUrl}/${current.referenceId}`),
       ];
       for (const attempt of attempts) {
-        const res = await attempt.set(bearer(second.accessToken)).expect(401);
+        const res = await attempt().set(bearer(second.accessToken)).expect(401);
         expect(res.body.error.errorCode).toBe('TOKEN_EXPIRED');
       }
       expect((await sessionOf(first.cookie)).revokedAt).toBeNull();
