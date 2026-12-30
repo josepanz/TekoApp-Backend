@@ -1,3 +1,7 @@
+## 2.1.0-develop.28 (2026-12-30)
+
+* feat(auth): listar y cerrar sesiones propias (#89) ([47d9b6d](https://github.com/tekoapp/TekoApp-Backend/commit/47d9b6d)), closes [#89](https://github.com/tekoapp/TekoApp-Backend/issues/89) [#57](https://github.com/tekoapp/TekoApp-Backend/issues/57) [#105](https://github.com/tekoapp/TekoApp-Backend/issues/105)
+
 ## 2.1.0-develop.27 (2026-12-30)
 
 * feat(auth): sesiones de usuario y rotación del token de refresco (#87) ([abdefd8](https://github.com/tekoapp/TekoApp-Backend/commit/abdefd8)), closes [#87](https://github.com/tekoapp/TekoApp-Backend/issues/87)
