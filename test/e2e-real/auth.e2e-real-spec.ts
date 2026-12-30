@@ -28,6 +28,7 @@ import {
   rsaEncrypt,
   uniqueSuffix,
   unwrap,
+  verifyEmail,
   WEB,
 } from './helpers/e2e-app';
 
@@ -62,18 +63,19 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
   describe('Registro POST /onboarding', () => {
     // CP-BE-AUTH-007
-    it('registra un usuario nuevo (202, queda PENDING_VERIFICATION)', async () => {
+    it('registra un usuario nuevo (202) que entra al verificar su correo', async () => {
       const email = newEmail();
       const res = await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
       expect(unwrap(res.body).accepted).toBe(true);
+      await verifyEmail(http, email);
       const s = await login(http, email, E2E_PASSWORD);
       const me = await http
         .get(`${PREFIX}/auth/me`)
         .set(bearer(s.accessToken))
         .expect(200);
-      expect(unwrap(me.body).status).toBe('PENDING_VERIFICATION');
+      expect(unwrap(me.body).status).toBe('ACTIVE');
     });
 
     // CP-BE-AUTH-008
@@ -105,16 +107,16 @@ describe('M1 Auth y sesión (e2e real)', () => {
     });
 
     // CP-BE-AUTH-011
-    it('un usuario recién registrado inicia sesión con estado PENDING_VERIFICATION y sin acceso admin', async () => {
+    it('un usuario recién registrado no puede iniciar sesión hasta verificar su correo', async () => {
       const email = newEmail();
       await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
+      const res = await rawLogin(http, email, E2E_PASSWORD);
+      expect(res.status).toBe(401);
+      expect(res.body.error.errorCode).toBe('INVALID_CREDENTIALS');
+      await verifyEmail(http, email);
       const s = await login(http, email, E2E_PASSWORD);
-      const payload = JSON.parse(
-        Buffer.from(s.accessToken.split('.')[1], 'base64url').toString(),
-      );
-      expect(payload.userStatus).toBe('PENDING_VERIFICATION');
       await http
         .get(`${PREFIX}/admin/ai-disclosures`)
         .set(bearer(s.accessToken))

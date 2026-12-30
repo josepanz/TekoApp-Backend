@@ -85,7 +85,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         select: { id: true },
       })
     ).id;
-  /** Cuenta ACTIVE (como tras verificar el correo): el alta por API deja PENDING_VERIFICATION. */
+  /** Cuenta ACTIVE (`registerUser` ya verifica el correo). */
   const activeUser = async (label: string): Promise<NewUser> => {
     const u = await registerUser(http, 'del', label);
     await db.extended.users.updateMany({
@@ -544,6 +544,11 @@ describe('M9 Cumplimiento (e2e real)', () => {
     it('DEF-BE-077: una cuenta sin verificar (PENDING_VERIFICATION) que pide la baja se borra de inmediato (borrado lógico) y ya no puede entrar', async () => {
       const u = await registerUser(http, 'del', 'SinVerificar');
       const pk = (await userRow(u.email)).id;
+      // Sin verificar ya no se puede abrir sesión: se revierte con la sesión ya emitida.
+      await db.extended.users.update({
+        where: { id: pk },
+        data: { status: 'PENDING_VERIFICATION' },
+      });
       expect((await userRow(u.email)).status).toBe('PENDING_VERIFICATION');
 
       const res = await request(u.token).expect(200);

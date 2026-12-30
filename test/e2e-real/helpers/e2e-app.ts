@@ -140,6 +140,31 @@ export async function login(
   };
 }
 
+/** Verifica el correo como lo haría el usuario: abre el link que llegó a MailHog. */
+export async function verifyEmail(http: Http, email: string): Promise<void> {
+  const url = `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`;
+  for (let i = 0; i < 50; i++) {
+    const { items } = (await (await fetch(url)).json()) as { items: any[] };
+    for (const item of items) {
+      // El cuerpo viaja en quoted-printable.
+      const body = String(item.Content.Body)
+        .replace(/=\r?\n/g, '')
+        .replace(/=([0-9A-F]{2})/g, (_, hex) =>
+          String.fromCharCode(parseInt(hex, 16)),
+        );
+      const token = /verify-email\/confirm\?token=([A-Za-z0-9._-]+)/.exec(body);
+      if (token) {
+        await basic(http.post(`${PREFIX}/auth/email/verify`))
+          .send({ token: token[1] })
+          .expect(200);
+        return;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`[e2e] no llegó el correo de verificación a ${email}`);
+}
+
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const uniqueSuffix = () => randomBytes(4).toString('hex');

@@ -15,6 +15,7 @@ import {
   rsaEncrypt,
   uniqueSuffix,
   unwrap,
+  verifyEmail,
 } from './e2e-app';
 
 export interface NewUser {
@@ -24,7 +25,7 @@ export interface NewUser {
   id?: number;
 }
 
-/** Registra un usuario por POST /onboarding y devuelve su sesión. */
+/** Registra un usuario por POST /onboarding, verifica su correo y devuelve su sesión. */
 export async function registerUser(
   http: Http,
   prefix = 'w2',
@@ -44,6 +45,7 @@ export async function registerUser(
       acceptTerms: true,
     })
     .expect(202);
+  await verifyEmail(http, email);
   const s = await login(http, email, E2E_PASSWORD);
   const me = await http
     .get(`${PREFIX}/auth/me`)

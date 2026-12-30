@@ -21,6 +21,7 @@ import {
   rsaEncrypt,
   uniqueSuffix,
   unwrap,
+  verifyEmail,
 } from './helpers/e2e-app';
 import { registerUser } from './helpers/w2';
 
@@ -192,9 +193,9 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
       expect(responses[0].body.error.errorCode).toBe('INVALID_CREDENTIALS');
       expect(shape(responses[1])).toEqual(shape(responses[0]));
       expect(shape(responses[2])).toEqual(shape(responses[0]));
-      expect(
-        await waitForMail(noCredential.email, '/auth/set-password'),
-      ).toBe(true);
+      expect(await waitForMail(noCredential.email, '/auth/set-password')).toBe(
+        true,
+      );
     });
 
     // CP-BE-ENUM-014
@@ -234,6 +235,103 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
       expect(wrong.body.error.errorCode).toBe('INVALID_CREDENTIALS');
       expect(right.status).toBe(401);
       expect(right.body.error.errorCode).toBe('USER_BLOCKED');
+    });
+  });
+
+  describe('correo sin verificar', () => {
+    const WRONG = 'Mala-Passw0rd!1';
+    const register = (email: string) =>
+      basic(http.post(`${PREFIX}/onboarding`)).send({
+        firstName: 'Enum',
+        lastName: 'Prueba',
+        email,
+        phoneNumber: '0981555333',
+        password: rsaEncrypt(pem, E2E_PASSWORD),
+        confirmPassword: rsaEncrypt(pem, E2E_PASSWORD),
+        acceptTerms: true,
+      });
+    const verificationLink = '/auth/verify-email/confirm';
+
+    // CP-BE-ENUM-020
+    it('con la contraseña correcta responde como un correo inexistente y reenvía la verificación', async () => {
+      const email = unknownEmail();
+      await register(email).expect(202);
+      expect(await waitForMail(email, verificationLink)).toBe(true);
+
+      const unverified = await rawLogin(http, email, E2E_PASSWORD);
+      const ghost = await rawLogin(http, unknownEmail(), E2E_PASSWORD);
+
+      expect(unverified.status).toBe(401);
+      expect(shape(unverified)).toEqual(shape(ghost));
+      for (let i = 0; i < 30; i++) {
+        if ((await countMails(email, verificationLink)) > 1) break;
+        await sleep(200);
+      }
+      expect(await countMails(email, verificationLink)).toBe(2);
+    });
+
+    // CP-BE-ENUM-021
+    it('registrar y probar la contraseña no distingue un correo nuevo de uno con cuenta', async () => {
+      const taken = (await newUser()).email;
+      const fresh = unknownEmail();
+      const attempts = async (email: string) => {
+        const results = [];
+        // Un intento previo al registro también tiene que contar igual en los dos casos.
+        results.push(shape(await rawLogin(http, email, WRONG)));
+        await register(email).expect(202);
+        for (let i = 0; i < 4; i++) {
+          results.push(
+            shape(await rawLogin(http, email, i ? WRONG : 'Otra-Passw0rd!3')),
+          );
+        }
+        return results;
+      };
+
+      const onTaken = await attempts(taken);
+      const onFresh = await attempts(fresh);
+
+      expect(onTaken.map((r) => r.status)).toEqual([401, 401, 401, 429, 429]);
+      expect(onFresh).toEqual(onTaken);
+    });
+
+    // CP-BE-ENUM-022
+    it('la contraseña correcta de una cuenta sin verificar cuenta para el bloqueo y verificar la libera', async () => {
+      const email = unknownEmail();
+      await register(email).expect(202);
+
+      const statuses = [];
+      for (let i = 0; i < 4; i++) {
+        statuses.push((await rawLogin(http, email, E2E_PASSWORD)).status);
+      }
+      expect(statuses).toEqual([401, 401, 401, 429]);
+
+      await verifyEmail(http, email);
+      await login(http, email, E2E_PASSWORD);
+    });
+
+    // CP-BE-ENUM-023
+    it('no deja cambiar la contraseña expirada ni renovar una sesión', async () => {
+      const email = unknownEmail();
+      await register(email).expect(202);
+      const change = await basic(
+        http.put(`${PREFIX}/auth/change-expired-password`),
+      ).send({
+        email,
+        encryptedOldPassword: rsaEncrypt(pem, E2E_PASSWORD),
+        encryptedNewPassword: rsaEncrypt(pem, 'Nueva-Passw0rd!9'),
+      });
+      expect(change.status).toBe(401);
+      expect(change.body.error.errorCode).toBe('INVALID_CREDENTIALS');
+
+      await verifyEmail(http, email);
+      const session = await login(http, email, E2E_PASSWORD);
+      await db.extended.users.update({
+        where: { email },
+        data: { status: 'PENDING_VERIFICATION' },
+      });
+      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+        .set('Cookie', session.refreshCookie!)
+        .expect(401);
     });
   });
 
@@ -297,7 +395,9 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
 
       expect(fresh.status).toBe(400);
       expect(shape(duplicated)).toEqual(shape(fresh));
-      expect(await db.extended.users.count({ where: { email: ghost } })).toBe(0);
+      expect(await db.extended.users.count({ where: { email: ghost } })).toBe(
+        0,
+      );
     });
 
     // CP-BE-ENUM-019
