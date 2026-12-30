@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
-import { Users } from '@prisma/client';
 
 import {
   Controller,
@@ -8,7 +7,6 @@ import {
   Post,
   Put,
   Body,
-  Query,
   Res,
   Req,
   UseGuards,
@@ -24,7 +22,6 @@ import { IAuthenticatedRequest } from '@api/auth/interfaces';
 
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
-import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
 
 import { User } from '@common/decorators/user.decorator';
 import { getClientIp } from '@common/helpers/client-ip.helper';
@@ -71,11 +68,7 @@ export class AuthApiController {
       );
     }
 
-    return {
-      login: data.login,
-      requiredNewPassword: data.requiredNewPassword,
-      accessToken: data.accessToken,
-    };
+    return { login: data.login, accessToken: data.accessToken };
   }
 
   @Post('create-password')
@@ -224,54 +217,36 @@ export class AuthApiController {
     return await this.authApiService.verifyEmail(dto);
   }
 
-  @Get('verification-status')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
-  @AuthDocs('verificationStatus')
-  async userVerificationStatus(
-    @Query() query: DTO.VerificationStatusQueryDTO,
-    @User() user: Users,
-  ): Promise<DTO.VerificationStatusResponseDTO> {
-    return await this.authApiService.userVerificationStatus(user);
-  }
-
   @Post('email/send-verification')
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @UseGuards(BasicAuthGuard)
   @AuthDocs('sendVerificationEmail')
-  async sendVerificationEmail(
+  sendVerificationEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendVerificationEmail(dto.email, user);
-    return { message: t('auth.VERIFICATION_EMAIL_SENT') };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendVerificationEmail(dto.email);
   }
 
   @Post('email/send-create-password')
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @UseGuards(BasicAuthGuard)
   @AuthDocs('sendCreatePasswordEmail')
-  async sendCreatePasswordEmail(
+  sendCreatePasswordEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendPasswordCreationEmail(dto.email, user);
-    return {
-      message: t('auth.SET_PASSWORD_EMAIL_SENT'),
-    };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendPasswordCreationEmail(dto.email);
   }
 
   @Post('email/send-password-reset')
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @UseGuards(BasicAuthGuard)
   @AuthDocs('sendPasswordResetEmail')
-  async sendPasswordResetEmail(
+  sendPasswordResetEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendPasswordResetEmail(dto.email, user);
-    return {
-      message: t('auth.RECOVERY_EMAIL_SENT'),
-    };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendPasswordResetEmail(dto.email);
   }
 }

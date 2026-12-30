@@ -1,4 +1,5 @@
 import { escapeHtml } from '@common/helpers/escape-html.helper';
+import { t } from '@common/i18n/i18n.helper';
 
 // Paleta de la Web de TekoApp. Sin imágenes ni fuentes remotas: muchos clientes de correo
 // las bloquean y no queremos depender de hosts externos.
@@ -22,6 +23,9 @@ const VALUE_STYLE = `border-bottom: 1px solid ${COLOR.border};`;
 
 const DEFAULT_FOOTER_NOTICE =
   'Este mensaje ha sido generado de forma automática; favor no respondas el mismo, ya que esta dirección no acepta correos electrónicos, por lo que no recibirás una respuesta.';
+
+const DEFAULT_SUPPORT_NOTICE =
+  'Si necesitás asistencia, comunicate con el equipo de soporte de TekoApp.';
 
 export class EmailHelper {
   /**
@@ -110,6 +114,28 @@ export class EmailHelper {
   }
 
   /**
+   * Aviso al dueño de una cuenta cuando alguien intenta registrarse con su correo. Se traduce al
+   * idioma del pedido que lo originó.
+   */
+  public static createRegistrationAttemptTemplate(
+    firstName: string,
+    recoveryLink: string,
+  ): string {
+    return EmailHelper.renderLayout(
+      `
+      <h2 style="${HEADING_STYLE}">${escapeHtml(t('email.REGISTRATION_ATTEMPT_GREETING', { name: firstName }))}</h2>
+      <h3 style="${SUBHEADING_STYLE}">${escapeHtml(t('email.REGISTRATION_ATTEMPT_TITLE'))}</h3>
+      <p style="${TEXT_STYLE}">
+        ${escapeHtml(t('email.REGISTRATION_ATTEMPT_MESSAGE'))}
+      </p>
+      ${EmailHelper.renderButton(recoveryLink, escapeHtml(t('email.REGISTRATION_ATTEMPT_BUTTON')))}
+    `,
+      escapeHtml(t('email.REGISTRATION_ATTEMPT_FOOTER')),
+      escapeHtml(t('email.SUPPORT_NOTICE')),
+    );
+  }
+
+  /**
    * Genera el contenido HTML para el correo de comprobante de pago.
    * @param operationNumber Número de operación
    * @param authorizationCode Código de autorización
@@ -166,6 +192,7 @@ export class EmailHelper {
   private static renderLayout(
     body: string,
     footerNotice: string = DEFAULT_FOOTER_NOTICE,
+    supportNotice: string = DEFAULT_SUPPORT_NOTICE,
   ): string {
     return `<!DOCTYPE html>
 <html lang="es">
@@ -190,7 +217,7 @@ export class EmailHelper {
           </tr>
           <tr>
             <td style="border-top: 1px solid ${COLOR.border}; color: ${COLOR.textSecondary}; font-size: 12px; line-height: 20px;">
-              ${footerNotice} <strong>Si necesitás asistencia, comunicate con el equipo de soporte de TekoApp.</strong>
+              ${footerNotice} <strong>${supportNotice}</strong>
             </td>
           </tr>
         </table>

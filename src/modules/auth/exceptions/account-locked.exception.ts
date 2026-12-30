@@ -13,7 +13,8 @@ export class AccountLockedException extends HttpException {
     readonly lockedUntil: Date,
     readonly retryAfterSeconds: number,
     readonly newlyLocked: boolean,
-    readonly user: Users,
+    /** Sin valor cuando el correo no tiene credencial: no hay a quién avisar. */
+    readonly user?: Users,
   ) {
     super(
       {

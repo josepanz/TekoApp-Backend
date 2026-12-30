@@ -4,6 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { ConfigType } from '@nestjs/config';
 import { SessionRevocationReason } from '@prisma/client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
@@ -17,10 +18,15 @@ import {
 } from '@modules/auth/helpers';
 import { LOGIN_LOCKOUT_THRESHOLD } from '@modules/auth/constants';
 import { ILoginPayload } from '@modules/auth/interfaces';
+import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
 import { t } from '@common/i18n/i18n.helper';
 
 @Injectable()
 export class AuthPasswordService {
+  private readonly dummyHash = CryptoHelper.hashValue(
+    randomBytes(32).toString('hex'),
+  );
+
   constructor(
     private readonly credentialsRepository: CredentialsRepository,
     @Inject(APP_CONFIG.KEY)
@@ -75,7 +81,7 @@ export class AuthPasswordService {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      throw new InvalidCredentialsException();
     }
 
     const payload = parsed as Partial<ILoginPayload>;
@@ -84,10 +90,18 @@ export class AuthPasswordService {
       typeof payload.password !== 'string' ||
       typeof payload.nonce !== 'string'
     ) {
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      throw new InvalidCredentialsException();
     }
 
     return { password: payload.password, nonce: payload.nonce };
+  }
+
+  /**
+   * Hace el mismo trabajo de bcrypt que `validatePassword` cuando no hay credencial contra la cual
+   * comparar, para que el tiempo de respuesta no delate si la cuenta existe.
+   */
+  simulatePasswordCheck(plainPassword: string): void {
+    this.validatePassword(plainPassword, this.dummyHash);
   }
 
   /**

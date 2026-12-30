@@ -14,6 +14,8 @@ import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthService } from '@modules/auth/services/auth.service';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { EmailService } from '@modules/email/services/email.service';
+import { EmailQuotaService } from '@modules/email/services/email-quota.service';
+import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { UploadsService } from '@api/uploads/services/uploads.service';
@@ -34,6 +36,7 @@ export class AuthApiService {
     private readonly userService: UsersDBService,
     private readonly authService: AuthService,
     private readonly emailService: EmailService,
+    private readonly emailQuota: EmailQuotaService,
     private readonly linkTokenService: LinkTokenService,
     private readonly uploadsService: UploadsService,
     private readonly uploadsAccessService: UploadsAccessService,
@@ -107,7 +110,11 @@ export class AuthApiService {
       });
     } catch (error) {
       // DEF-BE-070: aviso al dueño solo en el intento que dispara el bloqueo temporal.
-      if (error instanceof AccountLockedException && error.newlyLocked) {
+      if (
+        error instanceof AccountLockedException &&
+        error.newlyLocked &&
+        error.user
+      ) {
         this.sendSecurityEmail(
           error.user.email,
           EmailTypeEnum.ACCOUNT_LOCKED,
@@ -121,29 +128,27 @@ export class AuthApiService {
       throw error;
     }
 
-    if (loginResult.success) {
-      // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del
-      // login (fire-and-forget vía sendSecurityEmail).
-      if (loginResult.user) {
-        this.sendSecurityEmail(
-          loginResult.user.email,
-          EmailTypeEnum.LOGIN,
-          loginResult.user,
-        );
-      }
-      return {
-        login: true,
-        accessToken: loginResult.accessToken,
-        refreshToken: loginResult.refreshToken,
-        requiredNewPassword: false,
-      };
+    if (!loginResult.success) {
+      // Cuenta sin contraseña: se le manda el link para crearla después de responder, con el mismo
+      // 401 que recibe un correo inexistente.
+      this.sendAccountEmail(dto.email, EmailTypeEnum.CREATE_PASSWORD);
+      throw new InvalidCredentialsException();
     }
 
-    if (loginResult.requiresPasswordCreation) {
-      return { login: false, requiredNewPassword: true };
+    // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del
+    // login (fire-and-forget vía sendSecurityEmail).
+    if (loginResult.user) {
+      this.sendSecurityEmail(
+        loginResult.user.email,
+        EmailTypeEnum.LOGIN,
+        loginResult.user,
+      );
     }
-
-    return { login: false, requiredNewPassword: false };
+    return {
+      login: true,
+      accessToken: loginResult.accessToken,
+      refreshToken: loginResult.refreshToken,
+    };
   }
 
   async createPasswordWithToken(dto: DTO.CreatePasswordDTO): Promise<{
@@ -345,33 +350,42 @@ export class AuthApiService {
     return { message: t('auth.EMAIL_VERIFIED') };
   }
 
-  async userVerificationStatus(
-    user: Users,
-  ): Promise<{ verified: boolean; email: string }> {
-    return await this.authService.checkVerificationStatus(user);
+  sendVerificationEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.VERIFICATION);
   }
 
-  async sendVerificationEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.VERIFICATION,
-      user,
-    );
+  sendPasswordResetEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.FORGOT_PASSWORD);
   }
 
-  async sendPasswordResetEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.FORGOT_PASSWORD,
-      user,
-    );
+  sendPasswordCreationEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.CREATE_PASSWORD);
   }
 
-  async sendPasswordCreationEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.CREATE_PASSWORD,
-      user,
-    );
+  private acceptAccountEmail(
+    to: string,
+    emailType: EmailTypeEnum,
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    this.sendAccountEmail(to, emailType);
+    return { accepted: true, message: t('auth.ACCOUNT_EMAIL_ACCEPTED') };
+  }
+
+  /**
+   * Busca la cuenta y envía el correo sin que la respuesta lo espere: ni el resultado ni el tiempo
+   * de respuesta dependen de que exista. El cupo por dirección se cuenta antes de buscarla.
+   */
+  private sendAccountEmail(to: string, emailType: EmailTypeEnum): void {
+    void (async () => {
+      try {
+        if (!(await this.emailQuota.tryAcquire(to))) return;
+        const user = await this.userService.findActiveUserByEmail(to);
+        if (!user) return;
+        await this.emailService.sendEmailByType(to, emailType, user);
+      } catch (error) {
+        this.logger.error(
+          `Error enviando el correo ${emailType} a ${to}: ${String(error)}`,
+        );
+      }
+    })();
   }
 }

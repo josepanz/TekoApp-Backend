@@ -20,6 +20,8 @@ import {
   ISessionClient,
 } from '@modules/auth/interfaces/session.interface';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
+import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
+import { LoginAttemptsRepository } from '@modules/auth/repositories';
 
 import { t } from '@common/i18n/i18n.helper';
 /**
@@ -35,10 +37,15 @@ export class AuthService {
     private readonly authTokenService: AuthTokenService,
     private readonly authPasswordService: AuthPasswordService,
     private readonly nonceService: NonceService,
+    private readonly loginAttempts: LoginAttemptsRepository,
   ) {}
 
   /**
-   * Procesa el login completo de un usuario
+   * Procesa el login completo de un usuario.
+   *
+   * Un correo sin credencial (inexistente o sin contraseña) recorre los mismos pasos que una cuenta
+   * real y devuelve `success: false`; el estado de la cuenta solo se revela con la contraseña
+   * correcta.
    */
   async login(payload: {
     email: string;
@@ -50,39 +57,21 @@ export class AuthService {
     success: boolean;
     accessToken?: string;
     refreshToken?: string;
-    requiresPasswordCreation: boolean;
     // Tarea 6 (platform-hardening-2026-09): el caller (AuthApiService) lo usa para el aviso de
     // seguridad "nuevo inicio de sesión" — evita un segundo lookup, el user ya está resuelto acá.
     user?: Users;
   }> {
-    // Buscar credenciales
     const userCredentials = await this.userRepository.findCredentialsByEmail(
       payload.email,
     );
 
-    // Si no tiene credenciales, verificar si existe
-    if (!userCredentials) {
-      const userExists = await this.userRepository.findActiveUserByEmail(
-        payload.email,
-      );
-
-      if (userExists) {
-        return { success: false, requiresPasswordCreation: true };
-      }
-      this.logger.log(
-        'No se encontraron datos para los parámetros proporcionados.',
-      );
-      // DEF-BE-003: misma respuesta que una password incorrecta (401 genérico) para no revelar
-      // si el email existe. Verificado contra Web y Mobile: ambos tratan el 401 como credenciales
-      // inválidas y ninguno depende de `login:false` para este caso.
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
-    }
-
-    // Validar estado
-    this.validateUserStatus(userCredentials.user.status);
-
     // DEF-BE-070: bloqueo temporal vigente => se rechaza SIN mirar la contraseña ni contar el intento.
-    this.assertNotLocked(userCredentials);
+    this.assertNotLocked(
+      userCredentials
+        ? userCredentials.lockedUntil
+        : await this.loginAttempts.findLockedUntil(payload.email),
+      userCredentials?.user,
+    );
 
     // Desencriptar y parsear el payload: { password, nonce }
     const { password, nonce } = this.authPasswordService.decryptLoginPayload(
@@ -94,7 +83,13 @@ export class AuthService {
     // se rechaza con el mismo mensaje genérico para no filtrar la causa.
     const nonceValid = await this.nonceService.consume(nonce);
     if (!nonceValid) {
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      throw new InvalidCredentialsException();
+    }
+
+    if (!userCredentials) {
+      this.authPasswordService.simulatePasswordCheck(password);
+      await this.countUnknownFailure(payload.email);
+      return { success: false };
     }
 
     // Validar contraseña (texto plano ya extraído del payload)
@@ -106,6 +101,8 @@ export class AuthService {
     if (!isPasswordValid) {
       await this.rejectFailedPassword(userCredentials);
     }
+
+    this.validateUserStatus(userCredentials.user.status);
 
     // Rechazar el login si la contraseña de la credencial activa expiró
     PasswordExpirationHelper.assertNotExpired(userCredentials.expiredAt);
@@ -128,7 +125,6 @@ export class AuthService {
       success: true,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      requiresPasswordCreation: false,
       user: userCredentials.user,
     };
   }
@@ -201,15 +197,53 @@ export class AuthService {
    * complejidad a la nueva y rota manteniendo el histórico. La nueva credencial
    * queda con `expiredAt = null`, restaurando el acceso.
    *
-   * Reutiliza íntegramente la lógica de `changePassword` (que no valida
-   * expiración), evitando duplicar reglas de negocio.
+   * Cualquier fallo de identificación (usuario, credencial, contraseña actual o
+   * cifrado) responde el mismo 401.
    */
   async changeExpiredPassword(payload: {
     email: string;
     encryptedOldPassword: string;
     encryptedNewPassword: string;
   }): Promise<{ success: boolean; message: string; user: Users }> {
-    return await this.changePassword(payload);
+    let oldPassword: string;
+    let newPassword: string;
+    try {
+      oldPassword = this.authPasswordService.decryptPassword(
+        payload.encryptedOldPassword,
+      );
+      newPassword = this.authPasswordService.decryptPassword(
+        payload.encryptedNewPassword,
+      );
+    } catch {
+      throw new InvalidCredentialsException();
+    }
+
+    const user = await this.userRepository.findActiveUserByEmail(payload.email);
+    const userCredentials = await this.userRepository.findCredentialsByEmail(
+      payload.email,
+    );
+
+    if (!user || !userCredentials) {
+      this.authPasswordService.simulatePasswordCheck(oldPassword);
+      throw new InvalidCredentialsException();
+    }
+
+    if (
+      !this.authPasswordService.validatePassword(
+        oldPassword,
+        userCredentials.passwordHash,
+      )
+    ) {
+      throw new InvalidCredentialsException();
+    }
+
+    await this.authPasswordService.changePassword(
+      userCredentials,
+      oldPassword,
+      newPassword,
+    );
+
+    return { success: true, message: t('auth.PASSWORD_UPDATED'), user };
   }
 
   /**
@@ -319,19 +353,6 @@ export class AuthService {
   }
 
   /**
-   * Verifica el estado de verificación
-   */
-  async checkVerificationStatus(
-    user: Users,
-  ): Promise<{ verified: boolean; email: string }> {
-    const verifiedUser = await this.userRepository.findById(user.id);
-    return {
-      verified: verifiedUser?.status === UserStatus.ACTIVE,
-      email: user.email,
-    };
-  }
-
-  /**
    * Valida el estado de un usuario
    */
   private validateUserStatus(status: UserStatus): void {
@@ -387,17 +408,30 @@ export class AuthService {
   }
 
   /**
-   * Lanza 429 si la credencial tiene un bloqueo temporal vigente (DEF-BE-070).
+   * Lanza 429 si hay un bloqueo temporal vigente (DEF-BE-070).
    */
-  private assertNotLocked(userCredentials: UserCredentialsWithUser): void {
+  private assertNotLocked(lockedUntil: Date | null, user?: Users): void {
     const now = new Date();
-    const { lockedUntil } = userCredentials;
     if (lockedUntil && LoginLockoutHelper.isLocked(lockedUntil, now)) {
       throw new AccountLockedException(
         lockedUntil,
         LoginLockoutHelper.retryAfterSeconds(lockedUntil, now),
         false,
-        userCredentials.user,
+        user,
+      );
+    }
+  }
+
+  /** Equivalente a `rejectFailedPassword` para un correo sin credencial. */
+  private async countUnknownFailure(email: string): Promise<void> {
+    const now = new Date();
+    const { lockedUntil, newlyLocked } =
+      await this.loginAttempts.registerFailedAttempt(email, now);
+    if (lockedUntil && LoginLockoutHelper.isLocked(lockedUntil, now)) {
+      throw new AccountLockedException(
+        lockedUntil,
+        LoginLockoutHelper.retryAfterSeconds(lockedUntil, now),
+        newlyLocked,
       );
     }
   }
@@ -419,6 +453,6 @@ export class AuthService {
         userCredentials.user,
       );
     }
-    throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+    throw new InvalidCredentialsException();
   }
 }

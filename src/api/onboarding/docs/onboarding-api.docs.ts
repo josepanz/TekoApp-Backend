@@ -1,7 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiOperation,
-  ApiCreatedResponse,
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiForbiddenResponse,
@@ -14,10 +14,11 @@ export const OnboardingApiDocs = {
   onboarding: applyDecorators(
     ApiOperation({
       summary: 'Onboarding de un nuevo usuario',
-      description: 'Registrar un nuevo usuario con datos proveidos',
+      description:
+        'Responde lo mismo si el correo es nuevo o ya estaba registrado. En el segundo caso la cuenta no se modifica y se avisa a su dueño por correo.',
     }),
-    ApiCreatedResponse({
-      description: 'Usuario creado satisfactoriamente',
+    ApiAcceptedResponse({
+      description: 'Registro aceptado.',
       type: OnboardingUserResponseDTO,
     }),
     ApiBadRequestResponse({

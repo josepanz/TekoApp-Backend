@@ -268,6 +268,22 @@ export class EmailService {
         break;
       }
 
+      case EmailTypeEnum.REGISTRATION_ATTEMPT: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        await this.send({
+          to,
+          subject: t('email.REGISTRATION_ATTEMPT_SUBJECT'),
+          content: EmailHelper.createRegistrationAttemptTemplate(
+            `${user.firstName} ${user.lastName}`,
+            `${this.configService.frontendUrl}/auth/forgot-password`,
+          ),
+        });
+        break;
+      }
+
       case EmailTypeEnum.PAYMENT_METHOD_CREATED: {
         if (!user) {
           this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);

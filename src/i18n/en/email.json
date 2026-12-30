@@ -2,5 +2,12 @@
   "SET_PASSWORD_SEND_ERROR": "Error while sending the password creation email.",
   "UNKNOWN_EMAIL_TYPE": "Unrecognized email type.",
   "USER_NOT_FOUND_OR_INACTIVE": "User not found or inactive.",
-  "PAYMENT_RECEIPT_DATA_REQUIRED": "Missing payment receipt data to generate the email."
+  "PAYMENT_RECEIPT_DATA_REQUIRED": "Missing payment receipt data to generate the email.",
+  "REGISTRATION_ATTEMPT_SUBJECT": "Sign-up attempt with your email",
+  "REGISTRATION_ATTEMPT_GREETING": "Hi, {name}!",
+  "REGISTRATION_ATTEMPT_TITLE": "Someone tried to sign up with your email.",
+  "REGISTRATION_ATTEMPT_MESSAGE": "You already have a TekoApp account, so we did not create another one or change anything. If it was you, recover your password. If it was not, you can ignore this email.",
+  "REGISTRATION_ATTEMPT_BUTTON": "Recover password",
+  "REGISTRATION_ATTEMPT_FOOTER": "This message was generated automatically; please do not reply.",
+  "SUPPORT_NOTICE": "If you need help, contact the TekoApp support team."
 }

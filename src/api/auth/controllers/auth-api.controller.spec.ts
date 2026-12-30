@@ -3,8 +3,6 @@ import { UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
 
-import { Users } from '@prisma/client';
-
 import { AuthApiController } from './auth-api.controller';
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -12,7 +10,6 @@ import { IAuthenticatedRequest } from '@api/auth/interfaces';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
-import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import * as DTO from '@api/auth/dtos';
 
@@ -33,7 +30,6 @@ const mockLogout = jest.fn();
 const mockClearSession = jest.fn();
 const mockScope = jest.fn();
 const mockVerifyEmail = jest.fn();
-const mockUserVerificationStatus = jest.fn();
 const mockSendVerificationEmail = jest.fn();
 const mockSendPasswordCreationEmail = jest.fn();
 const mockSendPasswordResetEmail = jest.fn();
@@ -68,7 +64,6 @@ describe('AuthApiController', () => {
             logout: mockLogout,
             scope: mockScope,
             verifyEmail: mockVerifyEmail,
-            userVerificationStatus: mockUserVerificationStatus,
             sendVerificationEmail: mockSendVerificationEmail,
             sendPasswordCreationEmail: mockSendPasswordCreationEmail,
             sendPasswordResetEmail: mockSendPasswordResetEmail,
@@ -90,8 +85,6 @@ describe('AuthApiController', () => {
       .overrideGuard(PermissionsGuard)
       .useValue(passGuard)
       .overrideGuard(BasicAuthGuard)
-      .useValue(passGuard)
-      .overrideGuard(UserByEmailLoaderGuard)
       .useValue(passGuard)
       .overrideGuard(AuthGuard('jwt-refresh'))
       .useValue(passGuard)
@@ -120,7 +113,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at-token',
         refreshToken: 'rt-token',
-        requiredNewPassword: false,
       });
 
       const result = await controller.login(
@@ -138,7 +130,6 @@ describe('AuthApiController', () => {
       expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt-token', false);
       expect(result).toEqual({
         login: true,
-        requiredNewPassword: false,
         accessToken: 'at-token',
       });
     });
@@ -148,7 +139,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at',
         refreshToken: 'rt',
-        requiredNewPassword: false,
       });
 
       await controller.login(
@@ -163,7 +153,6 @@ describe('AuthApiController', () => {
     it('no debe llamar a setRefreshToken cuando el servicio no devuelve refreshToken', async () => {
       mockHandleLogin.mockResolvedValue({
         login: false,
-        requiredNewPassword: true,
       });
 
       await controller.login(dto, req, res as unknown as Response);
@@ -174,7 +163,6 @@ describe('AuthApiController', () => {
     it('no debe llamar a setAccessToken cuando el servicio no devuelve accessToken', async () => {
       mockHandleLogin.mockResolvedValue({
         login: false,
-        requiredNewPassword: true,
       });
 
       await controller.login(dto, req, res as unknown as Response);
@@ -187,7 +175,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at',
         refreshToken: 'rt',
-        requiredNewPassword: false,
       });
 
       await controller.login(
@@ -526,77 +513,25 @@ describe('AuthApiController', () => {
 
   // ── userVerificationStatus ─────────────────────────────────────────────────
 
-  describe('userVerificationStatus', () => {
-    it('debe retornar el estado de verificación usando el user del guard, no el query', async () => {
-      const query: DTO.VerificationStatusQueryDTO = { email: 'u@t.com' };
-      const user = { email: 'u@t.com' } as unknown as Users;
-      mockUserVerificationStatus.mockResolvedValue({
-        verified: true,
-        email: 'u@t.com',
-      });
+  // ── envíos de correo sin sesión ────────────────────────────────────────────
 
-      const result = await controller.userVerificationStatus(query, user);
+  describe.each([
+    ['sendVerificationEmail', mockSendVerificationEmail],
+    ['sendCreatePasswordEmail', mockSendPasswordCreationEmail],
+    ['sendPasswordResetEmail', mockSendPasswordResetEmail],
+  ] as const)('%s', (method, mock) => {
+    it('debe delegar solo el correo y retornar la confirmación del servicio', () => {
+      const accepted = { accepted: true, message: 'ok' };
+      mock.mockReturnValue(accepted);
 
-      expect(mockUserVerificationStatus).toHaveBeenCalledWith(user);
-      expect(result).toEqual({ verified: true, email: 'u@t.com' });
+      const result = controller[method]({ email: 'a@test.com' });
+
+      expect(result).toEqual(accepted);
+      expect(mock).toHaveBeenCalledWith('a@test.com');
     });
   });
 
-  // ── sendVerificationEmail ──────────────────────────────────────────────────
-
-  describe('sendVerificationEmail', () => {
-    it('debe invocar el servicio con email y user, y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 1 } as unknown as Users;
-      mockSendVerificationEmail.mockResolvedValue(undefined);
-
-      const result = await controller.sendVerificationEmail(dto, user);
-
-      expect(mockSendVerificationEmail).toHaveBeenCalledWith('u@t.com', user);
-      expect(result).toEqual({
-        message: 'Email de verificación enviado correctamente.',
-      });
-    });
-  });
-
-  // ── sendCreatePasswordEmail ────────────────────────────────────────────────
-
-  describe('sendCreatePasswordEmail', () => {
-    it('debe invocar el servicio y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 2 } as unknown as Users;
-      mockSendPasswordCreationEmail.mockResolvedValue(undefined);
-
-      const result = await controller.sendCreatePasswordEmail(dto, user);
-
-      expect(mockSendPasswordCreationEmail).toHaveBeenCalledWith(
-        'u@t.com',
-        user,
-      );
-      expect(result).toEqual({
-        message: 'Email para creación de contraseña enviado correctamente.',
-      });
-    });
-  });
-
-  // ── sendPasswordResetEmail ─────────────────────────────────────────────────
-
-  describe('sendPasswordResetEmail', () => {
-    it('debe invocar el servicio y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 3 } as unknown as Users;
-      mockSendPasswordResetEmail.mockResolvedValue(undefined);
-
-      const result = await controller.sendPasswordResetEmail(dto, user);
-
-      expect(mockSendPasswordResetEmail).toHaveBeenCalledWith('u@t.com', user);
-      expect(result).toEqual({
-        message: 'Email para recuperación de cuenta enviado correctamente.',
-      });
-    });
-  });
-
-  // ── logout (DEF-BE-006) ─────────────────────────────────────────────────────
+  // ── logout ─────────────────────────────────────────────────────────────────
 
   describe('logout', () => {
     it('revoca el refresh de la cookie y limpia las cookies de sesión', async () => {

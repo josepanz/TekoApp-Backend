@@ -4,7 +4,7 @@ import { OnboardingApiService } from '@api/onboarding/services/onboarding-api.se
 import { OnboardingService } from '@modules/onboarding/services/onboarding.service';
 import { CryptoHelper } from '@common/helpers/crypto-helpers';
 import { OnboardingUserRequestDTO } from '@api/onboarding/dtos/request/onboarding-user.request.dto';
-import { UserStatus } from '@prisma/client';
+import { t } from '@common/i18n/i18n.helper';
 
 // --- Mocks nivel módulo ---
 const mockRegisterUser = jest.fn();
@@ -46,16 +46,12 @@ describe('OnboardingApiService', () => {
       acceptTerms: true,
     };
 
-    it('debe registrar un usuario nuevo y retornar referenceId, email y status', async () => {
+    it('debe registrar y responder la confirmación uniforme', async () => {
       // Arrange
       jest
         .spyOn(CryptoHelper, 'decrypt')
         .mockReturnValue(Buffer.from(decryptedPassword));
-      mockRegisterUser.mockResolvedValue({
-        referenceId: 'uuid-ref-1',
-        email: dto.email,
-        status: UserStatus.PENDING_VERIFICATION,
-      });
+      mockRegisterUser.mockResolvedValue(undefined);
 
       // Act
       const result = await service.onboarding(dto);
@@ -70,9 +66,8 @@ describe('OnboardingApiService', () => {
         acceptedTerms: dto.acceptTerms,
       });
       expect(result).toEqual({
-        referenceId: 'uuid-ref-1',
-        email: dto.email,
-        status: UserStatus.PENDING_VERIFICATION,
+        accepted: true,
+        message: t('onboarding.CHECK_YOUR_EMAIL'),
       });
     });
 
@@ -97,11 +92,7 @@ describe('OnboardingApiService', () => {
       const decryptSpy = jest
         .spyOn(CryptoHelper, 'decrypt')
         .mockReturnValue(Buffer.from(decryptedPassword));
-      mockRegisterUser.mockResolvedValue({
-        referenceId: 'uuid-ref-2',
-        email: dto.email,
-        status: UserStatus.PENDING_VERIFICATION,
-      });
+      mockRegisterUser.mockResolvedValue(undefined);
 
       // Act
       await service.onboarding(dto);
@@ -122,35 +113,6 @@ describe('OnboardingApiService', () => {
 
       // Act & Assert
       await expect(service.onboarding(dto)).rejects.toThrow(serviceError);
-    });
-
-    it('debe mapear únicamente referenceId, email y status al DTO de respuesta', async () => {
-      // Arrange
-      jest
-        .spyOn(CryptoHelper, 'decrypt')
-        .mockReturnValue(Buffer.from(decryptedPassword));
-      const userFromService = {
-        id: 99,
-        referenceId: 'uuid-ref-3',
-        email: dto.email,
-        status: UserStatus.PENDING_VERIFICATION,
-        firstName: 'Juan',
-        lastName: 'Perez',
-        passwordHash: 'hash-secreto',
-      };
-      mockRegisterUser.mockResolvedValue(userFromService);
-
-      // Act
-      const result = await service.onboarding(dto);
-
-      // Assert
-      expect(result).toEqual({
-        referenceId: userFromService.referenceId,
-        email: userFromService.email,
-        status: userFromService.status,
-      });
-      expect(result).not.toHaveProperty('id');
-      expect(result).not.toHaveProperty('passwordHash');
     });
   });
 });

@@ -52,6 +52,9 @@ jest.mock('@modules/email/helpers/email.helper', () => ({
     createPaymentReceiptTemplate: jest
       .fn()
       .mockReturnValue('<html>receipt</html>'),
+    createRegistrationAttemptTemplate: jest
+      .fn()
+      .mockReturnValue('<html>attempt</html>'),
   },
 }));
 
@@ -713,6 +716,36 @@ describe('EmailService', () => {
           'TIPO_INVALIDO' as EmailTypeEnum,
         ),
       ).rejects.toThrow(InternalServerErrorException);
+    });
+  });
+
+  describe('sendEmailByType REGISTRATION_ATTEMPT', () => {
+    it('debe avisar al dueño con un link a la recuperación de contraseña, sin emitir tokens', async () => {
+      mockSendMail.mockResolvedValue(undefined);
+
+      await service.sendEmailByType(
+        'usuario@test.com',
+        EmailTypeEnum.REGISTRATION_ATTEMPT,
+        buildUser(),
+      );
+
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'usuario@test.com',
+          subject: 'Intento de registro con tu correo',
+          html: '<html>attempt</html>',
+        }),
+      );
+      expect(mockIssueLink).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar NotFoundException sin usuario', async () => {
+      await expect(
+        service.sendEmailByType(
+          'usuario@test.com',
+          EmailTypeEnum.REGISTRATION_ATTEMPT,
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });
