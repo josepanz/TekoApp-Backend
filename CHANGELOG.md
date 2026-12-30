@@ -1,3 +1,8 @@
+## 1.0.0-qa.8 (2026-12-30)
+
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general ([efadfaa](https://github.com/tekoapp/TekoApp-Backend/commit/efadfaa))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#86) ([8a80779](https://github.com/tekoapp/TekoApp-Backend/commit/8a80779)), closes [#86](https://github.com/tekoapp/TekoApp-Backend/issues/86) [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 1.0.0-qa.7 (2026-09-18)
 
 * fix(release): corregir la causa real del choque de commits en git-log-parser (#51) ([f72a365](https://github.com/josepanz/TekoApp-Backend/commit/f72a365)), closes [#51](https://github.com/josepanz/TekoApp-Backend/issues/51) [#50](https://github.com/josepanz/TekoApp-Backend/issues/50) [#50](https://github.com/josepanz/TekoApp-Backend/issues/50) [#50](https://github.com/josepanz/TekoApp-Backend/issues/50) [#50](https://github.com/josepanz/TekoApp-Backend/issues/50)
