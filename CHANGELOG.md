@@ -1,3 +1,7 @@
+## 2.1.0-develop.26 (2026-12-30)
+
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#84) ([021f8ab](https://github.com/tekoapp/TekoApp-Backend/commit/021f8ab)), closes [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 2.1.0-develop.25 (2026-12-29)
 
 * ci: migra el repo a la organización tekoapp (#83) ([3533b83](https://github.com/tekoapp/TekoApp-Backend/commit/3533b83)), closes [#83](https://github.com/tekoapp/TekoApp-Backend/issues/83)
