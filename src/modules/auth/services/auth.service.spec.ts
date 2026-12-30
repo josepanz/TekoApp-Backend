@@ -10,7 +10,11 @@ import { NonceService } from './nonce.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserCredentialsWithUser } from '@/modules/auth/types';
 import { UnverifiedEmailException } from '@modules/auth/exceptions/invalid-credentials.exception';
-import { LoginAttemptsRepository } from '@modules/auth/repositories';
+import {
+  LoginAttemptsRepository,
+  MfaChallengeRepository,
+} from '@modules/auth/repositories';
+import { MfaService } from './mfa.service';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 
 // ─── Mocks de UsersDBService ──────────────────────────────────────────────────
@@ -40,6 +44,14 @@ const mockChangePasswordPlain = jest.fn();
 
 const mockFindLockedUntil = jest.fn();
 const mockRegisterUnknownFailure = jest.fn();
+
+// ─── Mocks de MFA ─────────────────────────────────────────────────────────────
+
+const mockMfaFindEnabled = jest.fn();
+const mockMfaVerify = jest.fn();
+const mockChallengeCreate = jest.fn();
+const mockChallengeTake = jest.fn();
+const mockChallengeConsume = jest.fn();
 
 // ─── Mocks de AuthTokenService ────────────────────────────────────────────────
 
@@ -143,6 +155,21 @@ describe('AuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        {
+          provide: MfaService,
+          useValue: {
+            findEnabled: mockMfaFindEnabled,
+            verify: mockMfaVerify,
+          },
+        },
+        {
+          provide: MfaChallengeRepository,
+          useValue: {
+            create: mockChallengeCreate,
+            takeAttempt: mockChallengeTake,
+            consume: mockChallengeConsume,
+          },
+        },
         {
           provide: LoginAttemptsRepository,
           useValue: {
@@ -950,4 +977,193 @@ describe('AuthService', () => {
 
   // ──────────────────────────────────────────────────────────────────────────
   // checkVerificationStatus
+
+  // ── MFA ────────────────────────────────────────────────────────────────────
+
+  describe('login con MFA activo', () => {
+    const payload = {
+      email: 'user@test.com',
+      encryptedPassword: 'enc',
+      rembemberMe: true,
+    };
+
+    beforeEach(() => {
+      mockFindCredentialsByEmail.mockResolvedValue(buildCredentials());
+      mockDecryptLoginPayload.mockReturnValue({ password: 'p', nonce: 'n' });
+      mockNonceConsume.mockResolvedValue(true);
+      mockValidatePassword.mockReturnValue(true);
+      mockMfaFindEnabled.mockResolvedValue({ id: 1 });
+      mockChallengeCreate.mockResolvedValue('mfa-token');
+    });
+
+    afterEach(() => jest.resetAllMocks());
+
+    it('debe devolver el desafío sin emitir tokens ni reiniciar los intentos', async () => {
+      const result = await service.login(payload);
+
+      expect(result).toEqual({ success: true, mfaToken: 'mfa-token' });
+      expect(mockGenerateTokens).not.toHaveBeenCalled();
+      expect(mockResetFailedAttempts).not.toHaveBeenCalled();
+      expect(mockUpdateLastLogin).not.toHaveBeenCalled();
+      expect(mockChallengeCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 10,
+          credentialId: 1,
+          rememberMe: true,
+        }),
+      );
+    });
+  });
+
+  describe('loginWithMfa', () => {
+    const challenge = {
+      userId: 10,
+      credentialId: 1,
+      email: 'user@test.com',
+      rememberMe: true,
+      userAgent: 'UA',
+      ipAddress: '10.0.0.1',
+      remaining: 4,
+    };
+    const run = () =>
+      service.loginWithMfa({ mfaToken: 'mfa-token', code: '123456' });
+    const errorCodeOf = async (promise: Promise<unknown>) => {
+      const error = (await promise.catch((e: unknown) => e)) as {
+        getResponse: () => { errorCode: string };
+      };
+      return error.getResponse().errorCode;
+    };
+
+    beforeEach(() => {
+      mockChallengeTake.mockResolvedValue(challenge);
+      mockFindCredentialsByEmail.mockResolvedValue(buildCredentials());
+      mockMfaFindEnabled.mockResolvedValue({ id: 1 });
+      mockMfaVerify.mockResolvedValue('TOTP');
+      mockChallengeConsume.mockResolvedValue(true);
+      mockHandleFailedAttempt.mockResolvedValue(NOT_LOCKED);
+      mockGenerateTokens.mockResolvedValue({
+        accessToken: 'at',
+        refreshToken: 'rt',
+      });
+    });
+
+    afterEach(() => jest.resetAllMocks());
+
+    it('debe abrir la sesión, reiniciar los intentos y consumir el desafío', async () => {
+      const result = await run();
+
+      expect(result).toMatchObject({
+        accessToken: 'at',
+        refreshToken: 'rt',
+        rememberMe: true,
+        method: 'TOTP',
+      });
+      expect(mockChallengeConsume).toHaveBeenCalledWith('mfa-token');
+      expect(mockResetFailedAttempts).toHaveBeenCalled();
+      expect(mockGenerateTokens).toHaveBeenCalledWith(
+        expect.objectContaining({ userAgent: 'UA', ipAddress: '10.0.0.1' }),
+      );
+    });
+
+    it('debe aceptar un código de recuperación y dar prioridad al rememberMe del pedido', async () => {
+      mockMfaVerify.mockResolvedValue('RECOVERY_CODE');
+
+      const result = await service.loginWithMfa({
+        mfaToken: 'mfa-token',
+        recoveryCode: 'abcde-fghij',
+        rememberMe: false,
+      });
+
+      expect(result).toMatchObject({
+        rememberMe: false,
+        method: 'RECOVERY_CODE',
+      });
+    });
+
+    it('debe responder MFA_INVALID_CODE y sumar al bloqueo de la cuenta', async () => {
+      mockMfaVerify.mockResolvedValue(null);
+
+      await expect(errorCodeOf(run())).resolves.toBe('MFA_INVALID_CODE');
+      expect(mockHandleFailedAttempt).toHaveBeenCalled();
+      expect(mockChallengeConsume).not.toHaveBeenCalled();
+      expect(mockGenerateTokens).not.toHaveBeenCalled();
+    });
+
+    it('debe vencer el desafío al gastar el último intento', async () => {
+      mockMfaVerify.mockResolvedValue(null);
+      mockChallengeTake.mockResolvedValue({ ...challenge, remaining: 0 });
+
+      await expect(errorCodeOf(run())).resolves.toBe('MFA_CHALLENGE_EXPIRED');
+      expect(mockChallengeConsume).toHaveBeenCalled();
+    });
+
+    it('debe rechazar un desafío inexistente', async () => {
+      mockChallengeTake.mockResolvedValue(null);
+
+      await expect(errorCodeOf(run())).resolves.toBe('MFA_CHALLENGE_EXPIRED');
+      expect(mockMfaVerify).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['la contraseña cambió', () => ({ ...challenge, credentialId: 99 })],
+      ['la cuenta quedó sin credencial', () => challenge],
+    ])('debe vencer el desafío si %s', async (_case, build) => {
+      mockChallengeTake.mockResolvedValue(build());
+      if (build().credentialId === 1) {
+        mockFindCredentialsByEmail.mockResolvedValue(null);
+      }
+
+      await expect(errorCodeOf(run())).resolves.toBe('MFA_CHALLENGE_EXPIRED');
+      expect(mockMfaVerify).not.toHaveBeenCalled();
+    });
+
+    it('debe rechazar al usuario bloqueado entre los dos pasos', async () => {
+      mockFindCredentialsByEmail.mockResolvedValue(
+        buildCredentials(UserStatus.BLOCKED),
+      );
+
+      await expect(run()).rejects.toThrow(UnauthorizedException);
+      expect(mockGenerateTokens).not.toHaveBeenCalled();
+    });
+
+    it('no debe abrir sesión si otro pedido ya consumió el desafío', async () => {
+      mockChallengeConsume.mockResolvedValue(false);
+
+      await expect(errorCodeOf(run())).resolves.toBe('MFA_CHALLENGE_EXPIRED');
+      expect(mockGenerateTokens).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('verifyOwnPassword', () => {
+    beforeEach(() => {
+      mockDecryptLoginPayload.mockReturnValue({ password: 'p', nonce: 'n' });
+      mockNonceConsume.mockResolvedValue(true);
+      mockFindCredentialsByEmail.mockResolvedValue(buildCredentials());
+      mockValidatePassword.mockReturnValue(true);
+    });
+
+    afterEach(() => jest.resetAllMocks());
+
+    it('debe aceptar la contraseña correcta', async () => {
+      await expect(service.verifyOwnPassword('a@b.com', 'e')).resolves.toBe(
+        true,
+      );
+    });
+
+    it('debe rechazar un cifrado inválido, un nonce usado, una cuenta sin contraseña y una contraseña errónea', async () => {
+      mockDecryptLoginPayload.mockImplementationOnce(() => {
+        throw new UnauthorizedException();
+      });
+      await expect(service.verifyOwnPassword('a', 'e')).resolves.toBe(false);
+
+      mockNonceConsume.mockResolvedValueOnce(false);
+      await expect(service.verifyOwnPassword('a', 'e')).resolves.toBe(false);
+
+      mockFindCredentialsByEmail.mockResolvedValueOnce(null);
+      await expect(service.verifyOwnPassword('a', 'e')).resolves.toBe(false);
+
+      mockValidatePassword.mockReturnValueOnce(false);
+      await expect(service.verifyOwnPassword('a', 'e')).resolves.toBe(false);
+    });
+  });
 });

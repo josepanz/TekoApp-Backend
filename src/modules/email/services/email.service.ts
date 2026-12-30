@@ -284,6 +284,27 @@ export class EmailService {
         break;
       }
 
+      case EmailTypeEnum.MFA_ENABLED:
+      case EmailTypeEnum.MFA_DISABLED:
+      case EmailTypeEnum.MFA_RECOVERY_CODE_USED: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        const key = `email.${emailType.replace(/-/g, '_')}`;
+        const subject = t(`${key}_SUBJECT`);
+        await this.send({
+          to,
+          subject,
+          content: EmailHelper.createGenericNotificationTemplate(
+            `${user.firstName} ${user.lastName}`,
+            subject,
+            t(`${key}_MESSAGE`),
+          ),
+        });
+        break;
+      }
+
       case EmailTypeEnum.PAYMENT_METHOD_CREATED: {
         if (!user) {
           this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);

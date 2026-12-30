@@ -70,6 +70,10 @@ export class AuthApiController {
       getClientIp(req),
     );
 
+    if (data.mfaRequired) {
+      return { mfaRequired: true, mfaToken: data.mfaToken };
+    }
+
     if (data.accessToken) {
       this.cookieService.setAccessToken(res, data.accessToken);
     }
@@ -82,6 +86,25 @@ export class AuthApiController {
       );
     }
 
+    return { login: data.login, accessToken: data.accessToken };
+  }
+
+  @Post('login/mfa')
+  @ApiBasicAuth()
+  @UseGuards(BasicAuthGuard)
+  @AuthDocs('loginMfa')
+  async loginMfa(
+    @Body() dto: DTO.LoginMfaDTO,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DTO.LoginUserResponseDTO> {
+    const data = await this.authApiService.handleMfaLogin(
+      dto,
+      req.headers['user-agent'],
+      getClientIp(req),
+    );
+    this.cookieService.setAccessToken(res, data.accessToken);
+    this.cookieService.setRefreshToken(res, data.refreshToken, data.rememberMe);
     return { login: data.login, accessToken: data.accessToken };
   }
 

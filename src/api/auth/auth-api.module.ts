@@ -15,6 +15,8 @@ import { UserSessionsDbModule } from '@modules/user-sessions-db/user-sessions-db
 import { AuthApiController } from '@api/auth/controllers/auth-api.controller';
 import { AuthSessionsApiController } from '@api/auth/controllers/auth-sessions-api.controller';
 import { AuthSessionsApiService } from '@api/auth/services/auth-sessions-api.service';
+import { AuthMfaApiController } from '@api/auth/controllers/auth-mfa-api.controller';
+import { AuthMfaApiService } from '@api/auth/services/auth-mfa-api.service';
 import { JwtStrategy, JwtRefreshStrategy } from '@modules/auth/strategies';
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -32,10 +34,15 @@ import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
     JwtModule.register({}),
     PassportModule.register({ defaultStrategy: 'jwt' }),
   ],
-  controllers: [AuthApiController, AuthSessionsApiController],
+  controllers: [
+    AuthApiController,
+    AuthSessionsApiController,
+    AuthMfaApiController,
+  ],
   providers: [
     AuthApiService,
     AuthSessionsApiService,
+    AuthMfaApiService,
     AuthCookieService,
     JwtStrategy,
     JwtRefreshStrategy,

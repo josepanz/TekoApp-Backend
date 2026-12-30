@@ -10,5 +10,11 @@
   "REGISTRATION_ATTEMPT_BUTTON": "Recover password",
   "REGISTRATION_ATTEMPT_FOOTER": "This message was generated automatically; please do not reply.",
   "SUPPORT_NOTICE": "If you need help, contact the TekoApp support team.",
-  "VERIFICATION_NOT_YOU": "If you didn't create this account, ignore this email: no one can use it without confirming it. If you want to use it later, reset your password."
+  "VERIFICATION_NOT_YOU": "If you didn't create this account, ignore this email: no one can use it without confirming it. If you want to use it later, reset your password.",
+  "MFA_ENABLED_SUBJECT": "You enabled two-step verification",
+  "MFA_ENABLED_MESSAGE": "From now on we will ask for a code in addition to your password. If it was not you, change your password and contact us right away.",
+  "MFA_DISABLED_SUBJECT": "You disabled two-step verification",
+  "MFA_DISABLED_MESSAGE": "Your account now signs in with the password only. If it was not you, change your password and contact us right away.",
+  "MFA_RECOVERY_CODE_USED_SUBJECT": "A recovery code was used",
+  "MFA_RECOVERY_CODE_USED_MESSAGE": "One of your recovery codes was used and will not work again. If it was not you, change your password and contact us right away."
 }

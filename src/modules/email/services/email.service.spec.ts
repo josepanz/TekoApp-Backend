@@ -452,6 +452,36 @@ describe('EmailService', () => {
     });
   });
 
+  describe('sendEmailByType — avisos de MFA', () => {
+    it.each([
+      [EmailTypeEnum.MFA_ENABLED, 'Activaste la verificación en dos pasos'],
+      [EmailTypeEnum.MFA_DISABLED, 'Desactivaste la verificación en dos pasos'],
+      [
+        EmailTypeEnum.MFA_RECOVERY_CODE_USED,
+        'Se usó un código de recuperación',
+      ],
+    ])('debe enviar el aviso %s con su asunto', async (type, subject) => {
+      mockSendMail.mockResolvedValue({ messageId: 'id' });
+
+      await service.sendEmailByType('usuario@test.com', type, buildUser());
+
+      expect(genericTemplateMock).toHaveBeenCalledWith(
+        'Maria Perez',
+        subject,
+        expect.any(String),
+      );
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ subject }),
+      );
+    });
+
+    it('debe lanzar NotFoundException cuando no se proporciona usuario', async () => {
+      await expect(
+        service.sendEmailByType('usuario@test.com', EmailTypeEnum.MFA_ENABLED),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────────
   // sendEmailByType — PASSWORD_CHANGED (tarea 6)
   // ──────────────────────────────────────────────────────────────────────────

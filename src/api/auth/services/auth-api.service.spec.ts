@@ -23,6 +23,7 @@ import { t } from '@common/i18n/i18n.helper';
 // ─── Mock functions (module-scope standalone, evita @typescript-eslint/unbound-method) ───
 
 const mockLogin = jest.fn();
+const mockLoginWithMfa = jest.fn();
 const mockCreatePassword = jest.fn();
 const mockChangePassword = jest.fn();
 const mockChangeExpiredPassword = jest.fn();
@@ -108,6 +109,7 @@ describe('AuthApiService', () => {
           provide: AuthService,
           useValue: {
             login: mockLogin,
+            loginWithMfa: mockLoginWithMfa,
             createPassword: mockCreatePassword,
             changePassword: mockChangePassword,
             changeExpiredPassword: mockChangeExpiredPassword,
@@ -151,6 +153,75 @@ describe('AuthApiService', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  // ─── MFA ──────────────────────────────────────────────────────────────────
+
+  describe('login con MFA', () => {
+    const loginDto: DTO.LoginUserDTO = {
+      email: 'usuario@test.com',
+      encryptedPassword: 'enc',
+    };
+    const sentTypes = () =>
+      mockSendEmailByType.mock.calls.map((call: unknown[]) => call[1]);
+    const mfaResult = {
+      accessToken: 'at',
+      refreshToken: 'rt',
+      rememberMe: true,
+      user: mockUser,
+    };
+
+    it('debe devolver solo el desafío y no avisar de un inicio de sesión', async () => {
+      mockLogin.mockResolvedValue({ success: true, mfaToken: 'm' });
+
+      const result = await service.handleLogin(loginDto);
+      await flush();
+
+      expect(result).toEqual({ mfaRequired: true, mfaToken: 'm' });
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+    });
+
+    it('debe completar el login y avisar del nuevo inicio de sesión', async () => {
+      mockLoginWithMfa.mockResolvedValue({ ...mfaResult, method: 'TOTP' });
+
+      const result = await service.handleMfaLogin(
+        { mfaToken: 'm', code: '123456' },
+        'UA',
+        '10.0.0.1',
+      );
+      await flush();
+
+      expect(result).toEqual({
+        login: true,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        rememberMe: true,
+      });
+      expect(mockLoginWithMfa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mfaToken: 'm',
+          code: '123456',
+          userAgent: 'UA',
+          ipAddress: '10.0.0.1',
+        }),
+      );
+      expect(sentTypes()).toEqual([EmailTypeEnum.LOGIN]);
+    });
+
+    it('debe avisar además cuando se usó un código de recuperación', async () => {
+      mockLoginWithMfa.mockResolvedValue({
+        ...mfaResult,
+        method: 'RECOVERY_CODE',
+      });
+
+      await service.handleMfaLogin({ mfaToken: 'm', recoveryCode: 'a-b' });
+      await flush();
+
+      expect(sentTypes()).toEqual([
+        EmailTypeEnum.LOGIN,
+        EmailTypeEnum.MFA_RECOVERY_CODE_USED,
+      ]);
+    });
+  });
 
   // ─── handleLogin ──────────────────────────────────────────────────────────
 
