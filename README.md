@@ -755,6 +755,7 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
 | `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |
 | `CAPTCHA_TIMEOUT_MS` | 3000 | Espera máxima al verificador |
+| `MFA_ENCRYPTION_KEY` | vacío (MFA no disponible, 503) | 32 bytes en base64 (`openssl rand -base64 32`). Cambiarla o quitarla impide entrar a las cuentas con MFA |
 | `REALTIME_TICKET_TTL_SEC` | 60 | Vida del ticket de `POST /v1/realtime/ticket` |
 | `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
 | `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |
