@@ -1,3 +1,7 @@
+## 2.1.0-develop.29 (2026-12-30)
+
+* feat(auth): no revelar si un correo tiene cuenta y exigir correo verificado (#90) ([f51bd27](https://github.com/tekoapp/TekoApp-Backend/commit/f51bd27)), closes [#90](https://github.com/tekoapp/TekoApp-Backend/issues/90)
+
 ## 2.1.0-develop.28 (2026-12-30)
 
 * feat(auth): listar y cerrar sesiones propias (#89) ([47d9b6d](https://github.com/tekoapp/TekoApp-Backend/commit/47d9b6d)), closes [#89](https://github.com/tekoapp/TekoApp-Backend/issues/89) [#57](https://github.com/tekoapp/TekoApp-Backend/issues/57) [#105](https://github.com/tekoapp/TekoApp-Backend/issues/105)
