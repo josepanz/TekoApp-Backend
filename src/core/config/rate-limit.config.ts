@@ -18,6 +18,9 @@ const IPV6_SUBNET = 64;
 
 const CALLBACK_PATH = /\/payment-gateway\/callback\/[^/]+\/?$/i;
 
+/** Sondas de salud (Render, Kubernetes): cada pocos segundos desde la misma IP interna. */
+const HEALTHCHECK_PATH = /\/api\/healthcheck\/?$/i;
+
 const ipKey = (req: Request): string => {
   const ip = getClientIp(req);
   return ip ? ipKeyGenerator(ip, IPV6_SUBNET) : 'anonymous';
@@ -191,7 +194,8 @@ export class RateLimitConfig {
         ...extra,
       });
 
-    // El callback de la pasarela tiene limitadores propios: no consume el cupo general.
+    // El callback de la pasarela tiene limitadores propios y el healthcheck lo consultan las sondas de
+    // la plataforma cada pocos segundos: ninguno de los dos consume el cupo general.
     const general = createLimit(
       'general',
       100,
@@ -200,7 +204,8 @@ export class RateLimitConfig {
       userOrIpKey,
       {
         skip: (req: Request): boolean =>
-          req.method === 'POST' && CALLBACK_PATH.test(req.path),
+          (req.method === 'POST' && CALLBACK_PATH.test(req.path)) ||
+          (req.method === 'GET' && HEALTHCHECK_PATH.test(req.path)),
       },
     );
 

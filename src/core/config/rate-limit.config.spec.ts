@@ -198,6 +198,20 @@ describe('RateLimitConfig', () => {
       );
     });
 
+    it('el límite general no cuenta el healthcheck de las sondas', () => {
+      const { general } = limiters();
+      const path = '/tekoapp-backend/api/healthcheck';
+
+      expect(general.skip?.({ method: 'GET', path })).toBe(true);
+      expect(general.skip?.({ method: 'POST', path })).toBe(false);
+      expect(
+        general.skip?.({
+          method: 'GET',
+          path: '/tekoapp-backend/api/v1/admin/healthcheck/details',
+        }),
+      ).toBe(false);
+    });
+
     it('toma los límites de la configuración', () => {
       limiters({ AUTH_RATE_LIMIT_MAX: '8', EMAIL_RECIPIENT_LIMIT: '2' });
 
