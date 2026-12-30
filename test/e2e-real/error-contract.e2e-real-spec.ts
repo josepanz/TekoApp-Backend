@@ -94,14 +94,11 @@ describe('Contrato de error uniforme (e2e real)', () => {
       409,
       'profesional que se postula de nuevo',
       () =>
-        http
-          .post(`${PREFIX}/professionals`)
-          .set(bearer(profesional))
-          .send({
-            categoryId,
-            description: 'Postulación repetida',
-            hourlyRate: 40000,
-          }),
+        http.post(`${PREFIX}/professionals`).set(bearer(profesional)).send({
+          categoryId,
+          description: 'Postulación repetida',
+          hourlyRate: 40000,
+        }),
     ],
   ];
 
