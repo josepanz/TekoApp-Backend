@@ -1,3 +1,7 @@
+## 2.1.0-develop.30 (2026-12-30)
+
+* feat(auth): exigir captcha en las rutas públicas de cuenta (#91) ([a4836fd](https://github.com/tekoapp/TekoApp-Backend/commit/a4836fd)), closes [#91](https://github.com/tekoapp/TekoApp-Backend/issues/91)
+
 ## 2.1.0-develop.29 (2026-12-30)
 
 * feat(auth): no revelar si un correo tiene cuenta y exigir correo verificado (#90) ([f51bd27](https://github.com/tekoapp/TekoApp-Backend/commit/f51bd27)), closes [#90](https://github.com/tekoapp/TekoApp-Backend/issues/90)
