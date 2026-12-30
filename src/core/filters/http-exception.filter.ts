@@ -9,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 
 import { t } from '@common/i18n/i18n.helper';
+import { redactMfaBody } from '@common/helpers/log-redaction.helper';
 import { TRACE_ID_HEADER } from '@core/middlewares/trace-id.middleware';
 import { SentryReporterService } from '@modules/observability/services/sentry-reporter.service';
 
@@ -29,7 +30,8 @@ function extractRequestId(
 /**
  * Último filtro en la cadena (ver `MiddlewareConfig.setup`, orden de `useGlobalFilters`): por
  * cómo NestJS resuelve el filtro aplicable (`selectExceptionFilterMetadata`, primero el más
- * específico), este `@Catch()` sin tipo SOLO se alcanza cuando ni `ValidationExceptionFilter`
+ * específico), este `
+@Catch()` sin tipo SOLO se alcanza cuando ni `ValidationExceptionFilter`
  * (`BadRequestException`) ni `HttpExceptionFilter` (`HttpException`) matchean — o sea, es el
  * único de los tres que ve una excepción NO manejada de verdad (un `Error`/`TypeError` crudo, un
  * error de Prisma no envuelto, etc.). Por eso es acá, y no en `HttpExceptionFilter`, donde se
@@ -76,7 +78,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       method: request?.method,
       requestId: extractRequestId(request),
       userId: request?.user?.id,
-      body: request?.body,
+      body: redactMfaBody(request?.url, request?.body),
       query: request?.query,
     });
 
