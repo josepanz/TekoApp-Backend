@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 13:56 |
+| Fecha y hora | 2026-12-30 14:51 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-sessions-devices` |
-| Commit | `a2b0d35` |
+| Commit | `0635c69` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | ejecución local automatizada |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 202 (0 con fallo) | 2646 | 2646 | 0 | 0 | 1 min 12 s |
+| 203 (0 con fallo) | 2652 | 2652 | 0 | 0 | 28.3 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 85.12% | 8310/9762 | 80% | cumple |
-| branches | 71.29% | 4627/6490 | 70% | cumple |
-| functions | 79.09% | 1774/2243 | 80% | INCUMPLE |
-| lines | 85.32% | 7581/8885 | 80% | cumple |
+| statements | 85.14% | 8325/9777 | 80% | cumple |
+| branches | 71.32% | 4636/6500 | 70% | cumple |
+| functions | 79.1% | 1776/2245 | 80% | INCUMPLE |
+| lines | 85.34% | 7593/8897 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -75,7 +75,7 @@
 | `src/modules/ai-disclosures-db` | 1 | 3 | 0 | 0 |
 | `src/modules/analytics-db` | 1 | 15 | 0 | 0 |
 | `src/modules/audit-log-db` | 1 | 4 | 0 | 0 |
-| `src/modules/auth` | 22 | 244 | 0 | 0 |
+| `src/modules/auth` | 23 | 250 | 0 | 0 |
 | `src/modules/budgets-db` | 1 | 8 | 0 | 0 |
 | `src/modules/categories-db` | 1 | 13 | 0 | 0 |
 | `src/modules/contracts-db` | 1 | 9 | 0 | 0 |
@@ -471,6 +471,7 @@
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
 | `src/modules/auth/decorators/access-token-exp.decorator.spec.ts` | 3 | 3 | 0 | 0 | OK |
+| `src/modules/auth/guards/active-session.guard.spec.ts` | 6 | 6 | 0 | 0 | OK |
 | `src/modules/auth/guards/basic-auth.guard.spec.ts` | 5 | 5 | 0 | 0 | OK |
 | `src/modules/auth/guards/optional-jwt-auth.guard.spec.ts` | 4 | 4 | 0 | 0 | OK |
 | `src/modules/auth/guards/permissions.guard.spec.ts` | 13 | 13 | 0 | 0 | OK |
@@ -762,8 +763,8 @@ Ninguno.
 
 ## 4. Desvíos y observaciones
 
-- La cobertura global de funciones (79,09 %) sigue por debajo del umbral de 80 % y por eso `qa:unit` termina con código 1. Ya estaba así antes de este cambio (78,96 % en el informe anterior).
-- Corrida sobre `a2b0d35`; el commit posterior `a057565` solo toca un archivo e2e.
+- La cobertura global de funciones (79,10 %) sigue por debajo del umbral de 80 % y por eso `qa:unit` termina con código 1. Ya estaba así antes de este cambio (78,96 % en el informe de la rama anterior).
+- Corrida sobre `0635c69`; el commit posterior `420d9c3` solo toca un archivo e2e.
 
 ## 5. Evidencia
 
@@ -771,4 +772,4 @@ Ninguno.
 
 ## 6. Veredicto
 
-APROBADO CON OBSERVACIONES: 2646/2646 en verde. Observación: umbral de cobertura de funciones previo.
+APROBADO CON OBSERVACIONES: 2652/2652 en verde. Observación: umbral de cobertura de funciones previo.

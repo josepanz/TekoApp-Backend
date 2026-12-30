@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 14:44 |
+| Fecha y hora | 2026-12-30 15:16 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-sessions-devices` |
-| Commit | `a057565` (árbol con cambios sin commitear) |
+| Commit | `420d9c3` (árbol con cambios sin commitear) |
 | Entorno | compose e2e (docker-compose.e2e.yml, .env.e2e), Node v22.16.0, Docker 29.6.2, build dfc4efb |
 | Comando | `pnpm qa:e2e` |
 | Ejecutor | ejecución local automatizada |
@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 25 (0 con fallo) | 537 | 537 | 0 | 0 | 12 min 8 s |
+| 25 (0 con fallo) | 538 | 538 | 0 | 0 | 10 min 53 s |
 
 ## 2. Resultados por caso
 
@@ -63,6 +63,7 @@
 | CP-BE-SES-026 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) una sesión revocada en la base no vuelve a emitir tokens | passed |
 | CP-BE-SES-040 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones lista las sesiones propias, marca la actual y no expone la familia ni hashes | passed |
 | CP-BE-SES-041 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones cierra una sesión propia: 204, sale de la lista y no se puede renovar | passed |
+| CP-BE-SES-045 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones el access token de un dispositivo cerrado ya no puede administrar sesiones | passed |
 | CP-BE-SES-042 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones responde el mismo 404 para inexistente, ajena, ya cerrada o vencida | passed |
 | CP-BE-SES-043 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones revoke-others cierra las demás y conserva la actual | passed |
 | CP-BE-SES-044 | `test/e2e-real/auth-sessions.e2e-real-spec.ts` | Sesiones y rotación de refresh (e2e real) listar y cerrar sesiones un access token sin sid sigue funcionando y revoke-others responde 409 | passed |
@@ -568,9 +569,8 @@ Ninguno en el producto.
 
 ## 4. Desvíos y observaciones
 
-- Primera corrida abortada antes de levantar nada: el `.env.e2e` local no tenía `REFRESH_REUSE_GRACE_SECONDS`; se agregó con el valor de `.env.e2e.example`.
-- Otra corrida se cortó por un límite de tiempo puesto por quien la lanzó (590 s), con un timeout de 60 s en CP-BE-PAY-042 (propinas simultáneas x20). No se repitió en las dos corridas completas siguientes.
-- La primera corrida completa (commit `a2b0d35`) dio 533/537: CP-BE-SES-040, 041, 043 y 044 contaban una sesión de menos, porque `registerUser` deja su propio login abierto. Era un error de preparación del test, corregido en `a057565`.
+- Durante el desarrollo hubo una corrida abortada porque el `.env.e2e` local no tenía `REFRESH_REUSE_GRACE_SECONDS` (se agregó con el valor de `.env.e2e.example`) y otra cortada por un límite de tiempo de 590 s puesto al lanzarla, con un timeout de 60 s en CP-BE-PAY-042; no se repitió en las corridas completas posteriores.
+- Dos fallos propios de los tests nuevos, ya corregidos: CP-BE-SES-040, 041, 043 y 044 contaban una sesión de menos (`a057565`) y CP-BE-SES-045 creaba las tres peticiones de antemano y recibía `ECONNREFUSED` (`420d9c3`).
 - El árbol figura con cambios sin commitear solo por los informes QA; el código probado es el del commit indicado.
 
 ## 5. Evidencia
@@ -580,7 +580,7 @@ Ninguno en el producto.
 
 ## 6. Veredicto
 
-APROBADO: 537/537 en verde, incluidos CP-BE-SES-040..044. Los 5xx de los logs están explicados en la sección 7 y no hay errores no manejados.
+APROBADO: 538/538 en verde, incluidos CP-BE-SES-040..045. Los 5xx de los logs están explicados en la sección 7 y no hay errores no manejados.
 
 ## 7. Logs de servicios
 
@@ -588,12 +588,12 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 
 | Servicio | Archivo | Líneas | ERROR/FATAL | 5xx | No manejados | WARN |
 |---|---|---|---|---|---|---|
-| app | `app.log` | 654662 | 3 (0 fatal) | 4 | 0 | 819 |
-| app-stderr | `app-stderr.log` | 46733 | 7 (0 fatal) | 0 | 0 | 0 |
-| mailhog | `mailhog.log` | 267814 | 0 (0 fatal) | 0 | 0 | 0 |
+| app | `app.log` | 655753 | 3 (0 fatal) | 4 | 0 | 819 |
+| app-stderr | `app-stderr.log` | 46818 | 7 (0 fatal) | 0 | 0 | 0 |
+| mailhog | `mailhog.log` | 268553 | 0 (0 fatal) | 0 | 0 | 0 |
 | minio | `minio.log` | 24 | 0 (0 fatal) | 0 | 0 | 0 |
-| mongo | `mongo.log` | 5593 | 0 (0 fatal) | 0 | 0 | 3 |
-| postgres | `postgres.log` | 219 | 53 (0 fatal) | 0 | 0 | 0 |
+| mongo | `mongo.log` | 5074 | 0 (0 fatal) | 0 | 0 | 3 |
+| postgres | `postgres.log` | 224 | 55 (0 fatal) | 0 | 0 | 0 |
 | redis | `redis.log` | 27 | 0 (0 fatal) | 0 | 0 | 1 |
 
 **Atención: 4 respuesta(s) 5xx y 0 error(es) no manejado(s) en los logs. Con tests en verde igual impiden el veredicto APROBADO hasta explicarlos (caso negativo esperado, con su CP) o registrarlos como DEF.**
@@ -603,22 +603,22 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 #### app
 
 ```text
-ERROR: Error | POST /tekoapp-backend/api/v1/payments/34ca349d-e512-49e9-82cd-90e44cf11ddd/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: 370ddf27-453d-4b49-a492-491f3717c48d
-5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: 63ea6d8d-22da-43fa-879a-d2e111fc2c75
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: a8128002-d27d-4f53-b9d3-dfeba9efb2fd
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: a3070216-90d0-45c1-9742-4af2481adbb8
+ERROR: Error | POST /tekoapp-backend/api/v1/payments/c5522a0e-83fe-4a38-b609-14e35a8f0f54/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: c232cc0f-6a01-4563-b3aa-5682126e2f4e
+5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: 237cf799-c8a5-403b-bcc6-e0469787eb1f
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: b8008857-773d-47b1-ba12-f9de01826972
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 9956fd0c-9efa-41b9-8ff0-eead5a8634b5
 ```
 
 #### app-stderr
 
 ```text
-ERROR: [Nest] 15464  - 30/12/2026, 2:38:10 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=975d6e99-4132-4db0-9f37-58623bbced5e provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 15464  - 30/12/2026, 2:38:10 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=975d6e99-4132-4db0-9f37-58623bbced5e provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 15464  - 30/12/2026, 2:38:14 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=975d6e99-4132-4db0-9f37-58623bbced5e provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 15464  - 30/12/2026, 2:42:57 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
-ERROR: [Nest] 15464  - 30/12/2026, 2:43:53 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
-ERROR: [Nest] 15464  - 30/12/2026, 2:43:54 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
-ERROR: [Nest] 15464  - 30/12/2026, 2:44:01 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 25680  - 30/12/2026, 3:10:38 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=a120458e-981a-4ee4-8636-4ea965f77df9 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 25680  - 30/12/2026, 3:10:38 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=a120458e-981a-4ee4-8636-4ea965f77df9 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 25680  - 30/12/2026, 3:10:42 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=a120458e-981a-4ee4-8636-4ea965f77df9 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 25680  - 30/12/2026, 3:15:06 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
+ERROR: [Nest] 25680  - 30/12/2026, 3:15:17 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 25680  - 30/12/2026, 3:15:18 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 25680  - 30/12/2026, 3:15:59 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
 ```
 
 #### mailhog
@@ -636,16 +636,16 @@ Ninguna.
 #### postgres
 
 ```text
-ERROR: 2026-12-30 17:34:44.803 UTC [394] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:45.764 UTC [181] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:46.724 UTC [180] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:47.636 UTC [179] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:48.597 UTC [394] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:50.482 UTC [179] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:51.434 UTC [179] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:52.374 UTC [419] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:53.352 UTC [180] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-30 17:34:54.244 UTC [181] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:07:54.508 UTC [296] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:07:55.680 UTC [138] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:07:56.968 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:07:58.116 UTC [296] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:07:59.507 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:08:01.987 UTC [139] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:08:04.467 UTC [140] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:08:05.698 UTC [296] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:08:07.133 UTC [140] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-30 18:08:08.729 UTC [138] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
 ```
 
 #### redis
