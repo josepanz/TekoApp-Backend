@@ -174,12 +174,24 @@ export class AuthApiService {
         if (!user || (dto.email && dto.email !== user.email)) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        return await this.authService.createPassword({
+        const created = await this.authService.createPassword({
           email: user.email,
           encryptedPassword: dto.encryptedPassword,
         });
+        await this.confirmEmail(user);
+        return created;
       },
     );
+  }
+
+  /**
+   * Quien completa una operación desde un link enviado a su correo demostró que la dirección es
+   * suya. Solo pasa a ACTIVE quien está pendiente de verificar.
+   */
+  private async confirmEmail(user: Users): Promise<void> {
+    if (user.status === UserStatus.PENDING_VERIFICATION) {
+      await this.authService.verifyUser(user.id);
+    }
   }
 
   async updatePassword(
@@ -288,11 +300,13 @@ export class AuthApiService {
         if (!user) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        return await this.authService.resetPassword({
+        const reset = await this.authService.resetPassword({
           email: user.email,
           encryptedNewPassword: dto.encryptedNewPassword,
           encryptedConfirmPassword: dto.encryptedConfirmPassword,
         });
+        await this.confirmEmail(user);
+        return reset;
       },
     );
     // Tarea 6: confirmación de que el reseteo se completó — distinto del email FORGOT_PASSWORD
@@ -360,9 +374,7 @@ export class AuthApiService {
         if (!user) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        if (user.status === UserStatus.PENDING_VERIFICATION) {
-          await this.authService.verifyUser(user.id);
-        }
+        await this.confirmEmail(user);
       },
     );
     return { message: t('auth.EMAIL_VERIFIED') };

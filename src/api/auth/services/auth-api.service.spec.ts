@@ -393,6 +393,69 @@ describe('AuthApiService', () => {
     });
   });
 
+  // ─── el link de correo confirma la dirección ──────────────────────────────
+
+  describe.each([
+    [
+      'createPasswordWithToken',
+      () =>
+        service.createPasswordWithToken({
+          token: 'link',
+          encryptedPassword: 'x',
+        }),
+      mockCreatePassword,
+    ],
+    [
+      'forgotPassword',
+      () =>
+        service.forgotPassword({
+          token: 'link',
+          encryptedNewPassword: 'x',
+          encryptedConfirmPassword: 'x',
+        }),
+      mockResetPassword,
+    ],
+  ] as const)('%s', (_name, run, operation) => {
+    const arrange = (status: UserStatus) => {
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) =>
+          action(mockUser.referenceId),
+      );
+      mockFindActiveUserByReferenceId.mockResolvedValue({
+        ...mockUser,
+        status,
+      });
+      operation.mockResolvedValue({ success: true, user: mockUser });
+    };
+
+    it('debe marcar el correo como verificado al completarse', async () => {
+      arrange(UserStatus.PENDING_VERIFICATION);
+
+      await run();
+
+      expect(mockVerifyUser).toHaveBeenCalledWith(mockUser.id);
+    });
+
+    it.each([UserStatus.ACTIVE, UserStatus.PENDING_DELETION])(
+      'no debe cambiar el estado de una cuenta %s',
+      async (status) => {
+        arrange(status);
+
+        await run();
+
+        expect(mockVerifyUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('no debe verificar el correo si la contraseña se rechaza', async () => {
+      arrange(UserStatus.PENDING_VERIFICATION);
+      operation.mockRejectedValue(new Error('contraseña débil'));
+
+      await expect(run()).rejects.toThrow('contraseña débil');
+      expect(mockVerifyUser).not.toHaveBeenCalled();
+    });
+  });
+
   // ─── forgotPassword ───────────────────────────────────────────────────────
 
   describe('forgotPassword', () => {

@@ -7,7 +7,12 @@ const plantillas: [string, string, string[]][] = [
   [
     'verificación de usuario',
     EmailHelper.createUserVerificationTemplate(NOMBRE, ENLACE),
-    [NOMBRE, `href="${ENLACE}"`, 'Verificar correo'],
+    [
+      NOMBRE,
+      `href="${ENLACE}"`,
+      'Verificar correo',
+      'Si no creaste esta cuenta, ignorá este correo',
+    ],
   ],
   [
     'olvido de contraseña',

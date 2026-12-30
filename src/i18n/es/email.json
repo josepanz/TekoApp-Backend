@@ -9,5 +9,6 @@
   "REGISTRATION_ATTEMPT_MESSAGE": "Ya tenés una cuenta en TekoApp, así que no creamos otra ni cambiamos nada. Si fuiste vos, recuperá tu contraseña. Si no fuiste vos, podés ignorar este correo.",
   "REGISTRATION_ATTEMPT_BUTTON": "Recuperar contraseña",
   "REGISTRATION_ATTEMPT_FOOTER": "Este mensaje se generó automáticamente; no lo respondas.",
-  "SUPPORT_NOTICE": "Si necesitás asistencia, comunicate con el equipo de soporte de TekoApp."
+  "SUPPORT_NOTICE": "Si necesitás asistencia, comunicate con el equipo de soporte de TekoApp.",
+  "VERIFICATION_NOT_YOU": "Si no creaste esta cuenta, ignorá este correo: nadie podrá usarla sin confirmarlo. Si después querés usarla, restablecé tu contraseña."
 }

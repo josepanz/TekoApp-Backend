@@ -9,5 +9,6 @@
   "REGISTRATION_ATTEMPT_MESSAGE": "You already have a TekoApp account, so we did not create another one or change anything. If it was you, recover your password. If it was not, you can ignore this email.",
   "REGISTRATION_ATTEMPT_BUTTON": "Recover password",
   "REGISTRATION_ATTEMPT_FOOTER": "This message was generated automatically; please do not reply.",
-  "SUPPORT_NOTICE": "If you need help, contact the TekoApp support team."
+  "SUPPORT_NOTICE": "If you need help, contact the TekoApp support team.",
+  "VERIFICATION_NOT_YOU": "If you didn't create this account, ignore this email: no one can use it without confirming it. If you want to use it later, reset your password."
 }

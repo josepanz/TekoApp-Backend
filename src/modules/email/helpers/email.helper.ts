@@ -46,6 +46,9 @@ export class EmailHelper {
         <strong>Haz clic en el botón a continuación para verificar tu correo.</strong> De esta manera, el proceso de registro se completará y podrás acceder al sistema.${EmailHelper.renderValidity(validity)}
       </p>
       ${EmailHelper.renderButton(link, 'Verificar correo')}
+      <p style="${TEXT_STYLE}">
+        ${escapeHtml(t('email.VERIFICATION_NOT_YOU'))}
+      </p>
     `);
   }
 
