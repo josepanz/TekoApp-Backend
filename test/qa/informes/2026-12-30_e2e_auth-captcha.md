@@ -691,4 +691,9 @@ Ninguna.
 
 ### Revisión
 
-_COMPLETAR A MANO: explicar cada 5xx / error no manejado (esperado por un caso negativo, con su CP) o registrarlo como DEF-BE-NNN en la sección 3._
+Los 6 503 de `app.log` son casos negativos esperados (cada uno aparece dos veces en el log, pedido y respuesta):
+
+- 2 × `POST /v1/auth/login`: verificador de captcha con error y colgado → `CAPTCHA_UNAVAILABLE` (CP-BE-CAP, suite `auth-captcha`).
+- 2 × `POST /v1/payments/:id/checkout-session` y 2 × `GET /v1/admin/audit-logs`, y el 503 de `/api/healthcheck`: casos negativos de suites previas (proveedor o dependencia no disponible), sin cambios en esta rama.
+
+No hay errores no manejados. Los ERROR de `postgres.log` son violaciones de unicidad y conflictos provocados a propósito por los casos de carrera.
