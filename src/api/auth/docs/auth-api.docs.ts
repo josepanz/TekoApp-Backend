@@ -170,7 +170,9 @@ export const AuthApiDocs = {
       description: 'Sesiones obtenidas con éxito.',
       type: [DTO.SessionResponseDTO],
     }),
-    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
+    ApiUnauthorizedResponse({
+      description: 'Token inválido o expirado, o sesión ya cerrada.',
+    }),
   ),
 
   revokeSession: applyDecorators(
@@ -178,13 +180,15 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Cierra una sesión propia.',
       description:
-        'Impide renovar esa sesión (puede ser la actual). Los access token ya emitidos siguen valiendo hasta vencer.',
+        'Impide renovar esa sesión (puede ser la actual). Sus access token ya emitidos siguen valiendo hasta vencer, salvo en /auth/sessions.',
     }),
     ApiNoContentResponse({ description: 'Sesión cerrada.' }),
     ApiNotFoundResponse({
       description: 'No existe, no es del usuario o ya no está vigente.',
     }),
-    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
+    ApiUnauthorizedResponse({
+      description: 'Token inválido o expirado, o sesión ya cerrada.',
+    }),
   ),
 
   revokeOtherSessions: applyDecorators(
@@ -192,7 +196,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Cierra todas las demás sesiones del usuario.',
       description:
-        'Impide renovar las otras sesiones. Los access token ya emitidos siguen valiendo hasta vencer.',
+        'Impide renovar las otras sesiones. Sus access token ya emitidos siguen valiendo hasta vencer, salvo en /auth/sessions.',
     }),
     ApiOkResponse({
       description: 'Cantidad de sesiones cerradas.',
@@ -202,7 +206,9 @@ export const AuthApiDocs = {
       description:
         'CURRENT_SESSION_UNKNOWN: el access token no identifica la sesión actual.',
     }),
-    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
+    ApiUnauthorizedResponse({
+      description: 'Token inválido o expirado, o sesión ya cerrada.',
+    }),
   ),
 
   scope: applyDecorators(

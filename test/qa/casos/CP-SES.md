@@ -14,6 +14,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 | CP-BE-SES-013 | Persistencia: rotación condicional y revocación idempotente | P0 | `src/modules/user-sessions-db/services/user-sessions-db.service.spec.ts` |
 | CP-BE-SES-014 | Cambiar o resetear la contraseña revoca las sesiones en la misma transacción | P0 | `src/modules/auth/repositories/credentials.repository.spec.ts` |
 | CP-BE-SES-030..033 | Listado sin datos internos y sesión actual; cierre de una (404 único); cierre de las demás y 409 sin `sid` | P0 | `src/api/auth/services/auth-sessions-api.service.spec.ts` |
+| CP-BE-SES-039 | Las rutas de sesiones exigen la sesión del token vigente y propia; 401 como token expirado; sin `sid` pasa | P0 | `src/modules/auth/guards/active-session.guard.spec.ts` |
 | CP-BE-SES-034 | Rutas `/auth/sessions` con `JwtAuthGuard` y acotadas al usuario del token | P0 | `src/api/auth/controllers/auth-sessions-api.controller.spec.ts` |
 | CP-BE-SES-035 | El access token lleva el `sid` al iniciar sesión y al renovar | P0 | `src/modules/auth/services/auth-token.service.spec.ts` |
 | CP-BE-SES-036 | Una sesión `USER_REVOKED` no se puede renovar | P0 | ídem |
@@ -21,7 +22,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 | CP-BE-SES-038 | Consultas acotadas por usuario y vigencia; cierre de las demás en una sola sentencia | P0 | `src/modules/user-sessions-db/services/user-sessions-db.service.spec.ts` |
 
 Los access token son stateless: cerrar una sesión impide renovarla, pero el access token ya emitido sigue
-valiendo hasta vencer (15 min).
+valiendo hasta vencer (15 min), salvo en `/auth/sessions`, que exige la sesión vigente.
 
 ## E2E real
 
@@ -159,7 +160,7 @@ Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic A
 | Precondiciones | Stack e2e arriba y sembrado |
 | Pasos | 1. Dos logins. 2. `DELETE /auth/sessions/:id` de la segunda. 3. Listar y renovar la segunda. |
 | Datos de prueba | usuarios registrados en el caso |
-| Resultado esperado | 204; `revoked_reason=USER_REVOKED`; refresh 401; el access token emitido sigue valiendo. |
+| Resultado esperado | 204; `revoked_reason=USER_REVOKED`; refresh 401. |
 | Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `cierra una sesión propia: 204, sale de la lista y no se puede renovar` |
 
 ### CP-BE-SES-042 — No revela sesiones ajenas o inexistentes
@@ -206,3 +207,18 @@ Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic A
 | Datos de prueba | usuarios registrados en el caso |
 | Resultado esperado | Autentica; `current=false` en todas; 409 `CURRENT_SESSION_UNKNOWN` sin cerrar nada; sin token 401. |
 | Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `un access token sin sid sigue funcionando y revoke-others responde 409` |
+
+### CP-BE-SES-045 — Un dispositivo cerrado no administra sesiones
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-045 |
+| Título | Un dispositivo cerrado no administra sesiones |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Dos logins. 2. `revoke-others` desde el primero. 3. Con el access token del segundo: listar, `revoke-others` y `DELETE` de la sesión del primero. 4. `GET /auth/me`. |
+| Datos de prueba | usuarios registrados en el caso |
+| Resultado esperado | 401 `TOKEN_EXPIRED` en las tres; la sesión del primero sigue vigente; `/auth/me` responde 200. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `el access token de un dispositivo cerrado ya no puede administrar sesiones` |

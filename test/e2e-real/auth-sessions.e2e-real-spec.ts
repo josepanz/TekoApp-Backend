@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
  * Suite: sesiones de usuario y rotación del refresh token contra el stack real.
- * Casos: CP-BE-SES-020..026, 040..044 (ver test/qa/casos/CP-SES.md)
+ * Casos: CP-BE-SES-020..026, 040..045 (ver test/qa/casos/CP-SES.md)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; cada caso registra su propio usuario.
  * Trazabilidad: AUTH-1 (sesiones de usuario, rotación de refresh y cierre de dispositivos)
@@ -271,8 +271,33 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
       );
       expect(await list(first.accessToken)).toHaveLength(1);
       await refresh(second.refreshCookie!).expect(401);
-      // El access token ya emitido sigue valiendo hasta vencer.
-      await list(second.accessToken);
+    });
+
+    // CP-BE-SES-045
+    it('el access token de un dispositivo cerrado ya no puede administrar sesiones', async () => {
+      const { first, second } = await twoDevices();
+      const current = await sessionOf(first.cookie);
+
+      await http
+        .post(`${sessionsUrl}/revoke-others`)
+        .set(bearer(first.accessToken))
+        .expect(200);
+
+      const attempts = [
+        http.get(sessionsUrl),
+        http.post(`${sessionsUrl}/revoke-others`),
+        http.delete(`${sessionsUrl}/${current.referenceId}`),
+      ];
+      for (const attempt of attempts) {
+        const res = await attempt.set(bearer(second.accessToken)).expect(401);
+        expect(res.body.error.errorCode).toBe('TOKEN_EXPIRED');
+      }
+      expect((await sessionOf(first.cookie)).revokedAt).toBeNull();
+      // Fuera de estas rutas el access token sigue siendo stateless.
+      await http
+        .get(`${PREFIX}/auth/me`)
+        .set(bearer(second.accessToken))
+        .expect(200);
     });
 
     // CP-BE-SES-042

@@ -11,7 +11,8 @@ import { UserSessionsDbService } from '@modules/user-sessions-db/services/user-s
 
 /**
  * Sesiones (dispositivos) del propio usuario. Cerrar una sesión impide renovarla; como el access
- * token es stateless, los ya emitidos siguen valiendo hasta vencer.
+ * token es stateless, los ya emitidos siguen valiendo hasta vencer en el resto de la API, pero no
+ * en `/auth/sessions` (ver `ActiveSessionGuard`).
  */
 @Injectable()
 export class AuthSessionsApiService {

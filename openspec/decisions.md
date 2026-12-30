@@ -1724,3 +1724,6 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   `POST /auth/sessions/revoke-others` (motivo `USER_REVOKED`). El identificador público es el
   `referenceId`; una sesión inexistente, ajena o no vigente responde el mismo 404. Sin `sid`,
   `revoke-others` responde 409 `CURRENT_SESSION_UNKNOWN`.
+- En las tres rutas de `/auth/sessions`, si el token trae `sid` la sesión debe seguir vigente y ser
+  del usuario; si no, 401 igual que un token expirado. Así un dispositivo ya cerrado no puede cerrar
+  las sesiones del dueño. El resto de la API no consulta la sesión.

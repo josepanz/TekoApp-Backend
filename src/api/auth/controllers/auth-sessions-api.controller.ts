@@ -12,12 +12,13 @@ import * as DTO from '@api/auth/dtos';
 import { AuthDocs } from '@api/auth/docs/auth-api.docs';
 import { AuthSessionsApiService } from '@api/auth/services/auth-sessions-api.service';
 import { User } from '@common/decorators/user.decorator';
+import { ActiveSessionGuard } from '@modules/auth/guards/active-session.guard';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 
 @ApiTags('Auth')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ActiveSessionGuard)
 @Controller('auth/sessions')
 export class AuthSessionsApiController {
   constructor(private readonly sessionsService: AuthSessionsApiService) {}

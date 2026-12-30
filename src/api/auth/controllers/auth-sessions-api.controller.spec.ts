@@ -7,6 +7,7 @@
  */
 import { Test } from '@nestjs/testing';
 
+import { ActiveSessionGuard } from '@modules/auth/guards/active-session.guard';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { AuthSessionsApiService } from '@api/auth/services/auth-sessions-api.service';
@@ -37,16 +38,18 @@ describe('AuthSessionsApiController', () => {
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveSessionGuard)
+      .useValue({ canActivate: () => true })
       .compile();
     controller = module.get(AuthSessionsApiController);
   });
 
   afterEach(() => jest.clearAllMocks());
 
-  it('exige JwtAuthGuard en todas las rutas', () => {
+  it('exige token y sesión vigente en todas las rutas', () => {
     expect(
       Reflect.getMetadata('__guards__', AuthSessionsApiController),
-    ).toEqual([JwtAuthGuard]);
+    ).toEqual([JwtAuthGuard, ActiveSessionGuard]);
   });
 
   it('lista las sesiones del usuario del token con su sid', async () => {
