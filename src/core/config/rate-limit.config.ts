@@ -88,7 +88,8 @@ export class RateLimitConfig {
         },
       });
 
-    // Rate limiter general para toda la API
+    // Rate limiter general para toda la API. El healthcheck no cuenta: las sondas de la plataforma (Render,
+    // Kubernetes) lo consultan cada pocos segundos desde la misma IP interna y lo agotarían.
     const generalLimiter = rateLimit({
       store: createStore('rl:general:'),
       windowMs: 15 * 60 * 1000, // 15 minutos
@@ -105,6 +106,8 @@ export class RateLimitConfig {
         const user = (req as typeof req & { user?: { id: string } }).user;
         return user?.id || req.ip || 'anonymous';
       },
+      skip: (req: Request): boolean =>
+        req.method === 'GET' && /\/api\/healthcheck\/?$/i.test(req.path),
       handler: this.logRejection('general'),
     });
 
