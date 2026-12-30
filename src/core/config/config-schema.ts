@@ -42,6 +42,17 @@ export const configSchema = Joi.object({
     .max(300)
     .default(30),
 
+  // Clave de cifrado del MFA (32 bytes en base64). Sin valor, el MFA no está disponible.
+  MFA_ENCRYPTION_KEY: Joi.string()
+    .base64()
+    .custom((value: string, helpers) =>
+      Buffer.from(value, 'base64').length === 32
+        ? value
+        : helpers.error('any.invalid'),
+    )
+    .allow('')
+    .optional(),
+
   // Captcha de las rutas públicas de cuenta (ver modules/captcha).
   CAPTCHA_MODE: Joi.string().valid('off', 'shadow', 'enforce').default('off'),
   CAPTCHA_SITEVERIFY_URL: whenCaptchaActive(httpUrl.required()),

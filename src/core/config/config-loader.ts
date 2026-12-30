@@ -59,6 +59,8 @@ export const APP_CONFIG = registerAs('config', () => {
       refreshReuseGraceSeconds: Number(
         process.env.REFRESH_REUSE_GRACE_SECONDS || 30,
       ),
+      // AES-256 del secreto TOTP; `undefined` = MFA no disponible.
+      mfaEncryptionKey: process.env.MFA_ENCRYPTION_KEY || undefined,
       // 0 (o sin setear) = expiración indefinida.
       passwordExpirationDays: process.env.PASSWORD_EXPIRATION_DAYS
         ? parseInt(process.env.PASSWORD_EXPIRATION_DAYS)
