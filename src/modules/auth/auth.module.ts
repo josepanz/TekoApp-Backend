@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@core/database/database.module';
 import { UsersDBModule } from '@modules/users-db/users-db.module';
+import { UserSessionsDbModule } from '@modules/user-sessions-db/user-sessions-db.module';
 
 import { AuthService } from '@modules/auth/services/auth.service';
 import { AuthTokenService } from '@modules/auth/services/auth-token.service';
@@ -12,7 +13,7 @@ import { CredentialsRepository } from '@modules/auth/repositories';
 import { nonceRedisProvider } from '@modules/auth/providers/nonce-redis.provider';
 
 @Module({
-  imports: [DatabaseModule, UsersDBModule],
+  imports: [DatabaseModule, UsersDBModule, UserSessionsDbModule],
   providers: [
     AuthService,
     AuthTokenService,

@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Users } from '@prisma/client';
 
@@ -27,6 +27,7 @@ import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
 import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
 
 import { User } from '@common/decorators/user.decorator';
+import { getClientIp } from '@common/helpers/client-ip.helper';
 
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -51,8 +52,12 @@ export class AuthApiController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<DTO.LoginUserResponseDTO> {
-    const userAgent = req.headers['user-agent'] as string;
-    const data = await this.authApiService.handleLogin(dto, userAgent);
+    const userAgent = req.headers['user-agent'];
+    const data = await this.authApiService.handleLogin(
+      dto,
+      userAgent,
+      getClientIp(req),
+    );
 
     if (data.accessToken) {
       this.cookieService.setAccessToken(res, data.accessToken);
@@ -150,6 +155,7 @@ export class AuthApiController {
   }
 
   @Post('refresh-token')
+  @ApiBasicAuth()
   @UseGuards(AuthGuard('jwt-refresh'), BasicAuthGuard)
   @AuthDocs('refreshToken')
   async refreshToken(
@@ -162,15 +168,24 @@ export class AuthApiController {
       throw new UnauthorizedException(t('auth.TOKEN_NOT_PROVIDED'));
     }
 
-    const { accessToken } =
-      await this.authApiService.refreshAccessToken(refreshToken);
+    const {
+      accessToken,
+      refreshToken: rotated,
+      refreshExpiresAt,
+    } = await this.authApiService.refreshAccessToken(refreshToken, {
+      userAgent: req.headers['user-agent'],
+      ipAddress: getClientIp(req),
+    });
     this.cookieService.setAccessToken(res, accessToken);
+    if (rotated && refreshExpiresAt) {
+      this.cookieService.setRotatedRefreshToken(res, rotated, refreshExpiresAt);
+    }
 
     return { message: t('auth.TOKEN_REFRESHED'), accessToken };
   }
 
   /**
-   * DEF-BE-006: revoca el refresh token de la cookie (denylist de `jti`). Misma autenticación
+   * DEF-BE-006: cierra la sesión del refresh token de la cookie (y deja su `jti` en la denylist). Misma autenticación
    * que `refresh-token` (cookie de refresh + Basic Auth): la posesión del refresh es la
    * credencial, así que funciona aunque el access token ya haya vencido. Idempotente: repetirlo
    * con el mismo refresh responde 204 igual. Limpia las cookies de sesión.

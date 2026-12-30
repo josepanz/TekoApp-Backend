@@ -1,0 +1,124 @@
+# CP-SES — Sesiones de usuario y rotación del refresh token (Backend)
+
+Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad general: AUTH-1.
+
+## Unitarios
+
+| ID | Qué verifica | Prioridad | Automatizado en |
+|---|---|---|---|
+| CP-BE-SES-001..003 | El login abre la sesión guardando solo el hash del `jti`; vida larga o corta; fail-closed | P0 | `src/modules/auth/services/auth-token.service.spec.ts` |
+| CP-BE-SES-004..007 | Rotación, gracia, reuso y sesión inválida | P0 | ídem |
+| CP-BE-SES-008..009 | Estados de usuario iguales a los del login | P0 | ídem y `auth.service.spec.ts` |
+| CP-BE-SES-010..011 | Tokens previos sin `sid`: migración única; rechazo si cambió la contraseña | P0 | ídem |
+| CP-BE-SES-012 | Logout revoca sesión y denylist, fail-closed | P0 | ídem |
+| CP-BE-SES-013 | Persistencia: rotación condicional y revocación idempotente | P0 | `src/modules/user-sessions-db/services/user-sessions-db.service.spec.ts` |
+| CP-BE-SES-014 | Cambiar o resetear la contraseña revoca las sesiones en la misma transacción | P0 | `src/modules/auth/repositories/credentials.repository.spec.ts` |
+
+## E2E real
+
+Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic Auth web.
+
+### CP-BE-SES-020 — Refresh rota la cookie
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-020 |
+| Título | Refresh rota la cookie |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Login. 2. `POST /auth/refresh-token`. 3. Repetir con la cookie nueva. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | Cookie `refreshToken` nueva, mismo `sid`, sin extender el vencimiento; la base guarda solo hashes. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `login crea la sesión y el refresh rota la cookie sin extender la sesión` |
+
+### CP-BE-SES-021 — Reuso fuera de la gracia revoca la sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-021 |
+| Título | Reuso fuera de la gracia revoca la sesión |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Login y refresh. 2. Atrasar `rotated_at`. 3. Refresh con la cookie vieja y luego con la nueva. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | 401 en ambos; `revoked_reason=REUSE_DETECTED`. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `reusar el refresh rotado fuera de la gracia da 401 y revoca la sesión` |
+
+### CP-BE-SES-022 — Dos refresh paralelos
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-022 |
+| Título | Dos refresh paralelos |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Login. 2. Dos refresh simultáneos con la misma cookie. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | Ambos devuelven access token; una sola cookie nueva; sesión vigente. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `dos refresh en paralelo responden bien y solo uno rota` |
+
+### CP-BE-SES-023 — Cambio de contraseña revoca todo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-023 |
+| Título | Cambio de contraseña revoca todo |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Dos logins. 2. `PUT /auth/change-password`. 3. Refresh con ambas cookies. 4. Login con la nueva. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | 401 en las previas (`PASSWORD_CHANGED`); la nueva sesión funciona. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `cambiar la contraseña revoca todas las sesiones del usuario` |
+
+### CP-BE-SES-024 — Logout revoca la sesión
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-024 |
+| Título | Logout revoca la sesión |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Login. 2. Logout. 3. Refresh. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | 204 y luego 401; `revoked_reason=LOGOUT`. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `logout revoca la sesión con motivo LOGOUT` |
+
+### CP-BE-SES-025 — Refresh anterior sin `sid`
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-025 |
+| Título | Refresh anterior sin `sid` |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Firmar un refresh sin `sid`. 2. Usarlo. 3. Atrasar `rotated_at` y reusarlo. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | Primero migra y rota; el reuso da 401 y revoca. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `un refresh anterior sin sid se acepta una vez y migra a una sesión` |
+
+### CP-BE-SES-026 — Sesión revocada no emite tokens
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-SES-026 |
+| Título | Sesión revocada no emite tokens |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P0 |
+| Trazabilidad | AUTH-1 |
+| Precondiciones | Stack e2e arriba y sembrado |
+| Pasos | 1. Login. 2. Revocar la fila. 3. Refresh. |
+| Datos de prueba | usuario registrado en el caso |
+| Resultado esperado | 401. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `una sesión revocada en la base no vuelve a emitir tokens` |

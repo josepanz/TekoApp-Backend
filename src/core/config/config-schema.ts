@@ -25,6 +25,13 @@ export const configSchema = Joi.object({
   LINK_TOKEN_FORMAT: Joi.string().valid('jwt', 'opaque').default('jwt'),
   REFRESH_TOKEN_EXPIRES: Joi.string().optional(),
   REFRESH_TOKEN_SHORT_EXPIRES: Joi.string().optional(),
+  // Segundos en los que el refresh token recién rotado sigue dando access token (peticiones
+  // paralelas); pasado ese margen, reusarlo revoca la sesión.
+  REFRESH_REUSE_GRACE_SECONDS: Joi.number()
+    .integer()
+    .min(0)
+    .max(300)
+    .default(30),
 
   // Rutas `/admin/*`: emisor externo de staff. Sin issuer queda apagado; con issuer, el JWKS es
   // obligatorio.

@@ -37,7 +37,7 @@ const mockCreateOrUpdatePassword = jest.fn();
 // ─── Mocks de AuthTokenService ────────────────────────────────────────────────
 
 const mockGenerateTokens = jest.fn();
-const mockGenerateAccessTokenFromRefresh = jest.fn();
+const mockRefreshSession = jest.fn();
 
 // ─── Mocks de NonceService ────────────────────────────────────────────────────
 
@@ -168,7 +168,7 @@ describe('AuthService', () => {
           provide: AuthTokenService,
           useValue: {
             generateTokens: mockGenerateTokens,
-            generateAccessTokenFromRefresh: mockGenerateAccessTokenFromRefresh,
+            refreshSession: mockRefreshSession,
           },
         },
         {
@@ -439,6 +439,20 @@ describe('AuthService', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.accessToken).toBe('access_tok');
+      expect(mockGenerateTokens).toHaveBeenCalledWith(
+        expect.objectContaining({ user: credentials.user }),
+      );
+    });
+
+    it('debe rechazar a un usuario REFUSED, igual que el refresh', async () => {
+      mockFindCredentialsByEmail.mockResolvedValue(
+        buildCredentials(UserStatus.REFUSED),
+      );
+
+      await expect(service.login(loginPayload)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockGenerateTokens).not.toHaveBeenCalled();
     });
   });
 
@@ -652,21 +666,19 @@ describe('AuthService', () => {
   describe('refreshAccessToken', () => {
     it('debe retornar un nuevo accessToken cuando el refresh token es válido', async () => {
       // Arrange
-      mockGenerateAccessTokenFromRefresh.mockResolvedValue('new_access_tok');
+      mockRefreshSession.mockResolvedValue({ accessToken: 'new_access_tok' });
 
       // Act
       const result = await service.refreshAccessToken('refresh_tok');
 
       // Assert
       expect(result.accessToken).toBe('new_access_tok');
-      expect(mockGenerateAccessTokenFromRefresh).toHaveBeenCalledWith(
-        'refresh_tok',
-      );
+      expect(mockRefreshSession).toHaveBeenCalledWith('refresh_tok', undefined);
     });
 
     it('debe propagar UnauthorizedException si el refresh token es inválido', async () => {
       // Arrange
-      mockGenerateAccessTokenFromRefresh.mockRejectedValue(
+      mockRefreshSession.mockRejectedValue(
         new UnauthorizedException('Token inválido'),
       );
 
