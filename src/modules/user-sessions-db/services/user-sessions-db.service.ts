@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SessionRevocationReason, UserSession } from '@prisma/client';
 
 import { PrismaDatasource } from '@core/database/services/prisma.service';
-import { IRotateSession } from '@modules/user-sessions-db/interfaces/user-sessions-db.interface';
+import {
+  IRotateSession,
+  IUserSessionSummary,
+} from '@modules/user-sessions-db/interfaces/user-sessions-db.interface';
 
 @Injectable()
 export class UserSessionsDbService {
@@ -58,5 +61,55 @@ export class UserSessionsDbService {
       where: { familyId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: reason },
     });
+  }
+
+  /** Sesiones vigentes del usuario, sin hashes de token. */
+  async findActiveByUserId(userId: number): Promise<IUserSessionSummary[]> {
+    return await this.prisma.extended.userSession.findMany({
+      where: this.activeOf(userId),
+      orderBy: { lastUsedAt: 'desc' },
+      select: {
+        referenceId: true,
+        familyId: true,
+        userAgent: true,
+        ipAddress: true,
+        createdAt: true,
+        lastUsedAt: true,
+        expiresAt: true,
+      },
+    });
+  }
+
+  /** Devuelve 0 si la sesión no existe, no es del usuario o ya no está vigente. */
+  async revokeByReferenceId(
+    userId: number,
+    referenceId: string,
+    reason: SessionRevocationReason,
+  ): Promise<number> {
+    const { count } = await this.prisma.extended.userSession.updateMany({
+      where: { ...this.activeOf(userId), referenceId },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+    return count;
+  }
+
+  /** Revoca en una sola sentencia las sesiones vigentes del usuario salvo la indicada. */
+  async revokeOthers(
+    userId: number,
+    currentFamilyId: string,
+    reason: SessionRevocationReason,
+  ): Promise<number> {
+    const { count } = await this.prisma.extended.userSession.updateMany({
+      where: {
+        ...this.activeOf(userId),
+        familyId: { not: currentFamilyId },
+      },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+    return count;
+  }
+
+  private activeOf(userId: number): Prisma.UserSessionWhereInput {
+    return { userId, revokedAt: null, expiresAt: { gt: new Date() } };
   }
 }

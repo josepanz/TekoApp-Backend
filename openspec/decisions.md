@@ -1718,3 +1718,9 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Cambiar, crear o resetear la contraseña revoca todas las sesiones, incluida la actual.
 - Los refresh sin `sid` se aceptan una vez y migran, salvo que la contraseña haya cambiado después.
 - El access token ya emitido sigue válido hasta su vencimiento (15 min).
+- El access token lleva `sid` (familia de la sesión), tanto al iniciar sesión como al renovar; los
+  emitidos sin él siguen funcionando.
+- El usuario lista y cierra sus sesiones: `GET /auth/sessions`, `DELETE /auth/sessions/:id` y
+  `POST /auth/sessions/revoke-others` (motivo `USER_REVOKED`). El identificador público es el
+  `referenceId`; una sesión inexistente, ajena o no vigente responde el mismo 404. Sin `sid`,
+  `revoke-others` responde 409 `CURRENT_SESSION_UNKNOWN`.

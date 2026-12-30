@@ -5,6 +5,8 @@ import {
   ApiUnauthorizedResponse,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
+  ApiConflictResponse,
+  ApiNoContentResponse,
   ApiResponse,
 } from '@nestjs/swagger';
 import { UnauthorizedException } from '@nestjs/common';
@@ -155,6 +157,52 @@ export const AuthApiDocs = {
       description:
         'Revoca el token de refresco, invalidando la sesión en el dispositivo actual.',
     }),
+  ),
+
+  listSessions: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Sesiones (dispositivos) abiertas del usuario autenticado.',
+      description:
+        'Solo las vigentes, ordenadas por último uso. `current` marca la sesión del access token usado; es false en todas si el token no tiene `sid`.',
+    }),
+    ApiOkResponse({
+      description: 'Sesiones obtenidas con éxito.',
+      type: [DTO.SessionResponseDTO],
+    }),
+    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
+  ),
+
+  revokeSession: applyDecorators(
+    HttpCode(204),
+    ApiOperation({
+      summary: 'Cierra una sesión propia.',
+      description:
+        'Impide renovar esa sesión (puede ser la actual). Los access token ya emitidos siguen valiendo hasta vencer.',
+    }),
+    ApiNoContentResponse({ description: 'Sesión cerrada.' }),
+    ApiNotFoundResponse({
+      description: 'No existe, no es del usuario o ya no está vigente.',
+    }),
+    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
+  ),
+
+  revokeOtherSessions: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Cierra todas las demás sesiones del usuario.',
+      description:
+        'Impide renovar las otras sesiones. Los access token ya emitidos siguen valiendo hasta vencer.',
+    }),
+    ApiOkResponse({
+      description: 'Cantidad de sesiones cerradas.',
+      type: DTO.RevokedSessionsResponseDTO,
+    }),
+    ApiConflictResponse({
+      description:
+        'CURRENT_SESSION_UNKNOWN: el access token no identifica la sesión actual.',
+    }),
+    ApiUnauthorizedResponse({ description: 'Token inválido o expirado.' }),
   ),
 
   scope: applyDecorators(

@@ -8,7 +8,7 @@ export interface IJwtPayload {
   firstName?: string;
   lastName?: string;
   jti?: string; // refresh tokens emitidos tras DEF-BE-006 y tokens de link
-  sid?: string; // familia de la sesión (solo refresh)
+  sid?: string; // familia de la sesión; ausente en tokens emitidos antes de las sesiones
   tokenType: TokenType;
   iat: number;
   exp: number;

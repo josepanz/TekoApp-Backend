@@ -11,6 +11,8 @@ export interface IUserDataOnJwt {
   profileStatus: UserProfileStatus;
   permissions: string[];
   roles: string[];
+  /** Familia de la sesión del access token; ausente en tokens emitidos antes de las sesiones. */
+  sid?: string;
   /** Solo en rutas `/admin/*` con el emisor externo: PK de `StaffMembers`. */
   staffId?: number;
 }
