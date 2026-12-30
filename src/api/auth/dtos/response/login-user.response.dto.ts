@@ -20,11 +20,4 @@ export class LoginUserResponseDTO {
     required: false,
   })
   refreshToken?: string;
-
-  @ApiProperty({
-    example: false,
-    description: 'Indica si el usuario necesita crear una nueva contraseña.',
-    required: false,
-  })
-  requiredNewPassword?: boolean;
 }

@@ -41,7 +41,7 @@ export class OnboardingApiService {
     }
 
     // Registrar usuario con la contraseña desencriptada
-    const user = await this.onboardingService.registerUser({
+    await this.onboardingService.registerUser({
       firstName: dto.firstName,
       lastName: dto.lastName,
       email: dto.email,
@@ -50,11 +50,6 @@ export class OnboardingApiService {
       acceptedTerms: dto.acceptTerms,
     });
 
-    // Mapear a DTO de respuesta
-    return {
-      referenceId: user.referenceId,
-      email: user.email,
-      status: user.status,
-    };
+    return { accepted: true, message: t('onboarding.CHECK_YOUR_EMAIL') };
   }
 }

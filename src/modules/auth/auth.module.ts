@@ -9,7 +9,10 @@ import { AuthPasswordService } from '@modules/auth/services/auth-password.servic
 import { TokenRevocationService } from '@modules/auth/services/token-revocation.service';
 import { NonceService } from '@modules/auth/services/nonce.service';
 
-import { CredentialsRepository } from '@modules/auth/repositories';
+import {
+  CredentialsRepository,
+  LoginAttemptsRepository,
+} from '@modules/auth/repositories';
 import { nonceRedisProvider } from '@modules/auth/providers/nonce-redis.provider';
 
 @Module({
@@ -23,6 +26,7 @@ import { nonceRedisProvider } from '@modules/auth/providers/nonce-redis.provider
     nonceRedisProvider,
 
     CredentialsRepository,
+    LoginAttemptsRepository,
   ],
   exports: [AuthService, AuthTokenService, AuthPasswordService, NonceService],
 })

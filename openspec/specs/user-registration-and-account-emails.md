@@ -18,7 +18,7 @@ por correo, y notificaciones de eventos de servicio por correo.
 
 **Incluye**:
 - Documentar el contrato real de `POST /onboarding`, `PUT /auth/forgot-password`,
-  `POST /auth/create-password`, `POST /auth/email/verify`, `GET /auth/verification-status`, y los 3
+  `POST /auth/create-password`, `POST /auth/email/verify` y los 3
   endpoints `POST /auth/email/send-*` — todos YA IMPLEMENTADOS, sin cambios de contrato en esta
   fase salvo lo listado en "Gaps a cerrar".
 - `EmailTypeEnum.WELCOME` — email de bienvenida nuevo, disparado tras verificación exitosa (no en
@@ -37,14 +37,17 @@ incluye SMS.
 
 | Endpoint | Guard | DTO / query | Qué hace |
 |---|---|---|---|
-| `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | Crea `Users` en `PENDING_VERIFICATION`, credenciales, dispara email `VERIFICATION` |
-| `POST /auth/email/send-verification` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Reenvía el email de verificación |
+| `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | 202 `{ accepted, message }`. Correo nuevo: crea `Users` en `PENDING_VERIFICATION` y credenciales, envía `VERIFICATION`. Correo registrado: no toca la cuenta y envía `REGISTRATION_ATTEMPT` al dueño |
+| `POST /auth/email/send-verification` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | 202 `{ accepted, message }` siempre; envía después de responder si la cuenta existe |
 | `POST /auth/email/verify` | `BasicAuthGuard` (pre-login) | `VerifyEmailDTO { token }` | Consume el link de verificación y activa al usuario pendiente |
-| `GET /auth/verification-status` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `VerificationStatusQueryDTO` (query, por email) | Consulta si un email ya está verificado, sin necesitar sesión |
-| `POST /auth/email/send-password-reset` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de "olvidé mi contraseña" |
+| `POST /auth/email/send-password-reset` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email de recuperación |
 | `PUT /auth/forgot-password` | `BasicAuthGuard` (pre-login) | `ForgotUserPasswordDTO { token, encryptedNewPassword, encryptedConfirmPassword }` | Aplica la nueva contraseña — `token` es el JWT temporal del email, `encrypted*` cifrados RSA-OAEP |
 | `POST /auth/create-password` | `BasicAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
-| `POST /auth/email/send-create-password` | `BasicAuthGuard` + `UserByEmailLoaderGuard` | `EmailSendRequestDTO { email }` | Dispara el email de invitación/crear contraseña |
+| `POST /auth/email/send-create-password` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email para crear contraseña |
+
+El login exige el correo verificado; sin verificar responde el 401 genérico y reenvía la verificación.
+
+`GET /auth/verification-status` se eliminó (ningún cliente lo consumía y delataba cuentas).
 
 ### Contrato de los links de correo
 
@@ -63,6 +66,7 @@ incluye SMS.
 - Un solo uso; pedir otro correo del mismo tipo invalida el anterior. Éxito: 200 (201 en crear
   contraseña). Token inválido, usado, vencido o de otro tipo: 401, y la pantalla ofrece reenviar
   (`POST /auth/email/send-verification`, `send-password-reset` o `send-create-password`).
+- Completar `forgot-password` o `create-password` también verifica el correo.
 - La verificación responde 200 aunque el usuario ya estuviera verificado, si el link sigue vigente.
 - La Web llama a través de su BFF: `auth/email/verify` debe estar en sus rutas con Basic Auth.
 - Las 3 pantallas todavía no existen en Web ni en Mobile.

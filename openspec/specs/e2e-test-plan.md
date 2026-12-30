@@ -23,7 +23,7 @@ reales, tier por tier, sin saltarse dependencias.
 
 Bloquea todo lo demás si está roto.
 
-- [ ] `POST /onboarding` (registro): éxito, email duplicado (`USER_ALREADY_EXISTS`), password/
+- [ ] `POST /onboarding` (registro): éxito, email duplicado (misma respuesta 202 que uno nuevo), password/
       confirmPassword que no matchean tras desencriptar.
 - [ ] `POST /auth/nonce` + `POST /auth/login`: éxito, credenciales inválidas, usuario sin
       verificar (si aplica el estado).

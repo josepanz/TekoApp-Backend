@@ -56,6 +56,16 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
     return { ...c, referenceId };
   };
 
+  /** Cuenta sin verificar con sesión: ya no se puede abrir sin verificar, así que se revierte. */
+  const unverifiedUser = async () => {
+    const u = await newUser();
+    await db.extended.users.update({
+      where: { referenceId: u.referenceId },
+      data: { status: 'PENDING_VERIFICATION' },
+    });
+    return u;
+  };
+
   const issue = (
     type: LinkTokenType,
     sub: string,
@@ -155,7 +165,7 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
 
   // CP-BE-AUTH-067
   it('el link de verificación activa al usuario, una sola vez y sin sesión', async () => {
-    const u = await newUser();
+    const u = await unverifiedUser();
     expect(await statusOf(u.referenceId)).toBe('PENDING_VERIFICATION');
     const reset = await issue(TokenType.PASSWORD_RESET, u.referenceId);
     for (const token of [reset, u.token]) {
@@ -176,7 +186,7 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
 
   // CP-BE-AUTH-068
   it('ya no se puede verificar el correo solo con la sesión (404)', async () => {
-    const u = await newUser();
+    const u = await unverifiedUser();
     await http
       .get(`${PREFIX}/auth/user-verify`)
       .set(bearer(u.token))

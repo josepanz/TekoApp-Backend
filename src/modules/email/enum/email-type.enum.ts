@@ -10,4 +10,6 @@ export enum EmailTypeEnum {
   PAYMENT_METHOD_CREATED = 'PAYMENT-METHOD-CREATED',
   // DEF-BE-070: aviso de bloqueo temporal del login por intentos fallidos.
   ACCOUNT_LOCKED = 'ACCOUNT-LOCKED',
+  // Alguien intentó registrarse con un correo que ya tiene cuenta.
+  REGISTRATION_ATTEMPT = 'REGISTRATION-ATTEMPT',
 }

@@ -8,11 +8,11 @@ import {
   ApiConflictResponse,
   ApiNoContentResponse,
   ApiResponse,
+  ApiAcceptedResponse,
 } from '@nestjs/swagger';
 import { UnauthorizedException } from '@nestjs/common';
 
 import * as DTO from '@api/auth/dtos';
-import { HttpResponseDOC } from '@common/docs/http-response.doc';
 
 export const AuthApiDocs = {
   login: applyDecorators(
@@ -20,7 +20,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Login del usuario con hash dinámico y nonce.',
       description:
-        'Login del usuario, si es primer login se importan sus datos y configuraciones.',
+        'Correo inexistente, contraseña incorrecta, cuenta sin contraseña y correo sin verificar responden el mismo 401 (errorCode INVALID_CREDENTIALS). Después de responder, a una cuenta sin contraseña se le envía el link para crearla y, con la contraseña correcta, a una sin verificar se le reenvía la verificación. Los estados de la cuenta solo se informan con la contraseña correcta. El bloqueo temporal (429 ACCOUNT_TEMPORARILY_LOCKED) aplica por correo, exista o no.',
     }),
     ApiOkResponse({
       description: 'Usuario logueado exitosamente.',
@@ -29,6 +29,11 @@ export const AuthApiDocs = {
     ApiUnauthorizedResponse({
       description: 'Credenciales inválidas.',
       type: UnauthorizedException,
+    }),
+    ApiResponse({
+      status: 429,
+      description:
+        'ACCOUNT_TEMPORARILY_LOCKED (con retryAfter) o límite por IP.',
     }),
   ),
 
@@ -62,7 +67,10 @@ export const AuthApiDocs = {
       description: 'Contraseña actualizada correctamente.',
       type: DTO.PasswordResponseDTO,
     }),
-    ApiUnauthorizedResponse({ description: 'Credenciales inválidas.' }),
+    ApiUnauthorizedResponse({
+      description:
+        'INVALID_CREDENTIALS: mismo 401 para usuario inexistente, sin contraseña, sin verificar (se reenvía la verificación) o contraseña actual incorrecta.',
+    }),
     ApiBadRequestResponse({
       description: 'La nueva contraseña no cumple la política de complejidad.',
     }),
@@ -138,7 +146,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Refresca el token de acceso usando el token de refresco.',
       description:
-        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
+        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Exige el correo verificado. Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
     }),
     ApiResponse({
       status: 200,
@@ -233,53 +241,35 @@ export const AuthApiDocs = {
     }),
   ),
 
-  verificationStatus: applyDecorators(
-    HttpCode(200),
-    ApiOperation({
-      summary: 'Consulta el estado de verificación del email del usuario.',
-      description: 'Endpoint para consultar si un email ya ha sido verificado.',
-    }),
-    ApiOkResponse({
-      description: 'Estado de verificación consultado exitosamente.',
-    }),
-  ),
-
   sendVerificationEmail: applyDecorators(
-    HttpCode(200),
     ApiOperation({
       summary: 'Enviar email de verificación',
+      description:
+        'Responde siempre lo mismo, exista o no la cuenta. La búsqueda y el envío ocurren después de responder; al superar el cupo por dirección el correo se descarta en silencio. El 429 solo aplica por IP.',
     }),
-    ApiResponse({
-      status: 200,
-      description: 'Email de verificación enviado correctamente.',
-    }),
+    ApiAcceptedResponse({ type: DTO.AccountEmailAcceptedResponseDTO }),
     ApiBadRequestResponse({ description: 'Solicitud inválida.' }),
-    ApiNotFoundResponse({ description: 'Usuario no encontrado' }),
   ),
 
   sendPasswordResetEmail: applyDecorators(
-    HttpCode(200),
     ApiOperation({
       summary: 'Enviar email para recuperación de contraseña',
+      description:
+        'Responde siempre lo mismo, exista o no la cuenta. La búsqueda y el envío ocurren después de responder; al superar el cupo por dirección el correo se descarta en silencio. El 429 solo aplica por IP.',
     }),
-    ApiResponse({
-      status: 200,
-      description: 'Email de recuperación enviado correctamente.',
-    }),
+    ApiAcceptedResponse({ type: DTO.AccountEmailAcceptedResponseDTO }),
     ApiBadRequestResponse({ description: 'Solicitud inválida.' }),
-    ApiNotFoundResponse({ description: 'Usuario no encontrado' }),
   ),
 
   sendCreatePasswordEmail: applyDecorators(
     ApiOperation({
-      summary: 'Enviar email para recuperación de contraseña',
+      summary: 'Enviar email para crear la contraseña',
       operationId: 'sendCreatePasswordEmail',
+      description:
+        'Responde siempre lo mismo, exista o no la cuenta. La búsqueda y el envío ocurren después de responder; al superar el cupo por dirección el correo se descarta en silencio. El 429 solo aplica por IP.',
     }),
-    ApiOkResponse({
-      description: 'Email de recuperación enviado correctamente.',
-      type: DTO.PasswordOnlyMessageResponseDTO,
-    }),
-    HttpResponseDOC(),
+    ApiAcceptedResponse({ type: DTO.AccountEmailAcceptedResponseDTO }),
+    ApiBadRequestResponse({ description: 'Solicitud inválida.' }),
   ),
 };
 

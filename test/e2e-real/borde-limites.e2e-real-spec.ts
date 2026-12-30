@@ -112,15 +112,14 @@ describe('Borde de la API (e2e real)', () => {
   });
 
   // CP-BE-SEC-BORDE-004
-  it('el envío de correos se limita por dirección de destino', async () => {
+  it('superar el cupo de correos de una dirección sigue respondiendo 202', async () => {
     await clearLimiterKeys();
     const email = `destino_${uniqueSuffix()}@e2e.tekoapp.local`;
     const send = () =>
       basic(ctx.http.post(`${PREFIX}/auth/email/send-verification`)).send({
         email,
       });
-    for (let i = 1; i <= 3; i++) await send().expect(404);
-    await send().expect(429);
+    for (let i = 1; i <= 5; i++) await send().expect(202);
     await clearLimiterKeys();
   });
 });

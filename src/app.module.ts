@@ -74,11 +74,6 @@ export class AppModule implements NestModule {
       // Alta y consultas/envíos previos a la sesión: permiten enumerar cuentas.
       { path: 'onboarding', method: RequestMethod.POST, version: '1' },
       {
-        path: 'auth/verification-status',
-        method: RequestMethod.GET,
-        version: '1',
-      },
-      {
         path: 'auth/email/send-verification',
         method: RequestMethod.POST,
         version: '1',
@@ -90,25 +85,13 @@ export class AppModule implements NestModule {
       },
     );
 
-    // Tope de correos por dirección de destino, venga de la IP que venga.
-    consumer.apply(limiters.emailRecipient).forRoutes(
-      { path: 'onboarding', method: RequestMethod.POST, version: '1' },
-      {
-        path: 'auth/email/send-verification',
-        method: RequestMethod.POST,
-        version: '1',
-      },
-      {
-        path: 'auth/email/send-create-password',
-        method: RequestMethod.POST,
-        version: '1',
-      },
-      {
-        path: 'auth/email/send-password-reset',
-        method: RequestMethod.POST,
-        version: '1',
-      },
-    );
+    // Tope de correos por dirección de destino, venga de la IP que venga. Los `auth/email/send-*`
+    // lo aplican en silencio con `EmailQuotaService`: un 429 solo para ellos delataría cuentas.
+    consumer.apply(limiters.emailRecipient).forRoutes({
+      path: 'onboarding',
+      method: RequestMethod.POST,
+      version: '1',
+    });
 
     consumer
       .apply(limiters.gatewayCallbackIp, limiters.gatewayCallbackRef)

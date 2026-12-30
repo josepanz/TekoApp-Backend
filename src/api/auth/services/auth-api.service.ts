@@ -14,6 +14,11 @@ import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthService } from '@modules/auth/services/auth.service';
 import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { EmailService } from '@modules/email/services/email.service';
+import { EmailQuotaService } from '@modules/email/services/email-quota.service';
+import {
+  InvalidCredentialsException,
+  UnverifiedEmailException,
+} from '@modules/auth/exceptions/invalid-credentials.exception';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { UploadsService } from '@api/uploads/services/uploads.service';
@@ -34,6 +39,7 @@ export class AuthApiService {
     private readonly userService: UsersDBService,
     private readonly authService: AuthService,
     private readonly emailService: EmailService,
+    private readonly emailQuota: EmailQuotaService,
     private readonly linkTokenService: LinkTokenService,
     private readonly uploadsService: UploadsService,
     private readonly uploadsAccessService: UploadsAccessService,
@@ -107,7 +113,11 @@ export class AuthApiService {
       });
     } catch (error) {
       // DEF-BE-070: aviso al dueño solo en el intento que dispara el bloqueo temporal.
-      if (error instanceof AccountLockedException && error.newlyLocked) {
+      if (
+        error instanceof AccountLockedException &&
+        error.newlyLocked &&
+        error.user
+      ) {
         this.sendSecurityEmail(
           error.user.email,
           EmailTypeEnum.ACCOUNT_LOCKED,
@@ -121,29 +131,34 @@ export class AuthApiService {
       throw error;
     }
 
-    if (loginResult.success) {
-      // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del
-      // login (fire-and-forget vía sendSecurityEmail).
-      if (loginResult.user) {
-        this.sendSecurityEmail(
-          loginResult.user.email,
-          EmailTypeEnum.LOGIN,
-          loginResult.user,
+    if (!loginResult.success) {
+      // El correo que le falta a la cuenta (crear la contraseña o verificarse) sale después de
+      // responder, con el mismo 401 que recibe un correo inexistente.
+      if (loginResult.pending) {
+        this.sendAccountEmail(
+          dto.email,
+          loginResult.pending === 'EMAIL_VERIFICATION'
+            ? EmailTypeEnum.VERIFICATION
+            : EmailTypeEnum.CREATE_PASSWORD,
         );
       }
-      return {
-        login: true,
-        accessToken: loginResult.accessToken,
-        refreshToken: loginResult.refreshToken,
-        requiredNewPassword: false,
-      };
+      throw new InvalidCredentialsException();
     }
 
-    if (loginResult.requiresPasswordCreation) {
-      return { login: false, requiredNewPassword: true };
+    // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del
+    // login (fire-and-forget vía sendSecurityEmail).
+    if (loginResult.user) {
+      this.sendSecurityEmail(
+        loginResult.user.email,
+        EmailTypeEnum.LOGIN,
+        loginResult.user,
+      );
     }
-
-    return { login: false, requiredNewPassword: false };
+    return {
+      login: true,
+      accessToken: loginResult.accessToken,
+      refreshToken: loginResult.refreshToken,
+    };
   }
 
   async createPasswordWithToken(dto: DTO.CreatePasswordDTO): Promise<{
@@ -159,12 +174,24 @@ export class AuthApiService {
         if (!user || (dto.email && dto.email !== user.email)) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        return await this.authService.createPassword({
+        const created = await this.authService.createPassword({
           email: user.email,
           encryptedPassword: dto.encryptedPassword,
         });
+        await this.confirmEmail(user);
+        return created;
       },
     );
+  }
+
+  /**
+   * Quien completa una operación desde un link enviado a su correo demostró que la dirección es
+   * suya. Solo pasa a ACTIVE quien está pendiente de verificar.
+   */
+  private async confirmEmail(user: Users): Promise<void> {
+    if (user.status === UserStatus.PENDING_VERIFICATION) {
+      await this.authService.verifyUser(user.id);
+    }
   }
 
   async updatePassword(
@@ -188,7 +215,15 @@ export class AuthApiService {
   async changeExpiredPassword(
     dto: DTO.ChangeExpiredPasswordDTO,
   ): Promise<{ success: boolean; message: string }> {
-    const result = await this.authService.changeExpiredPassword(dto);
+    let result: Awaited<ReturnType<AuthService['changeExpiredPassword']>>;
+    try {
+      result = await this.authService.changeExpiredPassword(dto);
+    } catch (error) {
+      if (error instanceof UnverifiedEmailException) {
+        this.sendAccountEmail(dto.email, EmailTypeEnum.VERIFICATION);
+      }
+      throw error;
+    }
     this.sendSecurityEmail(
       result.user.email,
       EmailTypeEnum.PASSWORD_CHANGED,
@@ -265,11 +300,13 @@ export class AuthApiService {
         if (!user) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        return await this.authService.resetPassword({
+        const reset = await this.authService.resetPassword({
           email: user.email,
           encryptedNewPassword: dto.encryptedNewPassword,
           encryptedConfirmPassword: dto.encryptedConfirmPassword,
         });
+        await this.confirmEmail(user);
+        return reset;
       },
     );
     // Tarea 6: confirmación de que el reseteo se completó — distinto del email FORGOT_PASSWORD
@@ -337,41 +374,48 @@ export class AuthApiService {
         if (!user) {
           throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
         }
-        if (user.status === UserStatus.PENDING_VERIFICATION) {
-          await this.authService.verifyUser(user.id);
-        }
+        await this.confirmEmail(user);
       },
     );
     return { message: t('auth.EMAIL_VERIFIED') };
   }
 
-  async userVerificationStatus(
-    user: Users,
-  ): Promise<{ verified: boolean; email: string }> {
-    return await this.authService.checkVerificationStatus(user);
+  sendVerificationEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.VERIFICATION);
   }
 
-  async sendVerificationEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.VERIFICATION,
-      user,
-    );
+  sendPasswordResetEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.FORGOT_PASSWORD);
   }
 
-  async sendPasswordResetEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.FORGOT_PASSWORD,
-      user,
-    );
+  sendPasswordCreationEmail(to: string): DTO.AccountEmailAcceptedResponseDTO {
+    return this.acceptAccountEmail(to, EmailTypeEnum.CREATE_PASSWORD);
   }
 
-  async sendPasswordCreationEmail(to: string, user: Users): Promise<void> {
-    await this.emailService.sendEmailByType(
-      to,
-      EmailTypeEnum.CREATE_PASSWORD,
-      user,
-    );
+  private acceptAccountEmail(
+    to: string,
+    emailType: EmailTypeEnum,
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    this.sendAccountEmail(to, emailType);
+    return { accepted: true, message: t('auth.ACCOUNT_EMAIL_ACCEPTED') };
+  }
+
+  /**
+   * Busca la cuenta y envía el correo sin que la respuesta lo espere: ni el resultado ni el tiempo
+   * de respuesta dependen de que exista. El cupo por dirección se cuenta antes de buscarla.
+   */
+  private sendAccountEmail(to: string, emailType: EmailTypeEnum): void {
+    void (async () => {
+      try {
+        if (!(await this.emailQuota.tryAcquire(to))) return;
+        const user = await this.userService.findActiveUserByEmail(to);
+        if (!user) return;
+        await this.emailService.sendEmailByType(to, emailType, user);
+      } catch (error) {
+        this.logger.error(
+          `Error enviando el correo ${emailType} a ${to}: ${String(error)}`,
+        );
+      }
+    })();
   }
 }

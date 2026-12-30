@@ -23,6 +23,7 @@ import {
   rsaEncrypt,
   uniqueSuffix,
 } from './helpers/e2e-app';
+import { plomeriaCategoryId } from './helpers/w2';
 
 const HTTP_NAME: Record<number, string> = {
   400: 'Bad Request',
@@ -37,6 +38,8 @@ describe('Contrato de error uniforme (e2e real)', () => {
   let http: E2eApp['http'];
   let pem: string;
   let cliente: string;
+  let profesional: string;
+  let categoryId: number;
 
   beforeAll(async () => {
     ctx = await bootApp();
@@ -45,6 +48,10 @@ describe('Contrato de error uniforme (e2e real)', () => {
     cliente = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
+    profesional = (
+      await login(http, FIXTURE.proAprobado.email, FIXTURE.proAprobado.password)
+    ).accessToken;
+    categoryId = await plomeriaCategoryId(http);
   });
   afterAll(async () => {
     await ctx?.close();
@@ -85,8 +92,13 @@ describe('Contrato de error uniforme (e2e real)', () => {
     ],
     [
       409,
-      'onboarding con email duplicado',
-      () => onboard(FIXTURE.clienteA.email),
+      'profesional que se postula de nuevo',
+      () =>
+        http.post(`${PREFIX}/professionals`).set(bearer(profesional)).send({
+          categoryId,
+          description: 'Postulación repetida',
+          hourlyRate: 40000,
+        }),
     ],
   ];
 

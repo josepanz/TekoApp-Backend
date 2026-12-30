@@ -21,14 +21,16 @@ export class PasswordOnlyMessageResponseDTO {
   message!: string;
 }
 
-export class VerificationStatusResponseDTO {
-  @ApiProperty({ description: 'Indica si el usuario está verificado' })
-  @IsBoolean()
-  verified!: boolean;
+export class AccountEmailAcceptedResponseDTO {
+  @ApiProperty({
+    example: true,
+    description:
+      'El pedido se aceptó. No indica que exista una cuenta ni que se haya enviado un correo.',
+  })
+  accepted!: boolean;
 
-  @ApiProperty({ description: 'Dirección de correo electrónico del usuario' })
-  @IsString()
-  email!: string;
+  @ApiProperty({ description: 'Texto para mostrar, igual en todos los casos' })
+  message!: string;
 }
 
 export class RefreshTokenResponseDTO {
