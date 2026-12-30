@@ -62,28 +62,30 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
   describe('Registro POST /onboarding', () => {
     // CP-BE-AUTH-007
-    it('registra un usuario nuevo (201, PENDING_VERIFICATION)', async () => {
+    it('registra un usuario nuevo (202, queda PENDING_VERIFICATION)', async () => {
       const email = newEmail();
       const res = await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
-        .expect(201);
-      const data = unwrap(res.body);
-      expect(data.email).toBe(email);
-      expect(data.status).toBe('PENDING_VERIFICATION');
-      expect(data.referenceId).toEqual(expect.any(String));
+        .expect(202);
+      expect(unwrap(res.body).accepted).toBe(true);
+      const s = await login(http, email, E2E_PASSWORD);
+      const me = await http
+        .get(`${PREFIX}/auth/me`)
+        .set(bearer(s.accessToken))
+        .expect(200);
+      expect(unwrap(me.body).status).toBe('PENDING_VERIFICATION');
     });
 
     // CP-BE-AUTH-008
-    it('rechaza email duplicado con 409 (USER_ALREADY_EXISTS)', async () => {
+    it('un email duplicado responde igual que uno nuevo (202)', async () => {
       const email = newEmail();
-      await basic(http.post(`${PREFIX}/onboarding`))
+      const first = await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
-        .expect(201);
-      const res = await basic(http.post(`${PREFIX}/onboarding`))
+        .expect(202);
+      const second = await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
-        .expect(409);
-      expect(res.body.success).toBe(false);
-      expect(res.body.error.message).toMatch(/ya existe/i);
+        .expect(202);
+      expect(unwrap(second.body)).toEqual(unwrap(first.body));
     });
 
     // CP-BE-AUTH-009
@@ -107,7 +109,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
       const email = newEmail();
       await basic(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
-        .expect(201);
+        .expect(202);
       const s = await login(http, email, E2E_PASSWORD);
       const payload = JSON.parse(
         Buffer.from(s.accessToken.split('.')[1], 'base64url').toString(),

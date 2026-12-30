@@ -33,7 +33,7 @@ export async function registerUser(
 ): Promise<NewUser> {
   const pem = await getPublicKey(http);
   const email = `${prefix}_${uniqueSuffix()}@e2e.tekoapp.local`;
-  const res = await basic(http.post(`${PREFIX}/onboarding`))
+  await basic(http.post(`${PREFIX}/onboarding`))
     .send({
       firstName,
       lastName: 'Prueba',
@@ -43,9 +43,13 @@ export async function registerUser(
       confirmPassword: rsaEncrypt(pem, E2E_PASSWORD),
       acceptTerms: true,
     })
-    .expect(201);
-  const referenceId = unwrap(res.body).referenceId as string;
+    .expect(202);
   const s = await login(http, email, E2E_PASSWORD);
+  const me = await http
+    .get(`${PREFIX}/auth/me`)
+    .set(bearer(s.accessToken))
+    .expect(200);
+  const referenceId = unwrap(me.body).id as string;
   // Desde 2026-12-21 el deslinde de contenido de usuario se exige por defecto para crear servicios
   // y calificaciones: los usuarios de prueba lo aceptan salvo que el caso pida lo contrario.
   if (options.acceptContentLiability ?? true) {
