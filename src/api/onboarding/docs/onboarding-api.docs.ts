@@ -4,7 +4,6 @@ import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
-  ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import { OnboardingUserResponseDTO } from '../dtos/response';
@@ -28,9 +27,6 @@ export const OnboardingApiDocs = {
     ApiUnauthorizedResponse({
       description: 'Credenciales inválidas.',
       type: UnauthorizedException,
-    }),
-    ApiForbiddenResponse({
-      description: 'Usuario bloqueado.',
     }),
     ApiInternalServerErrorResponse({
       description: 'Error interno del servidor al procesar la solicitud.',

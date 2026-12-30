@@ -15,6 +15,16 @@ import { UnauthorizedException } from '@nestjs/common';
 import * as DTO from '@api/auth/dtos';
 
 export const AuthApiDocs = {
+  captchaConfig: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Configuración pública del captcha.',
+      description:
+        'Modo, sitekey, URL del emisor y acción de cada formulario. Con `mode=off`, `siteKey` e `issuer` son null. Con `enforce`, login, cambio de contraseña expirada, registro y los `send-*` exigen la cabecera `X-Captcha-Token`.',
+    }),
+    ApiOkResponse({ type: DTO.CaptchaConfigResponseDTO }),
+  ),
+
   login: applyDecorators(
     HttpCode(200),
     ApiOperation({

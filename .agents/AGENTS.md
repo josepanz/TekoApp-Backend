@@ -46,6 +46,7 @@ JWT custom — access token + refresh token + cookies. Basic Auth para endpoints
 Siempre usar guards y decorators de `modules/auth`. Nunca implementar autenticación inline.
 El refresh token pertenece a una sesión (`user_sessions`, claim `sid`) y se rota en cada uso; el cliente debe conservar la cookie nueva. Todo cambio de contraseña pasa por `CredentialsRepository.rotatePassword`, que revoca las sesiones en la misma transacción.
 Las rutas públicas de cuenta (login, `send-*`, registro, contraseña expirada) no revelan si un correo existe: misma respuesta y trabajo comparable; nunca agregar ahí un 404/409 ni un envío que la respuesta espere. Ver `openspec/decisions.md`.
+Login, contraseña expirada, registro y `send-*` pasan por captcha (`@UseGuards(BasicAuthGuard, CaptchaGuard)` + `@CaptchaAction`, `CAPTCHA_MODE`): una ruta pública nueva de cuenta lo declara igual. Ver `modules/captcha`.
 Sin el correo verificado (`PENDING_VERIFICATION`) no se abre ni se renueva sesión, y la respuesta es el 401 genérico.
 El usuario administra sus dispositivos en `/auth/sessions` (listar, cerrar una, cerrar las demás); el access token lleva `sid` para marcar la sesión actual.
 

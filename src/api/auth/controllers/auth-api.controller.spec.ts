@@ -6,6 +6,8 @@ import type { Request, Response } from 'express';
 import { AuthApiController } from './auth-api.controller';
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CaptchaService } from '@modules/captcha/services/captcha.service';
 import { IAuthenticatedRequest } from '@api/auth/interfaces';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
@@ -29,6 +31,7 @@ const mockRefreshAccessToken = jest.fn();
 const mockLogout = jest.fn();
 const mockClearSession = jest.fn();
 const mockScope = jest.fn();
+const mockPublicConfig = jest.fn();
 const mockVerifyEmail = jest.fn();
 const mockSendVerificationEmail = jest.fn();
 const mockSendPasswordCreationEmail = jest.fn();
@@ -70,6 +73,10 @@ describe('AuthApiController', () => {
           },
         },
         {
+          provide: CaptchaService,
+          useValue: { publicConfig: mockPublicConfig },
+        },
+        {
           provide: AuthCookieService,
           useValue: {
             setAccessToken: mockSetAccessToken,
@@ -83,6 +90,8 @@ describe('AuthApiController', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue(passGuard)
       .overrideGuard(PermissionsGuard)
+      .useValue(passGuard)
+      .overrideGuard(CaptchaGuard)
       .useValue(passGuard)
       .overrideGuard(BasicAuthGuard)
       .useValue(passGuard)
@@ -563,5 +572,13 @@ describe('AuthApiController', () => {
       ) as number;
       expect(code).toBe(204);
     });
+  });
+
+  // CP-BE-CAP-017
+  it('captchaConfig devuelve la configuración pública', () => {
+    const config = { mode: 'off', siteKey: null, issuer: null, actions: {} };
+    mockPublicConfig.mockReturnValue(config);
+
+    expect(controller.captchaConfig()).toBe(config);
   });
 });

@@ -23,6 +23,10 @@ import { IAuthenticatedRequest } from '@api/auth/interfaces';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
 
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CaptchaService } from '@modules/captcha/services/captcha.service';
+
 import { User } from '@common/decorators/user.decorator';
 import { getClientIp } from '@common/helpers/client-ip.helper';
 
@@ -38,11 +42,21 @@ export class AuthApiController {
   constructor(
     private readonly authApiService: AuthApiService,
     private readonly cookieService: AuthCookieService,
+    private readonly captchaService: CaptchaService,
   ) {}
+
+  @Get('captcha-config')
+  @ApiBasicAuth()
+  @UseGuards(BasicAuthGuard)
+  @AuthDocs('captchaConfig')
+  captchaConfig(): DTO.CaptchaConfigResponseDTO {
+    return this.captchaService.publicConfig();
+  }
 
   @Post('login')
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('login')
   @AuthDocs('login')
   async login(
     @Body() dto: DTO.LoginUserDTO,
@@ -94,7 +108,8 @@ export class AuthApiController {
 
   @Put('change-expired-password')
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('login')
   @AuthDocs('changeExpiredPassword')
   async changeExpiredPassword(
     @Body() dto: DTO.ChangeExpiredPasswordDTO,
@@ -220,7 +235,8 @@ export class AuthApiController {
   @Post('email/send-verification')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('email')
   @AuthDocs('sendVerificationEmail')
   sendVerificationEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
@@ -231,7 +247,8 @@ export class AuthApiController {
   @Post('email/send-create-password')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('email')
   @AuthDocs('sendCreatePasswordEmail')
   sendCreatePasswordEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
@@ -242,7 +259,8 @@ export class AuthApiController {
   @Post('email/send-password-reset')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('reset')
   @AuthDocs('sendPasswordResetEmail')
   sendPasswordResetEmail(
     @Body() dto: DTO.EmailSendRequestDTO,

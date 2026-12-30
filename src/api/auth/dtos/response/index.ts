@@ -5,3 +5,4 @@ export * from './nonce.response.dto';
 export * from './me.response.dto';
 export * from './public-key.response.dto';
 export * from './session.response.dto';
+export * from './captcha-config.response.dto';

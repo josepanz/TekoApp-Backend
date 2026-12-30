@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiBasicAuth } from '@nestjs/swagger';
 import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
 import * as DTO from '@/api/onboarding/dtos';
 import { OnboardingDocs } from '@api/onboarding/docs/onboarding-api.docs';
 import { OnboardingApiService } from '@api/onboarding/services/onboarding-api.service';
@@ -20,7 +22,8 @@ export class OnboardingController {
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @UseGuards(BasicAuthGuard, CaptchaGuard)
+  @CaptchaAction('register')
   @OnboardingDocs('onboarding')
   async onboarding(
     @Body() dto: DTO.OnboardingUserRequestDTO,

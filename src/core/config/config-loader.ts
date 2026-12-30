@@ -67,6 +67,19 @@ export const APP_CONFIG = registerAs('config', () => {
         ? parseInt(process.env.PASSWORD_HISTORY_LIMIT)
         : 5,
     },
+    // Captcha de las rutas públicas de cuenta. El schema ya rechazó otros valores de modo.
+    captcha: {
+      mode: (process.env.CAPTCHA_MODE || 'off') as 'off' | 'shadow' | 'enforce',
+      siteverifyUrl: process.env.CAPTCHA_SITEVERIFY_URL ?? '',
+      secret: process.env.CAPTCHA_SECRET ?? '',
+      siteKey: process.env.CAPTCHA_SITE_KEY ?? '',
+      issuer: (process.env.CAPTCHA_ISSUER ?? '').replace(/\/+$/, ''),
+      allowedHostnames: (process.env.CAPTCHA_ALLOWED_HOSTNAMES ?? '')
+        .split(',')
+        .map((hostname) => hostname.trim().toLowerCase())
+        .filter(Boolean),
+      timeoutMs: Number(process.env.CAPTCHA_TIMEOUT_MS || 3000),
+    },
     // Autenticación de las rutas `/admin/*` (ver openspec/decisions.md). Sin `GUARDIAN_ISSUER` el
     // emisor externo queda apagado.
     adminAuth: {

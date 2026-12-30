@@ -750,6 +750,11 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |
 | `UPLOAD_MAX_MB_*` | avatar 3, imagen 5, documento 8, portafolio 8, identidad 5 | Tamaño de archivo |
 | `FRONTEND_URL` | `http://localhost:3001` | Origen CORS del WebSocket y base de los links de correo |
+| `CAPTCHA_MODE` | `off` | Captcha de login, registro y `send-*`: `off`, `shadow` (solo registra) o `enforce` |
+| `CAPTCHA_SITEVERIFY_URL` / `CAPTCHA_SECRET` | vacío (obligatorias si no es `off`) | `POST {issuer}/captcha/v1/siteverify` de guardian y la secreta del sitio |
+| `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
+| `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |
+| `CAPTCHA_TIMEOUT_MS` | 3000 | Espera máxima al verificador |
 | `REALTIME_TICKET_TTL_SEC` | 60 | Vida del ticket de `POST /v1/realtime/ticket` |
 | `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
 | `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |

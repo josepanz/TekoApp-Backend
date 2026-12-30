@@ -217,4 +217,58 @@ describe('validación de variables de entorno', () => {
       'BFF_FORWARD_SECRET',
     );
   });
+
+  // CP-BE-CAP-014
+  it.each(['', 'off'])(
+    'con CAPTCHA_MODE=%j no valida el resto del captcha',
+    (mode) => {
+      const env = {
+        ...minimalEnv(),
+        CAPTCHA_MODE: mode,
+        CAPTCHA_SITEVERIFY_URL: 'no es una url',
+        CAPTCHA_TIMEOUT_MS: 'x',
+      };
+
+      expect(errorOf(env)).toBe('');
+    },
+  );
+
+  // CP-BE-CAP-015
+  it.each(['shadow', 'enforce'])(
+    'con CAPTCHA_MODE=%s exige URL, secreto, sitekey e issuer válidos',
+    (mode) => {
+      const missing = errorOf({ ...minimalEnv(), CAPTCHA_MODE: mode });
+      const complete = {
+        ...minimalEnv(),
+        CAPTCHA_MODE: mode,
+        CAPTCHA_SITEVERIFY_URL: 'http://127.0.0.1:4000/captcha/v1/siteverify',
+        CAPTCHA_SECRET: 'secreto',
+        CAPTCHA_SITE_KEY: 'sitekey',
+        CAPTCHA_ISSUER: 'https://auth.example.com',
+      };
+
+      for (const key of [
+        'CAPTCHA_SITEVERIFY_URL',
+        'CAPTCHA_SECRET',
+        'CAPTCHA_SITE_KEY',
+        'CAPTCHA_ISSUER',
+      ]) {
+        expect(missing).toContain(`falta ${key}`);
+      }
+      expect(errorOf(complete)).toBe('');
+      expect(errorOf({ ...complete, CAPTCHA_ISSUER: 'auth' })).toContain(
+        'CAPTCHA_ISSUER',
+      );
+      expect(errorOf({ ...complete, CAPTCHA_TIMEOUT_MS: '0' })).toContain(
+        'CAPTCHA_TIMEOUT_MS',
+      );
+    },
+  );
+
+  // CP-BE-CAP-016
+  it('rechaza un CAPTCHA_MODE desconocido', () => {
+    expect(errorOf({ ...minimalEnv(), CAPTCHA_MODE: 'on' })).toContain(
+      'CAPTCHA_MODE',
+    );
+  });
 });
