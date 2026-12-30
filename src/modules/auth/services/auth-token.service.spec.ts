@@ -232,6 +232,59 @@ describe('AuthTokenService', () => {
     });
   });
 
+  // CP-BE-SES-035
+  describe('claim sid del access token', () => {
+    const accessSid = () => signedCalls('accessToken')[0][1].sid;
+
+    it('login: el access token lleva la familia de la sesión creada', async () => {
+      await service.generateTokens({ user: buildUser(), rememberMe: false });
+
+      expect(accessSid()).toBe(signedCalls('refreshToken')[0][1].sid);
+      expect(accessSid()).toEqual(expect.any(String));
+    });
+
+    it('refresh con rotación: conserva la familia', async () => {
+      verify.mockReturnValue(sidPayload());
+      mockSessionFind.mockResolvedValue(buildSession());
+      mockSessionRotate.mockResolvedValue(true);
+
+      await service.refreshSession('rt');
+
+      expect(accessSid()).toBe('fam-1');
+    });
+
+    it('refresh dentro de la gracia: conserva la familia', async () => {
+      verify.mockReturnValue(sidPayload({ jti: 'jti-old' }));
+      mockSessionFind.mockResolvedValue(
+        buildSession({
+          previousTokenHash: sha('jti-old'),
+          rotatedAt: new Date(),
+        }),
+      );
+
+      await service.refreshSession('rt');
+
+      expect(accessSid()).toBe('fam-1');
+    });
+
+    // CP-BE-SES-036
+    it('una sesión cerrada por el usuario (USER_REVOKED) no se puede renovar', async () => {
+      verify.mockReturnValue(sidPayload());
+      mockSessionFind.mockResolvedValue(
+        buildSession({
+          revokedAt: new Date(),
+          revokedReason: 'USER_REVOKED',
+        }),
+      );
+
+      await expect(service.refreshSession('rt')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(signedCalls('accessToken')).toHaveLength(0);
+      expect(mockSessionRotate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('refreshSession: rotación', () => {
     it('debe rotar cuando el jti presentado es el vigente', async () => {
       verify.mockReturnValue(sidPayload());

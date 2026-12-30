@@ -64,6 +64,25 @@ describe('JwtStrategy.validate', () => {
     // Assert
     expect(result.id).toBe(1);
     expect(mockFindActiveUser).toHaveBeenCalledWith('a@b.c');
+    // Un access token anterior a las sesiones no trae `sid` y sigue autenticando.
+    expect(result.sid).toBeUndefined();
+  });
+
+  // CP-BE-SES-037
+  it('expone el sid del access token', async () => {
+    mockFindActiveUser.mockResolvedValue({
+      id: 1,
+      permissions: [],
+      roles: [],
+    });
+
+    const result = await strategy.validate({
+      email: 'a@b.c',
+      sid: 'fam-1',
+      tokenType: 'accessToken',
+    } as never);
+
+    expect(result.sid).toBe('fam-1');
   });
 
   it('debe rechazar con 401 si el usuario no existe', async () => {

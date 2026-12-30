@@ -66,6 +66,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       profileStatus: user.profileStatus,
       permissions: permissions,
       roles: user.roles.map((ur) => ur.role?.name).filter(Boolean),
+      sid: payload.sid,
     };
   }
 }

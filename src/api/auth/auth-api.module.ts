@@ -9,8 +9,11 @@ import { AuthModule } from '@modules/auth/auth.module';
 import { EmailModule } from '@modules/email/email.module';
 import { LinkTokenModule } from '@modules/link-token/link-token.module';
 import { UploadsModule } from '@api/uploads/uploads.module';
+import { UserSessionsDbModule } from '@modules/user-sessions-db/user-sessions-db.module';
 
 import { AuthApiController } from '@api/auth/controllers/auth-api.controller';
+import { AuthSessionsApiController } from '@api/auth/controllers/auth-sessions-api.controller';
+import { AuthSessionsApiService } from '@api/auth/services/auth-sessions-api.service';
 import { JwtStrategy, JwtRefreshStrategy } from '@modules/auth/strategies';
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -23,12 +26,14 @@ import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
     EmailModule,
     LinkTokenModule,
     UploadsModule,
+    UserSessionsDbModule,
     JwtModule.register({}),
     PassportModule.register({ defaultStrategy: 'jwt' }),
   ],
-  controllers: [AuthApiController],
+  controllers: [AuthApiController, AuthSessionsApiController],
   providers: [
     AuthApiService,
+    AuthSessionsApiService,
     AuthCookieService,
     JwtStrategy,
     JwtRefreshStrategy,

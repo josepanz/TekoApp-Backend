@@ -47,8 +47,10 @@ type SessionUser = Pick<
 >;
 
 /**
- * Tokens de autenticación JWT. El access token es stateless; el refresh token pertenece a una
- * sesión (`sid`) y se rota en cada uso: reusar uno ya rotado revoca la sesión.
+ * Tokens de autenticación JWT. El refresh token pertenece a una sesión (`sid`) y se rota en cada
+ * uso: reusar uno ya rotado revoca la sesión. El access token lleva el mismo `sid` para que el
+ * usuario reconozca su sesión actual, pero es stateless: cerrar una sesión impide renovarla y los
+ * access token ya emitidos siguen valiendo hasta vencer.
  */
 @Injectable()
 export class AuthTokenService {
@@ -86,6 +88,7 @@ export class AuthTokenService {
         accessLevelId: payload.user.accessLevelId,
         userStatus: payload.user.status,
         profileStatus: payload.user.profileStatus,
+        sid: familyId,
       },
       'RS256',
       this.configService.authentication.accessTokenExpires,
@@ -269,7 +272,9 @@ export class AuthTokenService {
       session.rotatedAt &&
       Date.now() - session.rotatedAt.getTime() <= graceMs
     ) {
-      return { accessToken: this.signRefreshedAccessToken(user) };
+      return {
+        accessToken: this.signRefreshedAccessToken(user, session.familyId),
+      };
     }
 
     await this.sessions.revokeByFamilyId(
@@ -331,7 +336,7 @@ export class AuthTokenService {
       Math.floor((expiresAt.getTime() - Date.now()) / 1000),
     );
     return {
-      accessToken: this.signRefreshedAccessToken(user),
+      accessToken: this.signRefreshedAccessToken(user, familyId),
       refreshToken: this.signRefreshToken(
         user.referenceId,
         familyId,
@@ -356,7 +361,7 @@ export class AuthTokenService {
     );
   }
 
-  private signRefreshedAccessToken(user: SessionUser): string {
+  private signRefreshedAccessToken(user: SessionUser, sid: string): string {
     return CryptoHelper.generateToken(
       TokenType.ACCESS,
       {
@@ -366,6 +371,7 @@ export class AuthTokenService {
         isEmployee: user.isEmployee,
         firstName: user.firstName,
         lastName: user.lastName,
+        sid,
       },
       'RS256',
       this.configService.authentication.accessTokenExpires,
