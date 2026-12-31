@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 21:20 |
+| Fecha y hora | 2026-12-30 22:30 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-mfa-totp` |
-| Commit | `b4a8135` |
+| Commit | `a658f05` |
 | Entorno | compose e2e (docker-compose.e2e.yml, .env.e2e), Node v22.16.0, Docker 29.6.2, build dfc4efb |
 | Comando | `pnpm qa:e2e` |
 | Ejecutor | ejecución local automatizada |
@@ -14,7 +14,7 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 28 (0 con fallo) | 584 | 584 | 0 | 0 | 13 min 10 s |
+| 28 (0 con fallo) | 586 | 586 | 0 | 0 | 14 min 25 s |
 
 ## 2. Resultados por caso
 
@@ -88,6 +88,8 @@
 | CP-BE-AUTH-064 | `test/e2e-real/auth-links.e2e-real-spec.ts` | Tipos de token y links de un solo uso (e2e real) un link de otro usuario o expirado -> 401 | passed |
 | CP-BE-MFA-020 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) el login de una cuenta sin MFA no cambia | passed |
 | CP-BE-MFA-021 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) da de alta, confirma con un código y entrega los códigos una sola vez | passed |
+| CP-BE-MFA-032 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) el alta exige la contraseña y los fallos cuentan para el 429 | passed |
+| CP-BE-MFA-033 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) activar el MFA cierra las demás sesiones y conserva la actual | passed |
 | CP-BE-MFA-022 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) con MFA el login devuelve solo el desafío y no crea sesión | passed |
 | CP-BE-MFA-023 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) un TOTP válido abre la sesión; el desafío y el código no se reutilizan | passed |
 | CP-BE-MFA-024 | `test/e2e-real/auth-mfa.e2e-real-spec.ts` | MFA TOTP (e2e real) los códigos incorrectos agotan el desafío y bloquean el login | passed |
@@ -615,9 +617,12 @@ Ninguno.
 
 ## 4. Desvíos y observaciones
 
-- Primera corrida completa (21:03, mismo commit): 583/584. Falló CP-BE-SEC-006 porque el cuarto login fallido respondió 500 en vez de 429: `Transaction already closed` (la transacción que cuenta el intento tardó 5685 ms y el tope de Prisma es 5000 ms). Ese camino no cambia en esta rama (el MFA se consulta solo con la contraseña correcta). La suite sola pasó 12/12 y la corrida completa repetida sobre un stack limpio pasó 584/584. Se considera lentitud puntual del entorno; queda como riesgo a observar.
-- Antes de la suite completa se corrió aislada `pnpm test:e2e:real auth-mfa`: 12/12.
-- Sin omitidos.
+Corridas completas anteriores de esta rama que no quedaron en verde (las dos, en caminos que la rama no cambia; la suite afectada pasó sola y la corrida repetida pasó entera):
+
+- 21:03, commit `b4a8135`: 583/584. CP-BE-SEC-006: el cuarto login fallido respondió 500 en vez de 429 (`Transaction already closed`, 5685 ms contra el tope de 5000 ms de Prisma en la transacción que cuenta el intento). Sola: 12/12. No volvió a ocurrir; queda como riesgo a observar.
+- 22:04, commit `a658f05`: 584/586. CP-BE-PAY-007 superó los 60 s del test y CP-BE-PAY-008 cortó con `ECONNRESET`; la suite de pagos tardó 545 s (209-297 s habitual) con otro stack Docker ajeno (`tkb-e2e-*`) levantado en la misma máquina. Sola: 68/68. En esta corrida pasó entera.
+
+En esta corrida no hubo flakies ni omitidos.
 
 ## 5. Evidencia
 
@@ -626,7 +631,7 @@ Ninguno.
 
 ## 6. Veredicto
 
-APROBADO CON OBSERVACIONES: 584/584, incluidos los 12 de MFA (CP-BE-MFA-020..031); queda la observación de la primera corrida.
+APROBADO CON OBSERVACIONES: 586/586, incluidos los 14 de MFA (CP-BE-MFA-020..033); quedan las observaciones de las corridas anteriores.
 
 ## 7. Logs de servicios
 
@@ -634,12 +639,12 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 
 | Servicio | Archivo | Líneas | ERROR/FATAL | 5xx | No manejados | WARN |
 |---|---|---|---|---|---|---|
-| app | `app.log` | 767103 | 5 (0 fatal) | 8 | 0 | 894 |
-| app-stderr | `app-stderr.log` | 54807 | 7 (0 fatal) | 0 | 0 | 0 |
-| mailhog | `mailhog.log` | 294557 | 0 (0 fatal) | 0 | 0 | 0 |
+| app | `app.log` | 772465 | 5 (0 fatal) | 8 | 0 | 902 |
+| app-stderr | `app-stderr.log` | 55201 | 8 (0 fatal) | 0 | 0 | 0 |
+| mailhog | `mailhog.log` | 295878 | 0 (0 fatal) | 0 | 0 | 0 |
 | minio | `minio.log` | 24 | 0 (0 fatal) | 0 | 0 | 0 |
-| mongo | `mongo.log` | 6221 | 0 (0 fatal) | 0 | 0 | 3 |
-| postgres | `postgres.log` | 217 | 53 (1 fatal) | 0 | 0 | 0 |
+| mongo | `mongo.log` | 6684 | 0 (0 fatal) | 0 | 0 | 3 |
+| postgres | `postgres.log` | 208 | 49 (0 fatal) | 0 | 0 | 0 |
 | redis | `redis.log` | 27 | 0 (0 fatal) | 0 | 0 | 1 |
 
 **Atención: 8 respuesta(s) 5xx y 0 error(es) no manejado(s) en los logs. Con tests en verde igual impiden el veredicto APROBADO hasta explicarlos (caso negativo esperado, con su CP) o registrarlos como DEF.**
@@ -649,26 +654,27 @@ Carpeta de artefactos (gitignoreada): `test/qa/informes/artefactos/2026-12-30_e2
 #### app
 
 ```text
-ERROR: Error | POST /tekoapp-backend/api/v1/payments/a3c67a89-b56b-49b9-9e12-168e42eeee57/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: cbe9f0f0-eace-4924-a36e-1521385c5511
-ERROR: Error | POST /tekoapp-backend/api/v1/auth/mfa/enroll - (503 - SERVICE_UNAVAILABLE) | Trace ID: c4d69971-743f-4899-8e67-3fbd71500f51
-ERROR: Error | POST /tekoapp-backend/api/v1/auth/login/mfa - (503 - SERVICE_UNAVAILABLE) | Trace ID: 2875a139-1ead-4f29-b39f-26b9922df9ac
-5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: 5e170df2-ba93-471a-92c5-c760d9158447
-5xx: ❌ Error | POST /tekoapp-backend/api/v1/auth/login - (503) | Trace ID: a4a77419-92f3-48c9-910c-cf5412e262e5
-5xx: ❌ Error | POST /tekoapp-backend/api/v1/auth/login - (503) | Trace ID: 06ea1f05-6981-4831-b8c9-d5f5bc9de16e
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: cde77211-bd0d-4570-869b-f9e3f661b51f
-ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: c778aee8-b457-43c3-b286-6c90b5b290c8
+ERROR: Error | POST /tekoapp-backend/api/v1/payments/569557df-1ae4-46d8-80f4-af7bd0f3465b/checkout-session - (503 - SERVICE_UNAVAILABLE) | Trace ID: fd4b5c97-b2c2-43f9-be30-9a681a9be5d1
+ERROR: Error | POST /tekoapp-backend/api/v1/auth/mfa/enroll - (503 - SERVICE_UNAVAILABLE) | Trace ID: f7a8a804-b054-4489-8fde-c855e4739704
+ERROR: Error | POST /tekoapp-backend/api/v1/auth/login/mfa - (503 - SERVICE_UNAVAILABLE) | Trace ID: b06b6d1a-c4ee-4bfd-a60a-03324ea0364c
+5xx: ❌ Error | GET /tekoapp-backend/api/v1/admin/audit-logs - (503) | Trace ID: 6342796e-d0b1-444b-b552-4099feb53259
+5xx: ❌ Error | POST /tekoapp-backend/api/v1/auth/login - (503) | Trace ID: 53b5ac0b-a7d8-4d67-a13f-2cca453841e6
+5xx: ❌ Error | POST /tekoapp-backend/api/v1/auth/login - (503) | Trace ID: 32b1a7f5-ad2b-42e5-b4e7-6a3000b98f69
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 41d06ebf-1a7f-49fa-bfb8-35183307f90b
+ERROR: Error | GET /tekoapp-backend/api/healthcheck - (503 - SERVICE_UNAVAILABLE) | Trace ID: 2ee315a9-d0ac-46cb-87ed-3d1620b4e4cc
 ```
 
 #### app-stderr
 
 ```text
-ERROR: [Nest] 31320  - 30/12/2026, 9:14:53 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f843656f-db14-4330-9247-faa24a4e858c provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 31320  - 30/12/2026, 9:14:53 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f843656f-db14-4330-9247-faa24a4e858c provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 31320  - 30/12/2026, 9:14:58 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=f843656f-db14-4330-9247-faa24a4e858c provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
-ERROR: [Nest] 31320  - 30/12/2026, 9:18:52 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
-ERROR: [Nest] 31320  - 30/12/2026, 9:19:15 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
-ERROR: [Nest] 31320  - 30/12/2026, 9:19:52 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
-ERROR: [Nest] 31320  - 30/12/2026, 9:19:53 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 2708  - 30/12/2026, 10:23:57 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=ed92cc39-c9e1-4198-9d95-e9e0de777598 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 2708  - 30/12/2026, 10:23:57 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=ed92cc39-c9e1-4198-9d95-e9e0de777598 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 2708  - 30/12/2026, 10:24:02 p. m.   ERROR [PaymentGatewayFlowService] Aprobación con datos que no coinciden payment=ed92cc39-c9e1-4198-9d95-e9e0de777598 provider=fake esperado=105000 PYG recibido=1 PYG: NO se confirma
+ERROR: [Nest] 2708  - 30/12/2026, 10:27:14 p. m.   ERROR [AdminAuthGuard] Claves del emisor de staff no disponibles: ECONNREFUSED
+ERROR: [Nest] 2708  - 30/12/2026, 10:28:57 p. m.   ERROR [AuthApiService] Error enviando el correo FORGOT-PASSWORD a captcha_bff3744f@e2e.tekoapp.local: PrismaClientUnknownRequestError:
+ERROR: [Nest] 2708  - 30/12/2026, 10:29:27 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 2708  - 30/12/2026, 10:29:28 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
+ERROR: [Nest] 2708  - 30/12/2026, 10:29:34 p. m.   ERROR [Testing] Health Check has failed! {"postgres_database":{"status":"up"},"mongodb_database":{"status":"up"},"redis":{"status":"up"},"memory_heap":{"message":"Used heap exceeded the set threshold","status":"down"},"storage_disk":{"message":"Used...
 ```
 
 #### mailhog
@@ -686,16 +692,16 @@ Ninguna.
 #### postgres
 
 ```text
-FATAL: 2026-12-31 00:06:28.187 UTC [81] FATAL:  database "tekoapp_e2e" does not exist
-ERROR: 2026-12-31 00:10:16.713 UTC [539] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:17.722 UTC [539] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:18.590 UTC [211] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:19.537 UTC [506] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:20.431 UTC [201] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:21.303 UTC [539] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:22.192 UTC [210] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:23.081 UTC [201] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
-ERROR: 2026-12-31 00:10:23.966 UTC [539] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:19.556 UTC [187] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:24.388 UTC [189] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:25.501 UTC [436] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:26.582 UTC [436] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:28.415 UTC [535] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:32.025 UTC [189] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:32.921 UTC [535] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:33.831 UTC [189] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:34.779 UTC [189] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
+ERROR: 2026-12-31 01:18:35.905 UTC [410] ERROR:  duplicate key value violates unique constraint "tips_payment_id_key"
 ```
 
 #### redis
@@ -708,6 +714,6 @@ Los 8 503 de `app.log` son casos negativos esperados (algunos aparecen dos veces
 
 - `POST /v1/auth/mfa/enroll` y `POST /v1/auth/login/mfa`: app sin `MFA_ENCRYPTION_KEY` → `MFA_UNAVAILABLE` (CP-BE-MFA-031).
 - 2 × `POST /v1/auth/login`: verificador de captcha con error y colgado → `CAPTCHA_UNAVAILABLE` (CP-BE-CAP-028).
-- `POST /v1/payments/:id/checkout-session`, `GET /v1/admin/audit-logs` y `GET /api/healthcheck`: casos negativos de suites previas (proveedor o dependencia no disponible).
+- `POST /v1/payments/:id/checkout-session`, `GET /v1/admin/audit-logs` y 2 × `GET /api/healthcheck`: casos negativos de suites previas (proveedor o dependencia no disponible).
 
-No hay errores no manejados. El `FATAL` de `postgres.log` es un sondeo anterior a la creación de la base al inicializar el contenedor; los `ERROR` son violaciones de unicidad provocadas a propósito por los casos de carrera. Los de `app-stderr.log` son los de siempre: montos que no coinciden en la pasarela falsa, JWKS caído y healthcheck por heap.
+No hay errores no manejados. Los `ERROR` de `postgres.log` son violaciones de unicidad provocadas a propósito por los casos de carrera. Los de `app-stderr.log` son de suites previas: montos que no coinciden en la pasarela falsa, JWKS caído, healthcheck por heap y un envío de correo en segundo plano que falla al cerrar la app de la suite de captcha.

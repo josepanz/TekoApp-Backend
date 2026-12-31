@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-30 20:49 |
+| Fecha y hora | 2026-12-30 21:39 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/auth-mfa-totp` |
-| Commit | `b4a8135` |
+| Commit | `a658f05` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | ejecución local automatizada |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 215 (0 con fallo) | 2817 | 2817 | 0 | 0 | 21.3 s |
+| 215 (0 con fallo) | 2823 | 2823 | 0 | 0 | 1 min 5 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 86.17% | 8921/10352 | 80% | cumple |
-| branches | 71.81% | 4880/6795 | 70% | cumple |
-| functions | 79.9% | 1885/2359 | 80% | INCUMPLE |
-| lines | 86.35% | 8136/9422 | 80% | cumple |
+| statements | 86.18% | 8931/10362 | 80% | cumple |
+| branches | 71.83% | 4889/6806 | 70% | cumple |
+| functions | 79.92% | 1887/2361 | 80% | INCUMPLE |
+| lines | 86.36% | 8146/9432 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -37,7 +37,7 @@
 | `src/api/ai-disclosures` | 1 | 11 | 0 | 0 |
 | `src/api/analytics` | 3 | 15 | 0 | 0 |
 | `src/api/audit-log` | 2 | 4 | 0 | 0 |
-| `src/api/auth` | 7 | 123 | 0 | 0 |
+| `src/api/auth` | 7 | 129 | 0 | 0 |
 | `src/api/budgets` | 1 | 15 | 0 | 0 |
 | `src/api/categories` | 3 | 58 | 0 | 0 |
 | `src/api/contracts` | 2 | 29 | 0 | 0 |
@@ -173,7 +173,7 @@
 | `src/api/auth/controllers/auth-sessions-api.controller.spec.ts` | 4 | 4 | 0 | 0 | OK |
 | `src/api/auth/services/auth-api.service.spec.ts` | 60 | 60 | 0 | 0 | OK |
 | `src/api/auth/services/auth-cookie.service.spec.ts` | 8 | 8 | 0 | 0 | OK |
-| `src/api/auth/services/auth-mfa-api.service.spec.ts` | 11 | 11 | 0 | 0 | OK |
+| `src/api/auth/services/auth-mfa-api.service.spec.ts` | 17 | 17 | 0 | 0 | OK |
 | `src/api/auth/services/auth-sessions-api.service.spec.ts` | 6 | 6 | 0 | 0 | OK |
 
 #### `src/api/budgets`
@@ -787,8 +787,8 @@ Ninguno.
 
 ## 4. Desvíos y observaciones
 
-- `pnpm qa:unit` sale con código 1 solo por la cobertura de funciones: 79.9% contra un umbral de 80%. Ya estaba por debajo antes de este trabajo (79.36% en `feat/auth-captcha`); los archivos nuevos de MFA tienen el 100% de sus funciones cubiertas.
-- `pnpm lint` termina con 0 errores y 13 avisos en `captcha.guard.spec.ts` y `auth-captcha.e2e-real-spec.ts`, archivos que esta rama no toca.
+- `pnpm qa:unit` sale con código 1 solo por la cobertura de funciones: 79.92% contra un umbral de 80%. Ya estaba por debajo antes de este trabajo (79.36% en `feat/auth-captcha`); los archivos nuevos de MFA tienen el 100% de sus funciones cubiertas.
+- `pnpm lint`: 0 errores y 0 avisos (se corrigieron los 13 que quedaban en los tests de captcha).
 - Sin flakies ni omitidos.
 
 ## 5. Evidencia
@@ -797,4 +797,4 @@ Ninguno.
 
 ## 6. Veredicto
 
-APROBADO CON OBSERVACIONES: 2817/2817; queda el umbral de funciones por 0.1 punto, heredado.
+APROBADO CON OBSERVACIONES: 2823/2823; queda el umbral de funciones por 0.08 puntos, heredado.
