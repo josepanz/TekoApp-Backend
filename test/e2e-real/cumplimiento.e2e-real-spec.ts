@@ -25,7 +25,6 @@ import {
   PREFIX,
   rawLogin,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   acceptConsent,
@@ -49,7 +48,6 @@ describe('M9 Cumplimiento (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
-  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
   let pro: ApprovedPro;
@@ -60,10 +58,9 @@ describe('M9 Cumplimiento (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, staff, categoryId);
+    pro = await createApprovedPro(http, admin, categoryId);
   });
 
   afterAll(async () => {
@@ -133,13 +130,13 @@ describe('M9 Cumplimiento (e2e real)', () => {
         '/admin/legal/consents',
         '/admin/legal/content-consents',
       ]) {
-        expect([url, (await get(url, c.token)).status]).toEqual([url, 401]);
+        expect([url, (await get(url, c.token)).status]).toEqual([url, 403]);
       }
       await http
         .post(`${PREFIX}/admin/legal/document-versions`)
         .set(bearer(c.token))
         .send({})
-        .expect(401);
+        .expect(403);
     });
 
     // CP-BE-CMP-002
@@ -286,7 +283,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       const policy = (body: Record<string, unknown>) =>
         http
           .patch(`${PREFIX}/admin/legal/retention-policies`)
-          .set(bearer(staff))
+          .set(bearer(admin))
           .send({ contentType: 'PROGRESS_NOTE', ...body });
       await policy({ requiresLegalHold: true, retentionDays: 365 }).expect(200);
       try {
@@ -323,7 +320,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         (
           await http
             .post(`${PREFIX}/admin/legal/document-versions`)
-            .set(bearer(staff))
+            .set(bearer(admin))
             .send(body)
             .expect(201)
         ).body,
@@ -333,7 +330,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         (
           await get(
             '/admin/legal/document-versions?documentType=PRIVACY_POLICY',
-            staff,
+            admin,
           ).expect(200)
         ).body,
       ) as any[];
@@ -346,7 +343,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
             .patch(
               `${PREFIX}/admin/legal/document-versions/${created.referenceId}`,
             )
-            .set(bearer(staff))
+            .set(bearer(admin))
             .send({
               contentUrl: 'https://tekoapp.com.py/legal/privacidad-e2e-2',
             })
@@ -356,17 +353,17 @@ describe('M9 Cumplimiento (e2e real)', () => {
       expect(patched.contentUrl).toContain('privacidad-e2e-2');
       const bad = await http
         .post(`${PREFIX}/admin/legal/document-versions`)
-        .set(bearer(staff))
+        .set(bearer(admin))
         .send({ ...body, documentType: 'NADA', contentUrl: 'no-es-url' })
         .expect(400);
       expect(JSON.stringify(bad.body.error)).toContain('documentType');
       await http
         .patch(`${PREFIX}/admin/legal/document-versions/${UNKNOWN_UUID}`)
-        .set(bearer(staff))
+        .set(bearer(admin))
         .send({ isActive: true })
         .expect(404);
       const audit = unwrap(
-        (await get('/admin/legal/consents', staff).expect(200)).body,
+        (await get('/admin/legal/consents', admin).expect(200)).body,
       );
       expect(Array.isArray(audit.data)).toBe(true);
     });
@@ -430,13 +427,13 @@ describe('M9 Cumplimiento (e2e real)', () => {
         expect(seen.entityReferenceId).toBe(svc.referenceId);
       }
       const audit = unwrap(
-        (await get('/admin/ai-disclosures?pageSize=100', staff).expect(200))
+        (await get('/admin/ai-disclosures?pageSize=100', admin).expect(200))
           .body,
       );
       expect(
         audit.data.some((x: any) => x.entityReferenceId === svc.referenceId),
       ).toBe(true);
-      await get('/admin/ai-disclosures', owner.token).expect(401);
+      await get('/admin/ai-disclosures', owner.token).expect(403);
     });
 
     // CP-BE-CMP-010
@@ -517,7 +514,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-013
     it('el profesional declara la descripción de su perfil (PROFESSIONAL_DESCRIPTION) y otro profesional no puede', async () => {
-      const other = await createApprovedPro(http, staff, categoryId);
+      const other = await createApprovedPro(http, admin, categoryId);
       const body = {
         entityType: 'PROFESSIONAL_DESCRIPTION',
         entityReferenceId: pro.proReferenceId,
@@ -645,7 +642,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       expect(JSON.stringify(blocked.body)).toContain('OPEN_DISPUTE');
       await http
         .patch(`${PREFIX}/admin/disputes/${d.referenceId}/resolve`)
-        .set(bearer(staff))
+        .set(bearer(admin))
         .send({ resolution: 'NO_REFUND', resolutionNotes: 'Improcedente' })
         .expect(200);
       await request(u.token).expect(200);
@@ -733,7 +730,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-022
     it('anonimización de un profesional: queda SUSPENDED e inactivo, sus documentos pierden la key de archivo y sale de las búsquedas', async () => {
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       await activate(p);
       await acceptConsent(http, p.token, 'DATA_PROCESSING_CONSENT');
       const types = unwrap(
@@ -779,7 +776,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-023
     it('DEF-BE-078: tras la anonimización el profesional queda fuera de nearby, offline y sin su última ubicación guardada', async () => {
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       await activate(p);
       await http
         .post(`${PREFIX}/professionals/${p.proId}/availability`)

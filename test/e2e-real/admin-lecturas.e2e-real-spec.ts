@@ -14,7 +14,6 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   createApprovedPro,
@@ -30,14 +29,12 @@ describe('Lecturas de staff (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
-  let staff: string;
 
   beforeAll(async () => {
     ctx = await bootApp();
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    staff = await staffToken();
   });
 
   afterAll(async () => {
@@ -47,7 +44,7 @@ describe('Lecturas de staff (e2e real)', () => {
   // CP-BE-ADM-040
   it('el detalle de un pago trae partes, saldo reembolsable y reembolsos', async () => {
     const categoryId = await plomeriaCategoryId(http);
-    const pro = await createApprovedPro(http, staff, categoryId);
+    const pro = await createApprovedPro(http, admin, categoryId);
     const client = await registerUser(http, 'adl', 'Cliente');
     const { payment } = await completedPaymentFor(
       http,
@@ -58,7 +55,7 @@ describe('Lecturas de staff (e2e real)', () => {
     );
     const url = `${PREFIX}/admin/payments/${payment.referenceId}`;
     const detail = async () =>
-      unwrap((await http.get(url).set(bearer(staff)).expect(200)).body);
+      unwrap((await http.get(url).set(bearer(admin)).expect(200)).body);
 
     const before = await detail();
     expect(before.refunds).toEqual([]);
@@ -67,7 +64,7 @@ describe('Lecturas de staff (e2e real)', () => {
 
     await http
       .post(`${url}/refund`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .send({ amount: 1000, reason: 'customer_request' })
       .expect(200);
 
@@ -80,11 +77,11 @@ describe('Lecturas de staff (e2e real)', () => {
   it('un pago inexistente responde 404 y las rutas literales siguen resolviendo', async () => {
     await http
       .get(`${PREFIX}/admin/payments/${UNKNOWN}`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .expect(404);
     await http
       .get(`${PREFIX}/admin/payments/summary`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .expect(200);
   });
 
@@ -94,7 +91,7 @@ describe('Lecturas de staff (e2e real)', () => {
       (
         await http
           .post(`${PREFIX}/admin/categories`)
-          .set(bearer(staff))
+          .set(bearer(admin))
           .send({ name: `Oculta ${uniqueSuffix()}`, isVisible: false })
           .expect(201)
       ).body,
@@ -104,7 +101,7 @@ describe('Lecturas de staff (e2e real)', () => {
       (
         await http
           .get(`${PREFIX}/admin/categories/${created.id}`)
-          .set(bearer(staff))
+          .set(bearer(admin))
           .expect(200)
       ).body,
     );
@@ -113,7 +110,7 @@ describe('Lecturas de staff (e2e real)', () => {
 
     await http
       .delete(`${PREFIX}/admin/categories/${created.id}`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .expect(204);
   });
 
@@ -124,10 +121,10 @@ describe('Lecturas de staff (e2e real)', () => {
     await http
       .get(`${PREFIX}/admin/payments/${UNKNOWN}`)
       .set(bearer(client.token))
-      .expect(401);
+      .expect(403);
     await http
       .get(`${PREFIX}/admin/categories/1`)
       .set(bearer(client.token))
-      .expect(401);
+      .expect(403);
   });
 });

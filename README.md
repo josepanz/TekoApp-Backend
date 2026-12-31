@@ -759,19 +759,20 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
 | `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |
 | `WS_SUBSCRIBER_RECHECK_MS` | 30000 | Revalidación de suscriptores y cuentas en el socket |
-| `GUARDIAN_ISSUER` | vacío (`/admin/*` inaccesible) | Emisor de los tokens de staff y de máquina |
+| `GUARDIAN_ISSUER` | vacío (emisor apagado) | Emisor de staff aceptado en `/admin/*` |
 | `GUARDIAN_JWKS_URI` | vacío (obligatoria con issuer) | Claves públicas del emisor de staff |
 | `GUARDIAN_AUDIENCE` | `urn:tekoapp:admin` | Audiencia exigida |
 | `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
 | `GUARDIAN_API_AUDIENCE` | `urn:tekoapp:api` | Audiencia de los tokens de máquina de las apps cliente |
 | `GUARDIAN_TENANT_ID` | vacío (obligatoria con issuer) | Tenant de guardian aceptado (`tid`), también en `/admin/*` |
 | `TRUSTED_CLIENT_IDS` | vacío (ninguno) | `client_id` de los clientes de máquina aceptados |
-| `TRUSTED_ADMIN_ACTORS` | vacío (nadie) | `act.sub` de los servicios que canjean tokens de staff para `/admin/*` |
+| `TRUSTED_ADMIN_ACTORS` | vacío (rechaza todo token de guardian) | `act.sub` de los servicios que canjean tokens de staff para `/admin/*` |
 | `PUBLIC_CLIENT_IDS` | vacío (ninguno) | Apps sin secreto aceptadas en `X-Client-Id` |
 | `EMAIL_RULES_MODE` | `off` | Reglas de email en alta y cambio de email: `off`, `shadow` o `enforce` |
 | `EMAIL_RULES_RULESET` | `tekoapp-registro` | Ruleset de guardian |
 | `GUARDIAN_M2M_CLIENT_ID` / `_SECRET` | vacío (obligatorias si no es `off`) | API Client del backend (`email-rules:evaluate`) |
 | `EMAIL_REQUIRE_TLS` | `true` salvo `local`/`test` | STARTTLS obligatorio al enviar correo |
+| `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff (`true/false/1/0`) |
 
 El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).
 

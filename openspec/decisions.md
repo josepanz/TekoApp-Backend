@@ -1535,9 +1535,11 @@ exige el resultado de ese guard. `PermissionsGuard` lee `req.user.permissions` e
 `GUARDIAN_MIN_ACR` y claim `permissions` (array de strings, obligatorio). Sin issuer o JWKS el emisor
 queda apagado y se avisa al arrancar.
 
-**Canje obligatorio** (2026-12-31): el token debe venir de un canje RFC 8693 hecho por un servicio de
-`TRUSTED_ADMIN_ACTORS` (claim `act.sub`) y ser del tenant `GUARDIAN_TENANT_ID`. El JWT propio ya no
-entra a `/admin/*` (401): se eliminan la transición y `ADMIN_LEGACY_STAFF_TOKENS`.
+**Transición**: con `ADMIN_LEGACY_STAFF_TOKENS=true` (default) también entra el JWT propio de un usuario
+con al menos un permiso de staff (cualquiera de la lista de abajo; `user.password:*` no cuenta). Sin
+permisos de staff, o con permiso de staff pero sin el requerido por el endpoint, la respuesta es 403
+(la sesión es válida: el cliente no debe darla por vencida). Token inválido, vencido, de otro emisor o
+JWT propio con la transición apagada: 401. Se apaga cuando existan teko-backoffice y guardian en producción.
 
 **Staff**: tabla `staff_members` (`guardian_sub` único), alta en la primera request válida;
 `status = DISABLED` responde 403. `lastSeenAt` se refresca como mucho cada 5 minutos. Un staff externo no
@@ -1820,5 +1822,4 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - `GET /ratings/user/:userId/stats` solo responde al propio usuario o al staff de auditoría.
 - El emisor de guardian es común a todos sus tenants: se exige `tid` = `GUARDIAN_TENANT_ID` en los tokens de máquina y de staff, y además `client_id` en `TRUSTED_CLIENT_IDS` para los de máquina.
 - Todo refresh token lleva `sid` (y emisor y audiencia propios): se elimina la adopción de refresh anteriores a las sesiones.
-
-- `/admin/*` exige un token de staff canjeado (`act.sub` en `TRUSTED_ADMIN_ACTORS`); se borró el camino del JWT propio.
+- Los tokens de staff de guardian en `/admin/*` deben venir de un canje RFC 8693 hecho por un servicio de `TRUSTED_ADMIN_ACTORS` (`act.sub`). El JWT propio de staff (`ADMIN_LEGACY_STAFF_TOKENS`) se mantiene: el backoffice todavía no reemplaza las pantallas de la Web.

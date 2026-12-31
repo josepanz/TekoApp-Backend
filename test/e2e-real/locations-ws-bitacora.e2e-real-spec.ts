@@ -25,7 +25,6 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   acceptConsent,
@@ -51,7 +50,6 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
-  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
   let pro: ApprovedPro;
@@ -74,11 +72,10 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     wsUrl = `http://127.0.0.1:${addr.port}/locations`;
     const s = await login(http, FIXTURE.admin.email, FIXTURE.admin.password);
     admin = s.accessToken;
-    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, staff, categoryId);
-    proOther = await createApprovedPro(http, staff, categoryId);
+    pro = await createApprovedPro(http, admin, categoryId);
+    proOther = await createApprovedPro(http, admin, categoryId);
     await goLive(pro);
     await goLive(proOther);
   });
@@ -320,7 +317,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
 
     // CP-BE-LOC-013
     it('un profesional que se pone offline desaparece de nearby', async () => {
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       await update(p.token, EXACT).expect(200);
       await goLive(p);
       const c = await registerUser(http, 'loc', 'Cliente');
@@ -694,7 +691,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
 
     // CP-BE-LOC-029
     it('un profesional offline no difunde la posición global pero sí la exacta a su sala', async () => {
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       await setOnline(p.token, false).expect(200);
       const c = await registerUser(http, 'ws', 'Cliente');
       const viewer = await connectAs(c.token);
@@ -755,7 +752,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     // CP-BE-LOG-001
     it('una entrada de texto no exige consentimiento; con foto y sin IMAGE_USAGE_CONSENT -> 403 CONSENT_REQUIRED; con consentimiento -> 201', async () => {
       const client = await registerUser(http, 'log', 'Cliente');
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       const svc = await acceptedService(client, p);
       const photo = await upload(p.token);
       const text = await http
@@ -854,7 +851,7 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     // CP-BE-LOG-004
     it('validación: sin nota ni foto 400; nota > 2000 caracteres 400; demasiadas fotos 400', async () => {
       const client = await registerUser(http, 'log', 'Cliente');
-      const p = await createApprovedPro(http, staff, categoryId);
+      const p = await createApprovedPro(http, admin, categoryId);
       await acceptConsent(http, p.token, 'IMAGE_USAGE_CONSENT');
       const svc = await acceptedService(client, p);
       const post = (body: Record<string, unknown>) =>
@@ -906,9 +903,9 @@ describe('M8 Locations, WebSocket y bitácora (e2e real)', () => {
     // CP-BE-LOG-006
     it('el consentimiento de fotos de OTRO profesional no habilita al primero', async () => {
       const client = await registerUser(http, 'log', 'Cliente');
-      const withConsent = await createApprovedPro(http, staff, categoryId);
+      const withConsent = await createApprovedPro(http, admin, categoryId);
       await acceptConsent(http, withConsent.token, 'IMAGE_USAGE_CONSENT');
-      const without = await createApprovedPro(http, staff, categoryId);
+      const without = await createApprovedPro(http, admin, categoryId);
       const svc = await acceptedService(client, without);
       const photo = await upload(without.token);
       await http

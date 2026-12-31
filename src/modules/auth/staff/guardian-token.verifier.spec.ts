@@ -152,11 +152,21 @@ describe('GuardianTokenVerifier', () => {
     });
   });
 
+  it('reconoce como propios solo los tokens que declaran el emisor', async () => {
+    const own = await sign();
+    const other = await sign({ issuer: 'https://otro.test' });
+
+    expect(verifier.claimsToBeIssuer(own)).toBe(true);
+    expect(verifier.claimsToBeIssuer(other)).toBe(false);
+    expect(verifier.claimsToBeIssuer('no-es-un-jwt')).toBe(false);
+  });
+
   it('queda apagado sin claves o sin issuer', async () => {
     const off = new GuardianTokenVerifier(mockConfig as never, null);
     const token = await sign();
 
     expect(off.enabled).toBe(false);
+    expect(off.claimsToBeIssuer(token)).toBe(false);
     await expect(off.verify(token)).rejects.toThrow();
   });
 

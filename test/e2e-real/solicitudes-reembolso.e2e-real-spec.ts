@@ -14,7 +14,6 @@ import {
   login,
   PREFIX,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -34,7 +33,6 @@ describe('Solicitudes de reembolso (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
-  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
   let pro: ApprovedPro;
@@ -44,10 +42,9 @@ describe('Solicitudes de reembolso (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, staff, categoryId);
+    pro = await createApprovedPro(http, admin, categoryId);
   });
 
   afterAll(async () => {
@@ -109,15 +106,15 @@ describe('Solicitudes de reembolso (e2e real)', () => {
     await ask(client.token, payment.referenceId).expect(409);
 
     const approved = unwrap(
-      (await decide(staff, created.referenceId, 'approve').expect(200)).body,
+      (await decide(admin, created.referenceId, 'approve').expect(200)).body,
     );
     expect(approved).toMatchObject({ status: 'APPROVED', decisionReason });
     expect(approved.refundTransactionRef).toBeTruthy();
     expect((await paymentOf(client.token, payment.referenceId)).status).toBe(
       'REFUNDED',
     );
-    await decide(staff, created.referenceId, 'approve').expect(409);
-    await decide(staff, created.referenceId, 'reject').expect(409);
+    await decide(admin, created.referenceId, 'approve').expect(409);
+    await decide(admin, created.referenceId, 'reject').expect(409);
   });
 
   // CP-BE-RR-002
@@ -131,7 +128,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
         }).expect(201)
       ).body,
     );
-    await decide(staff, created.referenceId, 'approve').expect(200);
+    await decide(admin, created.referenceId, 'approve').expect(200);
     const detail = await paymentOf(client.token, payment.referenceId);
     expect(detail.status).toBe('PARTIAL_REFUNDED');
     await ask(client.token, payment.referenceId, {
@@ -147,8 +144,8 @@ describe('Solicitudes de reembolso (e2e real)', () => {
     const created = unwrap(
       (await ask(client.token, payment.referenceId).expect(201)).body,
     );
-    await decide(staff, created.referenceId, 'reject', {}).expect(400);
-    await decide(staff, created.referenceId, 'reject').expect(200);
+    await decide(admin, created.referenceId, 'reject', {}).expect(400);
+    await decide(admin, created.referenceId, 'reject').expect(200);
     const list = await mine(client.token);
     expect(list.data[0]).toMatchObject({ status: 'REJECTED', decisionReason });
     expect(list.data[0]).not.toHaveProperty('decidedBy');
@@ -169,7 +166,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
         .set(bearer(client.token));
     await cancel().expect(200);
     await cancel().expect(409);
-    await decide(staff, created.referenceId, 'approve').expect(409);
+    await decide(admin, created.referenceId, 'approve').expect(409);
   });
 
   // CP-BE-RR-005
@@ -206,7 +203,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
 
     for (const [token, path] of [
       [client.token, 'refund-requests/me'],
-      [staff, 'admin/refund-requests'],
+      [admin, 'admin/refund-requests'],
     ]) {
       const list = unwrap(
         (await listBy(token, path, payment.referenceId).expect(200)).body,
@@ -241,7 +238,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
         (await ask(client.token, payment.referenceId).expect(201)).body,
       );
 
-      await decide(staff, created.referenceId, action).expect(200);
+      await decide(admin, created.referenceId, action).expect(200);
       const notification = await waitForNotification(http, client.token, type);
 
       expect(notification.data).toEqual({
@@ -257,7 +254,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
 
     await http
       .post(`${PREFIX}/admin/payments/${payment.referenceId}/refund`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .send({ amount: 1000, reason: 'other' })
       .expect(200);
     const notification = await waitForNotification(

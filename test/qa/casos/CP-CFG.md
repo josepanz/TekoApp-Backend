@@ -109,4 +109,5 @@
 
 | ID | Título | Prio | Resultado esperado | Automatizado en |
 |---|---|---|---|---|
+| CP-BE-CFG-008..009 | `ADMIN_LEGACY_STAFF_TOKENS` booleano | P1 | `true/false/1/0` sin mayúsculas; otro valor no arranca | `src/core/config/env-validation.spec.ts` |
 | CP-BE-CFG-011 | Booleanos en query | P1 | `false`/`0` es falso; otro valor 400 | `src/common/decorators/boolean-query.decorator.spec.ts` |

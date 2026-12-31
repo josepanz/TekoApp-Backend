@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
-import { errors, jwtVerify, JWTVerifyGetKey } from 'jose';
+import { decodeJwt, errors, jwtVerify, JWTVerifyGetKey } from 'jose';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 
 /** Resolvedor de claves públicas del emisor (JWKS remoto, cacheado por `kid`); `null` = apagado. */
@@ -55,17 +55,27 @@ export class GuardianTokenVerifier implements OnModuleInit {
   onModuleInit(): void {
     if (!this.enabled) {
       this.logger.warn(
-        'GUARDIAN_ISSUER o GUARDIAN_JWKS_URI sin configurar: `/admin/*` queda inaccesible',
+        'GUARDIAN_ISSUER o GUARDIAN_JWKS_URI sin configurar: el emisor de staff externo queda apagado',
       );
     } else if (this.config.adminAuth.guardian.trustedActors.length === 0) {
       this.logger.warn(
-        'TRUSTED_ADMIN_ACTORS vacía: se rechaza todo token de staff',
+        'TRUSTED_ADMIN_ACTORS vacía: se rechaza todo token de staff de guardian',
       );
     }
   }
 
   get enabled(): boolean {
     return Boolean(this.config.adminAuth.guardian.issuer && this.keys);
+  }
+
+  /** `true` si el token DICE ser del emisor externo (sin verificar todavía). */
+  claimsToBeIssuer(token: string): boolean {
+    if (!this.enabled) return false;
+    try {
+      return decodeJwt(token).iss === this.config.adminAuth.guardian.issuer;
+    } catch {
+      return false;
+    }
   }
 
   /** Separa "el token no corresponde a ninguna clave" de "no hay claves para comparar". */

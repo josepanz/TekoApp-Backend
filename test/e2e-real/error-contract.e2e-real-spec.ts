@@ -22,7 +22,6 @@ import {
   PREFIX,
   rsaEncrypt,
   uniqueSuffix,
-  staffToken,
 } from './helpers/e2e-app';
 import { plomeriaCategoryId } from './helpers/w2';
 
@@ -39,12 +38,10 @@ describe('Contrato de error uniforme (e2e real)', () => {
   let http: E2eApp['http'];
   let pem: string;
   let cliente: string;
-  let sinPermiso: string;
   let profesional: string;
   let categoryId: number;
 
   beforeAll(async () => {
-    sinPermiso = await staffToken([]);
     ctx = await bootApp();
     http = ctx.http;
     pem = await getPublicKey(http);
@@ -85,8 +82,8 @@ describe('Contrato de error uniforme (e2e real)', () => {
     ],
     [
       403,
-      'staff sin permiso en endpoint admin',
-      () => http.get(`${PREFIX}/admin/ai-disclosures`).set(bearer(sinPermiso)),
+      'cliente en endpoint admin',
+      () => http.get(`${PREFIX}/admin/ai-disclosures`).set(bearer(cliente)),
     ],
     [
       404,

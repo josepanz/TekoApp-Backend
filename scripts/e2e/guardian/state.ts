@@ -86,7 +86,7 @@ export function guardianEnv(): Record<string, string> {
   };
   // Siempre presentes: el arnés exige que `.env.e2e` o este objeto definan cada clave.
   env.GUARDIAN_TENANT_ID = tenantId ?? '';
-  // Actor de los tokens de staff que firma el arnés (ver `staffToken`).
+  // Lo reemplaza la suite de `/admin` con el actor que firma.
   env.TRUSTED_ADMIN_ACTORS = 'e2e-core-bff';
   env.TRUSTED_CLIENT_IDS = clients
     ? [clients.bff, clients.noScope, clients.otherAudience, clients.noForward]

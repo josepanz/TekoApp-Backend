@@ -20,7 +20,6 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   acceptConsent,
@@ -38,7 +37,6 @@ describe('Autorización de archivos S3 (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
-  let staff: string;
   let clienteA: string;
   let clienteB: string;
   let categoryId: number;
@@ -96,7 +94,7 @@ describe('Autorización de archivos S3 (e2e real)', () => {
   const approveDoc = (ref: string) =>
     http
       .patch(`${PREFIX}/admin/professional-documents/${ref}/review`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .send({ status: 'APPROVED' })
       .expect(200);
   const uploadPortfolio = async (token: string) =>
@@ -115,7 +113,7 @@ describe('Autorización de archivos S3 (e2e real)', () => {
   const approvePortfolio = (ref: string) =>
     http
       .patch(`${PREFIX}/admin/professional-portfolio/${ref}/review`)
-      .set(bearer(staff))
+      .set(bearer(admin))
       .send({ status: 'APPROVED' })
       .expect(200);
   /** Sube una imagen genérica (POST /uploads/image) y devuelve su key. */
@@ -138,7 +136,6 @@ describe('Autorización de archivos S3 (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    staff = await staffToken();
     clienteA = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
@@ -147,8 +144,8 @@ describe('Autorización de archivos S3 (e2e real)', () => {
     ).accessToken;
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, staff, categoryId);
-    otherPro = await createApprovedPro(http, staff, categoryId);
+    pro = await createApprovedPro(http, admin, categoryId);
+    otherPro = await createApprovedPro(http, admin, categoryId);
     await acceptConsent(http, pro.token, 'DATA_PROCESSING_CONSENT');
     await acceptConsent(http, pro.token, 'IMAGE_USAGE_CONSENT');
 
@@ -345,7 +342,7 @@ describe('Autorización de archivos S3 (e2e real)', () => {
 
     beforeAll(async () => {
       client = (await registerUser(http, 'cli')).token;
-      assigned = await createApprovedPro(http, staff, categoryId);
+      assigned = await createApprovedPro(http, admin, categoryId);
       await acceptConsent(http, assigned.token, 'IMAGE_USAGE_CONSENT');
       serviceImage = await uploadImage(client);
       const svc = unwrap(
@@ -456,8 +453,8 @@ describe('Autorización de archivos S3 (e2e real)', () => {
 
     beforeAll(async () => {
       owner = (await registerUser(http, 'own')).token;
-      assigned = await createApprovedPro(http, staff, categoryId);
-      offerPro = await createApprovedPro(http, staff, categoryId);
+      assigned = await createApprovedPro(http, admin, categoryId);
+      offerPro = await createApprovedPro(http, admin, categoryId);
       const svc = unwrap(
         (
           await createService(http, owner, categoryId, serviceTypeId).expect(

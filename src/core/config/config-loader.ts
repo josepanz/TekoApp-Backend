@@ -97,6 +97,11 @@ export const APP_CONFIG = registerAs('config', () => {
           .map((id) => id.trim())
           .filter(Boolean),
       },
+      // Transición: acepta en `/admin/*` el JWT propio de un usuario con permisos de staff.
+      // Mismos valores que acepta el schema: `true/false/1/0`, sin distinguir mayúsculas.
+      legacyStaffTokens: !['false', '0'].includes(
+        process.env.ADMIN_LEGACY_STAFF_TOKENS?.toLowerCase() ?? '',
+      ),
     },
     // Aplicaciones que llaman a las rutas previas a la sesión (ver modules/auth/client).
     clientAuth: {

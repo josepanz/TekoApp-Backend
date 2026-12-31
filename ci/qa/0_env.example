@@ -73,8 +73,8 @@ GUARDIAN_API_AUDIENCE=urn:tekoapp:api
 GUARDIAN_TENANT_ID=
 # `client_id` de los clientes de máquina aceptados (BFF), separados por coma. Vacío: ninguno.
 TRUSTED_CLIENT_IDS=
-# Rutas `/admin/*`: servicios que canjean tokens de staff (claim `act.sub`, p. ej. el client_id del
-# BFF del backoffice), separados por coma. Vacío: nadie entra a /admin.
+# Tokens de staff de guardian en `/admin/*`: servicios que pueden canjearlos (claim `act.sub`, el
+# client_id del BFF del backoffice), separados por coma. Vacío: se rechaza todo token de guardian.
 TRUSTED_ADMIN_ACTORS=
 # Apps sin secreto (móvil): ids aceptados en `X-Client-Id`, separados por coma. Solo identifica.
 PUBLIC_CLIENT_IDS=tekoapp-mobile

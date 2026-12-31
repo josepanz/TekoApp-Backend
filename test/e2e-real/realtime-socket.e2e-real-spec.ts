@@ -16,7 +16,6 @@ import {
   login,
   PREFIX,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -43,8 +42,7 @@ describe('Realtime: ticket y contrato del socket (e2e real)', () => {
     const admin = (
       await login(http, FIXTURE.admin.email, FIXTURE.admin.password)
     ).accessToken;
-    const staff = await staffToken();
-    pro = await createApprovedPro(http, staff, await plomeriaCategoryId(http));
+    pro = await createApprovedPro(http, admin, await plomeriaCategoryId(http));
   });
 
   afterAll(async () => {

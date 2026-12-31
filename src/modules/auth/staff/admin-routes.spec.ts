@@ -83,7 +83,11 @@ describe('Rutas /admin/*', () => {
   });
 
   it('todas responden 401 sin token, en el guard global y en JwtAuthGuard', async () => {
-    const global = new AdminAuthGuard({} as never, {} as never);
+    const global = new AdminAuthGuard(
+      { adminAuth: { legacyStaffTokens: true } } as never,
+      { claimsToBeIssuer: () => false } as never,
+      {} as never,
+    );
     const route = new JwtAuthGuard();
 
     for (const { controller, handler } of adminRoutes) {

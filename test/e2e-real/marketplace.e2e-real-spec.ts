@@ -18,7 +18,6 @@ import {
   login,
   PREFIX,
   unwrap,
-  staffToken,
 } from './helpers/e2e-app';
 import {
   applyAsProfessional,
@@ -36,7 +35,6 @@ describe('M4 Marketplace (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
-  let staff: string;
   let clienteA: string;
   let clienteB: string;
   let categoryId: number;
@@ -49,7 +47,6 @@ describe('M4 Marketplace (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    staff = await staffToken();
     clienteA = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
@@ -58,8 +55,8 @@ describe('M4 Marketplace (e2e real)', () => {
     ).accessToken;
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    proX = await createApprovedPro(http, staff, categoryId);
-    proY = await createApprovedPro(http, staff, categoryId);
+    proX = await createApprovedPro(http, admin, categoryId);
+    proY = await createApprovedPro(http, admin, categoryId);
   });
 
   afterAll(async () => {
@@ -239,7 +236,7 @@ describe('M4 Marketplace (e2e real)', () => {
         .send({ status: 'REJECTED', reason: '' })
         .expect(200);
       expect(unwrap(emptyReason.body).status).toBe('REJECTED');
-      const proZ = await createApprovedPro(http, staff, categoryId);
+      const proZ = await createApprovedPro(http, admin, categoryId);
       const o3 = unwrap(
         (await offer(svc.referenceId, proZ.token).expect(201)).body,
       );
@@ -678,10 +675,10 @@ describe('M4 Marketplace (e2e real)', () => {
     it('DEF-BE-022: un profesional PENDING o SUSPENDIDO no puede aceptar ni ofertar (403)', async () => {
       const pending = await registerUser(http, 'pend');
       await applyAsProfessional(http, pending.token, categoryId).expect(201);
-      const suspended = await createApprovedPro(http, staff, categoryId);
+      const suspended = await createApprovedPro(http, admin, categoryId);
       await http
         .post(`${PREFIX}/admin/professionals/${suspended.proId}/suspend`)
-        .set(bearer(staff))
+        .set(bearer(admin))
         .send({ reason: 'e2e' })
         .expect(201);
       const svc = await newService();
@@ -754,7 +751,7 @@ describe('M4 Marketplace (e2e real)', () => {
     };
 
     beforeAll(async () => {
-      proL = await createApprovedPro(http, staff, categoryId);
+      proL = await createApprovedPro(http, admin, categoryId);
       await http
         .post(`${PREFIX}/locations/update`)
         .set(bearer(proL.token))
@@ -821,7 +818,7 @@ describe('M4 Marketplace (e2e real)', () => {
 
     // CP-BE-MKT-039
     it('DEF-BE-030: un profesional suspendido a mitad de servicio sigue visible (id y referenceId) para su cliente con servicio ACCEPTED/IN_PROGRESS; terceros y quien perdio el vinculo reciben 404', async () => {
-      const proS = await createApprovedPro(http, staff, categoryId);
+      const proS = await createApprovedPro(http, admin, categoryId);
       const clientAccepted = await freshClient();
       const clientInProgress = await freshClient();
       const accepted = await newService(clientAccepted);
@@ -843,7 +840,7 @@ describe('M4 Marketplace (e2e real)', () => {
       await start(inProgress.referenceId, proS.token).expect(201);
       await http
         .post(`${PREFIX}/admin/professionals/${proS.proId}/suspend`)
-        .set(bearer(staff))
+        .set(bearer(admin))
         .send({ reason: 'e2e a mitad de servicio' })
         .expect(201);
       const view = async (token: string) => [

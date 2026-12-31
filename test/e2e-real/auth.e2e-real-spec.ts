@@ -29,7 +29,6 @@ import {
   uniqueSuffix,
   unwrap,
   verifyEmail,
-  staffToken,
 } from './helpers/e2e-app';
 
 describe('M1 Auth y sesión (e2e real)', () => {
@@ -120,7 +119,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/ai-disclosures`)
         .set(bearer(s.accessToken))
-        .expect(401);
+        .expect(403);
     });
   });
 
@@ -431,27 +430,32 @@ describe('M1 Auth y sesión (e2e real)', () => {
       ['GET', '/admin/legal/document-versions'],
       ['POST', '/admin/professionals/1/verify'],
       ['POST', '/admin/professionals/1/suspend'],
-    ])('cliente_a: %s %s -> 401', async (m, path) => {
+    ])('cliente_a: %s %s -> 403', async (m, path) => {
       const s = await login(http, FIXTURE.clienteA.email, E2E_PASSWORD);
       const req = (http as any)
         [m.toLowerCase()](`${PREFIX}${path}`)
         .set(bearer(s.accessToken));
       const res = await (m === 'POST' ? req.send({ reason: 'x' }) : req);
-      // El JWT propio no abre `/admin/*`: solo tokens de staff canjeados.
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(403);
     });
 
     // CP-BE-AUTH-033
-    it('staff sin permiso no puede verify/suspend de professionals (403)', async () => {
-      const staff = await staffToken(['legal.consent-audit:read']);
-      for (const action of ['verify', 'suspend']) {
-        await http
-          .post(`${PREFIX}/admin/professionals/1/${action}`)
-          .set(bearer(staff))
-          .send({ reason: 'x' })
-          .expect(403);
-      }
-    });
+    it.each([
+      ['pro_aprobado', FIXTURE.proAprobado],
+      ['compliance', FIXTURE.compliance],
+    ])(
+      '%s sin permiso no puede verify/suspend de professionals (403)',
+      async (_n, u) => {
+        const s = await login(http, u.email, u.password);
+        for (const action of ['verify', 'suspend']) {
+          await http
+            .post(`${PREFIX}/admin/professionals/1/${action}`)
+            .set(bearer(s.accessToken))
+            .send({ reason: 'x' })
+            .expect(403);
+        }
+      },
+    );
 
     // CP-BE-AUTH-034
     it('token ausente, malformado o de otra clave -> 401 en endpoint protegido', async () => {
@@ -468,13 +472,6 @@ describe('M1 Auth y sesión (e2e real)', () => {
   });
 
   describe('Rol COMPLIANCE', () => {
-    /** Staff con los permisos del rol COMPLIANCE. */
-    const compliance = () =>
-      staffToken(
-        ['legal.config:manage', 'legal.consent-audit:read'],
-        FIXTURE.compliance.email,
-      );
-
     // CP-BE-AUTH-036
     it.each([
       '/admin/legal/consents',
@@ -482,30 +479,29 @@ describe('M1 Auth y sesión (e2e real)', () => {
       '/admin/legal/document-versions',
       '/admin/legal/retention-policies',
     ])('compliance accede a GET %s (200)', async (path) => {
-      await http
-        .get(`${PREFIX}${path}`)
-        .set(bearer(await compliance()))
-        .expect(200);
+      const s = await login(http, FIXTURE.compliance.email, E2E_PASSWORD);
+      await http.get(`${PREFIX}${path}`).set(bearer(s.accessToken)).expect(200);
     });
 
     // CP-BE-AUTH-037
     it.each(['/admin/users', '/admin/audit-logs', '/admin/ai-disclosures'])(
       'compliance recibe 403 en endpoint admin ajeno GET %s',
       async (path) => {
+        const s = await login(http, FIXTURE.compliance.email, E2E_PASSWORD);
         await http
           .get(`${PREFIX}${path}`)
-          .set(bearer(await compliance()))
+          .set(bearer(s.accessToken))
           .expect(403);
       },
     );
 
     // CP-BE-AUTH-038
-    it('cliente_a no accede a la auditoría de consentimientos (401)', async () => {
+    it('cliente_a no accede a la auditoría de consentimientos (403)', async () => {
       const s = await login(http, FIXTURE.clienteA.email, E2E_PASSWORD);
       await http
         .get(`${PREFIX}/admin/legal/consents`)
         .set(bearer(s.accessToken))
-        .expect(401);
+        .expect(403);
     });
   });
 });
