@@ -8,6 +8,7 @@ import { AppConfigType } from '@core/config/config-loader';
 import { IJwtPayload } from '@api/auth/interfaces/jwt-payload.interface';
 import { Algorithm, SignOptions } from 'jsonwebtoken';
 import { TokenType } from '@common/enum/token-type.enum';
+import { JWT_AUDIENCE, JWT_ISSUER } from '@common/constants/jwt.constants';
 
 import { t } from '@common/i18n/i18n.helper';
 export class CryptoHelper {
@@ -56,6 +57,8 @@ export class CryptoHelper {
     try {
       return jwt.verify(token, this.configService.authentication.publicKey, {
         algorithms: ['RS256'],
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       }) as T;
     } catch {
       throw new UnauthorizedException(t('auth.INVALID_OR_EXPIRED_TOKEN'));
@@ -110,7 +113,12 @@ export class CryptoHelper {
         tokenType: tokenType,
       },
       this.configService.authentication.privateKey,
-      { algorithm, expiresIn: expires } as unknown as SignOptions,
+      {
+        algorithm,
+        expiresIn: expires,
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
+      } as unknown as SignOptions,
     );
   }
 
@@ -127,6 +135,8 @@ export class CryptoHelper {
     try {
       return jwt.verify(token, publicKey, {
         algorithms: ['RS256'],
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       }) as IJwtPayload;
     } catch {
       throw new UnauthorizedException(

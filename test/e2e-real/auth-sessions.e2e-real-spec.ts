@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 import { sign } from 'jsonwebtoken';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -39,7 +39,7 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   });
 
   const refresh = (cookie: string) =>
-    basic(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
+    asClient(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
 
   const refreshCookieOf = (res: { headers: any }): string | undefined =>
     ((res.headers['set-cookie'] as string[] | undefined) ?? [])
@@ -157,7 +157,7 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   it('logout revoca la sesión con motivo LOGOUT', async () => {
     const { cookie } = await newSession();
 
-    await basic(http.post(`${PREFIX}/auth/logout`))
+    await asClient(http.post(`${PREFIX}/auth/logout`))
       .set('Cookie', cookie)
       .expect(204);
 
@@ -176,7 +176,12 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
         tokenType: 'refreshToken',
       },
       process.env.JWT_PRIVATE_KEY as string,
-      { algorithm: 'RS256', expiresIn: 600 },
+      {
+        algorithm: 'RS256',
+        expiresIn: 600,
+        issuer: 'urn:tekoapp:backend',
+        audience: 'urn:tekoapp:session',
+      },
     )}`;
 
     const res = await refresh(legacy);
