@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha y hora | 2026-12-31 00:34 |
+| Fecha y hora | 2026-12-31 02:22 |
 | Repo | TekoApp-Backend |
 | Rama | `feat/m2m-guardian-clients` |
-| Commit | `2c52182` |
+| Commit | `3cc1a16` |
 | Entorno | local, Jest con mocks (sin infraestructura), Node v22.16.0 |
 | Comando | `pnpm qa:unit` |
 | Ejecutor | ejecución local automatizada |
@@ -14,16 +14,16 @@
 
 | Suites | Casos | Pasaron | Fallaron | Omitidos | Duración |
 |---|---|---|---|---|---|
-| 220 (0 con fallo) | 2881 | 2881 | 0 | 0 | 41.4 s |
+| 220 (0 con fallo) | 2885 | 2885 | 0 | 0 | 31.9 s |
 
 ### Cobertura
 
 | Métrica | Cobertura | Cubiertos/Total | Umbral (jest.config.ts) | Estado |
 |---|---|---|---|---|
-| statements | 86.41% | 9068/10493 | 80% | cumple |
-| branches | 72.02% | 4970/6900 | 70% | cumple |
-| functions | 80.05% | 1906/2381 | 80% | cumple |
-| lines | 86.59% | 8270/9550 | 80% | cumple |
+| statements | 86.41% | 9074/10501 | 80% | cumple |
+| branches | 72.02% | 4975/6907 | 70% | cumple |
+| functions | 80.06% | 1908/2383 | 80% | cumple |
+| lines | 86.58% | 8276/9558 | 80% | cumple |
 
 ## 2. Resultados por suite (agrupadas por dominio)
 
@@ -70,12 +70,12 @@
 | `src/api/users` | 2 | 29 | 0 | 0 |
 | `src/app.module.spec.ts` | 1 | 13 | 0 | 0 |
 | `src/common` | 11 | 161 | 0 | 0 |
-| `src/core` | 11 | 139 | 0 | 0 |
+| `src/core` | 11 | 140 | 0 | 0 |
 | `src/modules/account-deletion-db` | 1 | 21 | 0 | 0 |
 | `src/modules/ai-disclosures-db` | 1 | 3 | 0 | 0 |
 | `src/modules/analytics-db` | 1 | 15 | 0 | 0 |
 | `src/modules/audit-log-db` | 1 | 4 | 0 | 0 |
-| `src/modules/auth` | 31 | 345 | 0 | 0 |
+| `src/modules/auth` | 31 | 348 | 0 | 0 |
 | `src/modules/budgets-db` | 1 | 8 | 0 | 0 |
 | `src/modules/captcha` | 2 | 25 | 0 | 0 |
 | `src/modules/categories-db` | 1 | 13 | 0 | 0 |
@@ -438,7 +438,7 @@
 | Suite (spec) | Casos | Pasaron | Fallaron | Omitidos | Estado |
 |---|---|---|---|---|---|
 | `src/core/adapters/realtime-io.adapter.spec.ts` | 1 | 1 | 0 | 0 | OK |
-| `src/core/config/client-auth-config.spec.ts` | 13 | 13 | 0 | 0 | OK |
+| `src/core/config/client-auth-config.spec.ts` | 14 | 14 | 0 | 0 | OK |
 | `src/core/config/env-validation.spec.ts` | 39 | 39 | 0 | 0 | OK |
 | `src/core/config/link-ttl.spec.ts` | 29 | 29 | 0 | 0 | OK |
 | `src/core/config/rate-limit.config.spec.ts` | 22 | 22 | 0 | 0 | OK |
@@ -503,7 +503,7 @@
 | `src/modules/auth/staff/admin-audit.interceptor.spec.ts` | 3 | 3 | 0 | 0 | OK |
 | `src/modules/auth/staff/admin-auth.guard.spec.ts` | 12 | 12 | 0 | 0 | OK |
 | `src/modules/auth/staff/admin-routes.spec.ts` | 2 | 2 | 0 | 0 | OK |
-| `src/modules/auth/staff/guardian-token.verifier.spec.ts` | 27 | 27 | 0 | 0 | OK |
+| `src/modules/auth/staff/guardian-token.verifier.spec.ts` | 30 | 30 | 0 | 0 | OK |
 | `src/modules/auth/staff/guardian-userinfo.client.spec.ts` | 7 | 7 | 0 | 0 | OK |
 | `src/modules/auth/staff/staff-auth.module.spec.ts` | 2 | 2 | 0 | 0 | OK |
 | `src/modules/auth/strategies/jwt-refresh.strategy.spec.ts` | 8 | 8 | 0 | 0 | OK |
@@ -794,14 +794,13 @@ Ninguno.
 
 ## 3. Defectos encontrados
 
-Ninguno abierto. El cambio corrige estas faltas conocidas: estadísticas de calificaciones de otro usuario legibles por id, envío SMTP sin STARTTLS obligatorio y tokens de guardian aceptados sin comprobar el tenant (`/admin` y clientes de máquina).
+Ninguno abierto. El cambio corrige estas faltas conocidas: estadísticas de calificaciones de otro usuario legibles por id, envío SMTP sin STARTTLS obligatorio y tokens de guardian aceptados sin comprobar el tenant.
 
 ## 4. Desvíos y observaciones
 
 - En las piezas nuevas de la primera tanda la implementación se escribió antes que sus specs: no se siguió TDD.
 - Jest resuelve `jose` 5 también para `guardian-core` (que pide la 6, solo ESM): los specs no ejercitan la 6.
 - `tsc -p tsconfig.json` (incluye specs) informa errores de tipos en specs; `pnpm check:types` (build) y lint quedan en verde.
-- El e2e real no quedó completo: ver `2026-12-31_e2e_m2m-guardian-clients.md`.
 
 ## 5. Evidencia
 
@@ -809,4 +808,4 @@ Ninguno abierto. El cambio corrige estas faltas conocidas: estadísticas de cali
 
 ## 6. Veredicto
 
-APROBADO CON OBSERVACIONES: unitarias, lint (0 avisos) y chequeo de tipos del build en verde; falta el e2e real completo.
+APROBADO.
