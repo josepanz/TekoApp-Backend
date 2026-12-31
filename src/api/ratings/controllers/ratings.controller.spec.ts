@@ -20,6 +20,7 @@ const mockGetRecentRatings = jest.fn();
 const mockGetTopRatedProfessionals = jest.fn();
 const mockFindByUser = jest.fn();
 const mockGetUserRatingStats = jest.fn();
+const mockGetUserRatingStatsAsViewer = jest.fn();
 const mockFindByProfessional = jest.fn();
 const mockFindClientRatings = jest.fn();
 const mockGetAverageRating = jest.fn();
@@ -58,6 +59,7 @@ describe('RatingsController', () => {
             getTopRatedProfessionals: mockGetTopRatedProfessionals,
             findByUser: mockFindByUser,
             getUserRatingStats: mockGetUserRatingStats,
+            getUserRatingStatsAsViewer: mockGetUserRatingStatsAsViewer,
             findByProfessional: mockFindByProfessional,
             findClientRatings: mockFindClientRatings,
             getAverageRating: mockGetAverageRating,
@@ -202,22 +204,20 @@ describe('RatingsController', () => {
   });
 
   describe('getUserRatingStats', () => {
-    it('debe retornar las estadísticas de calificación del usuario convirtiendo el ID a string', async () => {
+    it('debe pedir las estadísticas con el usuario que consulta', async () => {
       // Arrange
-      const expected = {
-        givenRatings: 10,
-        receivedRatings: 8,
-        averageGivenRating: 4.5,
-        averageReceivedRating: 4.8,
-      };
-      mockGetUserRatingStats.mockResolvedValue(expected);
+      const req = { user: { id: 5 } } as never;
+      const expected = { givenRatings: 10, receivedRatings: 8 };
+      mockGetUserRatingStatsAsViewer.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getUserRatingStats(mockUserIdParam);
+      const result = await controller.getUserRatingStats(req, mockUserIdParam);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetUserRatingStats).toHaveBeenCalledWith('5');
+      expect(mockGetUserRatingStatsAsViewer).toHaveBeenCalledWith(5, {
+        id: 5,
+      });
     });
   });
 

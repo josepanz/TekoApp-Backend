@@ -717,6 +717,36 @@ describe('RatingsService', () => {
     });
   });
 
+  describe('getUserRatingStatsAsViewer', () => {
+    beforeEach(() => {
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+      mockAggregateUserStats.mockResolvedValue([
+        { _count: { id: 1 }, _avg: { rating: 4 } },
+        { _count: { id: 2 }, _avg: { rating: 5 } },
+      ]);
+    });
+
+    it.each<[string, { id: number; permissions?: string[] }]>([
+      ['el propio usuario', { id: 7 }],
+      ['staff de auditoría', { id: 1, permissions: ['ratings.audit:read'] }],
+      ['un administrador', { id: 1, permissions: ['admin:all'] }],
+    ])('debe entregar las estadísticas a %s', async (_who, viewer) => {
+      const result = await service.getUserRatingStatsAsViewer(
+        7,
+        fakeUser(viewer),
+      );
+
+      expect(result.receivedRatings).toBe(2);
+    });
+
+    it('debe responder 403 al consultar las de otro usuario', async () => {
+      await expect(
+        service.getUserRatingStatsAsViewer(7, fakeUser({ id: 8 })),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockAggregateUserStats).not.toHaveBeenCalled();
+    });
+  });
+
   describe('update', () => {
     it('debe actualizar la calificación (por PK interna) cuando el userId coincide y está dentro de la ventana de 24h', async () => {
       // Arrange
