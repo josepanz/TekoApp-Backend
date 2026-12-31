@@ -258,7 +258,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
 | Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Nonce y login con `Authorization: Bearer <token client_credentials>`. |
-| Datos de prueba | tekoapp-mobile / `MOBILE_CLIENT_SECRET` |
+| Datos de prueba | Cliente `bff` del guardian local |
 | Resultado esperado | 200/201 con accessToken. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Login › el BFF con token de máquina de guardian también puede autenticar` |
 

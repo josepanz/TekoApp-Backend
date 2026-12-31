@@ -339,7 +339,7 @@ pnpm run start:dev</pre></div>
   <ol class="steps">
     <li>
       <div class="codeblock"><div class="bar">powershell</div><pre>pnpm run seed</pre></div>
-      Deja lo mínimo para que la app arranque: catálogo base, el cliente Basic Auth de Web, y el de <strong>Mobile</strong> (<code>tekoapp-mobile</code> — sin esto, el login desde la app falla siempre con <code>INVALID_CLIENT_ID</code>). Usuario admin: <code>admin@tekoapp.com.py</code> / <code>Tekoapp123!</code>.
+      Deja lo mínimo para que la app arranque: catálogo base y usuario admin: <code>admin@tekoapp.com.py</code> / <code>Tekoapp123!</code>. La app móvil se identifica con <code>X-Client-Id: tekoapp-mobile</code>, que debe figurar en <code>PUBLIC_CLIENT_IDS</code> del <code>.env</code> del backend.
     </li>
     <li>
       <div class="codeblock"><div class="bar">powershell</div><pre>pnpm run seed:dummy</pre></div>
@@ -358,7 +358,7 @@ pnpm run start:dev</pre></div>
   <p>Con el backend corriendo (Fase 3), el puerto reenviado (Fase 2) y usuarios sembrados (Fase 4):</p>
   <ol class="steps">
     <li>Confirmar que Flutter ve el teléfono: <code>flutter devices</code> — anotar el <code>device-id</code> que aparece.</li>
-    <li><code>TekoApp-Frontend-Mobile/dart_defines.local.json</code> (gitignored, ya creado) trae <code>API_BASE_URL</code>, <code>BASIC_AUTH_CLIENT_ID</code> y el mismo <code>BASIC_AUTH_CLIENT_SECRET</code> que <code>MOBILE_CLIENT_SECRET</code> en el <code>.env</code> del backend — si se cambia uno, cambiar el otro y volver a correr <code>pnpm run seed</code>.</li>
+    <li><code>TekoApp-Frontend-Mobile/dart_defines.local.json</code> (gitignored, ya creado) trae <code>API_BASE_URL</code>. La app se identifica con <code>X-Client-Id: tekoapp-mobile</code>, sin secreto.</li>
     <li>Correr la app:
       <div class="codeblock"><div class="bar">powershell — TekoApp-Frontend-Mobile</div><pre>flutter run --dart-define-from-file=dart_defines.local.json -d &lt;device-id&gt;</pre></div>
       Si se usó la alternativa por WiFi de la Fase 2, editar la IP dentro de ese mismo archivo JSON en vez de <code>127.0.0.1</code>.
@@ -372,7 +372,7 @@ pnpm run start:dev</pre></div>
   <ol class="steps">
     <li>La Mac tiene que estar en la <strong>misma WiFi</strong> que la PC del backend (no por cable a esta PC — no aplica el truco de la Fase 2).</li>
     <li>Abrir el firewall del backend igual que en la alternativa WiFi de la Fase 2 (puerto 3000 entrante).</li>
-    <li>Desde la Mac: <code>flutter run --dart-define=API_BASE_URL=http://&lt;IP-LAN-de-la-PC&gt;:3000/tekoapp-backend/api --dart-define=BASIC_AUTH_CLIENT_ID=tekoapp-mobile --dart-define=BASIC_AUTH_CLIENT_SECRET=&lt;mismo valor que MOBILE_CLIENT_SECRET&gt;</code>.</li>
+    <li>Desde la Mac: <code>flutter run --dart-define=API_BASE_URL=http://&lt;IP-LAN-de-la-PC&gt;:3000/tekoapp-backend/api</code>.</li>
   </ol>
 </section>
 
@@ -412,10 +412,9 @@ pnpm run start:dev</pre></div>
   <div class="phase-head"><h2>Qué se tocó en el código para esto (2026-08-08)</h2></div>
   <div class="changelog">
     <ul>
-      <li><code>TekoApp-Backend/prisma/seed.ts</code> — faltaba registrar el cliente Basic Auth <code>tekoapp-mobile</code>; sin esto, el login desde la app fallaba siempre con <code>INVALID_CLIENT_ID</code>, sin importar qué tan bien configurado estuviera el resto.</li>
       <li><code>TekoApp-Backend/src/modules/storage/storage.module.ts</code> + <code>config-loader.ts</code> — soporte opcional de <code>S3_ENDPOINT</code>/<code>S3_FORCE_PATH_STYLE</code> (aditivo, sin setear se comporta exactamente igual que antes) para poder usar MinIO/R2 en vez de forzar una cuenta AWS real.</li>
       <li><code>TekoApp-Backend/docker-compose.yml</code> — servicio <code>minio</code> agregado.</li>
-      <li><code>TekoApp-Backend/.env</code> (real, esta máquina) y <code>.env.example</code> (template) — <code>MOBILE_CLIENT_SECRET</code>, <code>S3_ENDPOINT</code>, <code>S3_FORCE_PATH_STYLE</code> cargados; el <code>.env</code> real ya apunta a MinIO local para S3.</li>
+      <li><code>TekoApp-Backend/.env</code> (real, esta máquina) y <code>.env.example</code> (template) — <code>S3_ENDPOINT</code>, <code>S3_FORCE_PATH_STYLE</code> cargados; el <code>.env</code> real ya apunta a MinIO local para S3.</li>
       <li><code>TekoApp-Frontend-Mobile/dart_defines.local.json</code> (gitignored) — valores listos para <code>flutter run --dart-define-from-file=</code>.</li>
       <li><code>TekoApp-Backend/.agents/rules/database-conventions.md</code> y <code>TekoApp-Frontend-Mobile/openspec/decisions.md</code> — decisión final de <code>id</code>/<code>referenceId</code> (exponer ambos siempre, ejecutar antes de publicar) y backlog de las 5 features grandes pedidas (propinas, calificaciones anónimas + KPIs, marco legal/tributario, branding centralizado) — <strong>documentadas, ninguna implementada todavía</strong>, cada una necesita su propia fase dedicada.</li>
     </ul>

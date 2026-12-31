@@ -24,7 +24,7 @@ Web: los tests unitarios siguen junto al código y los e2e en `e2e/`; la documen
 | Campo | Contenido |
 |---|---|
 | ID | `CP-<REPO>-<MOD>-NNN` (REPO = BE, WEB o MOB; MOD = AUTH, LOC, PAY…) |
-| Título | verbo + resultado ("Rechaza login con Basic Auth inválido") |
+| Título | verbo + resultado ("Rechaza login con un cliente desconocido") |
 | Tipo / Nivel | unitaria · integración · funcional · smoke · e2e · a11y · regresión |
 | Prioridad | P0–P3 (igual que el plan maestro) |
 | Trazabilidad | requisito, spec openspec, hallazgo (F-/U-) o issue |

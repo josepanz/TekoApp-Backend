@@ -53,7 +53,7 @@ El login exige el correo verificado; sin verificar responde el 401 genérico y r
 
 `FRONTEND_URL` es la base (sin barra final; default `http://localhost:3001`).
 
-| Correo | URL | La pantalla llama (con Basic Auth de cliente) | Vigencia |
+| Correo | URL | La pantalla llama (identificando la aplicación cliente) | Vigencia |
 |---|---|---|---|
 | Verificación | `<FRONTEND_URL>/auth/verify-email/confirm?token=<token>` | `POST /auth/email/verify` `{ token }` | `LINK_TTL_EMAIL_VERIFICATION` (24h) |
 | Recuperar contraseña | `<FRONTEND_URL>/auth/reset-password?token=<token>` | `PUT /auth/forgot-password` `{ token, encryptedNewPassword, encryptedConfirmPassword }` | `LINK_TTL_PASSWORD_RESET` (1h) |
@@ -68,7 +68,7 @@ El login exige el correo verificado; sin verificar responde el 401 genérico y r
   (`POST /auth/email/send-verification`, `send-password-reset` o `send-create-password`).
 - Completar `forgot-password` o `create-password` también verifica el correo.
 - La verificación responde 200 aunque el usuario ya estuviera verificado, si el link sigue vigente.
-- La Web llama a través de su BFF: `auth/email/verify` debe estar en sus rutas con Basic Auth.
+- La Web llama a través de su BFF: `auth/email/verify` debe estar en las rutas que envían el token de máquina.
 - Las 3 pantallas todavía no existen en Web ni en Mobile.
 
 ## Gaps a cerrar (Tareas de esta fase)

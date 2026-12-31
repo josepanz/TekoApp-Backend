@@ -146,7 +146,7 @@ Plan completo: [`e2e-master-plan.md`](e2e-master-plan.md).
 | Cobertura backend | Funciones 75 % (umbral 80) y ramas 67 % (umbral 70) | Refuerzo de tests |
 | Mobile | Ejecutar los flujos Maestro en un emulador liviano | Al final del plan |
 | Mobile | Aplicar el cupón con el mismo precio que usa el servidor | W5 |
-| Mobile | Secret de Basic Auth embebido en la app | Decisión técnica pendiente |
+| Mobile | Enviar `X-Client-Id` en lugar de Basic Auth en las rutas previas a la sesión | Pendiente (backend ya lo exige) |
 | Mobile | CI fijado en Flutter 3.44.8: desde 3.47 `material.dart` está deprecado (migrar a `material_ui`) | Decisión técnica pendiente |
 | Web | UI-WEB-005/007/008/010 parciales: geocoding pago, endpoint de nombres en pagos, serie histórica para el dashboard | José (costo) y backend |
 | Legal | ~~Exigir `USER_CONTENT_LIABILITY`~~ (cerrado 2026-12-21: exigido por defecto) — queda pendiente el texto legal real de la versión | Equipo legal |
