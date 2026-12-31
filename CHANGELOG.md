@@ -1,3 +1,7 @@
+## 2.1.0-develop.33 (2026-12-31)
+
+* feat(professionals): listado de staff, búsqueda por correo y migraciones al arrancar (#95) ([351476d](https://github.com/tekoapp/TekoApp-Backend/commit/351476d)), closes [#95](https://github.com/tekoapp/TekoApp-Backend/issues/95)
+
 ## 2.1.0-develop.32 (2026-12-31)
 
 * feat(legal-consents): lectura pública de la versión vigente de un documento legal (#94) ([9a695df](https://github.com/tekoapp/TekoApp-Backend/commit/9a695df)), closes [#94](https://github.com/tekoapp/TekoApp-Backend/issues/94)
