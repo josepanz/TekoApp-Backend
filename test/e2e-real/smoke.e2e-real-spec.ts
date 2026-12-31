@@ -7,7 +7,7 @@
  * Trazabilidad: M0/M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md)
  */
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -57,10 +57,10 @@ describe('Smoke E2E real', () => {
     expect(await getPublicKey(http)).toContain('BEGIN PUBLIC KEY');
   });
 
-  it('Basic Auth invalido -> 401', async () => {
+  it('cliente sin identificar o desconocido -> 401', async () => {
     await http
       .get(`${PREFIX}/auth/public-key`)
-      .auth('tekoapp-web', 'nope')
+      .set('X-Client-Id', 'nope')
       .expect(401);
     await http.get(`${PREFIX}/auth/public-key`).expect(401);
   });

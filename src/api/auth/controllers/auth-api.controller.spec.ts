@@ -11,7 +11,7 @@ import { CaptchaService } from '@modules/captcha/services/captcha.service';
 import { IAuthenticatedRequest } from '@api/auth/interfaces';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import * as DTO from '@api/auth/dtos';
 
@@ -95,7 +95,7 @@ describe('AuthApiController', () => {
       .useValue(passGuard)
       .overrideGuard(CaptchaGuard)
       .useValue(passGuard)
-      .overrideGuard(BasicAuthGuard)
+      .overrideGuard(ClientAuthGuard)
       .useValue(passGuard)
       .overrideGuard(AuthGuard('jwt-refresh'))
       .useValue(passGuard)
@@ -459,8 +459,6 @@ describe('AuthApiController', () => {
     it('debe generar nuevo accessToken via authApiService, establecer su cookie y retornar el token', async () => {
       const req = {
         cookies: { refreshToken: 'old-rt' },
-        headers: { 'user-agent': 'ua' },
-        ip: '10.0.0.9',
       } as unknown as IAuthenticatedRequest;
       mockRefreshAccessToken.mockResolvedValue({ accessToken: 'new-at' });
 
@@ -469,10 +467,7 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
-      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt', {
-        userAgent: 'ua',
-        ipAddress: '10.0.0.9',
-      });
+      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt');
       expect(mockSetRotatedRefreshToken).not.toHaveBeenCalled();
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'new-at');
       expect(result).toEqual({

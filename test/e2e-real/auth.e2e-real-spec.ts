@@ -1,6 +1,6 @@
 /* eslint-disable */
 /**
- * Suite: M1 Auth y sesión contra el stack real (registro, login, scope, refresh, Basic Auth
+ * Suite: M1 Auth y sesión contra el stack real (registro, login, scope, refresh, cliente identificado
  * pre-login, guards de permisos, rol COMPLIANCE). Los DEF-BE detectados
  * (001..011) quedaron corregidos en esta rama; sus tests llevan el DEF en el nombre.
  * Casos: CP-BE-AUTH-007..034 (ver test/qa/casos/CP-AUTH.md). El rate-limit vive en
@@ -14,7 +14,7 @@
 import { sign } from 'jsonwebtoken';
 import {
   bearer,
-  basic,
+  asClient,
   bootApp,
   E2eApp,
   E2E_PASSWORD,
@@ -22,14 +22,13 @@ import {
   getNonce,
   getPublicKey,
   login,
-  MOBILE,
+  machineToken,
   PREFIX,
   rawLogin,
   rsaEncrypt,
   uniqueSuffix,
   unwrap,
   verifyEmail,
-  WEB,
 } from './helpers/e2e-app';
 
 describe('M1 Auth y sesión (e2e real)', () => {
@@ -65,7 +64,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
     // CP-BE-AUTH-007
     it('registra un usuario nuevo (202) que entra al verificar su correo', async () => {
       const email = newEmail();
-      const res = await basic(http.post(`${PREFIX}/onboarding`))
+      const res = await asClient(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
       expect(unwrap(res.body).accepted).toBe(true);
@@ -81,10 +80,10 @@ describe('M1 Auth y sesión (e2e real)', () => {
     // CP-BE-AUTH-008
     it('un email duplicado responde igual que uno nuevo (202)', async () => {
       const email = newEmail();
-      const first = await basic(http.post(`${PREFIX}/onboarding`))
+      const first = await asClient(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
-      const second = await basic(http.post(`${PREFIX}/onboarding`))
+      const second = await asClient(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
       expect(unwrap(second.body)).toEqual(unwrap(first.body));
@@ -92,7 +91,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-009
     it('rechaza passwords que no coinciden con 400', async () => {
-      const res = await basic(http.post(`${PREFIX}/onboarding`))
+      const res = await asClient(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(newEmail(), E2E_PASSWORD, 'Otra-Passw0rd!1'))
         .expect(400);
       expect(res.body.error.message).toMatch(/no coinciden/i);
@@ -100,7 +99,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-010
     it('DEF-BE-001: body inválido debe responder 400/422', async () => {
-      const res = await basic(http.post(`${PREFIX}/onboarding`)).send({
+      const res = await asClient(http.post(`${PREFIX}/onboarding`)).send({
         email: 'nope',
       });
       expect([400, 422]).toContain(res.status);
@@ -109,7 +108,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
     // CP-BE-AUTH-011
     it('un usuario recién registrado no puede iniciar sesión hasta verificar su correo', async () => {
       const email = newEmail();
-      await basic(http.post(`${PREFIX}/onboarding`))
+      await asClient(http.post(`${PREFIX}/onboarding`))
         .send(onboardingBody(email))
         .expect(202);
       const res = await rawLogin(http, email, E2E_PASSWORD);
@@ -145,7 +144,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-014
     it('DEF-BE-001: login con body vacío debe dar 400/422', async () => {
-      const res = await basic(http.post(`${PREFIX}/auth/login`)).send({});
+      const res = await asClient(http.post(`${PREFIX}/auth/login`)).send({});
       expect([400, 422]).toContain(res.status);
     });
 
@@ -159,9 +158,13 @@ describe('M1 Auth y sesión (e2e real)', () => {
           JSON.stringify({ password: E2E_PASSWORD, nonce }),
         ),
       };
-      const first = await basic(http.post(`${PREFIX}/auth/login`)).send(body);
+      const first = await asClient(http.post(`${PREFIX}/auth/login`)).send(
+        body,
+      );
       expect([200, 201]).toContain(first.status);
-      const second = await basic(http.post(`${PREFIX}/auth/login`)).send(body);
+      const second = await asClient(http.post(`${PREFIX}/auth/login`)).send(
+        body,
+      );
       expect(unwrap(second.body)?.accessToken).toBeUndefined();
       expect(second.status).toBeGreaterThanOrEqual(400);
     });
@@ -179,19 +182,23 @@ describe('M1 Auth y sesión (e2e real)', () => {
     });
 
     // CP-BE-AUTH-017
-    it('el cliente Basic mobile también puede autenticar', async () => {
-      const nonceRes = await basic(
-        http.post(`${PREFIX}/auth/nonce`),
-        MOBILE,
-      ).expect(201);
+    it('el BFF con token de máquina de guardian también puede autenticar', async () => {
+      const token = await machineToken('bff', 'urn:tekoapp:api');
+      const nonceRes = await http
+        .post(`${PREFIX}/auth/nonce`)
+        .set(bearer(token))
+        .expect(201);
       const { nonce } = unwrap(nonceRes.body);
-      const res = await basic(http.post(`${PREFIX}/auth/login`), MOBILE).send({
-        email: FIXTURE.clienteB.email,
-        encryptedPassword: rsaEncrypt(
-          pem,
-          JSON.stringify({ password: E2E_PASSWORD, nonce }),
-        ),
-      });
+      const res = await http
+        .post(`${PREFIX}/auth/login`)
+        .set(bearer(token))
+        .send({
+          email: FIXTURE.clienteB.email,
+          encryptedPassword: rsaEncrypt(
+            pem,
+            JSON.stringify({ password: E2E_PASSWORD, nonce }),
+          ),
+        });
       expect([200, 201]).toContain(res.status);
       expect(unwrap(res.body).accessToken).toEqual(expect.any(String));
     });
@@ -242,11 +249,11 @@ describe('M1 Auth y sesión (e2e real)', () => {
     });
   });
 
-  describe('Refresh token (cookie + Basic Auth)', () => {
+  describe('Refresh token (cookie + cliente identificado)', () => {
     // CP-BE-AUTH-021
     it('refresh válido devuelve un accessToken utilizable', async () => {
       const s = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
-      const res = await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      const res = await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', s.refreshCookie!)
         .expect((r) => expect([200, 201]).toContain(r.status));
       const { accessToken } = unwrap(res.body);
@@ -259,14 +266,14 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-022
     it('refresh con cookie basura -> 401', async () => {
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', 'refreshToken=no-es-un-jwt')
         .expect(401);
     });
 
     // CP-BE-AUTH-023
     it('refresh sin cookie -> 401', async () => {
-      await basic(http.post(`${PREFIX}/auth/refresh-token`)).expect(401);
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`)).expect(401);
     });
 
     // CP-BE-AUTH-024
@@ -276,7 +283,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
         process.env.JWT_PRIVATE_KEY as string,
         { algorithm: 'RS256', expiresIn: -60 },
       );
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', `refreshToken=${expired}`)
         .expect(401);
     });
@@ -294,31 +301,31 @@ describe('M1 Auth y sesión (e2e real)', () => {
         other.privateKey,
         { algorithm: 'RS256', expiresIn: 600 },
       );
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', `refreshToken=${forged}`)
         .expect(401);
     });
 
     // CP-BE-AUTH-026
     it('DEF-BE-004: el 401 de refresh debe llamarse "Unauthorized" en error.error', async () => {
-      const res = await basic(http.post(`${PREFIX}/auth/refresh-token`)).expect(
-        401,
-      );
+      const res = await asClient(
+        http.post(`${PREFIX}/auth/refresh-token`),
+      ).expect(401);
       expect(res.body.error.error).toBe('Unauthorized');
     });
 
     // CP-BE-AUTH-027
     it('DEF-BE-006: logout revoca el refresh; refresh posterior -> 401 en envelope uniforme', async () => {
       const s = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', s.refreshCookie!)
         .expect((r) => expect([200, 201]).toContain(r.status));
 
-      await basic(http.post(`${PREFIX}/auth/logout`))
+      await asClient(http.post(`${PREFIX}/auth/logout`))
         .set('Cookie', s.refreshCookie!)
         .expect(204);
 
-      const res = await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      const res = await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', s.refreshCookie!)
         .expect(401);
       expect(res.body.success).toBe(false);
@@ -329,10 +336,10 @@ describe('M1 Auth y sesión (e2e real)', () => {
     // CP-BE-AUTH-036
     it('DEF-BE-006: un segundo logout con el mismo refresh es idempotente (204)', async () => {
       const s = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
-      await basic(http.post(`${PREFIX}/auth/logout`))
+      await asClient(http.post(`${PREFIX}/auth/logout`))
         .set('Cookie', s.refreshCookie!)
         .expect(204);
-      await basic(http.post(`${PREFIX}/auth/logout`))
+      await asClient(http.post(`${PREFIX}/auth/logout`))
         .set('Cookie', s.refreshCookie!)
         .expect(204);
     });
@@ -341,18 +348,18 @@ describe('M1 Auth y sesión (e2e real)', () => {
     it('DEF-BE-006: logout solo revoca ese refresh; otra sesión del mismo usuario sigue válida', async () => {
       const s1 = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
       const s2 = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
-      await basic(http.post(`${PREFIX}/auth/logout`))
+      await asClient(http.post(`${PREFIX}/auth/logout`))
         .set('Cookie', s1.refreshCookie!)
         .expect(204);
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', s2.refreshCookie!)
         .expect((r) => expect([200, 201]).toContain(r.status));
     });
 
     // CP-BE-AUTH-038
-    it('DEF-BE-006: logout sin cookie, con cookie basura o sin Basic Auth -> 401', async () => {
-      await basic(http.post(`${PREFIX}/auth/logout`)).expect(401);
-      await basic(http.post(`${PREFIX}/auth/logout`))
+    it('DEF-BE-006: logout sin cookie, con cookie basura o sin cliente identificado -> 401', async () => {
+      await asClient(http.post(`${PREFIX}/auth/logout`)).expect(401);
+      await asClient(http.post(`${PREFIX}/auth/logout`))
         .set('Cookie', 'refreshToken=no-es-un-jwt')
         .expect(401);
       const s = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
@@ -363,7 +370,7 @@ describe('M1 Auth y sesión (e2e real)', () => {
     });
   });
 
-  describe('Basic Auth inválido o ausente en endpoints pre-login', () => {
+  describe('cliente identificado inválido o ausente en endpoints pre-login', () => {
     const endpoints: Array<[string, 'get' | 'post' | 'put', string]> = [
       ['public-key', 'get', '/auth/public-key'],
       ['nonce', 'post', '/auth/nonce'],
@@ -382,11 +389,11 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-029
     it.each(endpoints)(
-      '%s con secret incorrecto -> 401',
+      '%s con un token de cliente falso -> 401',
       async (_n, m, path) => {
         await (http as any)
           [m](`${PREFIX}${path}`)
-          .auth(WEB.user, 'secreto-incorrecto')
+          .set(bearer('no-es-un-token'))
           .send({})
           .expect(401);
       },
@@ -394,18 +401,18 @@ describe('M1 Auth y sesión (e2e real)', () => {
 
     // CP-BE-AUTH-030
     it.each(endpoints)(
-      '%s con clientId inexistente -> 401',
+      '%s con un cliente público desconocido -> 401',
       async (_n, m, path) => {
         await (http as any)
           [m](`${PREFIX}${path}`)
-          .auth('cliente-fantasma', WEB.pass)
+          .set('X-Client-Id', 'cliente-fantasma')
           .send({})
           .expect(401);
       },
     );
 
     // CP-BE-AUTH-031
-    it('Authorization con formato Bearer en un endpoint Basic -> 401', async () => {
+    it('Authorization con formato Bearer del usuario en una ruta previa a la sesión -> 401', async () => {
       const s = await login(http, FIXTURE.clienteB.email, E2E_PASSWORD);
       await http
         .post(`${PREFIX}/auth/nonce`)

@@ -120,9 +120,13 @@ export class RatingsController {
   @Get('user/:userId/stats')
   @GetUserRatingStatsDocs()
   async getUserRatingStats(
+    @Request() req: RequestWithUser,
     @Param() param: UserIdParamDTO,
   ): Promise<UserRatingStatsResponseDTO> {
-    return this.ratingsService.getUserRatingStats(String(param.userId));
+    return this.ratingsService.getUserRatingStatsAsViewer(
+      param.userId,
+      req.user,
+    );
   }
 
   // Antes de `user/:userId`/`professional/:professionalId` a propósito — `me/stats` es un

@@ -207,17 +207,6 @@ describe('validación de variables de entorno', () => {
     expect(errorOf(env)).toContain('ADMIN_LEGACY_STAFF_TOKENS');
   });
 
-  // CP-BE-CFG-010
-  it('acepta varias claves de BFF y exige el mínimo a cada una', () => {
-    const ok = `${'a'.repeat(32)},${'b'.repeat(32)}`;
-    const short = `${'a'.repeat(32)},corta`;
-
-    expect(errorOf({ ...minimalEnv(), BFF_FORWARD_SECRET: ok })).toBe('');
-    expect(errorOf({ ...minimalEnv(), BFF_FORWARD_SECRET: short })).toContain(
-      'BFF_FORWARD_SECRET',
-    );
-  });
-
   // CP-BE-CAP-014
   it.each(['', 'off'])(
     'con CAPTCHA_MODE=%j no valida el resto del captcha',

@@ -629,7 +629,7 @@ pruebas e2e reales contra el backend (ver [`e2e-master-plan.md`](e2e-master-plan
 3. Cargar `TaxConfig` (hoy el IVA da 0) y evaluar la facturación electrónica SIFEN. José decidió no tocar
    `TaxConfig` por ahora.
 4. Riesgos: `tracking` sin guards → **resuelto** (módulo eliminado, `locations` blindado); consentimiento
-   `USER_CONTENT_LIABILITY` sin exigir → **pendiente del equipo legal**; secret de Basic Auth embebido en mobile →
+   `USER_CONTENT_LIABILITY` sin exigir → **pendiente del equipo legal**; secret de Basic Auth embebido en mobile (resuelto en backend: cliente público `X-Client-Id`; falta la app) →
    pendiente.
 5. Separar los entornos qa y prod, publicar en las tiendas y hacer el piloto en un rubro.
 

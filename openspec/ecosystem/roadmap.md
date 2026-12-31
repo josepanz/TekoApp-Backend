@@ -66,7 +66,7 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
   de identidad, ubicación en vivo, admin y backoffice. Se guarda fuera de los repos (son públicos)
   mientras tenga brechas abiertas.
 - [ ] Inventario de superficie de ataque:
-  - [ ] endpoints públicos (Basic Auth y sin auth), WebSockets, webhooks y callbacks de la pasarela;
+  - [ ] endpoints públicos (cliente identificado y sin auth), WebSockets, webhooks y callbacks de la pasarela;
   - [ ] rutas del BFF de Web;
   - [ ] deep links de Mobile.
 - [ ] Clasificar los datos sensibles (identidad, ubicación exacta, antecedentes, pagos) y dónde vive
@@ -96,7 +96,7 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
   - [ ] Generar SBOM (CycloneDX) en cada release.
 - [ ] **Secretos**:
   - [ ] gitleaks sobre toda la historia de los tres repos.
-  - [ ] Revisar `dart_defines.local.json` en Mobile y el secret de Basic Auth embebido en la app.
+  - [ ] Revisar `dart_defines.local.json` en Mobile y el envío de `X-Client-Id` (ya no hay secret embebido).
 - [ ] **DAST**: OWASP ZAP baseline y API scan, con el OpenAPI del backend, contra el stack e2e
   local. Nunca contra Supabase.
 - [ ] **Mobile**: MobSF sobre el APK y el AAB (permisos, almacenamiento, red, ofuscación).
@@ -179,7 +179,7 @@ Opus audita contra el código; un hallazgo por tarea.
   - [ ] Ofuscación del release (`--obfuscate --split-debug-info`).
   - [ ] Deep links validados.
   - [ ] Detección de root/jailbreak, si corresponde al riesgo.
-  - [ ] Sacar el secret de Basic Auth del binario.
+  - [ ] Sacar el secret de Basic Auth del binario (el backend ya usa `X-Client-Id`; falta la app).
 
 ### S3. Calidad de diseño: SOLID, KISS, DRY y YAGNI
 
@@ -312,7 +312,7 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
 - [ ] **Dinelco real:** API key propia, dominio autorizado para el iframe y callback público.
   Requiere antes S2-A08 (verificación del callback).
 - [ ] **Mobile:** cupón con el precio del servidor, migración de `material.dart` a `material_ui`
-  (hoy el CI está fijado en Flutter 3.44.8) y secret de Basic Auth fuera del binario.
+  (hoy el CI está fijado en Flutter 3.44.8) y secret de Basic Auth fuera del binario (pasar a `X-Client-Id`).
 - [ ] **Web**, mejoras de UI que quedaron a medias:
   - [ ] UI-WEB-005: autocompletado de dirección con geocoding pago (decisión de José).
   - [ ] UI-WEB-007: accesos de modo y admin en la home.

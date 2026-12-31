@@ -91,14 +91,14 @@ describe('LinkTokenService', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  it('el JWT de link lleva solo sub, tokenType, jti, iat y exp', async () => {
+  it('el JWT de link lleva sub, tokenType, jti, emisor, audiencia y vigencia', async () => {
     // Act
     const token = await service.issue(TokenType.EMAIL_VERIFICATION, SUB, '1h');
 
     // Assert
     const payload = decode(token);
     expect(Object.keys(payload).sort()).toEqual(
-      ['exp', 'iat', 'jti', 'sub', 'tokenType'].sort(),
+      ['aud', 'exp', 'iat', 'iss', 'jti', 'sub', 'tokenType'].sort(),
     );
     expect(payload.tokenType).toBe(TokenType.EMAIL_VERIFICATION);
     expect(Number(payload.exp) - Number(payload.iat)).toBe(3600);

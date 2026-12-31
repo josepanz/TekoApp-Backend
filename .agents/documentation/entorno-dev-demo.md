@@ -93,7 +93,7 @@ Abrir `http://localhost:9001` (consola MinIO, `tekoapp` / `tekoapp123`) y crear 
 ## 4. Usuarios y perfiles de prueba
 
 ```powershell
-pnpm run seed        # catálogo base + clientes Basic Auth "tekoapp-web" y "tekoapp-mobile" + admin
+pnpm run seed        # catálogo base + admin
 pnpm run seed:dummy   # clientes, profesionales, servicios, pagos, ratings y promos ficticios
 pnpm exec prisma studio   # explorar/elegir cualquier usuario dummy (tabla Users)
 ```
@@ -112,9 +112,9 @@ flutter run --dart-define-from-file=dart_defines.local.json -d <device-id>
 ```
 
 `TekoApp-Frontend-Mobile/dart_defines.local.json` (gitignored, ya creado) trae
-`API_BASE_URL=http://127.0.0.1:3000/tekoapp-backend/api` y el `BASIC_AUTH_CLIENT_SECRET` que debe
-coincidir siempre con `MOBILE_CLIENT_SECRET` en el `.env` del backend — si se cambia uno, cambiar
-el otro y volver a correr `pnpm run seed`. Si se usa la alternativa por WiFi del paso 2, editar la
+`API_BASE_URL=http://127.0.0.1:3000/tekoapp-backend/api` y el id de cliente público que la app envía
+en `X-Client-Id` (`tekoapp-mobile`), sin secreto: debe figurar en `PUBLIC_CLIENT_IDS` del `.env` del
+backend. Si se usa la alternativa por WiFi del paso 2, editar la
 IP en ese mismo archivo.
 
 ## 6. iOS en la Mac (misma red)
@@ -124,7 +124,7 @@ El Simulator de Xcode corre en la propia Mac y accede directo a la red — no ha
 
 1. La Mac debe estar en la **misma WiFi** que la PC del backend.
 2. Abrir el firewall del backend igual que la alternativa WiFi del paso 2.
-3. Desde la Mac: `flutter run --dart-define=API_BASE_URL=http://<IP-LAN-de-tu-PC>:3000/tekoapp-backend/api --dart-define=BASIC_AUTH_CLIENT_ID=tekoapp-mobile --dart-define=BASIC_AUTH_CLIENT_SECRET=<mismo valor que MOBILE_CLIENT_SECRET>`.
+3. Desde la Mac: `flutter run --dart-define=API_BASE_URL=http://<IP-LAN-de-tu-PC>:3000/tekoapp-backend/api`.
 
 ## 7. Demo pública en internet (opcional)
 
@@ -148,13 +148,11 @@ que se elija (local o el de Render).
 
 ## Qué se tocó en el código para esto (2026-08-08)
 
-- `prisma/seed.ts` — faltaba el cliente Basic Auth `tekoapp-mobile`; sin esto el login de mobile
-  fallaba siempre con `INVALID_CLIENT_ID`.
 - `src/modules/storage/storage.module.ts` + `src/core/config/config-loader.ts` — soporte opcional
   `S3_ENDPOINT`/`S3_FORCE_PATH_STYLE` (aditivo, sin setear se comporta igual que antes) para poder
   usar MinIO/R2 en vez de forzar una cuenta AWS real.
 - `docker-compose.yml` — servicio `minio` agregado.
-- `.env` / `.env.example` — `MOBILE_CLIENT_SECRET`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` cargados;
+- `.env` / `.env.example` — `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` cargados;
   `.env` real de esta máquina apunta a MinIO local para S3.
 - `TekoApp-Frontend-Mobile/dart_defines.local.json` (gitignored) — valores para
   `flutter run --dart-define-from-file=`.

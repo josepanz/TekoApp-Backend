@@ -5,7 +5,7 @@
  */
 import { randomInt } from 'crypto';
 import {
-  basic,
+  asClient,
   bearer,
   E2E_PASSWORD,
   getPublicKey,
@@ -34,7 +34,7 @@ export async function registerUser(
 ): Promise<NewUser> {
   const pem = await getPublicKey(http);
   const email = `${prefix}_${uniqueSuffix()}@e2e.tekoapp.local`;
-  await basic(http.post(`${PREFIX}/onboarding`))
+  await asClient(http.post(`${PREFIX}/onboarding`))
     .send({
       firstName,
       lastName: 'Prueba',

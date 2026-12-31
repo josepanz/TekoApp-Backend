@@ -8,7 +8,6 @@ import {
 import { ConfigType } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 import {
-  Prisma,
   SessionRevocationReason,
   UserSession,
   Users,
@@ -116,10 +115,7 @@ export class AuthTokenService {
    * Renueva la sesión. Token vigente: rota. Token anterior dentro de la ventana de gracia (petición
    * paralela): solo access token. Cualquier otro: reuso, se revoca la sesión.
    */
-  async refreshSession(
-    refreshToken: string,
-    client: ISessionClient = {},
-  ): Promise<IRefreshResult> {
+  async refreshSession(refreshToken: string): Promise<IRefreshResult> {
     const payload = this.verifyRefresh(refreshToken);
 
     // DEF-BE-006: refresh revocado por logout.
@@ -127,25 +123,13 @@ export class AuthTokenService {
       throw new UnauthorizedException(t('auth.REFRESH_TOKEN_REVOKED'));
     }
 
-    const { user, passwordChangedAt } = await this.assertRefreshableUser(
-      payload.sub,
+    const user = await this.assertRefreshableUser(payload.sub);
+    const session = await this.sessions.findByFamilyId(payload.sid);
+    return this.useSession(
+      session,
+      user,
+      this.hash(payload.jti ?? refreshToken),
     );
-    const presentedHash = this.hash(payload.jti ?? refreshToken);
-
-    if (payload.sid) {
-      const session = await this.sessions.findByFamilyId(payload.sid);
-      return this.useSession(session, user, presentedHash);
-    }
-
-    // Token anterior a las sesiones: no lo alcanza la revocación por cambio de contraseña, así que
-    // se rechaza si la contraseña cambió después de emitirlo.
-    if (
-      passwordChangedAt &&
-      payload.iat < Math.floor(passwordChangedAt.getTime() / 1000)
-    ) {
-      throw new UnauthorizedException(t('auth.REFRESH_TOKEN_REVOKED'));
-    }
-    return this.adoptLegacyToken(refreshToken, payload, user, client);
   }
 
   /**
@@ -158,7 +142,7 @@ export class AuthTokenService {
     const ttl = payload.exp - Math.floor(Date.now() / 1000);
     try {
       await this.sessions.revokeByFamilyId(
-        payload.sid ?? this.legacyFamilyId(refreshToken, payload),
+        payload.sid,
         SessionRevocationReason.LOGOUT,
       );
       if (payload.jti && ttl > 0) {
@@ -176,7 +160,8 @@ export class AuthTokenService {
 
   private verifyRefresh(refreshToken: string): IJwtPayload {
     const payload = CryptoHelper.verifyRefreshToken(refreshToken);
-    if (payload.tokenType !== TokenType.REFRESH) {
+    // Todo refresh emitido lleva `sid`; sin él no hay sesión que renovar ni cerrar.
+    if (payload.tokenType !== TokenType.REFRESH || !payload.sid) {
       throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
     }
     return payload;
@@ -185,7 +170,7 @@ export class AuthTokenService {
   /** Mismos estados y vencimiento de contraseña que exige el login. */
   private async assertRefreshableUser(
     referenceId: string,
-  ): Promise<{ user: SessionUser; passwordChangedAt?: Date }> {
+  ): Promise<SessionUser> {
     const user = await this.prisma.extended.users.findUnique({
       where: { referenceId },
       select: {
@@ -213,11 +198,11 @@ export class AuthTokenService {
     const credential = await this.prisma.extended.userCredentials.findFirst({
       where: { userId: user.id, isActive: true },
       orderBy: { createdAt: 'desc' },
-      select: { expiredAt: true, createdAt: true },
+      select: { expiredAt: true },
     });
     PasswordExpirationHelper.assertNotExpired(credential?.expiredAt);
 
-    return { user, passwordChangedAt: credential?.createdAt };
+    return user;
   }
 
   private async useSession(
@@ -292,43 +277,6 @@ export class AuthTokenService {
     throw new UnauthorizedException(t('auth.REFRESH_TOKEN_REVOKED'));
   }
 
-  /**
-   * Acepta una sola vez un refresh token sin `sid`: la familia se deriva del token, así que la
-   * unicidad en la base garantiza una única sesión y los reusos caen en la regla de rotación.
-   */
-  private async adoptLegacyToken(
-    refreshToken: string,
-    payload: IJwtPayload,
-    user: SessionUser,
-    client: ISessionClient,
-  ): Promise<IRefreshResult> {
-    const familyId = this.legacyFamilyId(refreshToken, payload);
-    const presentedHash = this.hash(payload.jti ?? refreshToken);
-    const existing = await this.sessions.findByFamilyId(familyId);
-    if (existing) return this.useSession(existing, user, presentedHash);
-
-    const jti = randomUUID();
-    const expiresAt = new Date(payload.exp * 1000);
-    try {
-      await this.sessions.create({
-        userId: user.id,
-        familyId,
-        currentTokenHash: this.hash(jti),
-        previousTokenHash: presentedHash,
-        rotatedAt: new Date(),
-        ...this.clientColumns(client),
-        expiresAt,
-      });
-    } catch (error) {
-      if ((error as Prisma.PrismaClientKnownRequestError).code !== 'P2002') {
-        throw error;
-      }
-      const concurrent = await this.sessions.findByFamilyId(familyId);
-      return this.useSession(concurrent, user, presentedHash);
-    }
-    return this.rotatedResult(user, familyId, jti, expiresAt);
-  }
-
   /** El refresh rotado vence cuando vence la sesión: rotar no la extiende. */
   private rotatedResult(
     user: SessionUser,
@@ -388,17 +336,6 @@ export class AuthTokenService {
       userAgent: client.userAgent?.slice(0, SESSION_USER_AGENT_MAX_LENGTH),
       ipAddress: client.ipAddress?.slice(0, SESSION_IP_MAX_LENGTH),
     };
-  }
-
-  private legacyFamilyId(refreshToken: string, payload: IJwtPayload): string {
-    const hex = this.hash(`legacy:${payload.jti ?? refreshToken}`);
-    return [
-      hex.slice(0, 8),
-      hex.slice(8, 12),
-      hex.slice(12, 16),
-      hex.slice(16, 20),
-      hex.slice(20, 32),
-    ].join('-');
   }
 
   private hash(value: string): string {

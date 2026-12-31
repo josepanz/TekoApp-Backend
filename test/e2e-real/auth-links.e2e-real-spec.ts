@@ -15,7 +15,7 @@ import {
   LinkTokenType,
 } from '../../src/modules/link-token/link-token.service';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -73,14 +73,14 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
   ) => links.issue(type, sub, '10m', { format });
 
   const createPassword = (email: string, token: string, password = encrypted) =>
-    basic(http.post(`${PREFIX}/auth/create-password`)).send({
+    asClient(http.post(`${PREFIX}/auth/create-password`)).send({
       email,
       token,
       encryptedPassword: password,
     });
 
   const resetPassword = (token: string, confirm = encrypted) =>
-    basic(http.put(`${PREFIX}/auth/forgot-password`)).send({
+    asClient(http.put(`${PREFIX}/auth/forgot-password`)).send({
       token,
       encryptedNewPassword: encrypted,
       encryptedConfirmPassword: confirm,
@@ -153,7 +153,7 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
   );
 
   const verifyEmail = (token: string) =>
-    basic(http.post(`${PREFIX}/auth/email/verify`)).send({ token });
+    asClient(http.post(`${PREFIX}/auth/email/verify`)).send({ token });
 
   const statusOf = async (referenceId: string) =>
     (
@@ -199,7 +199,7 @@ describe('Tipos de token y links de un solo uso (e2e real)', () => {
     const u = await newUser();
     const link = await issue(TokenType.PASSWORD_CREATE, u.referenceId);
 
-    await basic(http.post(`${PREFIX}/auth/create-password`))
+    await asClient(http.post(`${PREFIX}/auth/create-password`))
       .send({ token: link, encryptedPassword: encrypted })
       .expect(201);
   });

@@ -8,6 +8,7 @@ import { EmailQuotaService } from '@modules/email/services/email-quota.service';
 import { PasswordPolicyHelper } from '@modules/auth/helpers';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
+import { EmailRulesService } from '@modules/email-rules/services/email-rules.service';
 
 /**
  * Servicio de Onboarding - Lógica de Negocio
@@ -22,13 +23,15 @@ export class OnboardingService {
     private readonly passwordService: AuthPasswordService,
     private readonly emailService: EmailService,
     private readonly emailQuota: EmailQuotaService,
+    private readonly emailRules: EmailRulesService,
   ) {}
 
   /**
    * Registra un nuevo usuario en el sistema.
    *
    * Si el correo ya está registrado no falla ni toca esa cuenta: avisa a su dueño. Quien se
-   * registra recibe la misma respuesta en los dos casos.
+   * registra recibe la misma respuesta en los dos casos, y también si las reglas de email rechazan
+   * la dirección (no se crea la cuenta ni se manda correo).
    */
   async registerUser(data: {
     firstName: string;
@@ -40,6 +43,13 @@ export class OnboardingService {
   }): Promise<void> {
     // Antes de tocar la base: una contraseña débil tiene que fallar igual exista o no el correo.
     PasswordPolicyHelper.assertComplexity(data.password);
+
+    // También antes de la base, para que la consulta cueste lo mismo exista o no el correo.
+    if (!(await this.emailRules.isAllowed(data.email, 'onboarding'))) {
+      // Mismo costo de bcrypt que el alta.
+      this.passwordService.hashPassword(data.password);
+      return;
+    }
 
     try {
       // 1. Crear usuario

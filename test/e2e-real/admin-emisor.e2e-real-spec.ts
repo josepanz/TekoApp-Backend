@@ -32,6 +32,8 @@ import {
 } from './helpers/w2';
 
 const AUDIENCE = 'urn:tekoapp:admin';
+const TENANT = 'ten_e2e_staff';
+const ACTOR = 'e2e-core-bff';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
 interface TokenOptions {
@@ -58,6 +60,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
   const sign = (o: TokenOptions = {}) =>
     new SignJWT({
       acr: 'urn:guardian:acr:2',
+      tid: TENANT,
+      act: { sub: ACTOR },
       permissions: ['admin:all'],
       email: 'staff@guardian.e2e.local',
       name: 'Staff E2E',
@@ -114,6 +118,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
     process.env.GUARDIAN_ISSUER = issuer;
     process.env.GUARDIAN_JWKS_URI = `${issuer}/jwks`;
     process.env.GUARDIAN_AUDIENCE = AUDIENCE;
+    process.env.GUARDIAN_TENANT_ID = TENANT;
+    process.env.TRUSTED_ADMIN_ACTORS = ACTOR;
     await boot(true);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
@@ -126,6 +132,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
     for (const key of [
       'GUARDIAN_ISSUER',
       'GUARDIAN_JWKS_URI',
+      'GUARDIAN_TENANT_ID',
+      'TRUSTED_ADMIN_ACTORS',
       'ADMIN_LEGACY_STAFF_TOKENS',
     ]) {
       process.env[key] = '';
@@ -152,6 +160,9 @@ describe('Dos emisores en /admin (e2e real)', () => {
       ['sin permissions', { claims: { permissions: undefined } }],
       ['vencido', { expiresIn: '-1m' }],
       ['kid', { header: { kid: 'desconocido' } }],
+      ['sin canje', { claims: { act: undefined } }],
+      ['actor ajeno', { claims: { act: { sub: 'otro-servicio' } } }],
+      ['tenant ajeno', { claims: { tid: 'ten_ajeno' } }],
     ];
     for (const [name, options] of cases) {
       const res = await http.get(ADMIN_URL).set(bearer(await sign(options)));

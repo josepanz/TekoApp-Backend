@@ -26,7 +26,7 @@ valiendo hasta vencer (15 min), salvo en `/auth/sessions`, que exige la sesión 
 
 ## E2E real
 
-Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic Auth web.
+Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; cliente público (`X-Client-Id`).
 
 ### CP-BE-SES-020 — Refresh rota la cookie
 
@@ -103,20 +103,20 @@ Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic A
 | Resultado esperado | 204 y luego 401; `revoked_reason=LOGOUT`. |
 | Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `logout revoca la sesión con motivo LOGOUT` |
 
-### CP-BE-SES-025 — Refresh anterior sin `sid`
+### CP-BE-SES-025 — Refresh sin `sid`
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SES-025 |
-| Título | Refresh anterior sin `sid` |
+| Título | Refresh sin `sid` |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | AUTH-1 |
 | Precondiciones | Stack e2e arriba y sembrado |
-| Pasos | 1. Firmar un refresh sin `sid`. 2. Usarlo. 3. Atrasar `rotated_at` y reusarlo. |
+| Pasos | 1. Firmar un refresh sin `sid`. 2. Usarlo. |
 | Datos de prueba | usuario registrado en el caso |
-| Resultado esperado | Primero migra y rota; el reuso da 401 y revoca. |
-| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `un refresh anterior sin sid se acepta una vez y migra a una sesión` |
+| Resultado esperado | 401 y no se crea ninguna sesión. |
+| Automatizado en | `test/e2e-real/auth-sessions.e2e-real-spec.ts` — `un refresh sin sid se rechaza y no abre ninguna sesión` |
 
 ### CP-BE-SES-026 — Sesión revocada no emite tokens
 

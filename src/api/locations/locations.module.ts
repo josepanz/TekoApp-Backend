@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigType } from '@nestjs/config';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
+import { JWT_AUDIENCE, JWT_ISSUER } from '@common/constants/jwt.constants';
 import { LocationsController } from './controllers/locations.controller';
 import { LocationsService } from './services/locations.service';
 import { LocationsGateway } from './gateway/locations.gateway';
@@ -24,7 +25,11 @@ import { LocationHistoryDbModule } from '@modules/location-history-db/location-h
     JwtModule.registerAsync({
       useFactory: (configService: ConfigType<AppConfigType>) => ({
         publicKey: configService.authentication.publicKey,
-        verifyOptions: { algorithms: ['RS256'] },
+        verifyOptions: {
+          algorithms: ['RS256'],
+          issuer: JWT_ISSUER,
+          audience: JWT_AUDIENCE,
+        },
       }),
       inject: [APP_CONFIG.KEY],
     }),

@@ -67,6 +67,7 @@ const mockAppConfig = {
     user: 'test@test.com',
     password: 'pass',
     dir: 'noreply@test.com',
+    requireTls: true,
   },
   authentication: {
     linkTtl: {
@@ -148,6 +149,17 @@ describe('EmailService', () => {
   // ──────────────────────────────────────────────────────────────────────────
 
   describe('inicialización del transporter', () => {
+    it('debe exigir STARTTLS según la configuración', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const nodemailer = require('nodemailer') as {
+        createTransport: jest.Mock;
+      };
+
+      expect(nodemailer.createTransport).toHaveBeenLastCalledWith(
+        expect.objectContaining({ requireTLS: true }),
+      );
+    });
+
     it('debe crear el transporter de nodemailer al instanciar el servicio', () => {
       // Assert: El mock de createTransport fue llamado en el constructor
       // eslint-disable-next-line @typescript-eslint/no-require-imports

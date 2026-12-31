@@ -743,7 +743,6 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | Variable | Default | Uso |
 |---|---|---|
 | `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
-| `BFF_FORWARD_SECRET` | vacío (ignora el header) | Claves de los BFF, separadas por coma (mín. 32 caracteres cada una) |
 | `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
 | `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
 | `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
@@ -764,6 +763,34 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `GUARDIAN_JWKS_URI` | vacío (obligatoria con issuer) | Claves públicas del emisor de staff |
 | `GUARDIAN_AUDIENCE` | `urn:tekoapp:admin` | Audiencia exigida |
 | `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
+| `GUARDIAN_API_AUDIENCE` | `urn:tekoapp:api` | Audiencia de los tokens de máquina de las apps cliente |
+| `GUARDIAN_TENANT_ID` | vacío (obligatoria con issuer) | Tenant de guardian aceptado (`tid`), también en `/admin/*` |
+| `TRUSTED_CLIENT_IDS` | vacío (ninguno) | `client_id` de los clientes de máquina aceptados |
+| `TRUSTED_ADMIN_ACTORS` | vacío (rechaza todo token de guardian) | `act.sub` de los servicios que canjean tokens de staff para `/admin/*` |
+| `PUBLIC_CLIENT_IDS` | vacío (ninguno) | Apps sin secreto aceptadas en `X-Client-Id` |
+| `EMAIL_RULES_MODE` | `off` | Reglas de email en alta y cambio de email: `off`, `shadow` o `enforce` |
+| `EMAIL_RULES_RULESET` | `tekoapp-registro` | Ruleset de guardian |
+| `GUARDIAN_M2M_CLIENT_ID` / `_SECRET` | vacío (obligatorias si no es `off`) | API Client del backend (`email-rules:evaluate`) |
+| `EMAIL_REQUIRE_TLS` | `true` salvo `local`/`test` | STARTTLS obligatorio al enviar correo |
 | `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff (`true/false/1/0`) |
 
 El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).
+
+## Clientes de las rutas previas a la sesión
+
+Login, registro, correos de cuenta, renovación y logout exigen identificar la aplicación que llama (no hay credenciales propias del backend):
+
+| Cliente | Cómo se identifica |
+|---|---|
+| BFF web (confidencial) | `Authorization: Bearer <JWT client_credentials de guardian>`, audiencia `urn:tekoapp:api`, scope `tekoapp:auth.public` |
+| App móvil (pública) | `X-Client-Id: tekoapp-mobile` (de `PUBLIC_CLIENT_IDS`), sin `Authorization` |
+
+`X-Client-Id` identifica, no autentica: cualquiera puede enviarlo. Esas rutas se defienden con captcha, límites de uso y bloqueo de cuenta.
+
+Para reenviar la IP del navegador, el BFF envía `X-Teko-Client-Ip` junto con un token con scope `tekoapp:ip.forward`, en `Authorization` o, si `Authorization` lleva el token del usuario, en `X-Teko-Client-Token`.
+
+Además, el token debe ser del tenant `GUARDIAN_TENANT_ID` y su `client_id` estar en `TRUSTED_CLIENT_IDS`.
+
+Los rechazos traen `error.errorCode` estable: 401 `CLIENT_UNAUTHORIZED`, 403 `CLIENT_SCOPE_MISSING` y 503 `CLIENT_AUTH_UNAVAILABLE`.
+
+El token se verifica localmente con el JWKS cacheado (no hay llamada a guardian por petición); si guardian no responde, las claves conocidas siguen valiendo hasta 24 h.

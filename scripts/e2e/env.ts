@@ -9,6 +9,7 @@ import { existsSync, copyFileSync, readFileSync } from 'fs';
 import { generateKeyPairSync, randomBytes } from 'crypto';
 import { resolve } from 'path';
 import * as webpush from 'web-push';
+import { guardianEnv } from './guardian/state';
 
 const ROOT = resolve(__dirname, '..', '..');
 const ENV_FILE = resolve(ROOT, '.env.e2e');
@@ -44,6 +45,8 @@ export function assertSafeEnv(env: Record<string, string | undefined>): void {
     'REDIS_HOST',
     'S3_ENDPOINT',
     'EMAIL_HOST',
+    'GUARDIAN_ISSUER',
+    'GUARDIAN_JWKS_URI',
   ];
   for (const key of connectionKeys) {
     const value = env[key] ?? '';
@@ -92,6 +95,7 @@ export function loadE2eEnv(): void {
   const vapid = webpush.generateVAPIDKeys();
   const merged: Record<string, string> = {
     ...fileEnv,
+    ...guardianEnv(),
     JWT_PRIVATE_KEY: fileEnv.JWT_PRIVATE_KEY || privateKey,
     JWT_PUBLIC_KEY: fileEnv.JWT_PUBLIC_KEY || publicKey,
     VAPID_PUBLIC_KEY: fileEnv.VAPID_PUBLIC_KEY || vapid.publicKey,

@@ -8,12 +8,13 @@
  */
 import Redis from 'ioredis';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
   FIXTURE,
   login,
+  machineToken,
   PREFIX,
   uniqueSuffix,
 } from './helpers/e2e-app';
@@ -23,7 +24,6 @@ describe('Borde de la API (e2e real)', () => {
   let redis: Redis;
   const overrides: Record<string, string> = {
     RATE_LIMIT_MULTIPLIER: '1',
-    BFF_FORWARD_SECRET: 'e2e-bff-forward-secret-0123456789abcdef',
   };
   const previous: Record<string, string | undefined> = {};
 
@@ -79,20 +79,21 @@ describe('Borde de la API (e2e real)', () => {
   });
 
   // CP-BE-SEC-BORDE-003
-  it('la IP reenviada solo cuenta con la clave del BFF', async () => {
+  it('la IP reenviada solo cuenta con un token de cliente con ip.forward', async () => {
     await clearLimiterKeys();
-    const failed = (ip: string, key?: string) => {
+    const token = await machineToken('bff', 'urn:tekoapp:api');
+    const failed = (ip: string, clientToken?: string) => {
       const req = ctx.http
         .post(`${PREFIX}/auth/nonce`)
-        .auth('tekoapp-web', 'incorrecto')
+        .set('X-Client-Id', 'cliente-desconocido')
         .set('X-Teko-Client-Ip', ip);
-      return key ? req.set('X-Teko-Bff-Key', key) : req;
+      return clientToken ? req.set('X-Teko-Client-Token', clientToken) : req;
     };
-    // Sin clave, cambiar la IP declarada no evita el bloqueo.
+    // Sin token, cambiar la IP declarada no evita el bloqueo.
     for (let i = 1; i <= 5; i++) await failed(`203.0.113.${i}`).expect(401);
     await failed('203.0.113.99').expect(429);
-    // Con la clave, cada navegador tiene su propio cupo.
-    await failed('198.51.100.1', overrides.BFF_FORWARD_SECRET).expect(401);
+    // Con el token, cada navegador tiene su propio cupo.
+    await failed('198.51.100.1', token).expect(401);
     await clearLimiterKeys();
   });
 
@@ -116,7 +117,7 @@ describe('Borde de la API (e2e real)', () => {
     await clearLimiterKeys();
     const email = `destino_${uniqueSuffix()}@e2e.tekoapp.local`;
     const send = () =>
-      basic(ctx.http.post(`${PREFIX}/auth/email/send-verification`)).send({
+      asClient(ctx.http.post(`${PREFIX}/auth/email/send-verification`)).send({
         email,
       });
     for (let i = 1; i <= 5; i++) await send().expect(202);

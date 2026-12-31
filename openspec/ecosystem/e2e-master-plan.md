@@ -27,7 +27,7 @@ Riesgos ya conocidos que **deben** convertirse en casos de prueba (ver M-IDs aba
 - `TaxConfig` vacío → IVA 0.
 - Rol `compliance` ausente del seed.
 - Las colas de revisión nunca se probaron con los 3 repos juntos (`PENDING.md` de Web).
-- El secret de Basic Auth de Mobile va en dart-define y se puede extraer del binario.
+- Mobile es un cliente público (`X-Client-Id`): se identifica, no se autentica.
 - Rate-limit Redis → 429 en corridas masivas.
 - Cold start de Render.
 
@@ -77,7 +77,7 @@ M0 Entorno ─► M1 Auth/Sesión ─► M2 Catálogos ─► M3 Onboarding prof
 | ID | Módulo | Prio | Clientes | Casos clave (además de los tiers existentes) | Trampas conocidas |
 |---|---|---|---|---|---|
 | **M0** | Entorno E2E | P0 | — | `docker-compose.e2e.yml` (pg, mongo, redis, minio, backend). Seed con roles **incluido `compliance`**, clientes `web`/`mobile`, admin y catálogos. Usuarios fixture: `admin`, `cliente_a`, `cliente_b`, `pro_aprobado`, `pro_pendiente`. Stripe en modo test. FCM, email y Twilio en stub o captura (MailHog). Rate-limit relajado vía env **solo** en e2e. Healthcheck antes de correr. Script único `e2e:up / e2e:seed / e2e:down` | No apuntar nunca a Supabase. Claves RSA de test generadas en el arranque, sin commitear |
-| **M1** | Auth y sesión | P0 | B, W, M | nonce + RSA → login; refresh en 401 sin loop (W: cookie BFF, M: interceptor dio); logout invalida; Basic Auth inválido → 401; usuario sin permiso → 403 **renderizado como pantalla y no como crash**; cambio de modo cliente/pro en Mobile; sesión expirada en medio de un formulario | En Web el JWT vive en una cookie httpOnly: verificar que nunca aparezca en JS |
+| **M1** | Auth y sesión | P0 | B, W, M | nonce + RSA → login; refresh en 401 sin loop (W: cookie BFF, M: interceptor dio); logout invalida; cliente inválido o desconocido → 401; usuario sin permiso → 403 **renderizado como pantalla y no como crash**; cambio de modo cliente/pro en Mobile; sesión expirada en medio de un formulario | En Web el JWT vive en una cookie httpOnly: verificar que nunca aparezca en JS |
 | **M2** | Catálogos | P0 | B, W(admin), M | categorías CRUD admin (W) → visibles en Mobile home; service-types; países, monedas e idiomas públicos; `TaxConfig` sin fila → fallback documentado | Endpoints públicos sin guard: confirmar la intención y documentarla |
 | **M3** | Onboarding profesional | P1 | M → W(admin) → M | cliente se postula en Mobile → sube documentos (presigned a MinIO) → admin aprueba o rechaza con motivo en Web → Mobile refleja el estado; portafolio con `isVisible:false` ausente del endpoint público; expiración de documento (job) | Las colas de revisión nunca se probaron con 3 repos (PENDING) |
 | **M4** | Marketplace (servicios) | P1 | M(cliente) ↔ W/M(pro) | solicitar → pro acepta o rechaza → `IN_PROGRESS` → `COMPLETED`/`CANCELLED`; **dos aceptaciones concurrentes → solo una gana (409)**; transición inválida → 409/422 con mensaje i18n | Naming `serviceRequestId` = `serviceId` (bug histórico) |

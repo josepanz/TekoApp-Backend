@@ -898,7 +898,7 @@ describe('AuthService', () => {
 
       // Assert
       expect(result.accessToken).toBe('new_access_tok');
-      expect(mockRefreshSession).toHaveBeenCalledWith('refresh_tok', undefined);
+      expect(mockRefreshSession).toHaveBeenCalledWith('refresh_tok');
     });
 
     it('debe propagar UnauthorizedException si el refresh token es inválido', async () => {

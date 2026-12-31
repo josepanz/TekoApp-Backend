@@ -15,14 +15,40 @@ import { RateLimitConfig } from '../../../src/core/config/rate-limit.config';
 import { assertSafeEnv } from '../../../scripts/e2e/env';
 
 export const PREFIX = '/tekoapp-backend/api/v1';
-export const WEB = {
-  user: 'tekoapp-web',
-  pass: process.env.WEB_CLIENT_SECRET ?? '',
-};
-export const MOBILE = {
-  user: 'tekoapp-mobile',
-  pass: process.env.MOBILE_CLIENT_SECRET ?? '',
-};
+/** Cliente público del entorno e2e (`PUBLIC_CLIENT_IDS`): basta para las rutas previas a la sesión. */
+export const PUBLIC_CLIENT = 'tekoapp-mobile';
+
+/** Clientes de máquina que `pnpm e2e:up` crea en el guardian local. */
+export type MachineClient =
+  'bff' | 'noScope' | 'otherAudience' | 'noForward' | 'untrusted';
+
+/** Token `client_credentials` real del guardian local. */
+export async function machineToken(
+  client: MachineClient,
+  audience?: string,
+): Promise<string> {
+  const prefix = `E2E_M2M_${client.toUpperCase()}`;
+  const id = process.env[`${prefix}_ID`];
+  const secret = process.env[`${prefix}_SECRET`];
+  if (!id || !secret) {
+    throw new Error(`[e2e] falta el cliente ${client}: correr pnpm e2e:up`);
+  }
+  const res = await fetch(`${process.env.GUARDIAN_ISSUER}/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      ...(audience ? { audience } : {}),
+    }).toString(),
+  });
+  if (!res.ok) {
+    throw new Error(`[e2e] guardian no emitió token: HTTP ${res.status}`);
+  }
+  return ((await res.json()) as { access_token: string }).access_token;
+}
 export const E2E_PASSWORD = 'E2e-Passw0rd!';
 export const FIXTURE = {
   admin: { email: 'admin@tekoapp.com.py', password: 'Tekoapp123!' },
@@ -70,16 +96,16 @@ export async function bootApp(): Promise<E2eApp> {
   };
 }
 
-export const basic = (r: request.Test, creds = WEB) =>
-  r.auth(creds.user, creds.pass);
+export const asClient = (r: request.Test, clientId: string = PUBLIC_CLIENT) =>
+  r.set('X-Client-Id', clientId);
 
 export async function getPublicKey(http: Http): Promise<string> {
-  const res = await basic(http.get(`${PREFIX}/auth/public-key`)).expect(200);
+  const res = await asClient(http.get(`${PREFIX}/auth/public-key`)).expect(200);
   return unwrap(res.body).publicKeyPem;
 }
 
 export async function getNonce(http: Http): Promise<string> {
-  const res = await basic(http.post(`${PREFIX}/auth/nonce`)).expect(201);
+  const res = await asClient(http.post(`${PREFIX}/auth/nonce`)).expect(201);
   return unwrap(res.body).nonce;
 }
 
@@ -107,7 +133,7 @@ export async function rawLogin(
     pem,
     JSON.stringify({ password, nonce }),
   );
-  return basic(http.post(`${PREFIX}/auth/login`)).send({
+  return asClient(http.post(`${PREFIX}/auth/login`)).send({
     email,
     encryptedPassword,
     ...extra,
@@ -157,7 +183,9 @@ export async function verifyEmail(http: Http, email: string): Promise<void> {
         );
       const token = /verify-email\/confirm\?token=([A-Za-z0-9._-]+)/.exec(body);
       if (token) {
-        const res = await basic(http.post(`${PREFIX}/auth/email/verify`)).send({
+        const res = await asClient(
+          http.post(`${PREFIX}/auth/email/verify`),
+        ).send({
           token: token[1],
         });
         if (res.status === 200) return;

@@ -22,7 +22,7 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | ID | Título | Prio | Resultado esperado |
 |---|---|---|---|
 | CP-BE-ADM-020 | Token externo válido entra a /admin | P0 | 200 |
-| CP-BE-ADM-021 | aud, iss, alg, typ, acr, permissions, vencimiento o kid incorrectos | P0 | 401 |
+| CP-BE-ADM-021 | aud, iss, alg, typ, acr, permissions, vencimiento, kid, tenant o actor incorrectos (o sin canje) | P0 | 401 |
 | CP-BE-ADM-022 | Permiso insuficiente | P0 | 403 |
 | CP-BE-ADM-023 | Token de cliente en /admin (transición activa) | P0 | 403 |
 | CP-BE-ADM-024 | Token externo en ruta de usuario | P0 | 401 |

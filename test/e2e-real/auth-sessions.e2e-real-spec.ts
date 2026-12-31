@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 import { sign } from 'jsonwebtoken';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -39,7 +39,7 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   });
 
   const refresh = (cookie: string) =>
-    basic(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
+    asClient(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
 
   const refreshCookieOf = (res: { headers: any }): string | undefined =>
     ((res.headers['set-cookie'] as string[] | undefined) ?? [])
@@ -157,7 +157,7 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   it('logout revoca la sesión con motivo LOGOUT', async () => {
     const { cookie } = await newSession();
 
-    await basic(http.post(`${PREFIX}/auth/logout`))
+    await asClient(http.post(`${PREFIX}/auth/logout`))
       .set('Cookie', cookie)
       .expect(204);
 
@@ -166,9 +166,9 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   });
 
   // CP-BE-SES-025
-  it('un refresh anterior sin sid se acepta una vez y migra a una sesión', async () => {
+  it('un refresh sin sid se rechaza y no abre ninguna sesión', async () => {
     const { referenceId } = await newSession();
-    const legacy = `refreshToken=${sign(
+    const orphan = `refreshToken=${sign(
       {
         sub: referenceId,
         type: 'refresh',
@@ -176,16 +176,20 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
         tokenType: 'refreshToken',
       },
       process.env.JWT_PRIVATE_KEY as string,
-      { algorithm: 'RS256', expiresIn: 600 },
+      {
+        algorithm: 'RS256',
+        expiresIn: 600,
+        issuer: 'urn:tekoapp:backend',
+        audience: 'urn:tekoapp:session',
+      },
     )}`;
+    const count = () =>
+      db.extended.userSession.count({ where: { user: { referenceId } } });
+    const before = await count();
 
-    const res = await refresh(legacy);
-    const migrated = refreshCookieOf(res)!;
-    expect(claims(migrated).sid).toEqual(expect.any(String));
-    await expireGrace(migrated);
+    await refresh(orphan).expect(401);
 
-    await refresh(legacy).expect(401);
-    expect((await sessionOf(migrated)).revokedReason).toBe('REUSE_DETECTED');
+    expect(await count()).toBe(before);
   });
 
   // CP-BE-SES-026

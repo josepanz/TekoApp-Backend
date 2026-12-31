@@ -270,6 +270,18 @@ export class RatingsService {
     return mapRatingsToResponse(visible, viewer);
   }
 
+  /** Agregados de un usuario por id: solo el propio usuario o el staff de auditoría. */
+  async getUserRatingStatsAsViewer(
+    userId: number,
+    user: IUserDataOnJwt,
+  ): Promise<UserRatingStatsResponseDTO> {
+    const viewer = await this.buildViewerContext(user);
+    if (!viewer.isPrivileged && viewer.userId !== userId) {
+      throw new ForbiddenException(t('ratings.UNAUTHORIZED_STATS'));
+    }
+    return this.getUserRatingStats(userId);
+  }
+
   async findByProfessional(
     professionalId: number,
     user: IUserDataOnJwt,

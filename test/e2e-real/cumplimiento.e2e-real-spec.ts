@@ -15,7 +15,7 @@ import { randomUUID } from 'crypto';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import { AccountDeletionAnonymizationJob } from '../../src/api/account-deletion/jobs/account-deletion-anonymization.job';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -722,7 +722,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       // el access token viejo ya no sirve
       await get('/auth/scope', s.accessToken).expect(401);
       // el refresh viejo ya no emite tokens nuevos
-      const refreshed = await basic(
+      const refreshed = await asClient(
         http.post(`${PREFIX}/auth/refresh-token`),
       ).set('Cookie', s.refreshCookie!);
       expect(refreshed.status).toBe(401);

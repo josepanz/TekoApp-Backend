@@ -11,7 +11,7 @@
  */
 import request = require('supertest');
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -58,7 +58,7 @@ describe('Contrato de error uniforme (e2e real)', () => {
   });
 
   const onboard = (email: string, confirm = E2E_PASSWORD) =>
-    basic(http.post(`${PREFIX}/onboarding`)).send({
+    asClient(http.post(`${PREFIX}/onboarding`)).send({
       firstName: 'Err',
       lastName: 'Contrato',
       email,
@@ -134,7 +134,7 @@ describe('Contrato de error uniforme (e2e real)', () => {
 
   // CP-BE-ERR-009
   it('DEF-BE-001: un body inválido debe usar el mismo envelope de error', async () => {
-    const res = await basic(http.post(`${PREFIX}/onboarding`)).send({
+    const res = await asClient(http.post(`${PREFIX}/onboarding`)).send({
       email: 'nope',
     });
     expect(res.body.success).toBe(false);

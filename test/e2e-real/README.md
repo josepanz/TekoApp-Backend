@@ -23,8 +23,7 @@ espera el healthcheck (200, o 503 solo por `storage_disk`) y recién entonces im
 
 - URL base: `http://localhost:3100/tekoapp-backend/api` (versionado URI: `/tekoapp-backend/api/v1/...`)
 - OpenAPI JSON: `http://localhost:3100/tekoapp-backend/api/swagger-json` (UI en `/tekoapp-backend/api/swagger`)
-- Clientes Basic Auth (cabecera `Authorization: Basic base64(id:secret)` en endpoints pre-login):
-  web `tekoapp-web` / `e2e-web-secret`; mobile `tekoapp-mobile` / `e2e-mobile-secret`.
+- Aplicación cliente en endpoints pre-login: `X-Client-Id: tekoapp-mobile` (público) o `Authorization: Bearer <token client_credentials>` del guardian local (puerto 58090; credenciales en `.e2e-state/guardian.json`, creadas por `pnpm e2e:up`):
 - Usuarios fixture: ver tabla de abajo (password `E2e-Passw0rd!`; admin `Tekoapp123!`).
 - La clave RSA se genera por proceso: la pública se obtiene siempre de `GET /auth/public-key`.
 
@@ -50,8 +49,7 @@ Prefijo de la API: `/tekoapp-backend/api/v1`.
 
 | Qué                              | Usuario / clientId                | Password / secret                            |
 | -------------------------------- | --------------------------------- | -------------------------------------------- |
-| Basic Auth web                   | `tekoapp-web`                     | `e2e-web-secret` (`WEB_CLIENT_SECRET`)       |
-| Basic Auth mobile                | `tekoapp-mobile`                  | `e2e-mobile-secret` (`MOBILE_CLIENT_SECRET`) |
+| Cliente público                   | `tekoapp-mobile`                  | sin secreto                                  |
 | admin (rol ADMIN, `admin:all`)   | `admin@tekoapp.com.py`            | `Tekoapp123!`                                |
 | cliente_a                        | `cliente_a@e2e.tekoapp.local`     | `E2e-Passw0rd!`                              |
 | cliente_b                        | `cliente_b@e2e.tekoapp.local`     | `E2e-Passw0rd!`                              |

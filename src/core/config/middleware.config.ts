@@ -21,6 +21,7 @@ import {
   createClientIpMiddleware,
   resolveTrustProxy,
 } from '@common/helpers/client-ip.helper';
+import { ClientTokenVerifier } from '@modules/auth/client/client-token.verifier';
 import { AllExceptionsFilter } from '@/core/filters/http-exception.filter';
 
 export class MiddlewareConfig {
@@ -33,9 +34,8 @@ export class MiddlewareConfig {
         configService.get<string>('TRUST_PROXY_HOPS'),
       ),
     );
-    app.use(
-      createClientIpMiddleware(configService.get<string>('BFF_FORWARD_SECRET')),
-    );
+    const clientTokens = app.get(ClientTokenVerifier);
+    app.use(createClientIpMiddleware((token) => clientTokens.verify(token)));
 
     // Cookies de sesión (`refreshToken`, `accessToken`): sin esto `req.cookies` queda vacío y el
     // refresh y el logout responden 401. Los e2e usan este mismo setup, no uno propio.
@@ -74,6 +74,7 @@ export class MiddlewareConfig {
         'Authorization',
         'X-Requested-With',
         'X-Captcha-Token',
+        'X-Client-Id',
       ],
     });
 

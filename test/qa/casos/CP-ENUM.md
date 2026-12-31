@@ -15,7 +15,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 
 ## E2E real
 
-Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; Basic Auth web; usuarios nuevos por API;
+Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; cliente público (`X-Client-Id`); usuarios nuevos por API;
 correos leídos de MailHog. Pasos: los del test, que es el procedimiento de referencia. Datos: correos
 aleatorios `@e2e.tekoapp.local`. Automatizados en `test/e2e-real/auth-enumeration.e2e-real-spec.ts`.
 Las comparaciones ignoran `timestamp`, `lockedUntil` y `retryAfter`.

@@ -68,7 +68,50 @@ services:
       - '51025:1025' # SMTP
       - '58025:8025' # UI / API HTTP
 
+  # IdP local (guardian): tokens de máquina y reglas de email. Las variables secretas se generan en
+  # `.e2e-state/compose.env` (ver scripts/e2e/guardian).
+  guardian-postgres:
+    image: postgres:18-alpine
+    container_name: tekoapp-e2e-guardian-postgres
+    environment:
+      POSTGRES_USER: guardian
+      POSTGRES_PASSWORD: guardian-e2e-local
+      POSTGRES_DB: guardian
+    volumes:
+      - e2e_guardian_pg:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U guardian']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  guardian:
+    image: ghcr.io/josepanz/guardian-standalone:1.13.0
+    container_name: tekoapp-e2e-guardian
+    depends_on:
+      guardian-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: '3000'
+      GUARDIAN_DATABASE_URL: postgresql://guardian:guardian-e2e-local@guardian-postgres:5432/guardian?schema=public
+      ISSUER_URL: http://localhost:58090
+      LOGIN_UI_URL: http://localhost:58090
+      ADMIN_CONSOLE_URL: http://localhost:58090
+      GUARDIAN_ROOT_V1: ${GUARDIAN_ROOT_V1:-}
+      MIGRATE_ON_START: 'true'
+      SEED_ON_START: 'true'
+      GUARDIAN_SEED_ADMIN_EMAIL: admin@tekoapp.test
+      GUARDIAN_SEED_ADMIN_PASSWORD: ${GUARDIAN_SEED_ADMIN_PASSWORD:-}
+      THROTTLE_LIMIT: '100000'
+      FORM_THROTTLE_LIMIT: '10000'
+      LOG_LEVEL: warn
+    ports:
+      - '127.0.0.1:58090:3000'
+    mem_limit: 512m
+
 volumes:
+  e2e_guardian_pg:
   e2e_pg:
   e2e_mongo:
   e2e_minio:

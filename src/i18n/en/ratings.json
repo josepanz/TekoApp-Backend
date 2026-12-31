@@ -3,6 +3,7 @@
   "CANNOT_DELETE": "This rating cannot be deleted",
   "CANNOT_EDIT_AFTER_24H": "The rating cannot be edited after 24 hours",
   "CANNOT_REPORT_OWN": "You cannot report your own rating",
+  "UNAUTHORIZED_STATS": "You cannot view another user's statistics.",
   "CLIENT_NOT_FOUND": "Client not found",
   "INVALID_RATING_TYPE": "This endpoint only accepts client-to-professional ratings",
   "NOT_FOUND": "Rating not found",

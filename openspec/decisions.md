@@ -1338,6 +1338,8 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 
 ## Borde de la API: IP del cliente, límites y exposición (2026-12-23)
 
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
 - **IP del cliente:** un solo punto de lectura (`getClientIp`). `trust proxy` = `TRUST_PROXY_HOPS`
   (por defecto 1 en production, `loopback` en el resto). El BFF web reenvía la IP del navegador en
   `X-Teko-Client-Ip` junto con `X-Teko-Bff-Key` (`BFF_FORWARD_SECRET`, mínimo 32 caracteres); sin
@@ -1667,6 +1669,8 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 
 ## API de staff para el backoffice (2026-12-29)
 
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
 - **Permisos del emisor externo**: no admite `.` en sus claves. El backend, solo para sus tokens,
   convierte todos los `:` menos el último en `.` (`payments:refund:manage` → `payments.refund:manage`).
 - **Mover dinero**: `POST /admin/payments/:id/refund` y la confirmación de reembolsos manuales exigen
@@ -1767,6 +1771,8 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 
 ## AUTH-1: captcha en las rutas públicas de cuenta (2026-12-30)
 
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
 - El motor es el de guardian (`POST {issuer}/captcha/v1/siteverify`, compatible con Turnstile). El
   backend solo habla con él; el proveedor externo y el failover al motor local los resuelve guardian.
 - `CAPTCHA_MODE`: `off` (default) no verifica; `shadow` verifica y registra sin bloquear; `enforce`
@@ -1805,3 +1811,15 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Dar de alta exige la contraseña cifrada como en el login (`{ password, nonce }`); desactivar,
   la contraseña más un código.
 - Activar el MFA revoca las demás sesiones del usuario (regenerar códigos no).
+
+## Clientes de máquina con guardian (2026-12-30)
+
+- Se eliminan las credenciales Basic propias (`api_client_credential`, `WEB_CLIENT_SECRET`, `MOBILE_CLIENT_SECRET`) y la clave estática `BFF_FORWARD_SECRET`. Sin transición: no había usuarios.
+- El BFF es un cliente confidencial de guardian (`client_credentials`, verificación local). La app móvil es un cliente público: `X-Client-Id` solo identifica, porque un secreto embebido es extraíble.
+- El BFF web se registra como cliente OAuth `m2m` (no como API Client): los scopes `tekoapp:auth.public` y `tekoapp:ip.forward` llevan punto, que los API Client no admiten.
+- Los JWT propios llevan y exigen `iss=urn:tekoapp:backend` y `aud=urn:tekoapp:session`; las sesiones anteriores dejan de valer.
+- Las reglas de email fallan abiertas: un guardian dormido no frena altas. En `enforce`, el alta rechazada responde igual que la aceptada (no revela el motivo); el cambio de email responde 422 `EMAIL_NOT_ALLOWED`.
+- `GET /ratings/user/:userId/stats` solo responde al propio usuario o al staff de auditoría.
+- El emisor de guardian es común a todos sus tenants: se exige `tid` = `GUARDIAN_TENANT_ID` en los tokens de máquina y de staff, y además `client_id` en `TRUSTED_CLIENT_IDS` para los de máquina.
+- Todo refresh token lleva `sid` (y emisor y audiencia propios): se elimina la adopción de refresh anteriores a las sesiones.
+- Los tokens de staff de guardian en `/admin/*` deben venir de un canje RFC 8693 hecho por un servicio de `TRUSTED_ADMIN_ACTORS` (`act.sub`). El JWT propio de staff (`ADMIN_LEGACY_STAFF_TOKENS`) se mantiene: el backoffice todavía no reemplaza las pantallas de la Web.

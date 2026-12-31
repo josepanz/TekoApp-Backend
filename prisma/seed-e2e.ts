@@ -1,6 +1,6 @@
 /**
  * Seed E2E (SOLO local, stack `docker-compose.e2e.yml`). Corre DESPUES de `prisma/seed.ts`
- * (roles, permisos, clientes Basic Auth `tekoapp-web`/`tekoapp-mobile`, catalogos y admin
+ * (roles, permisos, catalogos y admin
  * `admin@tekoapp.com.py`) y agrega lo propio del E2E. 100% idempotente (upserts).
  * Lo lanza `pnpm e2e:seed` via scripts/e2e/cli.ts, que ya valido que el entorno no es Supabase.
  */

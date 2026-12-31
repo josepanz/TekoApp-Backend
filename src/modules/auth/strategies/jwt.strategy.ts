@@ -8,6 +8,7 @@ import { IJwtPayload } from '@api/auth/interfaces';
 import { UserWithSecuritiesExtended } from '../types/user.types';
 import { IUserDataOnJwt } from '../interfaces/user-data-on-jwt.interface';
 import { TokenType } from '@common/enum/token-type.enum';
+import { JWT_AUDIENCE, JWT_ISSUER } from '@common/constants/jwt.constants';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -22,6 +23,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: configService.authentication.publicKey,
+      algorithms: ['RS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
     });
   }
 

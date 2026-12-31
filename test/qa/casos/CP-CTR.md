@@ -23,7 +23,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Generar contrato sobre una opción NO elegida.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 400; por quien no es el cliente -> 403; inexistente -> 404 |
@@ -38,7 +38,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Contrato desde la opción elegida.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | PENDING_CLIENT_SIGNATURE con snapshot congelado del presupuesto |
@@ -53,7 +53,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Generar dos veces en paralelo (x20) devuelve el mismo contrato.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Uno solo por opción |
@@ -68,7 +68,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Firma secuencial.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Cliente (PENDING_PROFESSIONAL_SIGNATURE) y luego pro (SIGNED) con PDF disponible |
@@ -83,7 +83,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Firma fuera de orden.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El pro antes que el cliente -> 409; repetida -> 409; sin aceptar -> 400 |
@@ -98,7 +98,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Firma por un tercero (otro cliente u otro pro).<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 403 y el contrato no cambia; inexistente -> 404 |
@@ -113,7 +113,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Doble firma simultánea de cada parte.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 20/20 un 201 y un 409, y el contrato termina SIGNED |
@@ -128,7 +128,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El PDF antes de estar SIGNED no se entrega (403), y un tercero tampoco |
@@ -143,7 +143,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El PDF firmado se descarga (application/pdf, > 0 bytes, %PDF) y contiene los datos del servicio |
@@ -158,7 +158,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | El contrato firmado es inmutable.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Sin rutas de edición, no se re-firma y el presupuesto no se reemplaza |
@@ -173,7 +173,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | DRAFT y CANCELLED existen en el enum pero ningún endpoint los produce.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El contrato nace PENDING_CLIENT_SIGNATURE |
@@ -188,7 +188,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/service-contracts.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Admin/contracts.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El staff lista y un cliente común recibe 403 |

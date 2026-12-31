@@ -32,47 +32,6 @@ const SEED_USER_PASSWORD = 'Tekoapp123!';
  * login real, modo admin, modo profesional y catálogo mínimo para el modo cliente.
  */
 async function main() {
-  // ─── Cliente BFF (Basic Auth) ──────────────────────────────────────────────
-  // El secretKey se guarda HASHEADO (bcrypt); el guard compara con
-  // CryptoHelper.compareHashes. `update` también refresca el hash para que
-  // re-ejecutar el seed sobre una DB existente lo deje consistente.
-  const clientSecretHash = bcrypt.hashSync(
-    process.env.WEB_CLIENT_SECRET ?? 'dev-only-change-me',
-    bcrypt.genSaltSync(),
-  );
-  await prisma.apiClientCredential.upsert({
-    where: { clientId: 'tekoapp-web' },
-    update: { secretKey: clientSecretHash, isActive: true },
-    create: {
-      clientId: 'tekoapp-web',
-      clientName: 'TekoApp-Frontend-Web',
-      secretKey: clientSecretHash,
-      isActive: true,
-      createdBy: 'seed',
-    },
-  });
-
-  // Cliente móvil (Basic Auth) — TekoApp-Frontend-Mobile no tiene BFF, así que este secreto vive
-  // embebido en el binario/config de la app (ver TekoApp-Frontend-Mobile/.agents/rules/auth.md,
-  // "Qué NO replicar del BFF de TekoApp-Web"). Faltaba: sin este registro, `POST /auth/nonce` y
-  // `/auth/login` rechazan a mobile con INVALID_CLIENT_ID pese a que el código Flutter ya lee
-  // BASIC_AUTH_CLIENT_ID/SECRET vía --dart-define desde la Fase 0002.
-  const mobileClientSecretHash = bcrypt.hashSync(
-    process.env.MOBILE_CLIENT_SECRET ?? 'dev-only-change-me',
-    bcrypt.genSaltSync(),
-  );
-  await prisma.apiClientCredential.upsert({
-    where: { clientId: 'tekoapp-mobile' },
-    update: { secretKey: mobileClientSecretHash, isActive: true },
-    create: {
-      clientId: 'tekoapp-mobile',
-      clientName: 'TekoApp-Frontend-Mobile',
-      secretKey: mobileClientSecretHash,
-      isActive: true,
-      createdBy: 'seed',
-    },
-  });
-
   // ─── Tablas de referencia ───────────────────────────────────────────────────
   // `documents_type` id=1 es un bloqueante duro: todo el código de creación de usuarios
   // (onboarding, admin) asume que existe (ver users-db.service.ts, onboarding.service.ts).
