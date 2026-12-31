@@ -88,6 +88,7 @@ export const APP_CONFIG = registerAs('config', () => {
       guardian: {
         issuer: process.env.GUARDIAN_ISSUER || undefined,
         jwksUri: process.env.GUARDIAN_JWKS_URI || undefined,
+        tenantId: process.env.GUARDIAN_TENANT_ID || undefined,
         audience: process.env.GUARDIAN_AUDIENCE || 'urn:tekoapp:admin',
         minAcr: process.env.GUARDIAN_MIN_ACR || 'urn:guardian:acr:2',
       },
@@ -101,7 +102,13 @@ export const APP_CONFIG = registerAs('config', () => {
     clientAuth: {
       issuer: process.env.GUARDIAN_ISSUER || undefined,
       jwksUri: process.env.GUARDIAN_JWKS_URI || undefined,
+      tenantId: process.env.GUARDIAN_TENANT_ID || undefined,
       audience: process.env.GUARDIAN_API_AUDIENCE || 'urn:tekoapp:api',
+      // Únicos `client_id` cuyos tokens se aceptan; vacío = ninguno.
+      trustedClientIds: (process.env.TRUSTED_CLIENT_IDS ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
       publicClientIds: (process.env.PUBLIC_CLIENT_IDS ?? '')
         .split(',')
         .map((id) => id.trim())

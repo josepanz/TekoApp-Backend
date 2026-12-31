@@ -19,7 +19,8 @@ export const PREFIX = '/tekoapp-backend/api/v1';
 export const PUBLIC_CLIENT = 'tekoapp-mobile';
 
 /** Clientes de máquina que `pnpm e2e:up` crea en el guardian local. */
-export type MachineClient = 'bff' | 'noScope' | 'otherAudience' | 'noForward';
+export type MachineClient =
+  'bff' | 'noScope' | 'otherAudience' | 'noForward' | 'untrusted';
 
 /** Token `client_credentials` real del guardian local. */
 export async function machineToken(

@@ -69,6 +69,12 @@ describe('Clientes de las rutas previas a la sesión (e2e real)', () => {
     await publicKey().set(bearer(token)).expect(403);
   });
 
+  // CP-BE-M2M-015
+  it('rechaza un cliente fuera de la lista de confianza -> 401', async () => {
+    const token = await machineToken('untrusted', AUDIENCE);
+    await publicKey().set(bearer(token)).expect(401);
+  });
+
   // CP-BE-M2M-006
   it('acepta un cliente público de la lista y rechaza el resto', async () => {
     await asClient(publicKey()).expect(200);
@@ -174,6 +180,12 @@ describe('IP reenviada por un BFF (e2e real)', () => {
       'con un token sin ip.forward',
       async () => ({
         'X-Teko-Client-Token': await machineToken('noForward', AUDIENCE),
+      }),
+    ],
+    [
+      'con un token de un cliente fuera de la lista',
+      async () => ({
+        'X-Teko-Client-Token': await machineToken('untrusted', AUDIENCE),
       }),
     ],
     [

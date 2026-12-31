@@ -24,6 +24,7 @@ const mockConfig = {
   adminAuth: {
     guardian: {
       issuer: 'https://guardian.test',
+      tenantId: 'ten_propio',
       audience: 'urn:tekoapp:admin',
       minAcr: 'urn:guardian:acr:2',
     },
@@ -58,6 +59,7 @@ describe('GuardianTokenVerifier', () => {
   const sign = (o: Overrides = {}) =>
     new SignJWT({
       acr: 'urn:guardian:acr:2',
+      tid: 'ten_propio',
       permissions: ['admin:all'],
       email: 'staff@guardian.test',
       name: 'Staff Uno',
@@ -187,5 +189,16 @@ describe('GuardianTokenVerifier', () => {
     expect(acrLevel('urn:guardian:acr:12')).toBe(12);
     expect(acrLevel('sin-numero')).toBeNull();
     expect(acrLevel(2)).toBeNull();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['de otro tenant', { tid: 'ten_ajeno' }],
+    ['sin tenant', { tid: undefined }],
+  ])('rechaza un token %s', async (_case, claims) => {
+    const token = await sign({ claims });
+
+    await expect(verifier.verify(token)).rejects.toMatchObject({
+      claim: 'tid',
+    });
   });
 });

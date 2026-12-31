@@ -15,7 +15,15 @@ import { ClientTokenVerifier } from './client-token.verifier';
 
 const ISSUER = 'https://guardian.test';
 const AUDIENCE = 'urn:tekoapp:api';
-const mockConfig = { clientAuth: { issuer: ISSUER, audience: AUDIENCE } };
+const TENANT = 'ten_propio';
+const mockConfig = {
+  clientAuth: {
+    issuer: ISSUER,
+    audience: AUDIENCE,
+    tenantId: TENANT,
+    trustedClientIds: ['cl_bff'],
+  },
+};
 
 interface IOverrides {
   claims?: Record<string, unknown>;
@@ -46,6 +54,7 @@ describe('ClientTokenVerifier', () => {
   const sign = (o: IOverrides = {}) =>
     new SignJWT({
       client_id: 'cl_bff',
+      tid: TENANT,
       scope: 'tekoapp:auth.public tekoapp:ip.forward',
       ...o.claims,
     })
@@ -91,6 +100,12 @@ describe('ClientTokenVerifier', () => {
     ['no es un access token', { header: { typ: 'JWT' } }],
     ['es de un usuario (sub distinto del cliente)', { subject: 'usr_1' }],
     ['no identifica al cliente', { claims: { client_id: undefined } }],
+    ['es de otro tenant', { claims: { tid: 'ten_ajeno' } }],
+    ['no informa tenant', { claims: { tid: undefined } }],
+    [
+      'es de un cliente fuera de la lista',
+      { claims: { client_id: 'cl_otro' }, subject: 'cl_otro' },
+    ],
   ])('debe rechazar un token que tiene %s', async (_case, overrides) => {
     const token = await sign(overrides);
 
@@ -102,6 +117,18 @@ describe('ClientTokenVerifier', () => {
     const token = await sign({ key: other.privateKey });
 
     await expect(verifier.verify(token)).rejects.toThrow();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['sin tenant configurado', { tenantId: undefined }],
+    ['con la lista de clientes vacía', { trustedClientIds: [] }],
+  ])('debe rechazar todo %s', async (_case, override) => {
+    const strict = new ClientTokenVerifier(
+      { clientAuth: { ...mockConfig.clientAuth, ...override } } as never,
+      keys,
+    );
+
+    await expect(strict.verify(await sign())).rejects.toThrow();
   });
 
   it('debe rechazar todo sin emisor configurado', async () => {

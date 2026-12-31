@@ -19,6 +19,7 @@ Precondiciones de todos: `pnpm e2e:up` (crea en el guardian local los clientes d
 | CP-BE-M2M-007 | Token de usuario como token de cliente | e2e | P0 | 401 | `client-auth.e2e-real-spec.ts` |
 | CP-BE-M2M-008 | Token vencido | e2e | P0 | 401 | `client-auth.e2e-real-spec.ts` |
 | CP-BE-M2M-009 | IP reenviada con y sin `tekoapp:ip.forward` | e2e | P0 | Solo se registra la IP declarada con el scope | `client-auth.e2e-real-spec.ts` |
+| CP-BE-M2M-015 | Cliente fuera de `TRUSTED_CLIENT_IDS` (también para la IP) | e2e | P0 | 401; la IP declarada se ignora | `client-auth.e2e-real-spec.ts` |
 | CP-BE-EML-001 | Alta permitida y rechazada en `enforce` | e2e | P0 | Misma respuesta; la rechazada no crea cuenta | `email-rules.e2e-real-spec.ts` |
 | CP-BE-EML-002 | Cambio a un email rechazado | e2e | P1 | 422 `EMAIL_NOT_ALLOWED` | `email-rules.e2e-real-spec.ts` |
 | CP-BE-EML-003 | Modo `shadow` | e2e | P1 | La cuenta se crea | `email-rules.e2e-real-spec.ts` |
@@ -28,7 +29,7 @@ Precondiciones de todos: `pnpm e2e:up` (crea en el guardian local los clientes d
 
 | ID | Qué verifica | Prioridad | Automatizado en |
 |---|---|---|---|
-| CP-BE-M2M-010 | Claims, firma, emisor, audiencia y tipo del token de cliente | P0 | `src/modules/auth/client/client-token.verifier.spec.ts` |
+| CP-BE-M2M-010 | Claims, firma, emisor, audiencia, tipo, tenant y lista de confianza del token de cliente | P0 | `src/modules/auth/client/client-token.verifier.spec.ts` |
 | CP-BE-M2M-011 | JWKS cacheado que sobrevive a un emisor dormido | P0 | `src/modules/auth/client/jwks-key-resolver.spec.ts` |
 | CP-BE-M2M-012 | Guard y decoradores (scope, cliente público, falla cerrada) | P0 | `src/modules/auth/client/client-auth.guard.spec.ts` |
 | CP-BE-M2M-013 | Configuración nueva y STARTTLS | P1 | `src/core/config/client-auth-config.spec.ts` |

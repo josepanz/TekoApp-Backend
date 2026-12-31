@@ -85,6 +85,14 @@ export const configSchema = Joi.object({
       is: Joi.string().min(1).required(),
       then: Joi.string().uri().required(),
     }),
+  // Tenant de guardian cuyos tokens se aceptan (claim `tid`): el emisor es común a todos los
+  // tenants, así que con issuer es obligatorio.
+  GUARDIAN_TENANT_ID: Joi.string()
+    .allow('')
+    .when('GUARDIAN_ISSUER', {
+      is: Joi.string().min(1).required(),
+      then: Joi.string().required(),
+    }),
   GUARDIAN_AUDIENCE: Joi.string().allow('').default('urn:tekoapp:admin'),
   GUARDIAN_MIN_ACR: Joi.string()
     .pattern(/\d+$/)
@@ -108,6 +116,8 @@ export const configSchema = Joi.object({
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(5).optional(),
   // Aplicaciones cliente de las rutas previas a la sesión. El emisor es `GUARDIAN_ISSUER`.
   GUARDIAN_API_AUDIENCE: Joi.string().allow('').default('urn:tekoapp:api'),
+  // `client_id` de los clientes de máquina aceptados, separados por coma. Vacío: ninguno.
+  TRUSTED_CLIENT_IDS: Joi.string().allow('').optional(),
   // Ids de clientes públicos (apps sin secreto), separados por coma.
   PUBLIC_CLIENT_IDS: Joi.string().allow('').optional(),
   // Reglas de email de guardian. Activas exigen emisor y credencial de máquina propia.

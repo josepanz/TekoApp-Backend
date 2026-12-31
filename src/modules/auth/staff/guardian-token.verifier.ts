@@ -94,7 +94,8 @@ export class GuardianTokenVerifier implements OnModuleInit {
   /** Verifica firma y claims; lanza si algo no cumple. */
   async verify(token: string): Promise<GuardianClaims> {
     if (!this.enabled) throw new errors.JWTInvalid('issuer disabled');
-    const { issuer, audience, minAcr } = this.config.adminAuth.guardian;
+    const { issuer, audience, minAcr, tenantId } =
+      this.config.adminAuth.guardian;
 
     const { payload } = await jwtVerify(token, this.resolveKey, {
       issuer,
@@ -104,6 +105,11 @@ export class GuardianTokenVerifier implements OnModuleInit {
       clockTolerance: CLOCK_TOLERANCE_SEC,
       requiredClaims: ['exp', 'sub'],
     });
+
+    // El emisor es común a todos los tenants: solo vale el propio.
+    if (!tenantId || payload['tid'] !== tenantId) {
+      throw new errors.JWTClaimValidationFailed('tid', payload, 'tid');
+    }
 
     const level = acrLevel(payload['acr']);
     const required = acrLevel(minAcr);

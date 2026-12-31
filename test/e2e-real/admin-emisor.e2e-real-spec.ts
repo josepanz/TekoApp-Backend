@@ -32,6 +32,7 @@ import {
 } from './helpers/w2';
 
 const AUDIENCE = 'urn:tekoapp:admin';
+const TENANT = 'ten_e2e_staff';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
 interface TokenOptions {
@@ -58,6 +59,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
   const sign = (o: TokenOptions = {}) =>
     new SignJWT({
       acr: 'urn:guardian:acr:2',
+      tid: TENANT,
       permissions: ['admin:all'],
       email: 'staff@guardian.e2e.local',
       name: 'Staff E2E',
@@ -114,6 +116,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     process.env.GUARDIAN_ISSUER = issuer;
     process.env.GUARDIAN_JWKS_URI = `${issuer}/jwks`;
     process.env.GUARDIAN_AUDIENCE = AUDIENCE;
+    process.env.GUARDIAN_TENANT_ID = TENANT;
     await boot(true);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
@@ -126,6 +129,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     for (const key of [
       'GUARDIAN_ISSUER',
       'GUARDIAN_JWKS_URI',
+      'GUARDIAN_TENANT_ID',
       'ADMIN_LEGACY_STAFF_TOKENS',
     ]) {
       process.env[key] = '';

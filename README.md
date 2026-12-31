@@ -764,6 +764,8 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `GUARDIAN_AUDIENCE` | `urn:tekoapp:admin` | Audiencia exigida |
 | `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
 | `GUARDIAN_API_AUDIENCE` | `urn:tekoapp:api` | Audiencia de los tokens de máquina de las apps cliente |
+| `GUARDIAN_TENANT_ID` | vacío (obligatoria con issuer) | Tenant de guardian aceptado (`tid`), también en `/admin/*` |
+| `TRUSTED_CLIENT_IDS` | vacío (ninguno) | `client_id` de los clientes de máquina aceptados |
 | `PUBLIC_CLIENT_IDS` | vacío (ninguno) | Apps sin secreto aceptadas en `X-Client-Id` |
 | `EMAIL_RULES_MODE` | `off` | Reglas de email en alta y cambio de email: `off`, `shadow` o `enforce` |
 | `EMAIL_RULES_RULESET` | `tekoapp-registro` | Ruleset de guardian |
@@ -785,5 +787,7 @@ Login, registro, correos de cuenta, renovación y logout exigen identificar la a
 `X-Client-Id` identifica, no autentica: cualquiera puede enviarlo. Esas rutas se defienden con captcha, límites de uso y bloqueo de cuenta.
 
 Para reenviar la IP del navegador, el BFF envía `X-Teko-Client-Ip` junto con un token con scope `tekoapp:ip.forward`, en `Authorization` o, si `Authorization` lleva el token del usuario, en `X-Teko-Client-Token`.
+
+Además, el token debe ser del tenant `GUARDIAN_TENANT_ID` y su `client_id` estar en `TRUSTED_CLIENT_IDS`.
 
 El token se verifica localmente con el JWKS cacheado (no hay llamada a guardian por petición); si guardian no responde, las claves conocidas siguen valiendo hasta 24 h.

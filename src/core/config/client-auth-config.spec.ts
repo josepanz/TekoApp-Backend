@@ -11,6 +11,8 @@ const KEYS = [
   'GUARDIAN_ISSUER',
   'GUARDIAN_API_AUDIENCE',
   'PUBLIC_CLIENT_IDS',
+  'GUARDIAN_TENANT_ID',
+  'TRUSTED_CLIENT_IDS',
   'EMAIL_RULES_MODE',
   'EMAIL_RULES_RULESET',
   'EMAIL_REQUIRE_TLS',
@@ -57,6 +59,32 @@ describe('configuración de clientes y reglas de email', () => {
       'otra-app',
     ]);
     expect(config.emailRules.issuer).toBe('https://guardian.test');
+  });
+
+  it('debe leer el tenant y la lista de clientes de confianza', () => {
+    process.env.GUARDIAN_TENANT_ID = 'ten_propio';
+    process.env.TRUSTED_CLIENT_IDS = 'cl_bff, cl_otro,';
+
+    const config = APP_CONFIG();
+
+    expect(config.clientAuth).toMatchObject({
+      tenantId: 'ten_propio',
+      trustedClientIds: ['cl_bff', 'cl_otro'],
+    });
+    expect(config.adminAuth.guardian.tenantId).toBe('ten_propio');
+  });
+
+  it('debe exigir el tenant cuando hay emisor', () => {
+    const env = {
+      GUARDIAN_ISSUER: 'https://guardian.test',
+      GUARDIAN_JWKS_URI: 'https://guardian.test/jwks',
+    };
+
+    expect(invalidKeys(env)).toContain('GUARDIAN_TENANT_ID');
+    expect(invalidKeys({ ...env, GUARDIAN_TENANT_ID: 't' })).not.toContain(
+      'GUARDIAN_TENANT_ID',
+    );
+    expect(invalidKeys({})).not.toContain('GUARDIAN_TENANT_ID');
   });
 
   it.each<[string, string | undefined, boolean]>([

@@ -24,6 +24,8 @@ export interface IGuardianState {
   totpSecret?: string;
   /** Último paso TOTP usado: guardian rechaza repetirlo. */
   totpStep?: number;
+  /** Tenant de plataforma: claim `tid` de sus tokens. */
+  tenantId?: string;
   clients?: {
     /** BFF: `auth.public` e `ip.forward`. */
     bff: IMachineClient;
@@ -33,6 +35,8 @@ export interface IGuardianState {
     otherAudience: IMachineClient;
     /** `auth.public` sin `ip.forward`. */
     noForward: IMachineClient;
+    /** Con los scopes correctos pero fuera de `TRUSTED_CLIENT_IDS`. */
+    untrusted: IMachineClient;
     /** API Client del backend para las reglas de email. */
     backend: IMachineClient;
   };
@@ -73,13 +77,20 @@ export const clearState = (): void =>
 
 /** Variables de entorno que el backend y los specs toman del guardian local. */
 export function guardianEnv(): Record<string, string> {
-  const { clients } = readState();
+  const { clients, tenantId } = readState();
   const env: Record<string, string> = {
     GUARDIAN_ISSUER: GUARDIAN_URL,
     GUARDIAN_JWKS_URI: `${GUARDIAN_URL}/.well-known/jwks.json`,
     GUARDIAN_M2M_CLIENT_ID: clients?.backend.clientId ?? '',
     GUARDIAN_M2M_CLIENT_SECRET: clients?.backend.clientSecret ?? '',
   };
+  // Siempre presentes: el arnés exige que `.env.e2e` o este objeto definan cada clave.
+  env.GUARDIAN_TENANT_ID = tenantId ?? '';
+  env.TRUSTED_CLIENT_IDS = clients
+    ? [clients.bff, clients.noScope, clients.otherAudience, clients.noForward]
+        .map((client) => client.clientId)
+        .join(',')
+    : '';
   if (!clients) return env;
   for (const [name, client] of Object.entries(clients)) {
     const prefix = `E2E_M2M_${name.toUpperCase()}`;

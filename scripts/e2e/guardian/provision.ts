@@ -81,7 +81,10 @@ async function createRuleset(api: AdminApi, base: string): Promise<void> {
  */
 export async function provisionGuardian(): Promise<void> {
   const state = readState();
-  if (state.clients) return;
+  if (state.clients) {
+    if (state.tenantId && state.clients.untrusted) return;
+    throw new Error('[e2e] estado de guardian incompleto: correr pnpm e2e:down');
+  }
 
   const password = /^GUARDIAN_SEED_ADMIN_PASSWORD=(.+)$/m.exec(
     readFileSync(COMPOSE_ENV_FILE, 'utf8'),
@@ -95,6 +98,8 @@ export async function provisionGuardian(): Promise<void> {
   const tenant = items.find((candidate) => candidate.slug === 'platform');
   if (!tenant) throw new Error('[e2e] falta el tenant platform en guardian');
   const base = `/tenants/${tenant.id}`;
+
+  state.tenantId = tenant.id;
 
   await createRuleset(api, base);
   state.clients = {
@@ -114,6 +119,10 @@ export async function provisionGuardian(): Promise<void> {
     ),
     noForward: await createMachineClient(api, base, 'e2e-no-forward', [
       PUBLIC_SCOPE,
+    ]),
+    untrusted: await createMachineClient(api, base, 'e2e-untrusted', [
+      PUBLIC_SCOPE,
+      FORWARD_SCOPE,
     ]),
     backend: await createBackendClient(api, base),
   };
