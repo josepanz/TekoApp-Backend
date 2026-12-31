@@ -404,24 +404,6 @@ model UserMfaRecoveryCode {
   @@map("user_mfa_recovery_codes")
 }
 
-model ApiClientCredential {
-  id            Int       @id @default(autoincrement())
-  clientId      String    @unique @map("client_id")
-  clientName    String?   @map("client_name")
-  secretKey     String    @map("secret_key")
-  isActive      Boolean   @default(true) @map("is_active")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  lastChangedAt DateTime? @map("last_changed_at")
-  createdBy     String?   @map("created_by")
-  lastChangedBy String?   @map("last_changed_by")
-  changedReason String?   @map("changed_reason")
-
-  checksum        String? @map("checksum")
-  changeSignature String? @map("change_signature")
-
-  @@map("api_client_credential")
-}
-
 // =====================================================================================================================
 // MODELOS ESPECÍFICOS DE TEKOAPP (MIGRADOS DESDE EL MODELO RELACIONAL)
 // =====================================================================================================================

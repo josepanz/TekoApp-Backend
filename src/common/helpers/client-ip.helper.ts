@@ -1,9 +1,12 @@
-import { timingSafeEqual } from 'crypto';
 import { isIP } from 'net';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import {
+  CLIENT_SCOPES,
+  CLIENT_TOKEN_HEADER,
+} from '@modules/auth/client/client-auth.constants';
+import { IClientPrincipal } from '@modules/auth/client/client-principal';
 
-/** Headers que solo un BFF propio puede usar para reenviar la IP del navegador. */
-export const BFF_KEY_HEADER = 'x-teko-bff-key';
+/** Header con el que un BFF propio reenvía la IP del navegador. */
 export const CLIENT_IP_HEADER = 'x-teko-client-ip';
 
 declare global {
@@ -26,56 +29,48 @@ export function getClientIp(req: {
   return (req.clientIp ?? req.ip)?.replace(IPV4_MAPPED_PREFIX, '');
 }
 
-const matchesSecret = (candidate: string, secret: string): boolean => {
-  const a = Buffer.from(candidate);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-};
-
-/** Claves de `BFF_FORWARD_SECRET`, una por BFF, separadas por coma. */
-export const parseBffSecrets = (value: string | undefined): string[] =>
-  (value ?? '')
-    .split(',')
-    .map((secret) => secret.trim())
-    .filter(Boolean);
-
-/** Compara contra todas, sin cortar en la primera que coincide. */
-const matchesAnySecret = (candidate: string, secrets: string[]): boolean =>
-  secrets.reduce(
-    (found, secret) => matchesSecret(candidate, secret) || found,
-    false,
-  );
-
 const removeHeaders = (req: Request): void => {
-  delete req.headers[BFF_KEY_HEADER];
-  delete req.headers[CLIENT_IP_HEADER];
+  const names = [CLIENT_IP_HEADER, CLIENT_TOKEN_HEADER];
+  names.forEach((name) => delete req.headers[name]);
   const raw = req.rawHeaders ?? [];
   for (let i = raw.length - 2; i >= 0; i -= 2) {
-    const name = raw[i].toLowerCase();
-    if (name === BFF_KEY_HEADER || name === CLIENT_IP_HEADER) raw.splice(i, 2);
+    if (names.includes(raw[i].toLowerCase())) raw.splice(i, 2);
   }
 };
 
+/** Token de cliente: header propio, o `Authorization` en las rutas sin usuario. */
+const clientToken = (req: Request): string | undefined => {
+  const own = req.headers[CLIENT_TOKEN_HEADER];
+  if (typeof own === 'string') return own;
+  return /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+};
+
 /**
- * Debe montarse antes de los limitadores. Sin secreto configurado el header reenviado se ignora
- * siempre. Los dos headers se eliminan para que no lleguen a controllers ni logs.
+ * Debe montarse antes de los limitadores. La IP reenviada solo cuenta con un token de cliente
+ * válido que traiga el scope `tekoapp:ip.forward`. Los headers se eliminan para que no lleguen a
+ * controllers ni logs.
  */
 export function createClientIpMiddleware(
-  secret: string | undefined,
+  verify: (token: string) => Promise<IClientPrincipal>,
 ): RequestHandler {
-  const secrets = parseBffSecrets(secret);
   return (req: Request, _res: Response, next: NextFunction): void => {
-    const key = req.headers[BFF_KEY_HEADER];
     const forwarded = req.headers[CLIENT_IP_HEADER];
+    const token = clientToken(req);
     removeHeaders(req);
-    req.clientIp =
-      typeof key === 'string' &&
-      typeof forwarded === 'string' &&
-      matchesAnySecret(key, secrets) &&
-      isIP(forwarded)
-        ? forwarded
-        : req.ip;
-    next();
+    req.clientIp = req.ip;
+    if (typeof forwarded !== 'string' || !token || !isIP(forwarded)) {
+      next();
+      return;
+    }
+    // Un token inválido o un emisor inalcanzable solo dejan la IP de la conexión.
+    void verify(token)
+      .then((principal) => {
+        if (principal.scopes.includes(CLIENT_SCOPES.IP_FORWARD)) {
+          req.clientIp = forwarded;
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => next());
   };
 }
 

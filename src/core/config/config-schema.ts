@@ -1,11 +1,17 @@
 // src/config/config-schema.ts
 import * as Joi from 'joi';
-import { parseBffSecrets } from '../../common/helpers/client-ip.helper';
 
 /** Duración de un link: número positivo con unidad (ej. `30m`, `24h`). */
 const linkTtl = Joi.string().pattern(/^[1-9]\d*[smhd]$/);
 
 const httpUrl = Joi.string().uri({ scheme: ['http', 'https'] });
+
+/** Exige la clave solo con las reglas de email activas; apagadas se ignora. */
+const whenEmailRulesActive = (schema: Joi.Schema) =>
+  Joi.any().when('EMAIL_RULES_MODE', {
+    is: Joi.valid('shadow', 'enforce').required(),
+    then: schema,
+  });
 
 /** Valida la clave solo con el captcha activo; apagado se ignora. */
 const whenCaptchaActive = (schema: Joi.Schema) =>
@@ -64,7 +70,14 @@ export const configSchema = Joi.object({
 
   // Rutas `/admin/*`: emisor externo de staff. Sin issuer queda apagado; con issuer, el JWKS es
   // obligatorio.
-  GUARDIAN_ISSUER: Joi.string().uri().allow('').optional(),
+  GUARDIAN_ISSUER: Joi.string()
+    .uri()
+    .allow('')
+    .optional()
+    .when('EMAIL_RULES_MODE', {
+      is: Joi.valid('shadow', 'enforce').required(),
+      then: Joi.string().uri().required(),
+    }),
   GUARDIAN_JWKS_URI: Joi.string()
     .uri()
     .allow('')
@@ -93,16 +106,17 @@ export const configSchema = Joi.object({
   RATE_LIMIT_MULTIPLIER: Joi.number().min(1).optional(),
   // Proxies de confianza delante del backend. Sin valor: 1 en production, loopback en el resto.
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(5).optional(),
-  // Claves de los BFF para aceptar la IP del navegador, una por BFF y separadas por coma (mínimo 32
-  // caracteres cada una). Sin valor se ignora.
-  BFF_FORWARD_SECRET: Joi.string()
-    .custom((value: string, helpers) =>
-      parseBffSecrets(value).every((secret) => secret.length >= 32)
-        ? value
-        : helpers.error('string.min', { limit: 32 }),
-    )
-    .allow('')
-    .optional(),
+  // Aplicaciones cliente de las rutas previas a la sesión. El emisor es `GUARDIAN_ISSUER`.
+  GUARDIAN_API_AUDIENCE: Joi.string().allow('').default('urn:tekoapp:api'),
+  // Ids de clientes públicos (apps sin secreto), separados por coma.
+  PUBLIC_CLIENT_IDS: Joi.string().allow('').optional(),
+  // Reglas de email de guardian. Activas exigen emisor y credencial de máquina propia.
+  EMAIL_RULES_MODE: Joi.string()
+    .valid('off', 'shadow', 'enforce')
+    .default('off'),
+  EMAIL_RULES_RULESET: Joi.string().allow('').default('tekoapp-registro'),
+  GUARDIAN_M2M_CLIENT_ID: whenEmailRulesActive(Joi.string().required()),
+  GUARDIAN_M2M_CLIENT_SECRET: whenEmailRulesActive(Joi.string().required()),
   // Límites de uso (ver RateLimitConfig).
   AUTH_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(5),
   AUTH_RATE_LIMIT_WINDOW_MINUTES: Joi.number().integer().min(1).default(15),
@@ -145,6 +159,8 @@ export const configSchema = Joi.object({
   EMAIL_PORT: Joi.number().optional(),
   EMAIL_USER: Joi.string().optional(),
   EMAIL_PASSWORD: Joi.string().optional(),
+  // STARTTLS obligatorio al enviar. Sin valor: apagado en local/test, prendido en el resto.
+  EMAIL_REQUIRE_TLS: Joi.boolean().truthy('1').falsy('0').empty('').optional(),
   // Remitente de los correos; sin `.email()` porque admite formatos que no lo son.
   EMAIL_DIR: Joi.string().optional(),
 

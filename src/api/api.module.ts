@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthApiModule } from './auth/auth-api.module';
 import { StaffAuthModule } from '@modules/auth/staff/staff-auth.module';
+import { ClientAuthModule } from '@modules/auth/client/client-auth.module';
 import { RealtimeApiModule } from '@/api/realtime/realtime.module';
 import { RolesApiModule } from './roles-permission/roles-permission.module';
 import { OnboardingApiModule } from '@api/onboarding/onboarding-api.module';
@@ -41,6 +42,7 @@ import { RefundRequestsModule } from '@/api/refund-requests/refund-requests.modu
   imports: [
     AuthApiModule,
     StaffAuthModule,
+    ClientAuthModule,
     RolesApiModule,
     OnboardingApiModule,
     UsersApiModule,

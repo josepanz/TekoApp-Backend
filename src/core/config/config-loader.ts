@@ -97,12 +97,35 @@ export const APP_CONFIG = registerAs('config', () => {
         process.env.ADMIN_LEGACY_STAFF_TOKENS?.toLowerCase() ?? '',
       ),
     },
+    // Aplicaciones que llaman a las rutas previas a la sesión (ver modules/auth/client).
+    clientAuth: {
+      issuer: process.env.GUARDIAN_ISSUER || undefined,
+      jwksUri: process.env.GUARDIAN_JWKS_URI || undefined,
+      audience: process.env.GUARDIAN_API_AUDIENCE || 'urn:tekoapp:api',
+      publicClientIds: (process.env.PUBLIC_CLIENT_IDS ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    },
+    // Reglas de email de guardian (dominios descartables, etc.) en el alta y el cambio de email.
+    emailRules: {
+      mode: (process.env.EMAIL_RULES_MODE || 'off') as
+        'off' | 'shadow' | 'enforce',
+      ruleset: process.env.EMAIL_RULES_RULESET || 'tekoapp-registro',
+      issuer: (process.env.GUARDIAN_ISSUER ?? '').replace(/\/+$/, ''),
+      clientId: process.env.GUARDIAN_M2M_CLIENT_ID ?? '',
+      clientSecret: process.env.GUARDIAN_M2M_CLIENT_SECRET ?? '',
+    },
     email: {
       host: process.env.EMAIL_HOST,
       port: process.env.EMAIL_PORT ? parseInt(process.env.EMAIL_PORT) : 25,
       user: process.env.EMAIL_USER,
       password: process.env.EMAIL_PASSWORD,
       dir: process.env.EMAIL_DIR,
+      // STARTTLS obligatorio salvo en local/test; MailHog (e2e) no lo ofrece y lo desactiva.
+      requireTls: process.env.EMAIL_REQUIRE_TLS
+        ? !['false', '0'].includes(process.env.EMAIL_REQUIRE_TLS.toLowerCase())
+        : !['local', 'test'].includes(process.env.NODE_ENV ?? ''),
     },
     database: {
       connectionString: process.env.DATABASE_CONNECTION_STRING,

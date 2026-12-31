@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
 import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
 import { OnboardingController } from './onboarding.controller';
 import { OnboardingApiService } from '@api/onboarding/services/onboarding-api.service';
@@ -24,7 +24,7 @@ describe('OnboardingController', () => {
     })
       .overrideGuard(CaptchaGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
-      .overrideGuard(BasicAuthGuard)
+      .overrideGuard(ClientAuthGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 

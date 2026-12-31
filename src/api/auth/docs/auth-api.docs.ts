@@ -238,7 +238,7 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Refresca el token de acceso usando el token de refresco.',
       description:
-        'Requiere Basic Auth y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Exige el correo verificado. Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
+        'Requiere identificar la aplicación cliente y la cookie refreshToken. Devuelve un access token nuevo y rota el refresh token (cookie refreshToken nueva, que el cliente debe conservar). Exige el correo verificado. Reusar un refresh ya rotado fuera de la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS) revoca la sesión.',
     }),
     ApiResponse({
       status: 200,
