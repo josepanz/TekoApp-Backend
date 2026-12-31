@@ -26,6 +26,8 @@ describe('Clientes de las rutas previas a la sesión (e2e real)', () => {
 
   const publicKey = () => ctx.http.get(`${PREFIX}/auth/public-key`);
 
+  const rejection = (errorCode: string) => ({ error: { errorCode } });
+
   beforeAll(async () => {
     ctx = await bootApp();
   });
@@ -42,9 +44,12 @@ describe('Clientes de las rutas previas a la sesión (e2e real)', () => {
 
   // CP-BE-M2M-002
   it('rechaza sin identificación, con Basic o con un token falso -> 401', async () => {
-    await publicKey().expect(401);
+    const missing = await publicKey().expect(401);
     await publicKey().auth('tekoapp-web', 'e2e-web-secret').expect(401);
-    await publicKey().set(bearer('no-es-un-token')).expect(401);
+    const fake = await publicKey().set(bearer('no-es-un-token')).expect(401);
+
+    expect(missing.body).toMatchObject(rejection('CLIENT_UNAUTHORIZED'));
+    expect(fake.body).toMatchObject(rejection('CLIENT_UNAUTHORIZED'));
   });
 
   // CP-BE-M2M-003
@@ -66,7 +71,9 @@ describe('Clientes de las rutas previas a la sesión (e2e real)', () => {
   // CP-BE-M2M-005
   it('rechaza un token sin el scope de la ruta -> 403', async () => {
     const token = await machineToken('noScope', AUDIENCE);
-    await publicKey().set(bearer(token)).expect(403);
+    const res = await publicKey().set(bearer(token)).expect(403);
+
+    expect(res.body).toMatchObject(rejection('CLIENT_SCOPE_MISSING'));
   });
 
   // CP-BE-M2M-015

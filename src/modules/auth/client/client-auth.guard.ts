@@ -13,7 +13,10 @@ import { Request } from 'express';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { t } from '@common/i18n/i18n.helper';
 import { ALLOW_PUBLIC_CLIENT_KEY } from './allow-public-client.decorator';
-import { CLIENT_ID_HEADER } from './client-auth.constants';
+import {
+  CLIENT_AUTH_ERROR_CODES,
+  CLIENT_ID_HEADER,
+} from './client-auth.constants';
 import { IClientPrincipal } from './client-principal';
 import { ClientTokenVerifier } from './client-token.verifier';
 import { JwksUnavailableError } from './jwks-key-resolver';
@@ -59,7 +62,7 @@ export class ClientAuthGuard implements CanActivate {
   ): Promise<IClientPrincipal> {
     const token = /^Bearer (\S+)$/i.exec(authorization)?.[1];
     if (!token) {
-      throw new UnauthorizedException(t('auth.CLIENT_AUTH_REQUIRED'));
+      throw this.unauthorized(t('auth.CLIENT_AUTH_REQUIRED'));
     }
 
     let principal: IClientPrincipal;
@@ -67,16 +70,20 @@ export class ClientAuthGuard implements CanActivate {
       principal = await this.verifier.verify(token);
     } catch (error) {
       if (error instanceof JwksUnavailableError) {
-        throw new ServiceUnavailableException(
-          t('auth.AUTH_PROVIDER_UNAVAILABLE'),
-        );
+        throw new ServiceUnavailableException({
+          message: t('auth.AUTH_PROVIDER_UNAVAILABLE'),
+          errorCode: CLIENT_AUTH_ERROR_CODES.UNAVAILABLE,
+        });
       }
-      throw new UnauthorizedException(t('auth.INVALID_CLIENT_TOKEN'));
+      throw this.unauthorized(t('auth.INVALID_CLIENT_TOKEN'));
     }
 
     // Sin scope declarado en la ruta, falla cerrado.
     if (!requiredScope || !principal.scopes.includes(requiredScope)) {
-      throw new ForbiddenException(t('auth.CLIENT_SCOPE_REQUIRED'));
+      throw new ForbiddenException({
+        message: t('auth.CLIENT_SCOPE_REQUIRED'),
+        errorCode: CLIENT_AUTH_ERROR_CODES.SCOPE_MISSING,
+      });
     }
     return principal;
   }
@@ -90,8 +97,15 @@ export class ClientAuthGuard implements CanActivate {
       typeof clientId !== 'string' ||
       !this.config.clientAuth.publicClientIds.includes(clientId)
     ) {
-      throw new UnauthorizedException(t('auth.CLIENT_AUTH_REQUIRED'));
+      throw this.unauthorized(t('auth.CLIENT_AUTH_REQUIRED'));
     }
     return { id: clientId, kind: 'public', scopes: [] };
+  }
+
+  private unauthorized(message: string): UnauthorizedException {
+    return new UnauthorizedException({
+      message,
+      errorCode: CLIENT_AUTH_ERROR_CODES.UNAUTHORIZED,
+    });
   }
 }

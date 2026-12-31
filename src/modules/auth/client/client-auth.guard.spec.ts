@@ -63,6 +63,8 @@ describe('ClientAuthGuard', () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  const rejection = (errorCode: string) => ({ response: { errorCode } });
+
   it('debe adjuntar el cliente confidencial de un token con el scope de la ruta', async () => {
     mockVerify.mockResolvedValue(principal);
 
@@ -77,6 +79,9 @@ describe('ClientAuthGuard', () => {
 
     await expect(run({ authorization: 'Bearer abc' })).rejects.toThrow(
       ForbiddenException,
+    );
+    await expect(run({ authorization: 'Bearer abc' })).rejects.toMatchObject(
+      rejection('CLIENT_SCOPE_MISSING'),
     );
   });
 
@@ -94,6 +99,9 @@ describe('ClientAuthGuard', () => {
     await expect(
       run({ authorization: 'Bearer abc', 'x-client-id': 'tekoapp-mobile' }),
     ).rejects.toThrow(UnauthorizedException);
+    await expect(run({ authorization: 'Bearer abc' })).rejects.toMatchObject(
+      rejection('CLIENT_UNAUTHORIZED'),
+    );
   });
 
   it('debe responder 503 si no hay claves para verificar', async () => {
@@ -101,6 +109,9 @@ describe('ClientAuthGuard', () => {
 
     await expect(run({ authorization: 'Bearer abc' })).rejects.toThrow(
       ServiceUnavailableException,
+    );
+    await expect(run({ authorization: 'Bearer abc' })).rejects.toMatchObject(
+      rejection('CLIENT_AUTH_UNAVAILABLE'),
     );
   });
 
@@ -129,5 +140,8 @@ describe('ClientAuthGuard', () => {
     ],
   ])('debe responder 401 %s', async (_case, headers, route) => {
     await expect(run(headers, route)).rejects.toThrow(UnauthorizedException);
+    await expect(run(headers, route)).rejects.toMatchObject(
+      rejection('CLIENT_UNAUTHORIZED'),
+    );
   });
 });

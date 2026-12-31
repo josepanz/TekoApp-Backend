@@ -173,11 +173,15 @@ describe('Reglas de email con guardian inaccesible (e2e real)', () => {
   });
 
   it('un token de máquina no se puede verificar sin claves -> 503', async () => {
-    await ctx.http
+    const res = await ctx.http
       .get(`${PREFIX}/auth/public-key`)
       .set(
         bearer('eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImsifQ.e30.AA'),
       )
       .expect(503);
+
+    expect(res.body).toMatchObject({
+      error: { errorCode: 'CLIENT_AUTH_UNAVAILABLE' },
+    });
   });
 });

@@ -790,4 +790,6 @@ Para reenviar la IP del navegador, el BFF envía `X-Teko-Client-Ip` junto con un
 
 Además, el token debe ser del tenant `GUARDIAN_TENANT_ID` y su `client_id` estar en `TRUSTED_CLIENT_IDS`.
 
+Los rechazos traen `error.errorCode` estable: 401 `CLIENT_UNAUTHORIZED`, 403 `CLIENT_SCOPE_MISSING` y 503 `CLIENT_AUTH_UNAVAILABLE`.
+
 El token se verifica localmente con el JWKS cacheado (no hay llamada a guardian por petición); si guardian no responde, las claves conocidas siguen valiendo hasta 24 h.
