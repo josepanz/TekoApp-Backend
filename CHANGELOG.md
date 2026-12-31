@@ -1,3 +1,8 @@
+## 2.1.0-develop.32 (2026-12-31)
+
+* feat(legal-consents): lectura pública de la versión vigente de un documento legal (#94) ([9a695df](https://github.com/tekoapp/TekoApp-Backend/commit/9a695df)), closes [#94](https://github.com/tekoapp/TekoApp-Backend/issues/94)
+* feat(auth)!: clientes de máquina de guardian y reglas de email (#93) ([5e62614](https://github.com/tekoapp/TekoApp-Backend/commit/5e62614)), closes [#93](https://github.com/tekoapp/TekoApp-Backend/issues/93)
+
 ## 2.1.0-develop.31 (2026-12-31)
 
 * feat(auth): MFA TOTP opcional con códigos de recuperación (#92) ([9d08376](https://github.com/tekoapp/TekoApp-Backend/commit/9d08376)), closes [#92](https://github.com/tekoapp/TekoApp-Backend/issues/92)
