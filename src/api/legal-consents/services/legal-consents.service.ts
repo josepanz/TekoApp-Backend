@@ -7,6 +7,7 @@ import { createHash } from 'crypto';
 import {
   ContentConsentGrants,
   DataRetentionPolicies,
+  LegalDocumentType,
   LegalDocumentVersions,
   UserConsents,
 } from '@prisma/client';
@@ -33,6 +34,38 @@ import { t } from '@common/i18n/i18n.helper';
 @Injectable()
 export class LegalConsentsService {
   constructor(private readonly legalConsentsDb: LegalConsentsDbService) {}
+
+  // ── Público ────────────────────────────────────────────────────────────
+
+  async findCurrentDocument(
+    documentType: LegalDocumentType,
+    countryIso2?: string,
+  ): Promise<
+    Pick<
+      LegalDocumentVersions,
+      'documentType' | 'version' | 'contentUrl' | 'publishedAt'
+    >
+  > {
+    const version =
+      (countryIso2
+        ? await this.legalConsentsDb.findCurrentVersion(
+            documentType,
+            countryIso2,
+          )
+        : null) ??
+      (await this.legalConsentsDb.findCurrentVersion(documentType, null));
+    if (!version) {
+      throw new NotFoundException(
+        t('legal-consents.DOCUMENT_VERSION_NOT_FOUND'),
+      );
+    }
+    return {
+      documentType: version.documentType,
+      version: version.version,
+      contentUrl: version.contentUrl,
+      publishedAt: version.publishedAt,
+    };
+  }
 
   // ── Usuario ────────────────────────────────────────────────────────────
 

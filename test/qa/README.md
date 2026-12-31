@@ -28,7 +28,7 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-RAT.md` | M7 Calificaciones (anonimato, doble rating, IDOR, ciclo de vida) | CP-BE-RAT-001..024 |
 | `casos/CP-TIP.md` | M7 Propinas PERCENTAGE/FREE e IDOR | CP-BE-TIP-001..007 |
 | `casos/CP-DIS.md` | M7 Disputas: transiciones, IDs y permisos | CP-BE-DIS-001..007 |
-| `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..027 |
+| `casos/CP-CMP.md` | M9 Cumplimiento (consentimientos, IA, eliminación de cuenta) | CP-BE-CMP-001..035 |
 | `casos/CP-SEC.md` | Seguridad W4 (roles, tipos de token, analytics, lockout) | CP-BE-SEC-001..006 |
 | `casos/CP-SES.md` | Sesiones de usuario, rotación del refresh token y cierre de dispositivos | CP-BE-SES-001..014, 020..026, 030..045 |
 | `casos/CP-ENUM.md` | Anti enumeración de cuentas en las rutas públicas | CP-BE-ENUM-001..024 |
