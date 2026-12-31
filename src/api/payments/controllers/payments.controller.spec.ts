@@ -46,6 +46,8 @@ const mockListReceived = jest.fn();
 const mockGetReceived = jest.fn();
 const mockCreateCheckoutSession = jest.fn();
 const mockGetStatus = jest.fn();
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CheckoutSessionCaptchaGuard } from '../guards/checkout-session-captcha.guard';
 
 describe('PaymentController', () => {
   let controller: PaymentController;
@@ -109,6 +111,10 @@ describe('PaymentController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(CaptchaGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(CheckoutSessionCaptchaGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 

@@ -41,6 +41,8 @@ const mockServiceRequestParams = {
   id: 'service-uuid-001',
   requestId: 'request-uuid-001',
 };
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 
 describe('ServicesController', () => {
   let controller: ServicesController;
@@ -73,6 +75,10 @@ describe('ServicesController', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .overrideGuard(RequiresActiveConsentGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(CaptchaGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(UserRateLimitGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 

@@ -17,6 +17,7 @@
   "INVALID_CREDENTIALS": "Credenciales inválidas.",
   "MALFORMED_REQUEST": "Solicitud mal formada, verifique los datos y/o parámetros enviados.",
   "NO_DATA_FOR_PARAMETERS": "No se encontraron datos para los parámetros proporcionados.",
+  "RATE_LIMITED": "Demasiadas solicitudes. El límite se renueva cada {minutes} minutos.",
   "RETRY_ATTEMPTS_INVALID": "retryAttempts debe ser 0 o mayor",
   "RETRY_DELAY_INVALID": "retryDelayMs debe ser 0 o mayor",
   "STORAGE_UNAVAILABLE": "El servicio de almacenamiento no está disponible temporalmente",

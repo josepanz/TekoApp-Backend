@@ -13,12 +13,29 @@ const whenEmailRulesActive = (schema: Joi.Schema) =>
     then: schema,
   });
 
-/** Valida la clave solo con el captcha activo; apagado se ignora. */
+/**
+ * Valida la clave solo cuando algo la necesita: el captcha de cuenta activo o una acción con sesión
+ * en `enforce`. En cualquier otro caso se ignora.
+ */
 const whenCaptchaActive = (schema: Joi.Schema) =>
-  Joi.any().when('CAPTCHA_MODE', {
-    is: Joi.valid('shadow', 'enforce').required(),
-    then: schema,
-  });
+  Joi.any()
+    .when('CAPTCHA_MODE', {
+      is: Joi.valid('shadow', 'enforce').required(),
+      then: schema,
+    })
+    .when('CAPTCHA_PAYMENT_MODE', {
+      is: Joi.valid('enforce').required(),
+      then: schema,
+    })
+    .when('CAPTCHA_SERVICE_CREATE_MODE', {
+      is: Joi.valid('enforce').required(),
+      then: schema,
+    });
+
+const scopedCaptchaMode = Joi.string()
+  .valid('off', 'shadow', 'enforce')
+  .empty('')
+  .default('shadow');
 
 export const configSchema = Joi.object({
   PROJECT_NAME: Joi.string().optional(),
@@ -61,6 +78,8 @@ export const configSchema = Joi.object({
 
   // Captcha de las rutas públicas de cuenta (ver modules/captcha).
   CAPTCHA_MODE: Joi.string().valid('off', 'shadow', 'enforce').default('off'),
+  CAPTCHA_PAYMENT_MODE: scopedCaptchaMode,
+  CAPTCHA_SERVICE_CREATE_MODE: scopedCaptchaMode,
   CAPTCHA_SITEVERIFY_URL: whenCaptchaActive(httpUrl.required()),
   CAPTCHA_SECRET: whenCaptchaActive(Joi.string().required()),
   CAPTCHA_SITE_KEY: whenCaptchaActive(Joi.string().required()),
@@ -134,6 +153,18 @@ export const configSchema = Joi.object({
   AUTH_RATE_LIMIT_WINDOW_MINUTES: Joi.number().integer().min(1).default(15),
   EMAIL_RECIPIENT_LIMIT: Joi.number().integer().min(1).default(3),
   EMAIL_RECIPIENT_WINDOW_MINUTES: Joi.number().integer().min(1).default(60),
+  SEARCH_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(30),
+  LISTING_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(60),
+  SERVICE_CREATE_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(10),
+  SERVICE_CREATE_RATE_LIMIT_WINDOW_MINUTES: Joi.number()
+    .integer()
+    .min(1)
+    .default(60),
+  SERVICE_ACCEPT_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(30),
+  SERVICE_ACCEPT_RATE_LIMIT_WINDOW_MINUTES: Joi.number()
+    .integer()
+    .min(1)
+    .default(60),
   GATEWAY_CALLBACK_IP_LIMIT: Joi.number().integer().min(1).default(60),
   GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
   // Swagger y Compodoc. Sin valor: apagados en production, prendidos en el resto.

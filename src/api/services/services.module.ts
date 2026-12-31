@@ -5,6 +5,9 @@ import { BudgetsDbModule } from '@modules/budgets-db/budgets-db.module';
 import { LegalConsentsDbModule } from '@modules/legal-consents-db/legal-consents-db.module';
 import { NotificationsApiModule } from '@api/notifications/notifications.module';
 
+import { CaptchaModule } from '@modules/captcha/captcha.module';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
+
 import { ServicesController } from './controllers/services.controller';
 import { ServicesService } from './services/services.service';
 
@@ -15,9 +18,10 @@ import { ServicesService } from './services/services.service';
     BudgetsDbModule,
     NotificationsApiModule,
     LegalConsentsDbModule,
+    CaptchaModule,
   ],
   controllers: [ServicesController],
-  providers: [ServicesService],
+  providers: [ServicesService, UserRateLimitGuard],
   exports: [ServicesService],
 })
 export class ServicesModule {}

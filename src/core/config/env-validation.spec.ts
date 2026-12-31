@@ -222,6 +222,39 @@ describe('validación de variables de entorno', () => {
     },
   );
 
+  // CP-BE-CAP-041
+  it.each(['CAPTCHA_PAYMENT_MODE', 'CAPTCHA_SERVICE_CREATE_MODE'])(
+    '%s=enforce exige las claves aunque CAPTCHA_MODE esté apagado',
+    (key) => {
+      expect(errorOf({ ...minimalEnv(), [key]: 'enforce' })).toContain(
+        'CAPTCHA_SECRET',
+      );
+      expect(errorOf({ ...minimalEnv(), [key]: 'shadow' })).toBe('');
+      expect(errorOf({ ...minimalEnv(), [key]: 'on' })).toContain(key);
+    },
+  );
+
+  // CP-BE-CAP-042
+  it('sin declarar el modo, las acciones quedan en shadow con claves y apagadas sin ellas', () => {
+    const keys = {
+      CAPTCHA_SITEVERIFY_URL: 'http://127.0.0.1:4000/captcha/v1/siteverify',
+      CAPTCHA_SECRET: 'secreto',
+      CAPTCHA_SITE_KEY: 'sitekey',
+      CAPTCHA_ISSUER: 'https://auth.example.com',
+    };
+    const previous = { ...process.env };
+    try {
+      for (const key of Object.keys(keys)) delete process.env[key];
+      delete process.env.CAPTCHA_PAYMENT_MODE;
+      expect(APP_CONFIG().captcha.actionModes.payment).toBe('off');
+
+      Object.assign(process.env, keys);
+      expect(APP_CONFIG().captcha.actionModes.payment).toBe('shadow');
+    } finally {
+      process.env = previous;
+    }
+  });
+
   // CP-BE-CAP-015
   it.each(['shadow', 'enforce'])(
     'con CAPTCHA_MODE=%s exige URL, secreto, sitekey e issuer válidos',

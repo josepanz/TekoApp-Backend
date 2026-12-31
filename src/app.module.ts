@@ -112,6 +112,11 @@ export class AppModule implements NestModule {
       // propinas). Las lecturas (GET) quedan fuera: 20/hora sería demasiado estricto para
       // listados/consultas.
       { path: 'payments', method: RequestMethod.POST, version: '1' },
+      {
+        path: 'payments/:id/checkout-session',
+        method: RequestMethod.POST,
+        version: '1',
+      },
       { path: 'payments/:id', method: RequestMethod.PUT, version: '1' },
       { path: 'payments/:id/cancel', method: RequestMethod.POST, version: '1' },
       {
@@ -155,13 +160,46 @@ export class AppModule implements NestModule {
       },
     );
 
+    const get = (path: string) => ({
+      path,
+      method: RequestMethod.GET,
+      version: '1',
+    });
+
+    // Búsquedas y consultas geográficas: comparten un cupo por minuto. Las rutas `admin/*` no entran.
     consumer
       .apply(limiters.search)
-      // El listado más pesado (Haversine sobre `professionals`, ver D-01).
-      .forRoutes({
-        path: 'locations/nearby',
-        method: RequestMethod.GET,
-        version: '1',
-      });
+      .forRoutes(
+        get('locations/nearby'),
+        get('locations/area'),
+        get('professionals'),
+        get('professionals/nearby'),
+        get('professionals/search/skills'),
+        get('services'),
+        get('services/nearby'),
+        get('categories/search'),
+      );
+
+    // Catálogos y listados de descubrimiento, con cupo propio.
+    consumer
+      .apply(limiters.listing)
+      .forRoutes(
+        get('professionals/top-rated'),
+        get('professionals/:id/services'),
+        get('professionals/:id/reviews'),
+        get('categories'),
+        get('categories/main'),
+        get('categories/subcategories/:parentId'),
+        get('countries'),
+        get('currencies'),
+        get('languages'),
+        get('service-types'),
+        get('material-catalog'),
+        get('promotions'),
+        get('promotions/active'),
+        get('ratings/recent'),
+        get('ratings/top-professionals'),
+        get('ratings/professional/:professionalId'),
+      );
   }
 }

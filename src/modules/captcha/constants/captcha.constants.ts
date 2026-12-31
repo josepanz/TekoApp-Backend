@@ -6,6 +6,8 @@ export const CAPTCHA_ACTIONS = {
   register: 'register',
   reset: 'reset',
   email: 'email',
+  payment: 'payment',
+  service_create: 'service_create',
 } as const;
 
 export type CaptchaActionName = keyof typeof CAPTCHA_ACTIONS;
@@ -15,8 +17,13 @@ export const CAPTCHA_TOKEN_MAX_LENGTH = 4096;
 export const CAPTCHA_REQUIRED_CODE = 'CAPTCHA_REQUIRED';
 export const CAPTCHA_UNAVAILABLE_CODE = 'CAPTCHA_UNAVAILABLE';
 
+/** Acciones de usuarios con sesión: cada una tiene su modo, independiente de `CAPTCHA_MODE`. */
+export type CaptchaScopedAction = 'payment' | 'service_create';
+
 export interface CaptchaConfig {
+  /** Modo de los formularios de cuenta (login, registro, correos). */
   mode: CaptchaMode;
+  actionModes: Record<CaptchaScopedAction, CaptchaMode>;
   siteverifyUrl: string;
   secret: string;
   siteKey: string;

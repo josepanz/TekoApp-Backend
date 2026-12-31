@@ -47,15 +47,22 @@ export class CaptchaService {
     private readonly config: ConfigType<typeof APP_CONFIG>,
   ) {}
 
-  get mode(): CaptchaMode {
-    return this.config.captcha.mode;
+  /** Modo que rige una acción: el propio si lo tiene, si no el de los formularios de cuenta. */
+  modeFor(action: CaptchaActionName): CaptchaMode {
+    const { mode, actionModes } = this.config.captcha;
+    return action === 'payment' || action === 'service_create'
+      ? actionModes[action]
+      : mode;
   }
 
   publicConfig() {
-    const { mode, siteKey, issuer } = this.config.captcha;
-    const off = mode === 'off';
+    const { mode, actionModes, siteKey, issuer } = this.config.captcha;
+    const off = [mode, ...Object.values(actionModes)].every(
+      (value) => value === 'off',
+    );
     return {
       mode,
+      actionModes,
       siteKey: off ? null : siteKey,
       issuer: off ? null : issuer,
       actions: CAPTCHA_ACTIONS,

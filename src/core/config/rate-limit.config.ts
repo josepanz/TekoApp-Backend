@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import rateLimit, {
@@ -12,6 +12,7 @@ import Redis from 'ioredis';
 import { Request } from 'express';
 import { redactUrl } from '@common/helpers/log-redaction.helper';
 import { getClientIp } from '@common/helpers/client-ip.helper';
+import { t } from '@common/i18n/i18n.helper';
 
 /** Las claves IPv6 agrupan la subred /64 (un mismo cliente rota direcciones dentro de ella). */
 const IPV6_SUBNET = 64;
@@ -43,12 +44,29 @@ const requestField = (req: Request, field: string): string | undefined => {
 const hashedKey = (value: string): string =>
   createHash('sha256').update(value.toLowerCase()).digest('hex');
 
+/** Limitadores por usuario: nombre (y prefijo de Redis), variables de entorno y valores base. */
+export const USER_RATE_LIMITS = {
+  'service-create': {
+    envPrefix: 'SERVICE_CREATE_RATE_LIMIT',
+    max: 10,
+    windowMinutes: 60,
+  },
+  'service-accept': {
+    envPrefix: 'SERVICE_ACCEPT_RATE_LIMIT',
+    max: 30,
+    windowMinutes: 60,
+  },
+} as const;
+
+export type UserRateLimitName = keyof typeof USER_RATE_LIMITS;
+
 interface RateLimitConfigReturn {
   general: RateLimitRequestHandler;
   auth: RateLimitRequestHandler;
   upload: RateLimitRequestHandler;
   payment: RateLimitRequestHandler;
   search: RateLimitRequestHandler;
+  listing: RateLimitRequestHandler;
   emailRecipient: RateLimitRequestHandler;
   gatewayCallbackIp: RateLimitRequestHandler;
   gatewayCallbackRef: RateLimitRequestHandler;
@@ -148,6 +166,70 @@ export class RateLimitConfig {
     return Number.isFinite(value) && value >= 1 ? value : 1;
   }
 
+  /** `prefix` distinto por limitador: ver el comentario de `createLimiter`. */
+  private static createStore(redis: Redis, prefix: string): RedisStore {
+    return new RedisStore({
+      prefix,
+      sendCommand: async (...args: string[]): Promise<RedisReply> => {
+        // Aseguramos que el retorno se devuelva como RedisReply para cumplir el contrato
+        return (await redis.call(args[0], ...args.slice(1))) as RedisReply;
+      },
+    });
+  }
+
+  private static setting(
+    configService: ConfigService,
+    name: string,
+    fallback: number,
+  ): number {
+    const value = Number(configService.get<string | number>(name));
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  }
+
+  /**
+   * Limitador por usuario para rutas con sesión. Va como guard (ver `UserRateLimitGuard`) y no como
+   * middleware porque el middleware corre antes de autenticar y ahí todavía no existe `req.user`.
+   * El rechazo sale como `HttpException` 429 por `next`, para que lo formateen los filtros.
+   */
+  static createUserLimiter(
+    configService: ConfigService,
+    name: UserRateLimitName,
+  ): RateLimitRequestHandler {
+    const redis = this.getRedisClient(configService);
+    const { envPrefix, max, windowMinutes } = USER_RATE_LIMITS[name];
+    const minutes = this.setting(
+      configService,
+      `${envPrefix}_WINDOW_MINUTES`,
+      windowMinutes,
+    );
+    return rateLimit({
+      store: this.createStore(redis, `rl:${name}:`),
+      windowMs: minutes * 60 * 1000,
+      limit: Math.ceil(
+        this.setting(configService, `${envPrefix}_MAX`, max) *
+          this.resolveMultiplier(configService),
+      ),
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: userOrIpKey,
+      handler: (req, _res, next, options) => {
+        this.logger.warn(
+          `Rechazo por rate limit — limiter=${name} method=${req.method} path=${redactUrl(req.originalUrl)} ip=${getClientIp(req)}`,
+        );
+        next(
+          new HttpException(
+            {
+              message: t('common.RATE_LIMITED', { minutes }),
+              error: 'Too Many Requests',
+              details: { retryAfter: minutes * 60 },
+            },
+            options.statusCode,
+          ),
+        );
+      },
+    });
+  }
+
   static createLimiter(configService: ConfigService): RateLimitConfigReturn {
     const redis = this.getRedisClient(configService);
     const multiplier = this.resolveMultiplier(configService);
@@ -160,19 +242,8 @@ export class RateLimitConfig {
     // general (max 100) lo lee el de auth (max 5), así que 5 requests de CUALQUIER tipo desde una
     // IP dejan a esa IP sin poder loguearse. Verificado contra Redis real el 2026-09-05: una sola
     // clave `rl:::ffff:127.0.0.1 = 32` servía a todos los limitadores a la vez.
-    const createStore = (prefix: string) =>
-      new RedisStore({
-        prefix,
-        sendCommand: async (...args: string[]): Promise<RedisReply> => {
-          // Aseguramos que el retorno se devuelva como RedisReply para cumplir el contrato
-          return (await redis.call(args[0], ...args.slice(1))) as RedisReply;
-        },
-      });
-
-    const setting = (name: string, fallback: number): number => {
-      const value = Number(configService.get<string | number>(name));
-      return Number.isInteger(value) && value > 0 ? value : fallback;
-    };
+    const setting = (name: string, fallback: number): number =>
+      this.setting(configService, name, fallback);
 
     const createLimit = (
       name: string,
@@ -183,7 +254,7 @@ export class RateLimitConfig {
       extra: Partial<Options> = {},
     ): RateLimitRequestHandler =>
       rateLimit({
-        store: createStore(`rl:${name}:`),
+        store: this.createStore(redis, `rl:${name}:`),
         windowMs: windowSeconds * 1000,
         limit: scaled(base),
         message: { error: message, retryAfter: windowSeconds },
@@ -237,9 +308,18 @@ export class RateLimitConfig {
 
     const search = createLimit(
       'search',
-      30,
+      setting('SEARCH_RATE_LIMIT_MAX', 30),
       60,
       'Demasiadas búsquedas, inténtalo de nuevo en 1 minuto.',
+      userOrIpKey,
+    );
+
+    // Catálogos y listados de descubrimiento: cupo aparte para no gastar el de las búsquedas.
+    const listing = createLimit(
+      'listing',
+      setting('LISTING_RATE_LIMIT_MAX', 60),
+      60,
+      'Demasiadas consultas, inténtalo de nuevo en 1 minuto.',
       userOrIpKey,
     );
 
@@ -280,6 +360,7 @@ export class RateLimitConfig {
       upload,
       payment,
       search,
+      listing,
       emailRecipient,
       gatewayCallbackIp,
       gatewayCallbackRef,

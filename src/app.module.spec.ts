@@ -24,6 +24,7 @@ const mockUploadLimiter = jest.fn();
 const mockPaymentLimiter = jest.fn();
 const mockSearchLimiter = jest.fn();
 const mockGeneralLimiter = jest.fn();
+const mockListingLimiter = jest.fn();
 
 jest.mock('@core/config/rate-limit.config', () => ({
   RateLimitConfig: { createLimiter: jest.fn() },
@@ -67,6 +68,7 @@ describe('AppModule', () => {
       upload: mockUploadLimiter,
       payment: mockPaymentLimiter,
       search: mockSearchLimiter,
+      listing: mockListingLimiter,
     });
     appModule = new AppModule(mockConfigService);
   });
@@ -175,7 +177,7 @@ describe('AppModule', () => {
       );
     });
 
-    it('debe aplicar el limitador search a locations/nearby', () => {
+    it('debe aplicar el limitador search a las búsquedas, sin rutas de admin', () => {
       // Arrange
       const { consumer, calls } = buildFakeConsumer();
 
@@ -185,9 +187,26 @@ describe('AppModule', () => {
       // Assert
       const searchCall = calls.find((c) => c.middleware === mockSearchLimiter);
       expect(searchCall).toBeDefined();
-      expect(searchCall?.routes).toEqual([
-        { path: 'locations/nearby', method: RequestMethod.GET, version: '1' },
+      expect(
+        (searchCall?.routes as { path: string }[]).map((r) => r.path),
+      ).toEqual([
+        'locations/nearby',
+        'locations/area',
+        'professionals',
+        'professionals/nearby',
+        'professionals/search/skills',
+        'services',
+        'services/nearby',
+        'categories/search',
       ]);
+      const listingCall = calls.find(
+        (c) => c.middleware === mockListingLimiter,
+      );
+      expect(
+        (listingCall?.routes as { path: string }[]).filter((r) =>
+          r.path.startsWith('admin'),
+        ),
+      ).toEqual([]);
     });
 
     it('no debe aplicar el limitador general a ninguna ruta específica (queda global en middleware.config.ts)', () => {
@@ -227,6 +246,7 @@ describe('AppModule', () => {
         payment: marker('payment'),
         upload: marker('upload'),
         search: marker('search'),
+        listing: marker('listing'),
       });
 
       @Module({})
@@ -253,9 +273,14 @@ describe('AppModule', () => {
     it.each<['get' | 'post', string, string]>([
       ['post', 'admin/payments/abc/refund', 'payment'],
       ['post', 'payments', 'payment'],
+      ['post', 'payments/abc/checkout-session', 'payment'],
       ['post', 'uploads/image', 'upload'],
       ['post', 'professionals/me/portfolio', 'upload'],
       ['get', 'locations/nearby', 'search'],
+      ['get', 'professionals', 'search'],
+      ['get', 'services/nearby', 'search'],
+      ['get', 'categories', 'listing'],
+      ['get', 'professionals/abc/reviews', 'listing'],
     ])('%s %s pasa por el limitador %s', async (verb, path, limiter) => {
       await request(app.getHttpServer() as Server)
         [verb](`/tekoapp-backend/api/v1/${path}`)
@@ -263,6 +288,17 @@ describe('AppModule', () => {
 
       expect(hits).toEqual([limiter]);
     });
+
+    it.each(['admin/categories/all', 'services/abc', 'professionals/me'])(
+      'la lectura %s no pasa por los limitadores de búsqueda',
+      async (path) => {
+        await request(app.getHttpServer() as Server).get(
+          `/tekoapp-backend/api/v1/${path}`,
+        );
+
+        expect(hits).toEqual([]);
+      },
+    );
 
     it.each(['uploads/presigned-url', 'uploads/info/foto.png'])(
       'la lectura %s no consume el cupo de subidas',

@@ -39,7 +39,7 @@ describe('CaptchaGuard', () => {
   const run = (mode: CaptchaMode, result?: CaptchaResult) => {
     verify.mockResolvedValue(result);
     const guard = new CaptchaGuard(new Reflector(), {
-      mode,
+      modeFor: () => mode,
       verify,
     } as unknown as CaptchaService);
     return guard.canActivate(context());
