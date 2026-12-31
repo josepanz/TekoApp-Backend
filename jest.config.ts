@@ -11,6 +11,9 @@ const config: Config = {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
   moduleNameMapper: {
+    // guardian-core pide `jose` 6 (solo ESM), que Jest no puede cargar: en las pruebas usa la 5
+    // (CJS) del proyecto. En Node la 6 carga con require(esm).
+    '^jose$': '<rootDir>/../node_modules/jose/dist/node/cjs/index.js',
     '^@core/(.*)$': '<rootDir>/core/$1',
     '^@modules/(.*)$': '<rootDir>/modules/$1',
     '^@api/(.*)$': '<rootDir>/api/$1',
