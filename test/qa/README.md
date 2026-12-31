@@ -17,7 +17,8 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 |---|---|---|
 | `casos/CP-ENV.md` | M0 Entorno E2E | CP-BE-ENV-001..005 |
 | `casos/CP-AUTH.md` | M1 Auth y sesión (smoke + W1) y contrato de error | CP-BE-AUTH-001..038, CP-BE-ERR-001..009 |
-| `casos/CP-CAP.md` | Captcha en las rutas públicas de cuenta | CP-BE-CAP-001..032 |
+| `casos/CP-CAP.md` | Captcha en las rutas de cuenta y en pago y alta de servicio | CP-BE-CAP-001..032, 040..045 |
+| `casos/CP-LIM.md` | Límites de peticiones por usuario, búsquedas y listados | CP-BE-RL-001..004 |
 | `casos/CP-CAT.md` | M2 Catálogos | CP-BE-CAT-001..033 |
 | `casos/CP-ONB.md` | M3 Onboarding profesional | CP-BE-ONB-001..047 |
 | `casos/CP-UPL.md` | Autorización de archivos S3 (presigned/info/delete) y auditoría de IDOR en bitácora y presupuestos | CP-BE-UPL-001..018 |

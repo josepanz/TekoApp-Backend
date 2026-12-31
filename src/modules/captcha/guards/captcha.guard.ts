@@ -33,12 +33,13 @@ export class CaptchaGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const { mode } = this.captchaService;
     const action = this.reflector.get<CaptchaActionName | undefined>(
       CAPTCHA_ACTION_KEY,
       context.getHandler(),
     );
-    if (mode === 'off' || !action) return true;
+    if (!action) return true;
+    const mode = this.captchaService.modeFor(action);
+    if (mode === 'off') return true;
 
     const request = context.switchToHttp().getRequest<Request>();
     const result = await this.captchaService.verify({

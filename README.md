@@ -759,6 +759,11 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `UPLOAD_MAX_MB_*` | avatar 3, imagen 5, documento 8, portafolio 8, identidad 5 | Tamaño de archivo |
 | `FRONTEND_URL` | `http://localhost:3001` | Origen CORS del WebSocket y base de los links de correo |
 | `CAPTCHA_MODE` | `off` | Captcha de login, registro y `send-*`: `off`, `shadow` (solo registra) o `enforce` |
+| `CAPTCHA_PAYMENT_MODE` | `shadow` | Captcha de `POST /payments` y de `checkout-session`; independiente de `CAPTCHA_MODE`. Sin claves queda apagado |
+| `CAPTCHA_SERVICE_CREATE_MODE` | `shadow` | Captcha de `POST /services`; mismas reglas |
+| `SEARCH_RATE_LIMIT_MAX` / `LISTING_RATE_LIMIT_MAX` | 30 / 60 | Peticiones por minuto e IP a búsquedas y a catálogos/listados |
+| `SERVICE_CREATE_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Altas de servicio por usuario |
+| `SERVICE_ACCEPT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 30 / 60 | Aceptar un servicio o responder una solicitud, por usuario |
 | `CAPTCHA_SITEVERIFY_URL` / `CAPTCHA_SECRET` | vacío (obligatorias si no es `off`) | `POST {issuer}/captcha/v1/siteverify` de guardian y la secreta del sitio |
 | `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
 | `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |
@@ -793,6 +798,8 @@ Login, registro, correos de cuenta, renovación y logout exigen identificar la a
 |---|---|
 | BFF web (confidencial) | `Authorization: Bearer <JWT client_credentials de guardian>`, audiencia `urn:tekoapp:api`, scope `tekoapp:auth.public` |
 | App móvil (pública) | `X-Client-Id: tekoapp-mobile` (de `PUBLIC_CLIENT_IDS`), sin `Authorization` |
+
+Las acciones con sesión (`payment`, `service_create`) usan `X-Captcha-Token` igual que las cuentas, desde la web y desde la app. `GET /v1/auth/captcha-config` informa su modo en `actionModes`. Antes de pasar una a `enforce`, confirmar que las apps instaladas ya envían el token: una versión vieja recibiría 403. En el pago, el token del alta (`POST /payments`) cubre la primera `checkout-session` de ese pago durante 5 minutos; los reintentos piden token nuevo.
 
 `X-Client-Id` identifica, no autentica: cualquiera puede enviarlo. Esas rutas se defienden con captcha, límites de uso y bloqueo de cuenta.
 

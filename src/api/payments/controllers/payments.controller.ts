@@ -15,6 +15,9 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CheckoutSessionCaptchaGuard } from '../guards/checkout-session-captcha.guard';
 import { PaymentApiService } from '../services/payments.service';
 import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import {
@@ -61,6 +64,8 @@ export class PaymentController {
   ) {}
 
   @Post()
+  @UseGuards(CaptchaGuard)
+  @CaptchaAction('payment')
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatePayment()
   async create(
@@ -137,6 +142,8 @@ export class PaymentController {
   }
 
   @Post(':id/checkout-session')
+  @UseGuards(CheckoutSessionCaptchaGuard)
+  @CaptchaAction('payment')
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateCheckoutSession()
   async createCheckoutSession(

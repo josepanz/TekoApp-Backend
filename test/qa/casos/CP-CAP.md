@@ -35,3 +35,17 @@ que es el procedimiento de referencia. Datos: fixture `cliente_a` y correos alea
 | CP-BE-CAP-030 | `shadow` sin token y con token rechazado | e2e | P0 | 200 en ambos |
 | CP-BE-CAP-031 | `shadow` con el verificador colgado | e2e | P0 | 200 |
 | CP-BE-CAP-032 | `off` | e2e | P0 | Sin llamadas al verificador; `siteKey` e `issuer` null |
+
+## Captcha de acciones con sesión (`payment`, `service_create`)
+
+Cada acción tiene su modo (`CAPTCHA_PAYMENT_MODE`, `CAPTCHA_SERVICE_CREATE_MODE`), independiente de
+`CAPTCHA_MODE`. Sin declararlo queda en `shadow` si hay claves y en `off` si faltan.
+
+| ID | Qué verifica | Tipo | Prioridad | Automatizado en |
+|---|---|---|---|---|
+| CP-BE-CAP-040 | Las acciones con sesión usan su modo; las de cuenta, el general; con una acción activa se publica la sitekey | unitaria | P0 | `src/modules/captcha/services/captcha.service.spec.ts` |
+| CP-BE-CAP-041 | `enforce` en una acción exige las claves aunque `CAPTCHA_MODE` esté apagado; un modo inválido no arranca | unitaria | P1 | `src/core/config/env-validation.spec.ts` |
+| CP-BE-CAP-042 | Sin declarar el modo: `shadow` con claves y `off` sin ellas | unitaria | P1 | `src/core/config/env-validation.spec.ts` |
+| CP-BE-CAP-043 | La primera sesión de checkout de un pago propio recién creado no pide otro token (ventana de 5 minutos) | unitaria | P0 | `src/api/payments/guards/checkout-session-captcha.guard.spec.ts` |
+| CP-BE-CAP-044 | Pago ajeno, viejo, con sesión previa o inexistente: la sesión pide token | unitaria | P0 | `src/api/payments/guards/checkout-session-captcha.guard.spec.ts` |
+| CP-BE-CAP-045 | `POST /services` y `POST /payments` en `enforce`: sin token o con el de otra acción 403; con el propio responde la validación del body | e2e | P0 | `test/e2e-real/auth-captcha.e2e-real-spec.ts` |

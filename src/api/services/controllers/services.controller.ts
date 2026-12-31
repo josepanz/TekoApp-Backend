@@ -16,6 +16,10 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 import { LegalDocumentType } from '@prisma/client';
 import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
 import { RequiresActiveConsent } from '@common/decorators/requires-active-consent.decorator';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { UserRateLimit } from '@common/decorators/user-rate-limit.decorator';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 import { ServicesService } from '../services/services.service';
 import {
   CreateServiceRequestDTO,
@@ -61,7 +65,9 @@ export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   @Post()
-  @UseGuards(RequiresActiveConsentGuard)
+  @UseGuards(UserRateLimitGuard, CaptchaGuard, RequiresActiveConsentGuard)
+  @UserRateLimit('service-create')
+  @CaptchaAction('service_create')
   @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateServiceDocs()
   async createService(
@@ -150,6 +156,8 @@ export class ServicesController {
   }
 
   @Post(':id/accept')
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('service-accept')
   @AcceptServiceDocs()
   async acceptService(
     @Param() param: ServiceIdParamDTO,
@@ -200,6 +208,8 @@ export class ServicesController {
   }
 
   @Put(':id/requests/:requestId')
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('service-accept')
   @RespondToServiceRequestDocs()
   async respondToServiceRequest(
     @Param() params: ServiceRequestParamsDTO,

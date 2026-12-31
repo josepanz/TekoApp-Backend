@@ -68,6 +68,7 @@ describe('CaptchaService', () => {
     new CaptchaService({
       captcha: {
         mode: 'enforce',
+        actionModes: { payment: 'off', service_create: 'off' },
         siteverifyUrl: url,
         secret: 'secreto-de-prueba',
         siteKey: 'sitekey',
@@ -189,18 +190,40 @@ describe('CaptchaService', () => {
       register: 'register',
       reset: 'reset',
       email: 'email',
+      payment: 'payment',
+      service_create: 'service_create',
     };
+    const actionModes = { payment: 'off', service_create: 'off' };
     expect(service({ mode: 'shadow' }).publicConfig()).toEqual({
       mode: 'shadow',
+      actionModes,
       siteKey: 'sitekey',
       issuer: 'https://auth.example.com',
       actions,
     });
     expect(service({ mode: 'off' }).publicConfig()).toEqual({
       mode: 'off',
+      actionModes,
       siteKey: null,
       issuer: null,
       actions,
+    });
+  });
+
+  // CP-BE-CAP-040
+  it('cada acción con sesión usa su modo y las de cuenta el general', () => {
+    const scoped = service({
+      mode: 'off',
+      actionModes: { payment: 'shadow', service_create: 'enforce' },
+    });
+
+    expect(scoped.modeFor('login')).toBe('off');
+    expect(scoped.modeFor('payment')).toBe('shadow');
+    expect(scoped.modeFor('service_create')).toBe('enforce');
+    // Con una acción activa la sitekey se publica aunque las cuentas estén apagadas.
+    expect(scoped.publicConfig()).toMatchObject({
+      mode: 'off',
+      siteKey: 'sitekey',
     });
   });
 });

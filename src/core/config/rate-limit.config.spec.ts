@@ -68,6 +68,7 @@ describe('RateLimitConfig', () => {
         'rl:upload:',
         'rl:payment:',
         'rl:search:',
+        'rl:listing:',
         'rl:email:',
         'rl:callback-ip:',
         'rl:callback-ref:',
@@ -103,21 +104,21 @@ describe('RateLimitConfig', () => {
 
     it('sin la variable, los max quedan en los valores base', () => {
       RateLimitConfig.createLimiter(cfg({}));
-      expect(maxes()).toEqual([100, 5, 10, 20, 30, 3, 60, 10]);
+      expect(maxes()).toEqual([100, 5, 10, 20, 30, 60, 3, 60, 10]);
     });
 
     it('escala todos los max cuando NODE_ENV no es production', () => {
       RateLimitConfig.createLimiter(
         cfg({ NODE_ENV: 'develop', RATE_LIMIT_MULTIPLIER: '10' }),
       );
-      expect(maxes()).toEqual([1000, 50, 100, 200, 300, 30, 600, 100]);
+      expect(maxes()).toEqual([1000, 50, 100, 200, 300, 600, 30, 600, 100]);
     });
 
     it('IGNORA el multiplicador si NODE_ENV=production', () => {
       RateLimitConfig.createLimiter(
         cfg({ NODE_ENV: 'production', RATE_LIMIT_MULTIPLIER: '1000' }),
       );
-      expect(maxes()).toEqual([100, 5, 10, 20, 30, 3, 60, 10]);
+      expect(maxes()).toEqual([100, 5, 10, 20, 30, 60, 3, 60, 10]);
     });
 
     it.each(['abc', '0', '-3', '0.5', 'Infinity', ''])(
@@ -219,7 +220,7 @@ describe('RateLimitConfig', () => {
         ([o]: [{ limit: number }]) => o.limit,
       );
       expect(limits[1]).toBe(8);
-      expect(limits[5]).toBe(2);
+      expect(limits[6]).toBe(2);
     });
   });
 

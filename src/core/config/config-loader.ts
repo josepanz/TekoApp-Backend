@@ -10,6 +10,23 @@ const pkg = require(path.join(process.cwd(), 'package.json')) as {
   version?: string;
 };
 
+/**
+ * Modo de las acciones con sesión (`shadow` si no se declara). Sin las claves del captcha no hay
+ * nada que verificar, así que quedan apagadas; `enforce` sin claves lo rechaza el schema.
+ */
+const scopedCaptchaMode = (
+  value: string | undefined,
+): 'off' | 'shadow' | 'enforce' => {
+  const configured = [
+    process.env.CAPTCHA_SITEVERIFY_URL,
+    process.env.CAPTCHA_SECRET,
+    process.env.CAPTCHA_SITE_KEY,
+    process.env.CAPTCHA_ISSUER,
+  ].every(Boolean);
+  if (!configured) return 'off';
+  return (value || 'shadow') as 'off' | 'shadow' | 'enforce';
+};
+
 export const APP_CONFIG = registerAs('config', () => {
   return {
     env: process.env.NODE_ENV,
@@ -72,6 +89,12 @@ export const APP_CONFIG = registerAs('config', () => {
     // Captcha de las rutas públicas de cuenta. El schema ya rechazó otros valores de modo.
     captcha: {
       mode: (process.env.CAPTCHA_MODE || 'off') as 'off' | 'shadow' | 'enforce',
+      actionModes: {
+        payment: scopedCaptchaMode(process.env.CAPTCHA_PAYMENT_MODE),
+        service_create: scopedCaptchaMode(
+          process.env.CAPTCHA_SERVICE_CREATE_MODE,
+        ),
+      },
       siteverifyUrl: process.env.CAPTCHA_SITEVERIFY_URL ?? '',
       secret: process.env.CAPTCHA_SECRET ?? '',
       siteKey: process.env.CAPTCHA_SITE_KEY ?? '',

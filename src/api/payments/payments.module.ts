@@ -5,6 +5,8 @@ import { ReportModule } from '@modules/report/report.module';
 import { NotificationsApiModule } from '@api/notifications/notifications.module';
 import { UsersDBModule } from '@modules/users-db/users-db.module';
 import { EmailModule } from '@modules/email/email.module';
+import { CaptchaModule } from '@modules/captcha/captcha.module';
+import { CheckoutSessionCaptchaGuard } from './guards/checkout-session-captcha.guard';
 import { PaymentController } from './controllers/payments.controller';
 import { AdminPaymentsController } from './controllers/admin-payments.controller';
 import { PaymentApiService } from './services/payments.service';
@@ -21,12 +23,14 @@ import { PaymentGatewayModule } from '@modules/payment-gateway/payment-gateway.m
     UsersDBModule,
     EmailModule,
     PaymentGatewayModule,
+    CaptchaModule,
   ],
   controllers: [PaymentController, AdminPaymentsController],
   providers: [
     PaymentApiService,
     PaymentGatewayFlowService,
     PaymentReconciliationJob,
+    CheckoutSessionCaptchaGuard,
   ],
   exports: [PaymentApiService, PaymentGatewayFlowService],
 })

@@ -12,11 +12,13 @@ import { AddressInfo } from 'net';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
   asClient,
+  bearer,
   bootApp,
   E2eApp,
   FIXTURE,
   getNonce,
   getPublicKey,
+  login,
   PREFIX,
   rsaEncrypt,
   uniqueSuffix,
@@ -30,6 +32,8 @@ const ACTIONS = {
   register: 'register',
   reset: 'reset',
   email: 'email',
+  payment: 'payment',
+  service_create: 'service_create',
 };
 
 /**
@@ -92,7 +96,10 @@ const token = (action: string) => `${action}.${uniqueSuffix()}`;
 const newEmail = () => `captcha_${uniqueSuffix()}@e2e.tekoapp.local`;
 
 /** Arranca la app con el captcha en `mode` y restaura el entorno al terminar. */
-function appWithCaptcha(mode: 'off' | 'shadow' | 'enforce') {
+function appWithCaptcha(
+  mode: 'off' | 'shadow' | 'enforce',
+  actionMode: 'off' | 'shadow' | 'enforce' = mode,
+) {
   const ctx = {} as { app: E2eApp; http: E2eApp['http']; pem: string };
   const previous: Record<string, string | undefined> = {};
 
@@ -100,6 +107,8 @@ function appWithCaptcha(mode: 'off' | 'shadow' | 'enforce') {
     await stub.start();
     const env: Record<string, string> = {
       CAPTCHA_MODE: mode,
+      CAPTCHA_PAYMENT_MODE: actionMode,
+      CAPTCHA_SERVICE_CREATE_MODE: actionMode,
       CAPTCHA_SITEVERIFY_URL: stub.url,
       CAPTCHA_SECRET: 'e2e-captcha-secret',
       CAPTCHA_SITE_KEY: 'e2e-sitekey',
@@ -195,6 +204,7 @@ describe('Captcha en modo enforce (e2e real)', () => {
       siteKey: 'e2e-sitekey',
       issuer: 'http://localhost:4000',
       actions: ACTIONS,
+      actionModes: { payment: 'enforce', service_create: 'enforce' },
     });
     expect(JSON.stringify(res.body)).not.toContain('e2e-captcha-secret');
     await ctx.http.get(`${PREFIX}/auth/captcha-config`).expect(401);
@@ -366,11 +376,38 @@ describe('Captcha apagado (e2e real)', () => {
       siteKey: null,
       issuer: null,
       actions: ACTIONS,
+      actionModes: { payment: 'off', service_create: 'off' },
     });
     expect((await loginFixture(ctx, token('bad'))).status).toBe(200);
     await send(ctx, 'auth/email/send-password-reset', {
       email: newEmail(),
     }).expect(202);
     expect(stub.calls).toHaveLength(0);
+  });
+});
+
+describe('Captcha de acciones con sesión, con las cuentas apagadas (e2e real)', () => {
+  const ctx = appWithCaptcha('off', 'enforce');
+
+  // CP-BE-CAP-045
+  it.each([
+    ['services', 'service_create'],
+    ['payments', 'payment'],
+  ])('POST /%s exige el token de su acción', async (route, action) => {
+    const { accessToken } = await login(
+      ctx.http,
+      FIXTURE.clienteA.email,
+      FIXTURE.clienteA.password,
+    );
+    const post = (captcha?: string) => {
+      const req = ctx.http.post(`${PREFIX}/${route}`).set(bearer(accessToken));
+      if (captcha) req.set(HEADER, captcha);
+      return req.send({});
+    };
+
+    expect((await post()).body.error.errorCode).toBe('CAPTCHA_REQUIRED');
+    expect((await post(token('login'))).status).toBe(403);
+    // Con el token correcto pasa el guard y responde la validación del body.
+    expect((await post(token(action))).status).toBe(400);
   });
 });
