@@ -26,7 +26,7 @@ valiendo hasta vencer (15 min), salvo en `/auth/sessions`, que exige la sesión 
 
 ## E2E real
 
-Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; Basic Auth web.
+Precondiciones: `pnpm e2e:up` + `pnpm e2e:seed`; usuario nuevo por caso; cliente público (`X-Client-Id`).
 
 ### CP-BE-SES-020 — Refresh rota la cookie
 

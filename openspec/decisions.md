@@ -1805,3 +1805,13 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Dar de alta exige la contraseña cifrada como en el login (`{ password, nonce }`); desactivar,
   la contraseña más un código.
 - Activar el MFA revoca las demás sesiones del usuario (regenerar códigos no).
+
+## Clientes de máquina con guardian (2026-12-30)
+
+- Se eliminan las credenciales Basic propias (`api_client_credential`, `WEB_CLIENT_SECRET`, `MOBILE_CLIENT_SECRET`) y la clave estática `BFF_FORWARD_SECRET`. Sin transición: no había usuarios.
+- El BFF es un cliente confidencial de guardian (`client_credentials`, verificación local). La app móvil es un cliente público: `X-Client-Id` solo identifica, porque un secreto embebido es extraíble.
+- El BFF web se registra como cliente OAuth `m2m` (no como API Client): los scopes `tekoapp:auth.public` y `tekoapp:ip.forward` llevan punto, que los API Client no admiten.
+- Los JWT propios llevan y exigen `iss=urn:tekoapp:backend` y `aud=urn:tekoapp:session`; las sesiones anteriores dejan de valer.
+- Las reglas de email fallan abiertas: un guardian dormido no frena altas. En `enforce`, el alta rechazada responde igual que la aceptada (no revela el motivo); el cambio de email responde 422 `EMAIL_NOT_ALLOWED`.
+- `GET /ratings/user/:userId/stats` solo responde al propio usuario o al staff de auditoría.
+

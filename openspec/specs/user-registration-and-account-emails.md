@@ -37,13 +37,13 @@ incluye SMS.
 
 | Endpoint | Guard | DTO / query | Qué hace |
 |---|---|---|---|
-| `POST /onboarding` | `BasicAuthGuard` (client secret, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | 202 `{ accepted, message }`. Correo nuevo: crea `Users` en `PENDING_VERIFICATION` y credenciales, envía `VERIFICATION`. Correo registrado: no toca la cuenta y envía `REGISTRATION_ATTEMPT` al dueño |
-| `POST /auth/email/send-verification` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | 202 `{ accepted, message }` siempre; envía después de responder si la cuenta existe |
-| `POST /auth/email/verify` | `BasicAuthGuard` (pre-login) | `VerifyEmailDTO { token }` | Consume el link de verificación y activa al usuario pendiente |
-| `POST /auth/email/send-password-reset` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email de recuperación |
-| `PUT /auth/forgot-password` | `BasicAuthGuard` (pre-login) | `ForgotUserPasswordDTO { token, encryptedNewPassword, encryptedConfirmPassword }` | Aplica la nueva contraseña — `token` es el JWT temporal del email, `encrypted*` cifrados RSA-OAEP |
-| `POST /auth/create-password` | `BasicAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
-| `POST /auth/email/send-create-password` | `BasicAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email para crear contraseña |
+| `POST /onboarding` | `ClientAuthGuard` (cliente identificado, pre-login) | `OnboardingUserRequestDTO { firstName, lastName, email, phoneNumber, password, confirmPassword, acceptTerms }` — `password`/`confirmPassword` cifrados RSA-OAEP, mismo mecanismo que login | 202 `{ accepted, message }`. Correo nuevo: crea `Users` en `PENDING_VERIFICATION` y credenciales, envía `VERIFICATION`. Correo registrado: no toca la cuenta y envía `REGISTRATION_ATTEMPT` al dueño |
+| `POST /auth/email/send-verification` | `ClientAuthGuard` | `EmailSendRequestDTO { email }` | 202 `{ accepted, message }` siempre; envía después de responder si la cuenta existe |
+| `POST /auth/email/verify` | `ClientAuthGuard` (pre-login) | `VerifyEmailDTO { token }` | Consume el link de verificación y activa al usuario pendiente |
+| `POST /auth/email/send-password-reset` | `ClientAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email de recuperación |
+| `PUT /auth/forgot-password` | `ClientAuthGuard` (pre-login) | `ForgotUserPasswordDTO { token, encryptedNewPassword, encryptedConfirmPassword }` | Aplica la nueva contraseña — `token` es el JWT temporal del email, `encrypted*` cifrados RSA-OAEP |
+| `POST /auth/create-password` | `ClientAuthGuard` (pre-login) | `CreatePasswordDTO` | Flujo de invitación (usuario pre-creado por staff, crea su propia contraseña) |
+| `POST /auth/email/send-create-password` | `ClientAuthGuard` | `EmailSendRequestDTO { email }` | Igual que `send-verification`, con el email para crear contraseña |
 
 El login exige el correo verificado; sin verificar responde el 401 genérico y reenvía la verificación.
 

@@ -24,7 +24,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El catálogo de materiales lista ítems y requiere sesión |
@@ -39,7 +39,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Admin da de alta un ítem de catálogo, un cliente común no puede (403) y el ítem aparece en el listado |
@@ -54,7 +54,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | El pro arma un presupuesto de 2 opciones.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | TotalPrice recalculado server-side y el cliente las compara |
@@ -69,7 +69,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | El cliente elige una opción.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Queda isSelected, el servicio ACCEPTED con el pro y las demás sin seleccionar |
@@ -84,7 +84,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Reemplazar el presupuesto antes de elegir sustituye el set completo; sobre el máximo de la categoría.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 400 |
@@ -99,7 +99,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Validación del presupuesto.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Sin opciones, sin ítems, cantidad 0, precio negativo, catálogo inexistente -> 400 |
@@ -114,7 +114,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Un ítem referenciando el catálogo se acepta y el precio unitario puede diferir del sugerido |
@@ -129,7 +129,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Redondeo.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Cantidades decimales con total a 2 decimales (subtotal = qty x unitPrice redondeado) |
@@ -144,7 +144,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Sin tarifa por hora, finalAmount es el totalPrice de la opción elegida |
@@ -159,7 +159,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Con tarifa por hora, finalAmount sale de horas reales x tarifa (no del presupuesto) |
@@ -174,7 +174,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Elegir la misma opción dos veces o dos opciones distintas en secuencia.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | La segunda 409 |
@@ -189,7 +189,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Dos selecciones de la misma opción en paralelo.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 20/20 un solo 200 y un 409 |
@@ -204,7 +204,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Dos opciones distintas en paralelo.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 20/20 un solo 200 y un 409, una sola opción isSelected |
@@ -219,7 +219,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-032 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Elegir una opción de una oferta ya RECHAZADA por el cliente no debe aceptar el servicio |
@@ -234,7 +234,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El presupuesto no se reemplaza una vez aceptada la oferta (400/409) ni por un pro ajeno (403) |
@@ -249,7 +249,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Otro cliente u otro pro no ven las opciones (403) ni eligen (403); nada cambia |
@@ -264,7 +264,7 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M5 del plan maestro (§3); openspec/specs/multi-option-quotes.md; openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Opción inexistente o de otra oferta.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 404; id mal formado -> 400; sin JWT -> 401 |

@@ -18,7 +18,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 
 ## E2E real
 
-Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; Basic Auth web; usuario nuevo por caso. Los
+Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; cliente público (`X-Client-Id`); usuario nuevo por caso. Los
 códigos TOTP se generan en el test a partir del secreto que devuelve el alta. Pasos: los del test, que
 es el procedimiento de referencia. Automatizados en `test/e2e-real/auth-mfa.e2e-real-spec.ts`.
 

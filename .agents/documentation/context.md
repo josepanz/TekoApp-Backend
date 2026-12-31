@@ -8,7 +8,7 @@
 | Versión | 1.0.0-develop.10 (develop) / 1.0.0-qa.2 (qa) / 1.0.1 (master) |
 | Framework | NestJS 10, TypeScript strict |
 | ORM | Prisma 6.18 (PostgreSQL) |
-| Auth | JWT custom (access + refresh + cookies) + Basic Auth pre-login |
+| Auth | JWT custom (access + refresh + cookies) + cliente identificado pre-login (guardian M2M / `X-Client-Id`) |
 | Runtime | Node 22, pnpm |
 
 ## Stack completo
@@ -77,8 +77,8 @@ src/
 
 | Cliente | Auth | Propósito |
 |---------|------|-----------|
-| TekoApp-Web | JWT / Basic Auth | Portal web: gestión, configuración, datos |
-| TekoApp-Mobile | JWT / Basic Auth | App móvil para usuarios y profesionales |
+| TekoApp-Web | JWT / cliente identificado | Portal web: gestión, configuración, datos |
+| TekoApp-Mobile | JWT / cliente identificado | App móvil para usuarios y profesionales |
 
 ## Proveedores externos
 

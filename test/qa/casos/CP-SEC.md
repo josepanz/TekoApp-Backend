@@ -153,19 +153,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Automatizado en | `src/common/helpers/log-redaction.helper.spec.ts` (suite completa) |
 
 
-### CP-BE-SEC-IP-001 — Resuelve la IP del cliente solo con la clave del BFF
+### CP-BE-SEC-IP-001 — Resuelve la IP del cliente solo con un token de cliente con `tekoapp:ip.forward`
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-IP-001 |
-| Título | Resuelve la IP del cliente solo con la clave del BFF |
+| Título | Resuelve la IP del cliente solo con un token de cliente con `tekoapp:ip.forward` |
 | Tipo / Nivel | unitaria |
 | Prioridad | P0 |
 | Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
 | Precondiciones | ninguna (dependencias simuladas) |
 | Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
-| Resultado esperado | Resuelve la IP del cliente solo con la clave del BFF |
+| Resultado esperado | Resuelve la IP del cliente solo con un token de cliente con `tekoapp:ip.forward` |
 | Automatizado en | `src/common/helpers/client-ip.helper.spec.ts` |
 
 ### CP-BE-SEC-DOCS-001 — Apaga la documentación en production salvo flag
@@ -243,19 +243,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | Rechaza canal email de un usuario común (403) |
 | Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
 
-### CP-BE-SEC-BORDE-003 — La IP reenviada solo cuenta con la clave del BFF
+### CP-BE-SEC-BORDE-003 — La IP reenviada solo cuenta con un token de cliente con `tekoapp:ip.forward`
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-BORDE-003 |
-| Título | La IP reenviada solo cuenta con la clave del BFF |
+| Título | La IP reenviada solo cuenta con un token de cliente con `tekoapp:ip.forward` |
 | Tipo / Nivel | e2e |
 | Prioridad | P1 |
 | Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
 | Precondiciones | stack e2e arriba con seed |
 | Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
-| Resultado esperado | La IP reenviada solo cuenta con la clave del BFF |
+| Resultado esperado | La IP reenviada solo cuenta con un token de cliente con `tekoapp:ip.forward` |
 | Automatizado en | `test/e2e-real/borde-limites.e2e-real-spec.ts` |
 
 ### CP-BE-SEC-BORDE-004 — Superar el cupo de correos de una dirección sigue respondiendo 202

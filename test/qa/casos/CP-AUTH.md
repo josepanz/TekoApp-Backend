@@ -1,6 +1,6 @@
 # CP-AUTH — M1 Auth y sesión (Backend)
 
-CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W1 (registro, login, scope, refresh, Basic Auth pre-login, guards, rate-limit, rol COMPLIANCE y contrato de error). Los casos marcados `[DEF ...]` están automatizados como `it.failing`: el test pasa mientras el defecto exista y se pone en rojo al corregirlo (entonces hay que quitar `.failing`). Prefijo de la API: `/tekoapp-backend/api/v1`. Credenciales de fixtures en `test/e2e-real/README.md` (valores de prueba locales).
+CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W1 (registro, login, scope, refresh, cliente identificado pre-login, guards, rate-limit, rol COMPLIANCE y contrato de error). Los casos marcados `[DEF ...]` están automatizados como `it.failing`: el test pasa mientras el defecto exista y se pone en rojo al corregirlo (entonces hay que quitar `.failing`). Prefijo de la API: `/tekoapp-backend/api/v1`. Credenciales de fixtures en `test/e2e-real/README.md` (valores de prueba locales).
 
 ### CP-BE-AUTH-001 — Verifica Postgres, Mongo y Redis reales en `up` en el healthcheck
 
@@ -27,17 +27,17 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Prioridad | P0 |
 | Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
 | Precondiciones | Docker corriendo; `pnpm e2e:up` y `pnpm e2e:seed` ejecutados (o `pnpm qa:e2e`). |
-| Pasos | 1. `GET /auth/public-key` con Basic Auth `tekoapp-web`. |
-| Datos de prueba | Basic `tekoapp-web` / `WEB_CLIENT_SECRET` |
+| Pasos | 1. `GET /auth/public-key` con `X-Client-Id: tekoapp-mobile`. |
+| Datos de prueba | `X-Client-Id: tekoapp-mobile` |
 | Resultado esperado | 200 y `publicKeyPem` contiene `BEGIN PUBLIC KEY`. |
 | Automatizado en | `test/e2e-real/smoke.e2e-real-spec.ts` — `GET /auth/public-key devuelve el PEM publico generado para el E2E` |
 
-### CP-BE-AUTH-003 — Rechaza Basic Auth inválido o ausente con 401
+### CP-BE-AUTH-003 — Rechaza una aplicación cliente desconocida o ausente con 401
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-AUTH-003 |
-| Título | Rechaza Basic Auth inválido o ausente con 401 |
+| Título | Rechaza una aplicación cliente desconocida o ausente con 401 |
 | Tipo / Nivel | smoke · e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M0 / M1 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3) |
@@ -45,7 +45,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Pasos | 1. `GET /auth/public-key` con `tekoapp-web:nope`.<br>2. `GET /auth/public-key` sin cabecera Authorization. |
 | Datos de prueba | `tekoapp-web` / `nope` |
 | Resultado esperado | Ambas respuestas 401. |
-| Automatizado en | `test/e2e-real/smoke.e2e-real-spec.ts` — `Basic Auth invalido -> 401` |
+| Automatizado en | `test/e2e-real/smoke.e2e-real-spec.ts` — `cliente sin identificar o desconocido -> 401` |
 
 ### CP-BE-AUTH-004 — Autentica al admin con nonce + RSA y accede a /auth/scope
 
@@ -93,7 +93,7 @@ CP-BE-AUTH-001..006: smoke real. CP-BE-AUTH-007..038 y CP-BE-ERR-001..009: ola W
 | Automatizado en | `test/e2e-real/smoke.e2e-real-spec.ts` — `usuario sin permiso -> 403 en endpoint de staff` |
 
 
-## Ola W1 — registro, login, scope, refresh, Basic Auth, guards y COMPLIANCE
+## Ola W1 — registro, login, scope, refresh, cliente identificado, guards y COMPLIANCE
 
 Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-BE-006, Corregido); la invalidación posterior al logout queda como caso `it.failing`.
 
@@ -106,8 +106,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Obtener la clave pública (`GET /auth/public-key`).<br>2. Cifrar la password con RSA-OAEP sha256.<br>3. `POST /onboarding` con Basic web. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Obtener la clave pública (`GET /auth/public-key`).<br>2. Cifrar la password con RSA-OAEP sha256.<br>3. `POST /onboarding` identificando la aplicación cliente. |
 | Datos de prueba | email `reg_<hex>@e2e.tekoapp.local` (único por corrida), password `E2e-Passw0rd!` |
 | Resultado esperado | 202 `{accepted:true}`; tras abrir el link de verificación inicia sesión y `GET /auth/me` muestra `status` ACTIVE. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Registro POST /onboarding › registra un usuario nuevo (202) que entra al verificar su correo` |
@@ -121,7 +121,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | AUTH-1 (anti enumeración); CP-ENUM |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Registrar un email nuevo.<br>2. Repetir el mismo `POST /onboarding`. |
 | Datos de prueba | email único por corrida |
 | Resultado esperado | 202 con el mismo cuerpo en los dos casos. |
@@ -136,7 +136,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `POST /onboarding` con `password` y `confirmPassword` cifradas con valores distintos. |
 | Datos de prueba | E2e-Passw0rd! vs Otra-Passw0rd!1 |
 | Resultado esperado | 400 con mensaje "Las contraseñas no coinciden.". |
@@ -151,7 +151,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `POST /onboarding` con body `{ "email": "nope" }`. |
 | Datos de prueba | body incompleto |
 | Resultado esperado | 400 o 422 con el envelope de error estándar. Antes del fix: 500 `{statusCode,message}` (el `exceptionFactory` del ValidationPipe devuelve un objeto plano, no una HttpException). |
@@ -166,7 +166,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Registrar usuario.<br>2. Login RSA+nonce: 401.<br>3. Abrir el link de verificación.<br>4. Login y `GET /admin/ai-disclosures`. |
 | Datos de prueba | usuario único por corrida |
 | Resultado esperado | 401 `INVALID_CREDENTIALS` antes de verificar; después entra y el admin responde 403. |
@@ -181,7 +181,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login RSA+nonce de cliente_b con password errónea. |
 | Datos de prueba | cliente_b / `Mala-Passw0rd!` |
 | Resultado esperado | 401 sin accessToken (un login exitoso posterior resetea el contador de intentos). |
@@ -196,7 +196,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1; DEF-BE-003 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login RSA+nonce con un email que no existe. |
 | Datos de prueba | email aleatorio |
 | Resultado esperado | 401, igual que la password incorrecta (sin enumeración de usuarios). Antes del fix: 200 `{login:false}`. |
@@ -211,8 +211,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. `POST /auth/login` con Basic válido y `{}`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. `POST /auth/login` con cliente válido y `{}`. |
 | Datos de prueba | {} |
 | Resultado esperado | 400/422. Antes del fix: 500 `{statusCode,message}`. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Login › DEF-BE-001: login con body vacío debe dar 400/422` |
@@ -226,7 +226,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Obtener un nonce.<br>2. Login con ese nonce (OK).<br>3. Repetir el mismo body. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | El segundo intento no devuelve accessToken y responde >= 400. |
@@ -241,26 +241,26 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login válido.<br>2. Inspeccionar `Set-Cookie`. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | Ambas cookies presentes con el atributo `HttpOnly` (el JWT no es legible desde JS). |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Login › el login emite cookies httpOnly accessToken y refreshToken` |
 
-### CP-BE-AUTH-017 — El cliente Basic mobile también puede autenticar
+### CP-BE-AUTH-017 — El BFF con token de máquina de guardian también puede autenticar
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-AUTH-017 |
-| Título | El cliente Basic mobile también puede autenticar |
+| Título | El BFF con token de máquina de guardian también puede autenticar |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Nonce y login con Basic `tekoapp-mobile`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Nonce y login con `Authorization: Bearer <token client_credentials>`. |
 | Datos de prueba | tekoapp-mobile / `MOBILE_CLIENT_SECRET` |
 | Resultado esperado | 200/201 con accessToken. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Login › el cliente Basic mobile también puede autenticar` |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Login › el BFF con token de máquina de guardian también puede autenticar` |
 
 ### CP-BE-AUTH-018 — /auth/scope del admin refleja ADMIN y admin:all
 
@@ -271,7 +271,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login admin.<br>2. `GET /auth/scope`. |
 | Datos de prueba | admin@tekoapp.com.py |
 | Resultado esperado | roles contiene ADMIN; permissions contiene `admin:all`. |
@@ -286,7 +286,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login cliente_a.<br>2. `GET /auth/scope`. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | email correcto; sin `admin:all` ni rol ADMIN. |
@@ -301,7 +301,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login compliance.<br>2. `GET /auth/scope`. |
 | Datos de prueba | compliance |
 | Resultado esperado | rol COMPLIANCE; permisos `legal.config:manage` y `legal.consent-audit:read`; sin `admin:all`. |
@@ -316,8 +316,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Login y capturar la cookie `refreshToken`.<br>2. `POST /auth/refresh-token` con la cookie y Basic web.<br>3. Usar el nuevo accessToken en `/auth/scope`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Login y capturar la cookie `refreshToken`.<br>2. `POST /auth/refresh-token` con la cookie e identificando la aplicación cliente.<br>3. Usar el nuevo accessToken en `/auth/scope`. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | 200/201 con accessToken nuevo; `/auth/scope` 200. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Refresh token › refresh válido devuelve un accessToken utilizable` |
@@ -331,7 +331,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `POST /auth/refresh-token` con `refreshToken=no-es-un-jwt`. |
 | Datos de prueba | cookie inválida |
 | Resultado esperado | 401. |
@@ -346,8 +346,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. `POST /auth/refresh-token` con Basic y sin cookie. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. `POST /auth/refresh-token` con cliente identificado y sin cookie. |
 | Datos de prueba | — |
 | Resultado esperado | 401. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Refresh token › refresh sin cookie -> 401` |
@@ -361,7 +361,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Firmar con la clave privada del entorno un JWT `{email, tokenType}` con `expiresIn: -60`.<br>2. Enviarlo como cookie a `/auth/refresh-token`. |
 | Datos de prueba | JWT RS256 vencido |
 | Resultado esperado | 401. |
@@ -376,7 +376,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Firmar un refresh con un par RSA ajeno.<br>2. Enviarlo a `/auth/refresh-token`. |
 | Datos de prueba | JWT forjado |
 | Resultado esperado | 401. |
@@ -391,7 +391,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1; DEF-BE-004 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `POST /auth/refresh-token` sin cookie.<br>2. Leer `error.error`. |
 | Datos de prueba | — |
 | Resultado esperado | `error.error` = "Unauthorized". Antes del fix: "Internal Server Error" con `message` "Unauthorized" (sin localizar). |
@@ -406,8 +406,8 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); DEF-BE-006 |
-| Precondiciones | Stack e2e arriba y sembrado; Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Login.<br>2. `POST /auth/refresh-token` con la cookie (OK).<br>3. `POST /auth/logout` (Basic Auth + cookie `refreshToken`).<br>4. `POST /auth/refresh-token` con la misma cookie. |
+| Precondiciones | Stack e2e arriba y sembrado; cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Login.<br>2. `POST /auth/refresh-token` con la cookie (OK).<br>3. `POST /auth/logout` (cliente identificado + cookie `refreshToken`).<br>4. `POST /auth/refresh-token` con la misma cookie. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | Logout 204 (y limpia cookies). El refresh del paso 4: 401 con envelope `{success:false,error:{code:401,error:"Unauthorized",...}}`. |
 | Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Refresh token › DEF-BE-006: logout revoca el refresh; refresh posterior -> 401 en envelope uniforme` |
@@ -421,7 +421,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | DEF-BE-006 (logout con denylist de `jti` en Redis) |
-| Precondiciones | Stack e2e arriba y sembrado; Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado; cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login.<br>2. `POST /auth/logout` dos veces con la misma cookie. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | 204 en ambas. |
@@ -436,7 +436,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | DEF-BE-006 (logout con denylist de `jti` en Redis) |
-| Precondiciones | Stack e2e arriba y sembrado; Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado; cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Dos logins del mismo usuario.<br>2. Logout de la sesión 1.<br>3. Refresh con la sesión 2. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | El refresh de la sesión 2 sigue funcionando. |
@@ -451,11 +451,11 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | DEF-BE-006 (logout con denylist de `jti` en Redis) |
-| Precondiciones | Stack e2e arriba y sembrado; Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Logout sin cookie.<br>2. Con cookie basura.<br>3. Con cookie válida pero sin Basic Auth. |
+| Precondiciones | Stack e2e arriba y sembrado; cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Logout sin cookie.<br>2. Con cookie basura.<br>3. Con cookie válida pero sin identificar la aplicación. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | 401 en los tres casos. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Refresh token › DEF-BE-006: logout sin cookie, con cookie basura o sin Basic Auth -> 401` |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Refresh token › DEF-BE-006: logout sin cookie, con cookie basura o sin cliente identificado -> 401` |
 
 ### CP-BE-AUTH-039 — La estrategia de refresh no consulta usuarios por email undefined
 
@@ -481,11 +481,11 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Para cada endpoint: `GET /auth/public-key`, `POST /auth/nonce`, `POST /auth/login`, `POST /onboarding`, `POST /auth/refresh-token`, `PUT /auth/forgot-password`, `POST /auth/create-password`, `PUT /auth/change-expired-password`: llamar sin cabecera Authorization. |
 | Datos de prueba | 8 endpoints |
 | Resultado esperado | 401 en todos. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Basic Auth inválido o ausente... › <endpoint> sin Authorization -> 401` (it.each) |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Cliente inválido o ausente... › <endpoint> sin Authorization -> 401` (it.each) |
 
 ### CP-BE-AUTH-029 — Endpoints pre-login con secret incorrecto responden 401
 
@@ -496,11 +496,11 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Mismos 8 endpoints con Basic `tekoapp-web:secreto-incorrecto`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Mismos 8 endpoints con `Authorization: Bearer no-es-un-token`. |
 | Datos de prueba | 8 endpoints |
 | Resultado esperado | 401 en todos. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Basic Auth inválido o ausente... › <endpoint> con secret incorrecto -> 401` (it.each) |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Cliente inválido o ausente... › <endpoint> con un token de cliente falso -> 401` (it.each) |
 
 ### CP-BE-AUTH-030 — Endpoints pre-login con clientId inexistente responden 401
 
@@ -511,26 +511,26 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
-| Pasos | 1. Mismos 8 endpoints con Basic `cliente-fantasma:<secret web>`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. Mismos 8 endpoints con `X-Client-Id: cliente-fantasma`. |
 | Datos de prueba | 8 endpoints |
 | Resultado esperado | 401 en todos. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Basic Auth inválido o ausente... › <endpoint> con clientId inexistente -> 401` (it.each) |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Cliente inválido o ausente... › <endpoint> con un cliente público desconocido -> 401` (it.each) |
 
-### CP-BE-AUTH-031 — Un Bearer en un endpoint con Basic Auth responde 401
+### CP-BE-AUTH-031 — Un token de usuario en una ruta previa a la sesión responde 401
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-AUTH-031 |
-| Título | Un Bearer en un endpoint con Basic Auth responde 401 |
+| Título | Un token de usuario en una ruta previa a la sesión responde 401 |
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login.<br>2. `POST /auth/nonce` con `Authorization: Bearer <token>`. |
 | Datos de prueba | cliente_b |
 | Resultado esperado | 401. |
-| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Basic Auth inválido o ausente... › Authorization con formato Bearer en un endpoint Basic -> 401` |
+| Automatizado en | `test/e2e-real/auth.e2e-real-spec.ts` — `Cliente inválido o ausente... › Authorization del usuario en una ruta previa a la sesión -> 401` |
 
 ### CP-BE-AUTH-032 — Un cliente recibe 403 en endpoints administrativos
 
@@ -541,7 +541,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login cliente_a.<br>2. Llamar `GET /admin/ai-disclosures`, `GET /admin/audit-logs`, `GET /admin/users`, `GET /admin/legal/document-versions`, `POST /admin/professionals/1/verify`, `POST /admin/professionals/1/suspend`. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 en los 6. |
@@ -556,7 +556,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login del usuario.<br>2. `POST /admin/professionals/1/verify` y `/suspend` con `{reason}`. |
 | Datos de prueba | pro_aprobado, compliance |
 | Resultado esperado | 403. |
@@ -571,7 +571,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `GET /auth/scope` sin token, con un JWT malformado y con un JWT HS256 forjado. |
 | Datos de prueba | — |
 | Resultado esperado | 401 en los tres. |
@@ -586,9 +586,9 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. El spec fuerza el multiplicador y limpia las claves `rl:*` de Redis antes y después (sin hackear código de producto). |
-| Pasos | 1. Con `RATE_LIMIT_MULTIPLIER=1` y Redis limpio: 5 `POST /auth/login` con Basic inválido (401).<br>2. 6º `POST /auth/login` con Basic válido.<br>3. `POST /auth/nonce`. |
-| Datos de prueba | Basic web válido / inválido |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). El spec fuerza el multiplicador y limpia las claves `rl:*` de Redis antes y después (sin hackear código de producto). |
+| Pasos | 1. Con `RATE_LIMIT_MULTIPLIER=1` y Redis limpio: 5 `POST /auth/login` con un cliente desconocido (401).<br>2. 6º `POST /auth/login` con cliente válido.<br>3. `POST /auth/nonce`. |
+| Datos de prueba | Cliente conocido / desconocido |
 | Resultado esperado | 5 respuestas 401, 6º login 429 y nonce 429 (limiter `auth` por IP, 5 / 15 min, solo cuenta fallos). |
 | Automatizado en | `test/e2e-real/auth-rate-limit.e2e-real-spec.ts` — `M1 Auth - rate limit (multiplicador = 1) › el 6º intento de login tras 5 fallidos -> 429` |
 
@@ -601,7 +601,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login compliance.<br>2. `GET /admin/legal/consents`, `/content-consents`, `/document-versions`, `/retention-policies`. |
 | Datos de prueba | compliance |
 | Resultado esperado | 200 en los 4. |
@@ -616,7 +616,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login compliance.<br>2. `GET /admin/users`, `/admin/audit-logs`, `/admin/ai-disclosures`. |
 | Datos de prueba | compliance |
 | Resultado esperado | 403 en los 3. |
@@ -631,7 +631,7 @@ Matriz de cobertura de la ola (extracto del plan): sin endpoint de logout (DEF-B
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M1 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 1 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Login cliente_a.<br>2. `GET /admin/legal/consents`. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403. |
@@ -651,7 +651,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | Contrato de error transversal; M1/M2 del plan maestro |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Provocar cada status: 400 (onboarding con passwords distintas), 401 (`/auth/scope` sin token), 403 (cliente en `/admin/ai-disclosures`), 404 (`/categories/999999`), 409 (onboarding con email existente).<br>2. Verificar `success:false`, `error.code`, `error.message`, `error.timestamp` y `error.path`. |
 | Datos de prueba | 5 disparadores |
 | Resultado esperado | Todas con `{success:false, error:{code,message,timestamp,path}}` y `code` = status HTTP. |
@@ -666,7 +666,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | Contrato de error transversal; M1/M2 del plan maestro; DEF-BE-005 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Con el limiter `auth` saturado, `POST /auth/nonce`. |
 | Datos de prueba | ver CP-BE-AUTH-035 |
 | Resultado esperado | `{success:false, error:{code:429,...}}`. Antes del fix: `{error, retryAfter}` sin envelope. |
@@ -681,7 +681,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | Contrato de error transversal; M1/M2 del plan maestro |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Mismos disparadores salvo 400.<br>2. Leer `error.error`. |
 | Datos de prueba | 4 disparadores |
 | Resultado esperado | "Unauthorized", "Forbidden", "Not Found", "Conflict". |
@@ -696,7 +696,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P3 |
 | Trazabilidad | Contrato de error transversal; M1/M2 del plan maestro; DEF-BE-007 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. Provocar el 400 de onboarding.<br>2. Leer `error.error`. |
 | Datos de prueba | passwords distintas |
 | Resultado esperado | "Bad Request". Hoy se omite y se agrega un `errors: []` que los demás status no tienen. |
@@ -711,7 +711,7 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | Contrato de error transversal; M1/M2 del plan maestro; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). |
 | Pasos | 1. `POST /onboarding` con `{email:"nope"}`. |
 | Datos de prueba | — |
 | Resultado esperado | `success:false` y `error.code` = status. Antes del fix: 500 con `{statusCode,message}` (sin envelope). |

@@ -18,7 +18,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login admin.<br>2. `POST /admin/categories` con nombre único.<br>3. `GET /categories` y `/categories/main` sin token. |
 | Datos de prueba | nombre `E2E Cat <hex>` |
 | Resultado esperado | 201 con slug autogenerado; la categoría aparece en ambos listados públicos. |
@@ -33,7 +33,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Crear categoría con `isVisible:false`.<br>2. Listados públicos y `GET /categories/slug/:slug`.<br>3. Admin: `GET /admin/categories/all`. |
 | Datos de prueba | isVisible=false |
 | Resultado esperado | No aparece en `/categories` ni `/main`; slug 404; el admin la ve en `/all`. |
@@ -48,7 +48,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `PATCH /admin/categories/:id/toggle-visibility` dos veces, verificando el listado público tras cada una. |
 | Datos de prueba | — |
 | Resultado esperado | Tras la 1ª desaparece; tras la 2ª reaparece. |
@@ -63,7 +63,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `PATCH /admin/categories/:id/status?status=INACTIVE`.<br>2. `GET /categories`. |
 | Datos de prueba | status=INACTIVE |
 | Resultado esperado | No aparece en el listado público. |
@@ -78,7 +78,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `PATCH /admin/categories/:id` con `description`.<br>2. `GET /categories/:id`. |
 | Datos de prueba | descripción e2e |
 | Resultado esperado | 200 y el cambio persiste. |
@@ -93,7 +93,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Crear categoría.<br>2. Crear otra con el mismo nombre. |
 | Datos de prueba | — |
 | Resultado esperado | 409. |
@@ -108,7 +108,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `DELETE /admin/categories/:id`.<br>2. `GET /categories/:id`. |
 | Datos de prueba | — |
 | Resultado esperado | 204; luego 404 y ya no aparece en el listado. |
@@ -123,7 +123,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Crear padre e hija (`parentCategoryId`).<br>2. `GET /categories/subcategories/:parentId`.<br>3. Crear una hija de la hija. |
 | Datos de prueba | — |
 | Resultado esperado | La hija figura en subcategorías; el tercer nivel da 400. |
@@ -138,7 +138,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `POST /admin/categories` sin token.<br>2. `GET /categories/999999`.<br>3. `PATCH /admin/categories/999999` como admin. |
 | Datos de prueba | — |
 | Resultado esperado | 401, 404, 404. |
@@ -153,7 +153,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login cliente_a.<br>2. `POST /admin/categories` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 201 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
@@ -168,7 +168,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
@@ -183,7 +183,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id/toggle-visibility` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
@@ -198,7 +198,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login cliente_a.<br>2. `PATCH /admin/categories/:id/status?status=INACTIVE` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 200 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
@@ -213,7 +213,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-002 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login cliente_a.<br>2. `DELETE /admin/categories/:id` con su Bearer. |
 | Datos de prueba | cliente_a |
 | Resultado esperado | 403 (mutación reservada a admin). Antes del fix: 204 (los endpoints solo usan `JwtAuthGuard`, sin `PermissionsGuard`). |
@@ -228,7 +228,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /categories/abc`. |
 | Datos de prueba | abc |
 | Resultado esperado | 400/422. Antes del fix: 500 `{statusCode,message}`. |
@@ -243,7 +243,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P3 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-008 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Crear categoría oculta.<br>2. `GET /categories/:id` sin token. |
 | Datos de prueba | isVisible=false |
 | Resultado esperado | 404 (listados y slug ya la ocultan). Antes del fix: 200 con el detalle. |
@@ -273,7 +273,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /service-types` sin token. |
 | Datos de prueba | seed: "Instalación" |
 | Resultado esperado | 200; lista no vacía con "Instalación"; todos activos. Endpoint público por diseño (catálogo de lectura). |
@@ -288,7 +288,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /countries` sin token. |
 | Datos de prueba | seed: Paraguay (PY) |
 | Resultado esperado | 200; `data` incluye PY; `pagination {page,total,...}`. |
@@ -303,7 +303,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /countries/1`.<br>2. `GET /countries/999999`. |
 | Datos de prueba | — |
 | Resultado esperado | 200 y 404. |
@@ -318,7 +318,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /currencies` sin token.<br>2. `GET /currencies/PYG`, `/ZZZ`. |
 | Datos de prueba | PYG |
 | Resultado esperado | 200 con PYG (`decimalQuantity` 0); `/PYG` 200; `/ZZZ` 404. |
@@ -333,7 +333,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /languages` sin token.<br>2. `GET /languages/:id`, `/999999`. |
 | Datos de prueba | es, en |
 | Resultado esperado | 200 con es y en; detalle 200; inexistente 404. |
@@ -348,7 +348,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `POST /admin/professional-document-types`.<br>2. `GET /professional-document-types` como cliente_a (con y sin `?category=`). |
 | Datos de prueba | code `E2E_DOC_<HEX>`, QUALIFICATION |
 | Resultado esperado | 201; aparece en el listado y en el filtro QUALIFICATION, no en PORTFOLIO. |
@@ -363,7 +363,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `PATCH /admin/professional-document-types/:referenceId` con `name`.<br>2. Idem con `isActive:false`.<br>3. Listar. |
 | Datos de prueba | — |
 | Resultado esperado | 200 con el nombre nuevo; deja de listarse. No existe DELETE (la baja es lógica). |
@@ -378,7 +378,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. cliente_a: POST y PATCH admin.<br>2. Listado sin token.<br>3. PATCH como admin con referenceId inexistente. |
 | Datos de prueba | — |
 | Resultado esperado | 403, 403, 401, 404. |
@@ -393,7 +393,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-010 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Crear un tipo.<br>2. Crear otro con el mismo `code`. |
 | Datos de prueba | — |
 | Resultado esperado | 409. Antes del fix: 500 (violación de unicidad de Prisma P2002 sin mapear). |
@@ -408,7 +408,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `POST /admin/professional-document-types` con `{}` como admin. |
 | Datos de prueba | {} |
 | Resultado esperado | 400/422. Antes del fix: 500. |
@@ -423,7 +423,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Vaciar `tax_config` (con respaldo y restauración).<br>2. `GET /tax/config` como cliente_a. |
 | Datos de prueba | tabla vacía |
 | Resultado esperado | 200 `{isEnabled:false, name:"Sin configurar", rate:0}`. |
@@ -438,7 +438,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Vaciar `tip_config`.<br>2. `GET /tips/config`. |
 | Datos de prueba | tabla vacía |
 | Resultado esperado | 200 `{isEnabled:true, isMandatory:false, suggestedPercentages:[10,15,20], allowFreeAmount:true}`. |
@@ -453,7 +453,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Insertar `TaxConfig` IVA E2E 0.1 habilitada.<br>2. `GET /tax/config`. |
 | Datos de prueba | rate 0.1 |
 | Resultado esperado | `{isEnabled:true, name:"IVA E2E", rate:0.1}`. |
@@ -468,7 +468,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /tax/config` y `/tips/config` sin token. |
 | Datos de prueba | — |
 | Resultado esperado | 401 en ambos. |
@@ -483,7 +483,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-009 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /countries?pageSize=100000`. |
 | Datos de prueba | pageSize=100000 |
 | Resultado esperado | pageSize efectivo <= 100 o 400/422. Antes del fix: se acepta tal cual (`pagination.pageSize`=100000). |
@@ -498,7 +498,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-009 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. Login admin.<br>2. `GET /admin/users?pageSize=100000`. |
 | Datos de prueba | pageSize=100000 |
 | Resultado esperado | pageSize efectivo <= 100 o 400/422. Antes del fix: se acepta tal cual. |
@@ -513,7 +513,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M2 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 2; DEF-BE-001 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. |
 | Pasos | 1. `GET /countries?pageSize=-1` y `?pageSize=abc`. |
 | Datos de prueba | -1, abc |
 | Resultado esperado | 400/422. Antes del fix: 500. |

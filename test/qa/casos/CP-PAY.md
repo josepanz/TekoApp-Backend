@@ -44,7 +44,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Alta, listado y detalle del método.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Pertenece al usuario y no se mezcla con otro usuario |
@@ -59,7 +59,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Validación del alta.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Sin nombre, tipo o proveedor inválidos -> 400 |
@@ -74,7 +74,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Cambiar el default deja un único default; el listado lo devuelve primero |
@@ -89,7 +89,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-044 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Baja de un método.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 204 y deja de listarse; no se puede borrar el último activo (400); ajeno -> 404 |
@@ -104,7 +104,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Un usuario no puede editar el método de otro (404) y la edición de nombre se refleja |
@@ -119,7 +119,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-033 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Dos altas simultáneas con isDefault=true dejan un único default (x20) |
@@ -134,7 +134,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-045 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Dos "set default" simultáneos sobre métodos distintos dejan un único default (x20) |
@@ -149,7 +149,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-044 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Dos altas simultáneas dejan ambos métodos activos; dos bajas simultáneas nunca dejan 0 activos (x20) |
@@ -164,7 +164,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Pagar un servicio COMPLETED.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 201 PENDING con montos coherentes (total = amount + fees + impuesto) |
@@ -179,7 +179,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-034 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Pagar un servicio PENDING (no completado).<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 409 y no se crea el pago |
@@ -194,7 +194,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Validación.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Monto 0/negativo, UUID inválido, servicio o profesional inexistente -> 400/404 |
@@ -209,7 +209,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Doble submit secuencial del mismo pago.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El segundo se rechaza (400) y queda un solo pago |
@@ -224,7 +224,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-035 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Doble submit simultáneo del mismo pago (no existe idempotency key) crea un solo cargo (x20) |
@@ -239,7 +239,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-036 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Nadie puede pagar el servicio de otro ni con un profesional que no lo prestó (403/400) |
@@ -254,7 +254,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-048 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Método guardado vencido.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 400 PAYMENT_METHOD_EXPIRED; tarjeta suelta vencida también; sin sesión -> 401 |
@@ -269,7 +269,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Cancelar.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El dueño cancela un PENDING (200 CANCELLED); otro usuario 403; ya cancelado -> 400 |
@@ -284,7 +284,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | GET /payments/:id.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El dueño y admin lo ven; otro usuario 403/404; sin JWT 401; inexistente 404 |
@@ -299,7 +299,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | /payments/me solo devuelve lo propio; GET /admin/payments, summary, trends y export exigen permiso de auditoría |
@@ -314,7 +314,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-037 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | PUT /payments/:id por un usuario que no es el dueño.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 403 y el pago no cambia |
@@ -344,7 +344,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Reembolsos parciales consecutivos hasta el total.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | PARTIAL_REFUNDED y al agotar REFUNDED; uno más -> 400 |
@@ -359,7 +359,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Un reembolso por encima del total (o del saldo).<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 400 y no se modifica nada |
@@ -374,7 +374,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Reembolso con monto inválido (0, negativo) o motivo inválido.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 400; pago PENDING no reembolsable -> 400; inexistente 404 |
@@ -389,7 +389,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Un cliente sin permiso de auditoría no puede reembolsar (403), ni siquiera su propio pago |
@@ -404,7 +404,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-038 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El staff (payments.audit:read) puede reembolsar el pago de un cliente |
@@ -419,7 +419,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Reembolsos concurrentes que juntos superan el total.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Nunca se reembolsa de más (x20) |
@@ -434,7 +434,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Reembolsos concurrentes que suman exactamente el total terminan REFUNDED con el total exacto (x20) |
@@ -449,7 +449,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Promo válida.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Validar da el descuento correcto y aplicar registra el uso (currentUsage + 1) y deja el monto final |
@@ -464,7 +464,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Promo vencida, futura, inactiva o inexistente.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Validar -> isValid=false y aplicar -> success=false sin consumir cupo |
@@ -479,7 +479,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Promo sin cupo (maxUsage agotado) no es válida; con monto mínimo no alcanzado tampoco |
@@ -494,7 +494,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Promo restringida a otro usuario o a otro tipo de usuario no es válida |
@@ -509,7 +509,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | La misma promo dos veces por el mismo usuario (maxUsagePerUser=1).<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | La segunda no aplica |
@@ -524,7 +524,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-039 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | La misma promo aplicada dos veces en paralelo por el mismo usuario se consume una sola vez (x20) |
@@ -539,7 +539,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Cupo global de 1 con dos usuarios en paralelo.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Exactamente uno gana y currentUsage nunca pasa de maxUsage (x20) |
@@ -554,7 +554,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Redondeo.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Porcentaje con decimales se redondea a 2 decimales; el monto fijo no supera el monto y FREE_SERVICE da 100% |
@@ -569,7 +569,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El listado público /promotions/active solo trae promos vigentes (no vencidas ni inactivas) |
@@ -584,7 +584,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-040 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Un usuario común no puede crear, editar ni desactivar promociones (403) |
@@ -599,7 +599,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-041 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El staff puede crear una promoción por API (el DTO y el modelo coinciden) |
@@ -629,7 +629,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Propina PERCENTAGE.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El monto se calcula server-side sobre el amount y queda en el pago |
@@ -644,7 +644,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Propina FREE con monto libre.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 201; FIXED sin UI también se acepta por API (se documenta); duplicada -> 400 |
@@ -659,7 +659,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Validación de propina.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Porcentaje 0 o >100, monto 0, modo inválido -> 400; pago PENDING no elegible -> 400; ajeno -> 403 |
@@ -674,7 +674,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-042 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Dos propinas simultáneas sobre el mismo pago.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Una 201 y la otra 4xx (nunca 500) (x20) |
@@ -689,7 +689,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-043 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | GET /payments/:id/tip de un pago ajeno.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | 403/404 |
@@ -704,7 +704,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | GET /tips/config devuelve la configuración con porcentajes sugeridos |
@@ -719,7 +719,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Abrir una disputa.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | El cliente (y el profesional) del pago; queda OPEN; un tercero 403; pago PENDING 400; duplicada 409 |
@@ -734,7 +734,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | IDOR.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Listar disputas del pago solo para las partes y staff; un tercero 403; el pro de otro pago 403 |
@@ -749,7 +749,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-046 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Transiciones.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | OPEN -> claim (UNDER_REVIEW) -> resolve NO_REFUND (REJECTED, improcedente); doble claim/resolve 409; retirar tras claim: ver DEF-BE-046 |
@@ -764,7 +764,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-046 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Retirar.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Solo quien la abrió (otro 403); OPEN -> WITHDRAWN; la disputa de otro pago por la URL -> 404; permite abrir otra |
@@ -779,7 +779,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Resolver con reembolso.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | FULL/PARTIAL exigen refundAmount (400); PARTIAL mueve el pago a PARTIAL_REFUNDED con trazabilidad |
@@ -794,7 +794,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Resolver con un reembolso mayor al saldo falla (400) y la disputa NO queda resuelta (atomicidad) |
@@ -809,7 +809,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales); DEF-BE-047 (corregido) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Dos disputas abiertas en paralelo sobre el mismo pago.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | Una 201 y una 409 (x20) |
@@ -824,7 +824,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M6 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 5; PRs #24-#27 (payment-methods, P2002, reembolsos parciales) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin, cliente_a y cliente_b. Profesional aprobado, servicios, ofertas, presupuestos y pagos se crean por API (sufijo único por corrida). |
 | Pasos | Ejecutar el escenario por API.<br>Verificar el estado resultante por la API (y por DB cuando el caso lo indica). |
 | Datos de prueba | usuarios, profesionales y servicios creados por API; montos en PYG |
 | Resultado esperado | La cola de staff /admin/disputes lista con paginación y filtra por estado; un cliente común 403 |

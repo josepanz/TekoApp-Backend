@@ -39,7 +39,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_a publica una solicitud.<br>`GET /services/my-services?role=client`. |
 | Datos de prueba | título único, plomería, tipo 1, lat/lng Asunción |
 | Resultado esperado | 201 PENDING, `professionalId` null, `referenceId` UUID; aparece en my-services. |
@@ -54,7 +54,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Profesional aprobado oferta (`POST /services/:id/requests`).<br>El cliente responde `PUT /services/:id/requests/:requestId` con ACCEPTED. |
 | Datos de prueba | proposedPrice 80000 |
 | Resultado esperado | Oferta nace PENDING; servicio queda ACCEPTED con `professionalId` del profesional; la oferta figura ACCEPTED. |
@@ -69,7 +69,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El profesional asignado hace `POST /services/:id/start` y `/complete`. |
 | Datos de prueba | — |
 | Resultado esperado | IN_PROGRESS con `startedAt`; COMPLETED con `completedAt` y `finalAmount`. |
@@ -84,7 +84,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `POST /services/:id/accept` por un profesional aprobado. |
 | Datos de prueba | — |
 | Resultado esperado | 201; ACCEPTED con él asignado. |
@@ -99,7 +99,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El cliente rechaza una oferta; otro profesional oferta después. |
 | Datos de prueba | — |
 | Resultado esperado | Oferta REJECTED, servicio PENDING y abierto a nuevas ofertas (201). |
@@ -114,7 +114,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Dos profesionales ofertan; el cliente acepta una. |
 | Datos de prueba | — |
 | Resultado esperado | Una ACCEPTED y la otra REJECTED. |
@@ -129,7 +129,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Consultar `my-services` como profesional (`role=professional&status=ACCEPTED`) y como cliente. |
 | Datos de prueba | — |
 | Resultado esperado | El servicio figura en ambos listados. |
@@ -144,7 +144,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `DELETE /services/:id` con motivo por el cliente. |
 | Datos de prueba | reason "Cambié de idea" |
 | Resultado esperado | 200 CANCELLED con motivo y `cancelledAt`. |
@@ -159,7 +159,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Cancelar un servicio ACCEPTED como cliente y otro como profesional asignado. |
 | Datos de prueba | — |
 | Resultado esperado | 200 CANCELLED en ambos. |
@@ -174,7 +174,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Cancelar sin motivo; cancelar con cliente_b y con otro profesional. |
 | Datos de prueba | — |
 | Resultado esperado | 400; 403 con envelope uniforme; el servicio sigue ACCEPTED. |
@@ -189,7 +189,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Cancelar en cada uno de esos estados. |
 | Datos de prueba | — |
 | Resultado esperado | 409 con envelope uniforme y el estado no cambia. |
@@ -204,7 +204,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `POST /services/:id/complete` sobre un ACCEPTED. |
 | Datos de prueba | — |
 | Resultado esperado | 409 con envelope uniforme (antes: 400); sigue ACCEPTED. |
@@ -219,7 +219,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Start dos veces; accept sobre un ACCEPTED; complete dos veces. |
 | Datos de prueba | — |
 | Resultado esperado | 409 en todos. |
@@ -234,7 +234,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `start` por un profesional sobre un servicio sin asignar. |
 | Datos de prueba | — |
 | Resultado esperado | 403 o 409 con envelope; el servicio sigue PENDING. |
@@ -249,7 +249,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Un segundo profesional oferta a un servicio ACCEPTED. |
 | Datos de prueba | — |
 | Resultado esperado | 409 con envelope uniforme (antes: 400). |
@@ -264,7 +264,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El mismo profesional oferta dos veces. |
 | Datos de prueba | — |
 | Resultado esperado | 201 y luego 409 (antes: 400). |
@@ -279,7 +279,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-020 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El cliente acepta una oferta y luego intenta rechazarla. |
 | Datos de prueba | — |
 | Resultado esperado | 409; la oferta sigue ACCEPTED (antes: 200 y quedaba REJECTED con el servicio ACCEPTED). |
@@ -294,7 +294,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Responder con status CANCELLED. |
 | Datos de prueba | — |
 | Resultado esperado | 400 y la oferta sigue PENDING. |
@@ -309,7 +309,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-019 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El dueño edita en PENDING; luego se acepta e inicia y vuelve a editar. |
 | Datos de prueba | title nuevo |
 | Resultado esperado | 200 con el título nuevo; en IN_PROGRESS 409 (antes: 400). |
@@ -324,7 +324,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | GET con UUID inexistente y con "no-es-uuid"; accept sobre inexistente. |
 | Datos de prueba | — |
 | Resultado esperado | 404, 400, 404 con envelope uniforme. |
@@ -339,7 +339,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Sin título y latitud 200; categoría inexistente; sin JWT. |
 | Datos de prueba | — |
 | Resultado esperado | 400 con campos `title` y `latitude`; 400/404; 401. |
@@ -354,7 +354,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Crear servicio.<br>`Promise.all` de dos `accept` por proX y proY.<br>Repetir 20 veces. |
 | Datos de prueba | 20 iteraciones |
 | Resultado esperado | Cada iteración exactamente un 201 y un 409; el servicio queda ACCEPTED con el ganador. 20/20. |
@@ -369,7 +369,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `Promise.all` de dos `accept` del mismo profesional; 20 iteraciones. |
 | Datos de prueba | 20 iteraciones |
 | Resultado esperado | Cada iteración 201 y 409. 20/20. |
@@ -384,7 +384,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Dos ofertas; `Promise.all` de dos respuestas ACCEPTED; 20 iteraciones. |
 | Datos de prueba | 20 iteraciones |
 | Resultado esperado | Cada iteración 200 y 409 y una sola oferta ACCEPTED. 20/20. |
@@ -399,7 +399,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-021 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b `GET /services/:id` de un servicio PENDING y de uno ACCEPTED de cliente_a. |
 | Datos de prueba | — |
 | Resultado esperado | 403/404 en ambos (antes: 200 con dirección y coordenadas). |
@@ -414,7 +414,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-021 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b `GET /services/:id/requests`. |
 | Datos de prueba | — |
 | Resultado esperado | 403/404 (antes: 200 con precios y mensajes). |
@@ -429,7 +429,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b intenta PUT, DELETE y responder una oferta de cliente_a. |
 | Datos de prueba | — |
 | Resultado esperado | 403/404 y el servicio no cambia. |
@@ -444,7 +444,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b consulta `my-services`. |
 | Datos de prueba | — |
 | Resultado esperado | No incluye servicios de cliente_a. |
@@ -459,7 +459,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | proY intenta start y complete de un servicio de proX; los clientes intentan start. |
 | Datos de prueba | — |
 | Resultado esperado | 403 con envelope uniforme y el estado no cambia. |
@@ -474,7 +474,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b intenta accept y ofertar. |
 | Datos de prueba | — |
 | Resultado esperado | 403. |
@@ -489,7 +489,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-022 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Un postulante PENDING y un suspendido intentan accept y ofertar. |
 | Datos de prueba | — |
 | Resultado esperado | 403 (antes: 201 y el servicio quedaba asignado a un no aprobado). |
@@ -504,7 +504,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4; DEF-BE-021 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_b `GET /services?status=PENDING`. |
 | Datos de prueba | — |
 | Resultado esperado | 403 o sin servicios ajenos (antes: 200 con todos). |
@@ -519,7 +519,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | proX y admin consultan el listado PENDING y el detalle. |
 | Datos de prueba | — |
 | Resultado esperado | 200 con el servicio presente. |
@@ -534,7 +534,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | El profesional que ofertó intenta responder su oferta. |
 | Datos de prueba | — |
 | Resultado esperado | 403; el servicio sigue PENDING. |
@@ -549,7 +549,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Con una oferta sin aceptar: cliente, el propio profesional y admin piden `GET /locations/professional/:professionalReferenceId`. |
 | Datos de prueba | cliente nuevo (aislado) |
 | Resultado esperado | Cliente 403; profesional y admin 200. |
@@ -564,7 +564,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Aceptar, consultar; cliente_b consulta; iniciar, consultar; completar, consultar. |
 | Datos de prueba | cliente nuevo y profesional dedicado |
 | Resultado esperado | 200 con `latitude` correcta; cliente_b 403; 200 en IN_PROGRESS; 403 en COMPLETED. |
@@ -579,7 +579,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Aceptar, consultar, cancelar, consultar. |
 | Datos de prueba | — |
 | Resultado esperado | 200 y luego 403. |
@@ -594,7 +594,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 4 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `GET /locations/professional/:professionalReferenceId` sin token. |
 | Datos de prueba | — |
 | Resultado esperado | 401. |
@@ -609,7 +609,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M4 del plan maestro (§3); DEF-BE-030 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Admin suspende al profesional; `GET /professionals/:id` y `/professionals/reference/:ref` como cada cliente, como cliente_b y como admin; cancelar el servicio ACCEPTED y repetir. |
 | Datos de prueba | reason "e2e a mitad de servicio" |
 | Resultado esperado | Clientes con servicio ACCEPTED/IN_PROGRESS: 200 en ambas rutas; cliente_b: 404; admin: 200; tras cancelar, ese cliente pasa a 404. Reutiliza `hasActiveServiceWith` (mismo vínculo que `/locations`). |
@@ -624,7 +624,7 @@ Regla práctica: en `/services/**` el primer id siempre es el servicio; solo `:r
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M4 del plan maestro (§3); DEF-BE-027 descartado por decisión del orquestador |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `PUT /services/:id/requests/:rid` con `{status:"REJECTED"}` sin motivo, con `reason:""` y con `reason:"Muy caro"`. |
 | Datos de prueba | reason omitido / vacío / "Muy caro" |
 | Resultado esperado | Los tres casos: 200 REJECTED y el servicio sigue PENDING. Contrato fijado por el test; no es un defecto. |

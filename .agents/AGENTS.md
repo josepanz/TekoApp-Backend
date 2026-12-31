@@ -25,8 +25,8 @@ Arquitectura en dos capas: `src/api/` (capa HTTP — controllers, DTOs, services
 
 | Cliente | Auth | Propósito |
 |---------|------|-----------|
-| TekoApp-Web | JWT custom / Basic Auth (pre-login) | Portal web — gestión, configuración, vista de datos |
-| TekoApp-Mobile | JWT custom / Basic Auth (pre-login) | App móvil multiplatforma para usuarios y profesionales |
+| TekoApp-Web | JWT custom / token de máquina de guardian (pre-login) | Portal web — gestión, configuración, vista de datos |
+| TekoApp-Mobile | JWT custom / `X-Client-Id` (pre-login) | App móvil multiplatforma para usuarios y profesionales |
 
 ## Proveedores externos consumidos
 
@@ -42,11 +42,11 @@ Arquitectura en dos capas: `src/api/` (capa HTTP — controllers, DTOs, services
 
 ## Auth
 
-JWT custom — access token + refresh token + cookies. Basic Auth para endpoints pre-login (onboarding, recuperación de contraseña).
+JWT custom — access token + refresh token + cookies. Los endpoints pre-login (onboarding, recuperación de contraseña) usan `ClientAuthGuard` (`modules/auth/client`): token `client_credentials` de guardian o, con `@AllowPublicClient()`, `X-Client-Id`; siempre con `@RequireClientScope`.
 Siempre usar guards y decorators de `modules/auth`. Nunca implementar autenticación inline.
 El refresh token pertenece a una sesión (`user_sessions`, claim `sid`) y se rota en cada uso; el cliente debe conservar la cookie nueva. Todo cambio de contraseña pasa por `CredentialsRepository.rotatePassword`, que revoca las sesiones en la misma transacción.
 Las rutas públicas de cuenta (login, `send-*`, registro, contraseña expirada) no revelan si un correo existe: misma respuesta y trabajo comparable; nunca agregar ahí un 404/409 ni un envío que la respuesta espere. Ver `openspec/decisions.md`.
-Login, contraseña expirada, registro y `send-*` pasan por captcha (`@UseGuards(BasicAuthGuard, CaptchaGuard)` + `@CaptchaAction`, `CAPTCHA_MODE`): una ruta pública nueva de cuenta lo declara igual. Ver `modules/captcha`.
+Login, contraseña expirada, registro y `send-*` pasan por captcha (`@UseGuards(ClientAuthGuard, CaptchaGuard)` + `@CaptchaAction`, `CAPTCHA_MODE`): una ruta pública nueva de cuenta lo declara igual. Ver `modules/captcha`.
 Sin el correo verificado (`PENDING_VERIFICATION`) no se abre ni se renueva sesión, y la respuesta es el 401 genérico.
 El usuario administra sus dispositivos en `/auth/sessions` (listar, cerrar una, cerrar las demás); el access token lleva `sid` para marcar la sesión actual.
 
@@ -59,7 +59,7 @@ PostgreSQL local vía Prisma. Cada módulo `-db` encapsula su dominio.
 ## Reglas críticas
 
 - DTOs explícitos en request/response — nunca tipos genéricos ni `any`
-- Guards del módulo auth en todos los controllers de `api/*` (excepto endpoints Basic Auth pre-login)
+- Guards del módulo auth en todos los controllers de `api/*` (excepto endpoints pre-login, que usan `ClientAuthGuard`)
 - Transacciones Prisma en escrituras multi-tabla
 - Config loader en `core/config` para todos los secrets — nunca `process.env` directo fuera de core
 - `common/` solo para utilidades compartidas — sin lógica de negocio ni conexiones a DB

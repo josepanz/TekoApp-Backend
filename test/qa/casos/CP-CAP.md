@@ -15,21 +15,21 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 
 ## E2E real
 
-Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; Basic Auth web; `siteverify` falso en
+Precondiciones de todos: `pnpm e2e:up` + `pnpm e2e:seed`; cliente público (`X-Client-Id`); `siteverify` falso en
 127.0.0.1 que levanta el propio test (nunca guardian ni otro servicio remoto). Pasos: los del test,
 que es el procedimiento de referencia. Datos: fixture `cliente_a` y correos aleatorios
 `@e2e.tekoapp.local`. Automatizados en `test/e2e-real/auth-captcha.e2e-real-spec.ts`.
 
 | ID | Título | Tipo | Prioridad | Resultado esperado |
 |---|---|---|---|---|
-| CP-BE-CAP-020 | `GET /auth/captcha-config` con `enforce` | e2e | P1 | Modo, sitekey, issuer y acciones; sin secreto; 401 sin Basic Auth |
+| CP-BE-CAP-020 | `GET /auth/captcha-config` con `enforce` | e2e | P1 | Modo, sitekey, issuer y acciones; sin secreto; 401 sin cliente identificado |
 | CP-BE-CAP-021 | Login sin token, con token rechazado o de otra acción | e2e | P0 | Mismo 403 `CAPTCHA_REQUIRED` |
 | CP-BE-CAP-022 | Login con token válido y reintento con el mismo token | e2e | P0 | 200; el verificador recibe secreto e IP; el reintento da 403 |
 | CP-BE-CAP-023 | Correo existente e inexistente | e2e | P0 | Misma respuesta |
 | CP-BE-CAP-024 | `send-password-reset`, `send-verification` y `send-create-password` | e2e | P0 | 403 sin token o con otra acción; 202 con `reset` / `email` |
 | CP-BE-CAP-025 | Registro sin token y con token | e2e | P0 | 403 sin crear la cuenta; 202 y cuenta creada |
 | CP-BE-CAP-026 | `change-expired-password` | e2e | P0 | 403 sin token; con token `login` sigue el flujo normal |
-| CP-BE-CAP-027 | Token sin Basic Auth | e2e | P0 | 401 y el verificador no se consulta |
+| CP-BE-CAP-027 | Token sin cliente identificado | e2e | P0 | 401 y el verificador no se consulta |
 | CP-BE-CAP-028 | Verificador con 500 o sin respuesta | e2e | P0 | 503 `CAPTCHA_UNAVAILABLE` |
 | CP-BE-CAP-029 | Preflight CORS con `X-Captcha-Token` | e2e | P1 | La cabecera está permitida |
 | CP-BE-CAP-030 | `shadow` sin token y con token rechazado | e2e | P0 | 200 en ambos |

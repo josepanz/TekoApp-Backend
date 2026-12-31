@@ -26,7 +26,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Registrar usuario (POST /onboarding) y loguear.<br>`POST /professionals` con categoría plomería.<br>`GET /professionals/me`. |
 | Datos de prueba | categoryId plomería, hourlyRate 40000, skills, 3 años |
 | Resultado esperado | 201; `status` PENDING, `isAvailable` false, `verificationStatus` UNVERIFIED, `requiredDocumentsVerified` false; `/me` devuelve el mismo referenceId. |
@@ -41,7 +41,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-015 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Postular dos veces con el mismo usuario. |
 | Datos de prueba | mismo body |
 | Resultado esperado | 409 (antes del fix: 400) con envelope uniforme y mensaje "ya es un profesional". |
@@ -56,7 +56,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Postular con `categoryId` inexistente.<br>`GET /professionals/me`. |
 | Datos de prueba | categoryId 999999 |
 | Resultado esperado | 400 con mensaje de categoría; el usuario sigue sin perfil (`/me` 404). |
@@ -71,7 +71,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Enviar body sin categoryId, descripción vacía y tarifa negativa. |
 | Datos de prueba | `{description:"", hourlyRate:-5}` |
 | Resultado esperado | 400 con errores por campo `categoryId`, `description`, `hourlyRate`. |
@@ -86,7 +86,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Llamar sin Authorization. |
 | Datos de prueba | — |
 | Resultado esperado | 401. |
@@ -101,7 +101,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Con cliente_a (sin perfil) llamar `/professionals/me`. |
 | Datos de prueba | — |
 | Resultado esperado | 404 con envelope `success:false`. |
@@ -116,7 +116,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-014 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Registrar usuario nuevo y pedir los consentimientos pendientes. |
 | Datos de prueba | seed con versiones `countryId null` |
 | Resultado esperado | Incluye `DATA_PROCESSING_CONSENT` e `IMAGE_USAGE_CONSENT` (antes del fix: lista vacía). |
@@ -131,7 +131,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Postular.<br>Subir un documento sin consentimiento.<br>Aceptar el consentimiento vía legal-consents.<br>Reintentar. |
 | Datos de prueba | tipo QUALIFICATION_CERTIFICATE, PDF mínimo |
 | Resultado esperado | 403 con `errorCode: CONSENT_REQUIRED`; tras aceptar, 201 con `status` PENDING. |
@@ -146,7 +146,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Aceptar el consentimiento.<br>Pedir pendientes.<br>Aceptar de nuevo la misma versión. |
 | Datos de prueba | — |
 | Resultado esperado | Deja de figurar como pendiente; el segundo accept da 409. |
@@ -161,7 +161,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Listar los documentos propios de un profesional recién postulado. |
 | Datos de prueba | — |
 | Resultado esperado | Una fila por tipo aplicable, todas con `document: null`; BG_CHECK_CRIMINAL_PY con `isRequired` true. |
@@ -176,7 +176,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir un PDF multipart.<br>Pedir `GET /uploads/presigned-url?key=<fileKey>`.<br>Hacer `fetch` del URL desde el test. |
 | Datos de prueba | PDF de ~200 bytes |
 | Resultado esperado | 201 con `fileKey` .pdf y `expiresAt` (validityDays 180); el GET al MinIO real devuelve 200 y los mismos bytes. |
@@ -191,7 +191,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir .exe, archivo > 5 MB, sin archivo, tipo de documento desconocido y UUID inválido. |
 | Datos de prueba | x.exe, 5 MB + 1 byte |
 | Resultado esperado | 400, 400, 400, 404 y 400, todos con envelope uniforme. |
@@ -206,7 +206,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Usuario sin perfil, con consentimiento, intenta subir un documento. |
 | Datos de prueba | — |
 | Resultado esperado | 403 o 404, nunca 500. |
@@ -221,7 +221,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Admin lista `GET /admin/professional-documents?status=PENDING&pageSize=100`.<br>cliente_a intenta lo mismo y `/admin/professionals/:ref/documents`. |
 | Datos de prueba | — |
 | Resultado esperado | Admin 200 con `pagination.pageSize` 100 y filas; cliente_a 403 en ambos; admin ve los documentos del profesional. |
@@ -236,7 +236,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir un documento.<br>`PATCH /admin/professional-documents/:ref/review` con `REJECTED` sin motivo.<br>Listar documentos propios. |
 | Datos de prueba | `{status:"REJECTED"}` |
 | Resultado esperado | 400 con error en `rejectionReason`; el documento sigue PENDING. |
@@ -251,7 +251,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Revisar con un usuario común.<br>Revisar con status PENDING.<br>Revisar un UUID inexistente.<br>Aprobar y volver a revisar. |
 | Datos de prueba | — |
 | Resultado esperado | 403, 400, 404 y 409 (ya revisado). |
@@ -266,7 +266,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Admin rechaza con motivo.<br>El profesional lista sus documentos y su perfil. |
 | Datos de prueba | motivo "Documento vencido" |
 | Resultado esperado | 200 REJECTED con `rejectionReason`; el listado propio lo refleja y `requiredDocumentsVerified` sigue false. |
@@ -281,7 +281,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir un documento por cada tipo requerido.<br>Aprobar uno a uno consultando `/professionals/me`.<br>Rechazar un documento no requerido. |
 | Datos de prueba | tipos requeridos del catálogo |
 | Resultado esperado | false con 1 de N aprobados, true con todos; el rechazo de uno no requerido no lo revierte. |
@@ -296,7 +296,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir y aprobar un tipo visible al cliente y uno no visible.<br>cliente_a consulta `/professionals/:ref/documents/public` antes y después. |
 | Datos de prueba | QUALIFICATION_CERTIFICATE vs BG_CHECK_CRIMINAL_PY |
 | Resultado esperado | Vacío antes; después solo el documento visible al cliente. |
@@ -311,7 +311,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Aprobar los documentos requeridos.<br>Vencer uno en la DB (`expiresAt` en el pasado).<br>Invocar `ProfessionalDocumentsExpirationJob.run()` directamente (`app.get`). |
 | Datos de prueba | expiresAt = ayer |
 | Resultado esperado | El documento pasa a EXPIRED, los otros siguen APPROVED y `requiredDocumentsVerified` vuelve a false. No se espera el cron de las 3 AM. |
@@ -326,7 +326,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_a y el propio postulante llaman `verify` y `suspend`.<br>`/professionals/me`. |
 | Datos de prueba | `{isVerified:true}`, `{reason:"Incumplimiento"}` |
 | Resultado esperado | 403 en los cuatro intentos y el estado queda PENDING/UNVERIFIED. |
@@ -341,7 +341,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Admin verifica (true) a un postulante y rechaza (false) a otro.<br>verify a id inexistente; verify sin JWT. |
 | Datos de prueba | notes opcionales |
 | Resultado esperado | 201 con APPROVED+VERIFIED / REJECTED+REJECTED; 404; 401. |
@@ -356,7 +356,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Verificar y suspender con y sin motivo. |
 | Datos de prueba | reason "Conducta inapropiada" |
 | Resultado esperado | Sin motivo 400; con motivo SUSPENDED, `isActive` false y `changedReason` guardado. |
@@ -371,7 +371,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-018 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Verificar al profesional, ponerlo disponible, con posición y online.<br>Comprobar que aparece en `/locations/nearby` y en `GET /professionals?isAvailable=true`.<br>Suspenderlo y repetir. |
 | Datos de prueba | lat/lng aleatorios cerca de Asunción |
 | Resultado esperado | Aparece antes; no aparece en ninguno después. `/locations/nearby` no debe dar 500. |
@@ -386,7 +386,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir una foto sin consentimiento, con solo DATA_PROCESSING y con IMAGE_USAGE. |
 | Datos de prueba | PNG 1x1 |
 | Resultado esperado | 403 CONSENT_REQUIRED, 403, y 201 (PENDING, `isVisible` true) con IMAGE_USAGE_CONSENT. |
@@ -401,7 +401,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir un PDF al portafolio. |
 | Datos de prueba | PDF |
 | Resultado esperado | 400. |
@@ -416,7 +416,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P0 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir (PENDING), aprobar, ocultar (`isVisible:false`) y volver a mostrar; consultar `/professionals/:ref/portfolio/public` en cada paso. |
 | Datos de prueba | — |
 | Resultado esperado | PENDING ausente; aprobado presente; oculto ausente (pero presente en el listado propio); mostrado de nuevo presente. |
@@ -431,7 +431,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Subir y aprobar 3 fotos; PATCH `sortOrder` 900/901/899; listar propio y público; sortOrder "x". |
 | Datos de prueba | — |
 | Resultado esperado | Orden c, a, b en ambos listados; sortOrder inválido 400. |
@@ -446,7 +446,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Otro profesional intenta editar y borrar el item ajeno.<br>El dueño lo borra.<br>Borrar de nuevo. |
 | Datos de prueba | — |
 | Resultado esperado | 403 y 403; borrado 200 y ausente de ambos listados; segundo borrado 404. |
@@ -461,7 +461,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Revisar con un usuario común.<br>Rechazar sin motivo.<br>Rechazar con motivo.<br>Aprobar el rechazado. |
 | Datos de prueba | — |
 | Resultado esperado | 403, 400, 200; ausente del público; re-revisar 409. |
@@ -476,7 +476,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-016 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Rechazar con `rejectionReason` "" y "   ". |
 | Datos de prueba | — |
 | Resultado esperado | 400 y el documento sigue PENDING. |
@@ -491,7 +491,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-017 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Suspender con `reason` "   ". |
 | Datos de prueba | — |
 | Resultado esperado | 400 y el profesional sigue APPROVED. |
@@ -506,7 +506,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-016 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Rechazar un item con "" y "   ". |
 | Datos de prueba | — |
 | Resultado esperado | 400 y el item sigue PENDING. |
@@ -521,7 +521,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-023 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | cliente_a consulta `GET /professionals/:id` y `/professionals/reference/:ref` de un postulante PENDING; el admin hace lo mismo. |
 | Datos de prueba | — |
 | Resultado esperado | 404 para cliente y 200 para admin (antes: 200 para todos). |
@@ -536,7 +536,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-023 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Un postulante PENDING (disponible, con posición y skill única) no debe aparecer para cliente_a en `GET /professionals?search=`, `/professionals/search/skills` ni `/professionals/nearby`. |
 | Datos de prueba | nombre y skill únicos |
 | Resultado esperado | Ausente en los tres listados. |
@@ -551,7 +551,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-023 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Admin y el propio postulante piden lista, id, referenceId, stats y services; cliente_a pide stats y services. |
 | Datos de prueba | — |
 | Resultado esperado | 200 para admin y para el dueño; 404 para el cliente en stats y services. |
@@ -566,7 +566,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); openspec/specs/e2e-test-plan.md Tier 3; DEF-BE-023 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Verificar uno, rechazar otro y suspender un tercero; cliente_a consulta id, referenceId y listado; admin consulta los ocultos. |
 | Datos de prueba | — |
 | Resultado esperado | APPROVED 200 y en el listado; REJECTED/SUSPENDED 404 y fuera del listado; el admin los sigue viendo (backoffice Web). |
@@ -581,7 +581,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); DEF-BE-028 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Verificar (APPROVED); verificar de nuevo; suspender; verificar el SUSPENDED; en otro profesional, rechazar y luego verificar. |
 | Datos de prueba | `isVerified` true/false |
 | Resultado esperado | APPROVED -> verify: 409; SUSPENDED -> verify: 409 con envelope `{success:false, error.code:409}` y el profesional sigue SUSPENDED/isActive=false; REJECTED -> verify: 201 APPROVED (re-revisión). |
@@ -596,7 +596,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); DEF-BE-029 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Suspender un PENDING; verificar y suspender con motivo "primero"; suspender de nuevo con motivo "segundo". |
 | Datos de prueba | reason "primero" / "segundo" |
 | Resultado esperado | PENDING -> suspend: 409; APPROVED -> 201; SUSPENDED -> suspend: 409 y `changedReason` sigue "primero". |
@@ -611,7 +611,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 (reactivar suspendidos con auditoría y motivos) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Verificar un profesional, ponerlo disponible/en línea con ubicación y suspenderlo (desaparece de `GET /professionals/:id` para un cliente y de `/locations/nearby`).<br>`POST /admin/professionals/:id/reactivate` con `{ "reason": "  Apelación aceptada  " }` como admin.<br>Consultar como cliente `GET /professionals/:id` y `/locations/nearby`.<br>Re-marcarse disponible y en línea. |
 | Datos de prueba | reason con espacios alrededor (se recorta) |
 | Resultado esperado | 201; `status` APPROVED, `isActive` true, `isAvailable` false, `isOnline` false (igual que un APPROVED recién verificado), `verificationStatus` VERIFIED, `changedReason` "Apelación aceptada". El cliente vuelve a ver el perfil (200); no aparece en `/locations/nearby` hasta volver a marcarse disponible y en línea, y entonces sí. |
@@ -626,7 +626,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Con profesionales PENDING, REJECTED y APPROVED, `POST /admin/professionals/:id/reactivate`.<br>Suspender y reactivar el APPROVED con motivo "primera"; reactivar de nuevo con "segunda". |
 | Datos de prueba | reason "Apelación aceptada" / "primera" / "segunda" |
 | Resultado esperado | 409 con envelope `{success:false, error.code:409}` desde PENDING, REJECTED, APPROVED y desde un ya reactivado; el estado no cambia y `changedReason` sigue "primera". Solo SUSPENDED -> APPROVED es 201. |
@@ -641,7 +641,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Suspender un profesional.<br>`POST .../reactivate` con body `{}`, `{reason:""}` y `{reason:"   "}` como admin.<br>Repetir con token de cliente y del propio profesional, sin JWT, y con un id inexistente. |
 | Datos de prueba | reason ausente / vacío / solo espacios; ids 99999999 |
 | Resultado esperado | 400 por motivo ausente, vacío o en blanco; 403 sin permiso (mismos permisos que suspend: `professionals.verification:manage` o `admin:all`); 401 sin JWT; 404 si el id no existe; el profesional sigue SUSPENDED. |
@@ -656,7 +656,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); revalidación al reactivar |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Suspender un profesional.<br>Poner la cuenta de su usuario en BLOCKED (directo en DB).<br>`POST .../reactivate`.<br>Restaurar la cuenta ACTIVE y reactivar. |
 | Datos de prueba | users.status BLOCKED (también aplica a DELETED y PENDING_DELETION: el borrado de cuenta deja al profesional SUSPENDED a propósito) |
 | Resultado esperado | 409 y sigue SUSPENDED mientras la cuenta esté bloqueada, eliminada o en borrado; con la cuenta ACTIVE, 201. `verify` no exige `requiredDocumentsVerified`, así que reactivar tampoco. |
@@ -671,7 +671,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 (auditoría uniforme) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Con `User-Agent: e2e-qa-audit/1.0`: verificar con nota "Docs OK", suspender con "Reportes" y reactivar con "Apelación".<br>Leer `audit_logs` (tabla `professionals`, id del profesional, UPDATE) con Prisma. |
 | Datos de prueba | notas/motivos indicados; el actor es el admin fixture |
 | Resultado esperado | Tres transiciones PENDING>APPROVED, APPROVED>SUSPENDED, SUSPENDED>APPROVED con `old_data.status`/`new_data.status`, motivo en `new_data.changed_reason`, `changed_by` = referenceId del admin, `user_agent` = el enviado e `ip_address` de loopback, y `changed_at`. Sin migración: el trigger `fn_audit_generic_trigger` ya registra todo; el servicio solo le pasa actor, motivo, IP y user-agent. |
@@ -686,7 +686,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `POST .../verify` con `{isVerified:false}`, con `notes` vacío y con `notes` en blanco.<br>Rechazar con "Documentación ilegible".<br>Verificar sin nota. |
 | Datos de prueba | isVerified false con notes ausente / "" / "   " |
 | Resultado esperado | 400 al rechazar sin motivo no vacío y el profesional sigue PENDING; con motivo, 201 REJECTED y `changedReason` "Documentación ilegible". Verificar es opcional con nota: sin nota, `changedReason` queda null (no arrastra el motivo del rechazo) y `new_data.changed_reason` del audit-log es null. |
@@ -701,7 +701,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P1 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 (historial de estados) |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | Rechazar, verificar, suspender y reactivar un profesional con `User-Agent: e2e-qa-history/1.0`.<br>`GET /admin/professionals/:id/status-history` como admin.<br>Repetir con `pageSize=3` y `page=2&pageSize=3`. |
 | Datos de prueba | motivos "Ilegible", sin nota, "Reportes", "Apelación" |
 | Resultado esperado | 200 `{data, pagination}`; 4 entradas, la más reciente primero: REACTIVATE SUSPENDED>APPROVED, SUSPEND, VERIFY REJECTED>APPROVED, REJECT PENDING>REJECTED; cada una con `reason`, `changedAt`, `ipAddress`, `userAgent` y `actor {referenceId, name, email}` (email del admin). `pagination` {total 4, page 1, pageSize 10, totalPages 1}; con pageSize 3 hay 2 páginas y la segunda trae solo REJECT. `GET /admin/audit-logs?tableName=professionals&recordId=<id>` no sirve para esto: devuelve toda actualización (no solo cambios de estado), snapshots completos `oldData`/`newData` y `changedBy` crudo, sin nombre/email del actor ni IP/user-agent, y exige `system.audit:read`; por eso existe el endpoint dedicado. |
@@ -716,7 +716,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Casos CP-BE-
 | Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
 | Prioridad | P2 |
 | Trazabilidad | M3 del plan maestro (§3); decisión de José 2026-10-13 |
-| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); Basic Auth web `tekoapp-web`. Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`); cliente público `tekoapp-mobile` (`X-Client-Id`). Fixtures admin y cliente_a. Los usuarios se crean por API con email único por corrida. |
 | Pasos | `GET /admin/professionals/:id/status-history` con `pageSize=101`, con token de cliente y del propio profesional, sin JWT y con id inexistente.<br>Sobre un profesional sin transiciones, editar su descripción (UPDATE sin cambio de estado) y volver a consultar. |
 | Datos de prueba | pageSize 101; id 99999999 |
 | Resultado esperado | 400 por pageSize > 100; 403 sin permiso (`professionals.verification:manage` o `admin:all`); 401 sin JWT; 404 si no existe; `data: []`, `total: 0` sin transiciones y una actualización que no cambia el estado no genera entrada. |
