@@ -166,6 +166,46 @@ export class ProfessionalsDbService {
     });
   }
 
+  /**
+   * Listado de staff: incluye todos los estados y los inactivos. La búsqueda es `ILIKE %término%`
+   * (no usa índices B-tree); con el volumen actual no justifica `pg_trgm`.
+   */
+  async findManyForAdmin(params: {
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: ProfessionalStatus;
+  }): Promise<{ data: ProfessionalWithRelations[]; total: number }> {
+    const mode = Prisma.QueryMode.insensitive;
+    const terms = params.search?.split(/\s+/).filter(Boolean) ?? [];
+    const where: Prisma.ProfessionalsWhereInput = {
+      status: params.status,
+      AND: terms.map((term) => ({
+        user: {
+          OR: [
+            { firstName: { contains: term, mode } },
+            { lastName: { contains: term, mode } },
+            { email: { contains: term, mode } },
+            { documentNumber: { contains: term, mode } },
+          ],
+        },
+      })),
+    };
+
+    const [data, total] = await this.prisma.extended.$transaction([
+      this.prisma.extended.professionals.findMany({
+        where,
+        include: professionalWithRelationsInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (params.page - 1) * params.pageSize,
+        take: params.pageSize,
+      }),
+      this.prisma.extended.professionals.count({ where }),
+    ]);
+
+    return { data, total };
+  }
+
   async findNearby(
     latitude: number,
     longitude: number,

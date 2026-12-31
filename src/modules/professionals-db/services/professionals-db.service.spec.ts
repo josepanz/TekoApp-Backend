@@ -45,6 +45,8 @@ const mockServicesAggregate = jest.fn();
 // ─── Mocks de rating ─────────────────────────────────────────────────────────
 const mockRatingDelegate = {};
 
+const mockProfessionalsCount = jest.fn();
+
 const mockPrisma = {
   extended: {
     staffMembers: { findMany: mockStaffFindMany },
@@ -59,6 +61,7 @@ const mockPrisma = {
       create: mockProfessionalsCreate,
       update: mockProfessionalsUpdate,
       updateMany: mockProfessionalsUpdateMany,
+      count: mockProfessionalsCount,
     },
     category: {
       findUnique: mockCategoryFindUnique,
@@ -68,6 +71,7 @@ const mockPrisma = {
       aggregate: mockServicesAggregate,
     },
     rating: mockRatingDelegate,
+    $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
   },
 };
 
@@ -142,6 +146,56 @@ describe('ProfessionalsDbService', () => {
 
       // Act & Assert
       await expect(service.create(dto, 5)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── findManyForAdmin (CP-BE-ADM-060..061) ──────────────────────────────
+  describe('findManyForAdmin', () => {
+    it('debe buscar cada palabra en nombre, apellido, correo y documento, sin ocultar inactivos', async () => {
+      // Arrange
+      mockProfessionalsFindMany.mockResolvedValue([]);
+      mockProfessionalsCount.mockResolvedValue(21);
+      const anyField = (term: string) => ({
+        user: {
+          OR: ['firstName', 'lastName', 'email', 'documentNumber'].map(
+            (field) => ({
+              [field]: { contains: term, mode: 'insensitive' },
+            }),
+          ),
+        },
+      });
+
+      // Act
+      const result = await service.findManyForAdmin({
+        page: 3,
+        pageSize: 10,
+        search: 'ana 4123',
+        status: ProfessionalStatus.SUSPENDED,
+      });
+
+      // Assert
+      expect(result).toEqual({ data: [], total: 21 });
+      expect(mockProfessionalsFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: ProfessionalStatus.SUSPENDED,
+            AND: [anyField('ana'), anyField('4123')],
+          },
+          skip: 20,
+          take: 10,
+        }),
+      );
+    });
+
+    it('no debe filtrar por texto ni estado cuando no se piden', async () => {
+      mockProfessionalsFindMany.mockResolvedValue([]);
+      mockProfessionalsCount.mockResolvedValue(0);
+
+      await service.findManyForAdmin({ page: 1, pageSize: 10 });
+
+      expect(mockProfessionalsCount).toHaveBeenCalledWith({
+        where: { status: undefined, AND: [] },
+      });
     });
   });
 

@@ -69,10 +69,12 @@ COPY --from=builder --chown=nodeuser:nodeapp /app/node_modules ./node_modules
 COPY --from=builder --chown=nodeuser:nodeapp /app/dist ./dist
 COPY --from=builder --chown=nodeuser:nodeapp /app/package.json ./package.json
 COPY --from=builder --chown=nodeuser:nodeapp /app/prisma ./prisma
+COPY --from=builder --chown=nodeuser:nodeapp /app/scripts/docker/start.mjs ./start.mjs
 
 # UID numérico: Kubernetes (runAsNonRoot) no puede verificar un usuario por nombre.
 USER 1001
 
 EXPOSE 3000
 
-CMD ["node", "dist/main"]
+# start.mjs migra antes de arrancar solo si RUN_MIGRATIONS_ON_START=true.
+CMD ["node", "start.mjs"]

@@ -276,6 +276,15 @@ pnpm build                 # compilar con tsc
 
 ---
 
+## Migraciones al arrancar el contenedor
+
+Con `RUN_MIGRATIONS_ON_START=true` la imagen ejecuta `prisma migrate deploy` antes de levantar la app y sale con
+código distinto de 0 si falla. Por defecto está apagado. Es para hostings sin paso de release propio (Render): ahí
+`DATABASE_URL` debe apuntar a la conexión de sesión de Supabase (puerto 5432), que ya sirve para migrar, sin
+`directUrl`. El pooler de transacción (6543) no admite `prisma migrate`.
+
+---
+
 ## Despliegue en Producción (Kubernetes / K3s)
 
 TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):

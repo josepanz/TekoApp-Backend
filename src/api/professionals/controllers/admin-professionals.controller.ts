@@ -32,10 +32,12 @@ import {
   SuspendProfessionalRequestDTO,
   ReactivateProfessionalRequestDTO,
   GetProfessionalStatusHistoryQueryDTO,
+  AdminProfessionalsListQueryDTO,
 } from '../dtos/request';
 import {
   ProfessionalDetailResponseDTO,
   ProfessionalStatusHistoryResponseDTO,
+  AdminProfessionalsListResponseDTO,
 } from '../dtos/response';
 
 type AuditedRequest = {
@@ -61,6 +63,20 @@ const requestMeta = (req: AuditedRequest): RequestMeta => {
 @ApiBearerAuth()
 export class AdminProfessionalsController {
   constructor(private readonly professionalsService: ProfessionalsService) {}
+
+  @Get()
+  @Permissions(PERMISSIONS.PROFESSIONALS.READ, PERMISSIONS.ADMIN.ALL)
+  @ApiOperation({
+    summary: 'Buscar y listar profesionales (staff, solo lectura)',
+    description:
+      'Incluye todos los estados e inactivos, más recientes primero. page/pageSize (máx. 100).',
+  })
+  @ApiResponse({ status: 200, type: AdminProfessionalsListResponseDTO })
+  async findAll(
+    @Query() query: AdminProfessionalsListQueryDTO,
+  ): Promise<AdminProfessionalsListResponseDTO> {
+    return this.professionalsService.listForAdmin(query);
+  }
 
   @Get(':id/status-history')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)

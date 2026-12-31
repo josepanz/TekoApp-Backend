@@ -13,6 +13,7 @@ const mockVerifyProfessional = jest.fn();
 const mockSuspendProfessional = jest.fn();
 const mockReactivateProfessional = jest.fn();
 const mockGetStatusHistory = jest.fn();
+const mockListForAdmin = jest.fn();
 
 const mockAuditReq = {
   user: { id: 1, referenceId: 'admin-ref' } as unknown as IUserDataOnJwt,
@@ -39,6 +40,7 @@ describe('AdminProfessionalsController', () => {
             suspendProfessional: mockSuspendProfessional,
             reactivateProfessional: mockReactivateProfessional,
             getStatusHistory: mockGetStatusHistory,
+            listForAdmin: mockListForAdmin,
           },
         },
       ],
@@ -241,5 +243,24 @@ describe('AdminProfessionalsController', () => {
       expect(result).toEqual(expected);
       expect(mockGetStatusHistory).toHaveBeenCalledWith(10, query);
     });
+  });
+
+  // CP-BE-ADM-062
+  it('debe delegar el listado y exigir el permiso de lectura', async () => {
+    const page = { data: [], pagination: { total: 0 } };
+    mockListForAdmin.mockResolvedValue(page);
+
+    await expect(controller.findAll({ search: 'ana' })).resolves.toBe(page);
+
+    expect(mockListForAdmin).toHaveBeenCalledWith({ search: 'ana' });
+    expect(
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        Object.getOwnPropertyDescriptor(
+          AdminProfessionalsController.prototype,
+          'findAll',
+        )?.value as object,
+      ),
+    ).toEqual([PERMISSIONS.PROFESSIONALS.READ, PERMISSIONS.ADMIN.ALL]);
   });
 });

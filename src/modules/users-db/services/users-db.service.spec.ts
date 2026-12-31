@@ -217,12 +217,14 @@ describe('UsersDBService', () => {
                 OR: [
                   { firstName: { contains: 'Juan', mode: 'insensitive' } },
                   { lastName: { contains: 'Juan', mode: 'insensitive' } },
+                  { email: { contains: 'Juan', mode: 'insensitive' } },
                 ],
               },
               {
                 OR: [
                   { firstName: { contains: 'Perez', mode: 'insensitive' } },
                   { lastName: { contains: 'Perez', mode: 'insensitive' } },
+                  { email: { contains: 'Perez', mode: 'insensitive' } },
                 ],
               },
             ],
