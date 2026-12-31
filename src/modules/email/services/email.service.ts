@@ -45,6 +45,7 @@ export class EmailService {
       host: this.configService.email.host,
       port: this.configService.email.port,
       secure: false, // true for 465, false for other ports
+      requireTLS: this.configService.email.requireTls, // STARTTLS o no se envía
       auth: {
         user: this.configService.email.user,
         pass: this.configService.email.password,
