@@ -30,7 +30,8 @@ Ninguno del producto. En `auth-sessions` falló «un refresh anterior sin sid se
 
 - Durante la corrida completa se ejecutaron también las unitarias en la misma máquina; la causa del corte no se determinó.
 - Docker Desktop dejó de responder después (`docker version` sin respuesta): no se pudo repetir el e2e.
-- Después de estas corridas cambiaron, sin volver a ejecutarse en e2e: el test de `auth-sessions`, ajustes de tipos en `client-auth` y `email-rules`, y el tipo `EmailRulesContext` movido a `types/`.
+- Después de estas corridas cambiaron, sin volver a ejecutarse en e2e: el test de `auth-sessions` (un refresh sin `sid` ahora se rechaza), ajustes de tipos en `client-auth` y `email-rules`, el tipo `EmailRulesContext` movido a `types/`, la comprobación de `tid` y de `TRUSTED_CLIENT_IDS` (con el caso CP-BE-M2M-015), `admin-emisor` (sus tokens llevan `tid`) y el bootstrap de guardian (exporta tenant y clientes).
+- El estado local `.e2e-state/` es anterior a esos cambios: antes de correr hace falta `pnpm e2e:down`.
 
 ## 5. Evidencia
 
@@ -38,4 +39,4 @@ Salida de consola local, no versionada.
 
 ## 6. Veredicto
 
-SIN VEREDICTO: falta una corrida completa con `pnpm qa:e2e`.
+SIN VEREDICTO: falta una corrida completa con `pnpm e2e:down` y `pnpm qa:e2e`.
