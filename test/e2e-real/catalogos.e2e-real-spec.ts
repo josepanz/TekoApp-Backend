@@ -20,12 +20,14 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 
 describe('M2 Catálogos (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
+  let staff: string;
   let cliente: string;
   const prisma = new PrismaClient({
     datasources: { db: { url: process.env.DATABASE_URL } },
@@ -37,6 +39,7 @@ describe('M2 Catálogos (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     cliente = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
@@ -44,7 +47,7 @@ describe('M2 Catálogos (e2e real)', () => {
 
   afterAll(async () => {
     for (const id of createdCategoryIds) {
-      await http.delete(`${PREFIX}/admin/categories/${id}`).set(bearer(admin));
+      await http.delete(`${PREFIX}/admin/categories/${id}`).set(bearer(staff));
     }
     await prisma.$disconnect();
     await ctx?.close();
@@ -54,7 +57,7 @@ describe('M2 Catálogos (e2e real)', () => {
     const name = `E2E Cat ${uniqueSuffix()}`;
     const res = await http
       .post(`${PREFIX}/admin/categories`)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ name, ...extra })
       .expect(201);
     const cat = unwrap(res.body);
@@ -86,7 +89,7 @@ describe('M2 Catálogos (e2e real)', () => {
         (
           await http
             .get(`${PREFIX}/admin/categories/all?pageSize=100`)
-            .set(bearer(admin))
+            .set(bearer(staff))
             .expect(200)
         ).body,
       ).data as any[];
@@ -98,12 +101,12 @@ describe('M2 Catálogos (e2e real)', () => {
       const cat = await createCategory();
       await http
         .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(await publicNames()).not.toContain(cat.name);
       await http
         .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(await publicNames()).toContain(cat.name);
     });
@@ -114,7 +117,7 @@ describe('M2 Catálogos (e2e real)', () => {
       await http
         .patch(`${PREFIX}/admin/categories/${cat.id}/status`)
         .query({ status: 'INACTIVE' })
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(await publicNames()).not.toContain(cat.name);
     });
@@ -124,7 +127,7 @@ describe('M2 Catálogos (e2e real)', () => {
       const cat = await createCategory();
       const res = await http
         .patch(`${PREFIX}/admin/categories/${cat.id}`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ description: 'descripción e2e' })
         .expect(200);
       expect(unwrap(res.body).description).toBe('descripción e2e');
@@ -137,7 +140,7 @@ describe('M2 Catálogos (e2e real)', () => {
       const cat = await createCategory();
       await http
         .post(`${PREFIX}/admin/categories`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ name: cat.name })
         .expect(409);
     });
@@ -147,7 +150,7 @@ describe('M2 Catálogos (e2e real)', () => {
       const cat = await createCategory();
       await http
         .delete(`${PREFIX}/admin/categories/${cat.id}`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(204);
       await http.get(`${PREFIX}/categories/${cat.id}`).expect(404);
       expect(await publicNames()).not.toContain(cat.name);
@@ -167,7 +170,7 @@ describe('M2 Catálogos (e2e real)', () => {
       expect(subs.map((c) => c.name)).toContain(child.name);
       await http
         .post(`${PREFIX}/admin/categories`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ name: `E2E Cat ${uniqueSuffix()}`, parentCategoryId: child.id })
         .expect(400);
     });
@@ -181,7 +184,7 @@ describe('M2 Catálogos (e2e real)', () => {
       await http.get(`${PREFIX}/categories/999999`).expect(404);
       await http
         .patch(`${PREFIX}/admin/categories/999999`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ description: 'x' })
         .expect(404);
     });
@@ -196,7 +199,7 @@ describe('M2 Catálogos (e2e real)', () => {
           .set(bearer(cliente))
           .send({ name });
         if (res.status === 201) createdCategoryIds.push(unwrap(res.body).id);
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
       });
       // CP-BE-CAT-011
       it('DEF-BE-002: cliente_a NO debe poder editar una categoría', async () => {
@@ -205,7 +208,7 @@ describe('M2 Catálogos (e2e real)', () => {
           .patch(`${PREFIX}/admin/categories/${cat.id}`)
           .set(bearer(cliente))
           .send({ description: 'hack' });
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
       });
       // CP-BE-CAT-012
       it('DEF-BE-002: cliente_a NO debe poder ocultar una categoría', async () => {
@@ -213,7 +216,7 @@ describe('M2 Catálogos (e2e real)', () => {
         const res = await http
           .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
           .set(bearer(cliente));
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
       });
       // CP-BE-CAT-013
       it('DEF-BE-002: cliente_a NO debe poder cambiar el estado de una categoría', async () => {
@@ -222,7 +225,7 @@ describe('M2 Catálogos (e2e real)', () => {
           .patch(`${PREFIX}/admin/categories/${cat.id}/status`)
           .query({ status: 'INACTIVE' })
           .set(bearer(cliente));
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
       });
       // CP-BE-CAT-014
       it('DEF-BE-002: cliente_a NO debe poder borrar una categoría', async () => {
@@ -230,7 +233,7 @@ describe('M2 Catálogos (e2e real)', () => {
         const res = await http
           .delete(`${PREFIX}/admin/categories/${cat.id}`)
           .set(bearer(cliente));
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
       });
     });
 
@@ -268,7 +271,7 @@ describe('M2 Catálogos (e2e real)', () => {
       await http
         .patch(`${PREFIX}/admin/categories/${visible.id}/status`)
         .query({ status: 'INACTIVE' })
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       await http.get(`${PREFIX}/categories/${visible.id}`).expect(404);
       await http
@@ -352,7 +355,7 @@ describe('M2 Catálogos (e2e real)', () => {
       const b = body();
       const res = await http
         .post(`${PREFIX}/admin/professional-document-types`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send(b)
         .expect(201);
       expect(unwrap(res.body).code).toBe(b.code);
@@ -371,7 +374,7 @@ describe('M2 Catálogos (e2e real)', () => {
         (
           await http
             .post(`${PREFIX}/admin/professional-document-types`)
-            .set(bearer(admin))
+            .set(bearer(staff))
             .send(b)
             .expect(201)
         ).body,
@@ -380,7 +383,7 @@ describe('M2 Catálogos (e2e real)', () => {
         .patch(
           `${PREFIX}/admin/professional-document-types/${created.referenceId}`,
         )
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ name: 'Renombrado E2E' })
         .expect(200);
       expect(unwrap(upd.body).name).toBe('Renombrado E2E');
@@ -388,7 +391,7 @@ describe('M2 Catálogos (e2e real)', () => {
         .patch(
           `${PREFIX}/admin/professional-document-types/${created.referenceId}`,
         )
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ isActive: false })
         .expect(200);
       expect(await listCodes(cliente)).not.toContain(b.code);
@@ -399,20 +402,20 @@ describe('M2 Catálogos (e2e real)', () => {
         .post(`${PREFIX}/admin/professional-document-types`)
         .set(bearer(cliente))
         .send(body())
-        .expect(403);
+        .expect(401);
       await http
         .patch(
           `${PREFIX}/admin/professional-document-types/3d1f1b9a-6a54-4b6e-9c52-0b6e2f6a9f11`,
         )
         .set(bearer(cliente))
         .send({ name: 'x' })
-        .expect(403);
+        .expect(401);
       await http.get(`${PREFIX}/professional-document-types`).expect(401);
       await http
         .patch(
           `${PREFIX}/admin/professional-document-types/3d1f1b9a-6a54-4b6e-9c52-0b6e2f6a9f11`,
         )
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ name: 'x' })
         .expect(404);
     });
@@ -421,12 +424,12 @@ describe('M2 Catálogos (e2e real)', () => {
       const b = body();
       await http
         .post(`${PREFIX}/admin/professional-document-types`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send(b)
         .expect(201);
       await http
         .post(`${PREFIX}/admin/professional-document-types`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send(b)
         .expect(409);
     });
@@ -434,7 +437,7 @@ describe('M2 Catálogos (e2e real)', () => {
     it('DEF-BE-001: body inválido en alta de tipo de documento debe dar 400/422', async () => {
       const res = await http
         .post(`${PREFIX}/admin/professional-document-types`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({});
       expect([400, 422]).toContain(res.status);
     });
@@ -519,7 +522,7 @@ describe('M2 Catálogos (e2e real)', () => {
     it('DEF-BE-009: GET /admin/users?pageSize=100000 (admin) debe dar 400 (tope 100)', async () => {
       const res = await http
         .get(`${PREFIX}/admin/users?pageSize=100000`)
-        .set(bearer(admin));
+        .set(bearer(staff));
       expect(res.status).toBe(400);
       // el límite exacto sigue permitido
       await http.get(`${PREFIX}/countries?pageSize=100`).expect(200);
@@ -541,7 +544,7 @@ describe('M2 Catálogos (e2e real)', () => {
       await createCategory();
       const res = await http
         .get(`${PREFIX}/admin/categories/all?page=1&pageSize=2`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       // envelope del repo: TransformInterceptor envuelve en `data` el {data, pagination} del service
       const body = unwrap(res.body);
@@ -553,13 +556,13 @@ describe('M2 Catálogos (e2e real)', () => {
       expect(totalPages).toBe(Math.ceil(total / 2));
       const last = await http
         .get(`${PREFIX}/admin/categories/all?page=${totalPages}&pageSize=2`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(unwrap(last.body).data.length).toBe(total - (totalPages - 1) * 2);
       // pageSize > 100 se rechaza
       await http
         .get(`${PREFIX}/admin/categories/all?pageSize=101`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(400);
     });
     // CP-BE-CAT-035
@@ -567,7 +570,7 @@ describe('M2 Catálogos (e2e real)', () => {
       for (const name of ['', '   ']) {
         const res = await http
           .post(`${PREFIX}/admin/categories`)
-          .set(bearer(admin))
+          .set(bearer(staff))
           .send({ name });
         expect(res.status).toBe(400);
       }
@@ -575,7 +578,7 @@ describe('M2 Catálogos (e2e real)', () => {
       const cat = await createCategory();
       await http
         .patch(`${PREFIX}/admin/categories/${cat.id}`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ name: '  ' })
         .expect(400);
     });

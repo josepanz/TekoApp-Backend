@@ -15,7 +15,7 @@ export interface StaffRequest {
   [STAFF_PRINCIPAL]?: IUserDataOnJwt;
 }
 
-/** Quién ejecuta una acción de staff: `StaffMembers` (emisor externo) o `Users` (JWT propio). */
+/** Quién ejecuta una acción: `StaffMembers` (rutas `/admin/*`) o `Users` (rutas de usuario). */
 export interface StaffActor {
   referenceId: string;
   userId?: number;

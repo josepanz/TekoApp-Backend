@@ -2,22 +2,18 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
-  Inject,
   Injectable,
   Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigType } from '@nestjs/config';
 import {
   StaffMemberStatus,
   UserProfileStatus,
   UserStatus,
 } from '@prisma/client';
 import { errors } from 'jose';
-import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { t } from '@common/i18n/i18n.helper';
-import { OwnJwtGuard } from '@modules/auth/guards/own-jwt.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { StaffMembersDbService } from '@modules/staff-members-db/services/staff-members-db.service';
 import { isAdminRoute } from './admin-route.helper';
@@ -27,7 +23,6 @@ import {
   GuardianUnavailableError,
 } from './guardian-token.verifier';
 import { GuardianUserInfoClient } from './guardian-userinfo.client';
-import { hasStaffPermission } from './staff-permissions';
 import {
   STAFF_PRINCIPAL,
   STAFF_WITHOUT_USER_ID,
@@ -42,18 +37,15 @@ function bearerToken(request: StaffRequest): string | null {
 }
 
 /**
- * Guard GLOBAL de las rutas `/admin/*`: solo entra staff, del emisor externo o (mientras dure la
- * transición) con el JWT propio de un usuario con permisos de staff. Al ser global, un controller
- * bajo `admin/` no puede quedar sin autenticar. Fuera de `/admin/*` no hace nada.
+ * Guard GLOBAL de las rutas `/admin/*`: solo entra staff con un token de guardian canjeado por un
+ * servicio de confianza. Al ser global, un controller bajo `admin/` no puede quedar sin autenticar.
+ * Fuera de `/admin/*` no hace nada.
  */
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
   private readonly logger = new Logger(AdminAuthGuard.name);
-  private readonly ownJwt = new OwnJwtGuard();
 
   constructor(
-    @Inject(APP_CONFIG.KEY)
-    private readonly config: ConfigType<AppConfigType>,
     private readonly verifier: GuardianTokenVerifier,
     private readonly staffDb: StaffMembersDbService,
     private readonly userInfo: GuardianUserInfoClient,
@@ -66,9 +58,7 @@ export class AdminAuthGuard implements CanActivate {
     const token = bearerToken(request);
     if (!token) throw this.invalidToken();
 
-    const principal = this.verifier.claimsToBeIssuer(token)
-      ? await this.authenticateGuardian(token)
-      : await this.authenticateOwn(context, request);
+    const principal = await this.authenticateGuardian(token);
 
     request.user = principal;
     request[STAFF_PRINCIPAL] = principal;
@@ -131,20 +121,6 @@ export class AdminAuthGuard implements CanActivate {
       permissions: claims.permissions,
       roles: [],
     };
-  }
-
-  private async authenticateOwn(
-    context: ExecutionContext,
-    request: StaffRequest,
-  ): Promise<IUserDataOnJwt> {
-    if (!this.config.adminAuth.legacyStaffTokens) throw this.invalidToken();
-
-    await this.ownJwt.canActivate(context);
-    // Sesión válida pero sin permisos de staff: 403, para que el cliente no la dé por vencida.
-    if (!hasStaffPermission(request.user?.permissions)) {
-      throw new ForbiddenException(t('auth.NO_PERMISSIONS_ASSIGNED'));
-    }
-    return request.user;
   }
 
   private invalidToken(): UnauthorizedException {

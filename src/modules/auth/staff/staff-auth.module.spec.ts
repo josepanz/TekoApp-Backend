@@ -17,7 +17,7 @@ import {
 } from './staff-auth.module';
 
 const mockConfig = {
-  adminAuth: { legacyStaffTokens: true, guardian: {} },
+  adminAuth: { guardian: {} },
 };
 
 @Global()

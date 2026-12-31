@@ -18,6 +18,7 @@ import {
   login,
   PREFIX,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -37,6 +38,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
   let db: PrismaDatasource;
   let fake: FakeProvider;
   let admin: string;
+  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
   let pro: ApprovedPro;
@@ -48,9 +50,10 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
     fake = ctx.app.get(FakeProvider);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, staff, categoryId);
   });
 
   afterAll(async () => {
@@ -92,7 +95,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
   const refund = (ref: string, amount: number) =>
     http
       .post(`${PREFIX}/admin/payments/${ref}/refund`)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ amount, reason: 'customer_request' });
 
   /** pago PENDING -> sesión -> Aprobar: queda COMPLETED por el callback verificado */
@@ -429,11 +432,11 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
     await http
       .post(`${PREFIX}/admin/payments/reconcile`)
       .set(bearer(c.token))
-      .expect(403);
+      .expect(401);
     const res = await http
       .post(`${PREFIX}/admin/payments/reconcile`)
       .query({ olderThanMinutes: 0, limit: 200 })
-      .set(bearer(admin))
+      .set(bearer(staff))
       .expect(200);
     const out = unwrap(res.body);
     expect(out.completed).toBeGreaterThanOrEqual(1);
@@ -512,7 +515,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       (
         await http
           .get(`${PREFIX}/admin/payments/refunds/pending-manual`)
-          .set(bearer(admin))
+          .set(bearer(staff))
           .expect(200)
       ).body,
     ) as any[];
@@ -525,16 +528,16 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       .post(confirmUrl)
       .set(bearer(c.token))
       .send({ note: 'ok ok' })
-      .expect(403);
+      .expect(401);
     await http
       .post(confirmUrl)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ note: 'x' })
       .expect(400);
-    await http.post(confirmUrl).set(bearer(admin)).send({}).expect(400);
+    await http.post(confirmUrl).set(bearer(staff)).send({}).expect(400);
     await http
       .post(confirmUrl)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ note: 'Transferencia BNF 99 realizada' })
       .expect(200);
     const txn = await db.extended.paymentTransaction.findFirstOrThrow({
@@ -544,12 +547,12 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
     expect(txn.transactionDetails).toMatchObject({
       method: 'MANUAL',
       confirmationNote: 'Transferencia BNF 99 realizada',
-      confirmedByUserId: expect.any(Number),
+      confirmedBy: expect.any(String),
       confirmedAt: expect.any(String),
     });
     const dup = await http
       .post(confirmUrl)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ note: 'otra vez' })
       .expect(409);
     expect(dup.body.error.errorCode).toBe('REFUND_ALREADY_CONFIRMED');
@@ -558,7 +561,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       (
         await http
           .get(`${PREFIX}/admin/payments/refunds/pending-manual`)
-          .set(bearer(admin))
+          .set(bearer(staff))
           .expect(200)
       ).body,
     ) as any[];
@@ -572,7 +575,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       .post(
         `${PREFIX}/admin/payments/${p2.referenceId}/refunds/${g.refund.transactionId}/confirm`,
       )
-      .set(bearer(admin))
+      .set(bearer(staff))
       .send({ note: 'no corresponde' })
       .expect(400);
   });

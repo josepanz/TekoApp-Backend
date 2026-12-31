@@ -14,6 +14,7 @@ import {
   login,
   PREFIX,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import { waitForNotification } from './helpers/notifications';
 import {
@@ -40,10 +41,11 @@ describe('Cobros del profesional (e2e real)', () => {
     const admin = (
       await login(http, FIXTURE.admin.email, FIXTURE.admin.password)
     ).accessToken;
+    const staff = await staffToken();
     const categoryId = await plomeriaCategoryId(http);
     const serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    otherPro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, staff, categoryId);
+    otherPro = await createApprovedPro(http, staff, categoryId);
     client = await registerUser(http, 'cob', 'Pagador');
     const { payment } = await completedPaymentFor(
       http,

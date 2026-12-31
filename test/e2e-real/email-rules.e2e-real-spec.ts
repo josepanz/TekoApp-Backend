@@ -12,13 +12,12 @@ import {
   bootApp,
   E2eApp,
   E2E_PASSWORD,
-  FIXTURE,
   getPublicKey,
-  login,
   PREFIX,
   rsaEncrypt,
   unwrap,
   uniqueSuffix,
+  staffToken,
 } from './helpers/e2e-app';
 
 const boot = async (overrides: Record<string, string>) => {
@@ -102,16 +101,12 @@ describe('Reglas de email en modo enforce (e2e real)', () => {
     const user = await ctx.db.extended.users.findFirstOrThrow({
       where: { email },
     });
-    const admin = await login(
-      ctx.http,
-      FIXTURE.admin.email,
-      FIXTURE.admin.password,
-    );
+    const staff = await staffToken();
     const url = `${PREFIX}/admin/users/reference/${user.referenceId}`;
 
     const rejected = await ctx.http
       .put(url)
-      .set(bearer(admin.accessToken))
+      .set(bearer(staff))
       .send({ email: disposable() })
       .expect(422);
 
@@ -121,7 +116,7 @@ describe('Reglas de email en modo enforce (e2e real)', () => {
     expect(await exists(ctx, email)).toBe(true);
     await ctx.http
       .put(url)
-      .set(bearer(admin.accessToken))
+      .set(bearer(staff))
       .send({ email: allowed() })
       .expect(200);
   });

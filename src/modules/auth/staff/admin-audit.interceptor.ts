@@ -10,8 +10,8 @@ import { getClientIp } from '@common/helpers/client-ip.helper';
 import { STAFF_PRINCIPAL, StaffRequest } from './staff-principal';
 
 /**
- * Deja al staff autenticado como actor de auditoría (`app.current_user_id`) durante la request:
- * `StaffMembers.referenceId` o, con el JWT propio, `Users.referenceId`.
+ * Deja al staff autenticado (`StaffMembers.referenceId`) como actor de auditoría
+ * (`app.current_user_id`) durante la request.
  */
 @Injectable()
 export class AdminAuditInterceptor implements NestInterceptor {

@@ -6,6 +6,8 @@
  */
 import { Test } from '@nestjs/testing';
 import { INestApplication, VersioningType } from '@nestjs/common';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { GUARDIAN_KEY_RESOLVER } from '../../../src/modules/auth/staff/guardian-token.verifier';
 import { ConfigService } from '@nestjs/config';
 import { constants, publicEncrypt, randomBytes } from 'crypto';
 import request = require('supertest');
@@ -75,12 +77,50 @@ export interface E2eApp {
 export const unwrap = (body: any) =>
   body && body.data !== undefined ? body.data : body;
 
-export async function bootApp(): Promise<E2eApp> {
+/** Par ES256 con el que el arnés firma los tokens de staff ya canjeados. */
+const staffKeys = generateKeyPair('ES256');
+
+/**
+ * Token de staff como el que entrega el canje (RFC 8693) del BFF del backoffice. Lo acepta una app
+ * arrancada con las claves locales (por defecto en `bootApp`).
+ */
+export async function staffToken(
+  permissions: string[] = ['admin:all'],
+  email: string = FIXTURE.admin.email,
+): Promise<string> {
+  return new SignJWT({
+    acr: 'urn:guardian:acr:2',
+    tid: process.env.GUARDIAN_TENANT_ID,
+    act: { sub: process.env.TRUSTED_ADMIN_ACTORS?.split(',')[0] },
+    permissions,
+    email,
+    name: 'Staff E2E',
+  })
+    .setProtectedHeader({ alg: 'ES256', kid: 'e2e-staff', typ: 'at+jwt' })
+    .setIssuer(process.env.GUARDIAN_ISSUER as string)
+    .setAudience(process.env.GUARDIAN_AUDIENCE || 'urn:tekoapp:admin')
+    .setSubject(`e2e-staff-${email}`)
+    .setIssuedAt()
+    .setExpirationTime('30m')
+    .sign((await staffKeys).privateKey);
+}
+
+/** `localStaffKeys: false` deja que `/admin` use el JWKS configurado. */
+export async function bootApp({
+  localStaffKeys = true,
+}: { localStaffKeys?: boolean } = {}): Promise<E2eApp> {
   // Defensa en profundidad: si alguien corre jest directo sin el CLI, igual no debe tocar Supabase.
   assertSafeEnv(process.env);
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (localStaffKeys) {
+    const publicKey = await exportJWK((await staffKeys).publicKey);
+    builder
+      .overrideProvider(GUARDIAN_KEY_RESOLVER)
+      .useValue(
+        createLocalJWKSet({ keys: [{ ...publicKey, kid: 'e2e-staff' }] }),
+      );
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.setGlobalPrefix('/tekoapp-backend/api');

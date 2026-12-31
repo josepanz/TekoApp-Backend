@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
- * Suite: dos emisores — `/admin/*` solo para staff (emisor externo o, en transición, JWT propio con
- * permisos de staff); el resto de las rutas solo con JWT propio. El emisor externo es un JWKS local
+ * Suite: dos emisores — `/admin/*` solo con un token de staff del emisor externo canjeado por un
+ * servicio de confianza; el resto de las rutas solo con JWT propio. El emisor externo es un JWKS local
  * (ES256 generado en el test y servido por http en un puerto libre).
  * Casos: CP-BE-ADM-020..031 y 050..052 (ver test/qa/casos/CP-ADM.md)
  * Tipo: e2e   Prioridad: P0
@@ -33,6 +33,7 @@ import {
 
 const AUDIENCE = 'urn:tekoapp:admin';
 const TENANT = 'ten_e2e_staff';
+const ACTOR = 'e2e-core-bff';
 const ADMIN_URL = `${PREFIX}/admin/audit-logs`;
 
 interface TokenOptions {
@@ -60,6 +61,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     new SignJWT({
       acr: 'urn:guardian:acr:2',
       tid: TENANT,
+      act: { sub: ACTOR },
       permissions: ['admin:all'],
       email: 'staff@guardian.e2e.local',
       name: 'Staff E2E',
@@ -78,9 +80,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
       .setExpirationTime(o.expiresIn ?? '5m')
       .sign(o.key ?? privateKey);
 
-  const boot = async (legacy: boolean) => {
-    process.env.ADMIN_LEGACY_STAFF_TOKENS = String(legacy);
-    ctx = await bootApp();
+  const boot = async () => {
+    ctx = await bootApp({ localStaffKeys: false });
     http = ctx.http;
     db = ctx.app.get(PrismaDatasource);
   };
@@ -117,7 +118,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
     process.env.GUARDIAN_JWKS_URI = `${issuer}/jwks`;
     process.env.GUARDIAN_AUDIENCE = AUDIENCE;
     process.env.GUARDIAN_TENANT_ID = TENANT;
-    await boot(true);
+    process.env.TRUSTED_ADMIN_ACTORS = ACTOR;
+    await boot();
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
     client = (await registerUser(http, 'adm', 'Cliente')).token;
@@ -130,7 +132,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
       'GUARDIAN_ISSUER',
       'GUARDIAN_JWKS_URI',
       'GUARDIAN_TENANT_ID',
-      'ADMIN_LEGACY_STAFF_TOKENS',
+      'TRUSTED_ADMIN_ACTORS',
     ]) {
       process.env[key] = '';
     }
@@ -156,6 +158,9 @@ describe('Dos emisores en /admin (e2e real)', () => {
       ['sin permissions', { claims: { permissions: undefined } }],
       ['vencido', { expiresIn: '-1m' }],
       ['kid', { header: { kid: 'desconocido' } }],
+      ['sin canje', { claims: { act: undefined } }],
+      ['actor ajeno', { claims: { act: { sub: 'otro-servicio' } } }],
+      ['tenant ajeno', { claims: { tid: 'ten_ajeno' } }],
     ];
     for (const [name, options] of cases) {
       const res = await http.get(ADMIN_URL).set(bearer(await sign(options)));
@@ -237,8 +242,8 @@ describe('Dos emisores en /admin (e2e real)', () => {
   });
 
   // CP-BE-ADM-023
-  it('en transición, un token de cliente en /admin responde 403', async () => {
-    await http.get(ADMIN_URL).set(bearer(client)).expect(403);
+  it('el JWT propio de un cliente en /admin responde 401', async () => {
+    await http.get(ADMIN_URL).set(bearer(client)).expect(401);
   });
 
   // CP-BE-ADM-024
@@ -303,8 +308,9 @@ describe('Dos emisores en /admin (e2e real)', () => {
   });
 
   // CP-BE-ADM-028
-  it('en transición, el JWT propio de un usuario con permisos de staff entra a /admin', async () => {
-    await http.get(ADMIN_URL).set(bearer(admin)).expect(200);
+  it('el JWT propio de un usuario con permisos de staff ya no entra a /admin', async () => {
+    await http.get(ADMIN_URL).set(bearer(admin)).expect(401);
+    await http.get(`${PREFIX}/auth/me`).set(bearer(admin)).expect(200);
   });
 
   // CP-BE-ADM-029
@@ -346,7 +352,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     await http
       .get(`${PREFIX}/ADMIN/Audit-Logs`)
       .set(bearer(client))
-      .expect(403);
+      .expect(401);
   });
 
   // CP-BE-ADM-034
@@ -355,7 +361,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     await ctx.close();
     process.env.GUARDIAN_JWKS_URI = 'http://127.0.0.1:1/jwks';
     try {
-      await boot(true);
+      await boot();
       const res = await http
         .get(ADMIN_URL)
         .set(bearer(await sign()))
@@ -364,7 +370,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     } finally {
       await ctx.close();
       process.env.GUARDIAN_JWKS_URI = jwksUri;
-      await boot(true);
+      await boot();
     }
   });
 
@@ -458,7 +464,7 @@ describe('Dos emisores en /admin (e2e real)', () => {
     const token = await sign({ subject });
     const pro = await createApprovedPro(
       http,
-      admin,
+      token,
       await plomeriaCategoryId(http),
     );
     for (const action of ['suspend', 'reactivate']) {
@@ -486,19 +492,5 @@ describe('Dos emisores en /admin (e2e real)', () => {
         email: 'staff@guardian.e2e.local',
       });
     }
-  });
-
-  // CP-BE-ADM-031
-  it('con la transición apagada el JWT propio responde 401 en /admin (staff y cliente)', async () => {
-    await ctx.close();
-    await boot(false);
-
-    await http.get(ADMIN_URL).set(bearer(admin)).expect(401);
-    await http.get(ADMIN_URL).set(bearer(client)).expect(401);
-    await http
-      .get(ADMIN_URL)
-      .set(bearer(await sign()))
-      .expect(200);
-    await http.get(`${PREFIX}/auth/me`).set(bearer(admin)).expect(200);
   });
 });

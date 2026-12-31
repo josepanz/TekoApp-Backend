@@ -21,6 +21,7 @@ import {
   login,
   PREFIX,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -45,6 +46,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
+  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
   let pro: ApprovedPro;
@@ -56,10 +58,11 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    proOther = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, staff, categoryId);
+    proOther = await createApprovedPro(http, staff, categoryId);
   });
 
   afterAll(async () => {
@@ -200,7 +203,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         (await get(`/ratings/${ratingRef}`, admin).expect(200)).body,
       );
       expect(adm.userId).toBe(a.pk);
-      const all = list(await get('/admin/ratings', admin).expect(200));
+      const all = list(await get('/admin/ratings', staff).expect(200));
       expect(all.find((x) => x.referenceId === ratingRef).userId).toBe(a.pk);
     });
 
@@ -403,7 +406,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         assertEnvelope(res);
       }
       const c = await registerUser(http, 'w4c', 'Comun');
-      assertEnvelope(await get('/admin/ratings', c.token).expect(403));
+      assertEnvelope(await get('/admin/ratings', c.token).expect(401));
     });
   });
 
@@ -845,12 +848,12 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         reason: 'POOR_SERVICE_QUALITY',
         description: 'El trabajo quedó mal terminado',
       });
-    const claim = (ref: string, token = admin) =>
+    const claim = (ref: string, token = staff) =>
       http.patch(`${PREFIX}/admin/disputes/${ref}/claim`).set(bearer(token));
     const resolve = (
       ref: string,
       body: Record<string, unknown>,
-      token = admin,
+      token = staff,
     ) =>
       http
         .patch(`${PREFIX}/admin/disputes/${ref}/resolve`)
@@ -875,9 +878,9 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     it('claim y resolve: un cliente, el profesional del pago y otro profesional reciben 403; sin token 401', async () => {
       const { c, d } = await newDispute();
       for (const t of [c.token, pro.token, proOther.token]) {
-        await claim(d.referenceId, t).expect(403);
+        await claim(d.referenceId, t).expect(401);
         await resolve(d.referenceId, { resolution: 'NO_REFUND' }, t).expect(
-          403,
+          401,
         );
       }
       await http

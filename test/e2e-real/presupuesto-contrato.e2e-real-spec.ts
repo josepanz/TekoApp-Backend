@@ -19,6 +19,7 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -47,6 +48,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
+  let staff: string;
   let clienteA: string;
   let clienteB: string;
   let categoryId: number;
@@ -59,6 +61,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     clienteA = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
@@ -67,8 +70,8 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     ).accessToken;
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    proX = await createApprovedPro(http, admin, categoryId);
-    proY = await createApprovedPro(http, admin, categoryId);
+    proX = await createApprovedPro(http, staff, categoryId);
+    proY = await createApprovedPro(http, staff, categoryId);
   });
 
   afterAll(async () => {
@@ -139,10 +142,10 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         .post(`${PREFIX}/admin/material-catalog`)
         .set(bearer(clienteA))
         .send(body)
-        .expect(403);
+        .expect(401);
       const created = await http
         .post(`${PREFIX}/admin/material-catalog`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send(body);
       expect([200, 201]).toContain(created.status);
       const ref = unwrap(created.body).referenceId;
@@ -273,7 +276,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         (
           await http
             .post(`${PREFIX}/admin/material-catalog`)
-            .set(bearer(admin))
+            .set(bearer(staff))
             .send({
               categoryId,
               name,
@@ -884,10 +887,10 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/contracts`)
         .set(bearer(clienteA))
-        .expect(403);
+        .expect(401);
       const res = await http
         .get(`${PREFIX}/admin/contracts`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(Array.isArray(unwrap(res.body).data)).toBe(true);
     });

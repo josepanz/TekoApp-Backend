@@ -98,11 +98,8 @@ export const configSchema = Joi.object({
     .pattern(/\d+$/)
     .allow('')
     .default('urn:guardian:acr:2'),
-  ADMIN_LEGACY_STAFF_TOKENS: Joi.boolean()
-    .truthy('1')
-    .falsy('0')
-    .empty('')
-    .default(true),
+  // `act.sub` de los tokens de staff canjeados (BFF del backoffice), separados por coma.
+  TRUSTED_ADMIN_ACTORS: Joi.string().allow('').optional(),
 
   // Expiración de contraseña en días. Opcional; sin setear o `0` = expiración indefinida
   // (default ya decidido). Si es > 0, al rotar la contraseña se calcula `expiredAt = ahora + N días`.

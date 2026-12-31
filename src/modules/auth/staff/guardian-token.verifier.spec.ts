@@ -25,6 +25,7 @@ const mockConfig = {
     guardian: {
       issuer: 'https://guardian.test',
       tenantId: 'ten_propio',
+      trustedActors: ['core-bff'],
       audience: 'urn:tekoapp:admin',
       minAcr: 'urn:guardian:acr:2',
     },
@@ -60,6 +61,7 @@ describe('GuardianTokenVerifier', () => {
     new SignJWT({
       acr: 'urn:guardian:acr:2',
       tid: 'ten_propio',
+      act: { sub: 'core-bff' },
       permissions: ['admin:all'],
       email: 'staff@guardian.test',
       name: 'Staff Uno',
@@ -150,21 +152,11 @@ describe('GuardianTokenVerifier', () => {
     });
   });
 
-  it('reconoce como propios solo los tokens que declaran el emisor', async () => {
-    const own = await sign();
-    const other = await sign({ issuer: 'https://otro.test' });
-
-    expect(verifier.claimsToBeIssuer(own)).toBe(true);
-    expect(verifier.claimsToBeIssuer(other)).toBe(false);
-    expect(verifier.claimsToBeIssuer('no-es-un-jwt')).toBe(false);
-  });
-
   it('queda apagado sin claves o sin issuer', async () => {
     const off = new GuardianTokenVerifier(mockConfig as never, null);
     const token = await sign();
 
     expect(off.enabled).toBe(false);
-    expect(off.claimsToBeIssuer(token)).toBe(false);
     await expect(off.verify(token)).rejects.toThrow();
   });
 
@@ -199,6 +191,18 @@ describe('GuardianTokenVerifier', () => {
 
     await expect(verifier.verify(token)).rejects.toMatchObject({
       claim: 'tid',
+    });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['sin actor (token no canjeado)', { act: undefined }],
+    ['canjeado por un servicio fuera de la lista', { act: { sub: 'otro' } }],
+    ['con un actor mal formado', { act: 'core-bff' }],
+  ])('rechaza un token %s', async (_case, claims) => {
+    const token = await sign({ claims });
+
+    await expect(verifier.verify(token)).rejects.toMatchObject({
+      claim: 'act',
     });
   });
 });

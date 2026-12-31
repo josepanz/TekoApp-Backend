@@ -13,6 +13,7 @@ const KEYS = [
   'PUBLIC_CLIENT_IDS',
   'GUARDIAN_TENANT_ID',
   'TRUSTED_CLIENT_IDS',
+  'TRUSTED_ADMIN_ACTORS',
   'EMAIL_RULES_MODE',
   'EMAIL_RULES_RULESET',
   'EMAIL_REQUIRE_TLS',
@@ -72,6 +73,16 @@ describe('configuración de clientes y reglas de email', () => {
       trustedClientIds: ['cl_bff', 'cl_otro'],
     });
     expect(config.adminAuth.guardian.tenantId).toBe('ten_propio');
+  });
+
+  it('debe leer los actores de confianza de /admin', () => {
+    expect(APP_CONFIG().adminAuth.guardian.trustedActors).toEqual([]);
+    process.env.TRUSTED_ADMIN_ACTORS = 'core-bff, otro,';
+
+    expect(APP_CONFIG().adminAuth.guardian.trustedActors).toEqual([
+      'core-bff',
+      'otro',
+    ]);
   });
 
   it('debe exigir el tenant cuando hay emisor', () => {

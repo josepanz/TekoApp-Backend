@@ -22,6 +22,7 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import {
   ApprovedPro,
@@ -47,6 +48,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
+  let staff: string;
   let adminUserId: number;
   let categoryId: number;
   let serviceTypeId: number;
@@ -59,6 +61,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     const me = await db.extended.users.findFirst({
       where: { email: FIXTURE.admin.email },
       select: { id: true },
@@ -66,8 +69,8 @@ describe('M6 Pagos y promos (e2e real)', () => {
     adminUserId = me!.id;
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    proOther = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, staff, categoryId);
+    proOther = await createApprovedPro(http, staff, categoryId);
   });
 
   afterAll(async () => {
@@ -557,29 +560,29 @@ describe('M6 Pagos y promos (e2e real)', () => {
         '/admin/payments/trends',
         '/admin/payments/export',
       ]) {
-        await http.get(`${PREFIX}${path}`).set(bearer(c.token)).expect(403);
+        await http.get(`${PREFIX}${path}`).set(bearer(c.token)).expect(401);
       }
       const all = unwrap(
         (
           await http
             .get(`${PREFIX}/admin/payments`)
-            .set(bearer(admin))
+            .set(bearer(staff))
             .expect(200)
         ).body,
       ) as any[];
       expect(all.map((p) => p.referenceId)).toContain(payment.referenceId);
       await http
         .get(`${PREFIX}/admin/payments/summary`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       await http
         .get(`${PREFIX}/admin/payments/trends`)
         .query({ days: 7 })
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       const csv = await http
         .get(`${PREFIX}/admin/payments/export`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       expect(csv.headers['content-type']).toContain('csv');
     });
@@ -655,7 +658,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const total = Number(p.totalAmount);
       const part = Math.floor((total / 4) * 100) / 100;
       for (let i = 1; i <= 3; i++) {
-        const r = await refund(p.referenceId, admin, part).expect(200);
+        const r = await refund(p.referenceId, staff, part).expect(200);
         expect(unwrap(r.body).status).toBe('PARTIAL_REFUNDED');
         expect((await refunded(p.referenceId)).refunded).toBeCloseTo(
           part * i,
@@ -663,9 +666,9 @@ describe('M6 Pagos y promos (e2e real)', () => {
         );
       }
       const rest = Math.round((total - part * 3) * 100) / 100;
-      const last = await refund(p.referenceId, admin, rest).expect(200);
+      const last = await refund(p.referenceId, staff, rest).expect(200);
       expect(unwrap(last.body).status).toBe('REFUNDED');
-      assertEnvelope(await refund(p.referenceId, admin, 0.01).expect(400));
+      assertEnvelope(await refund(p.referenceId, staff, 0.01).expect(400));
       expect((await refunded(p.referenceId)).refunded).toBeCloseTo(total, 2);
     });
 
@@ -673,10 +676,10 @@ describe('M6 Pagos y promos (e2e real)', () => {
     it('un reembolso por encima del total (o del saldo) -> 400 y no se modifica nada', async () => {
       const p = await adminPayment();
       const total = Number(p.totalAmount);
-      assertEnvelope(await refund(p.referenceId, admin, total + 1).expect(400));
+      assertEnvelope(await refund(p.referenceId, staff, total + 1).expect(400));
       expect((await refunded(p.referenceId)).refunded).toBe(0);
-      await refund(p.referenceId, admin, total - 10).expect(200);
-      await refund(p.referenceId, admin, 10.01).expect(400);
+      await refund(p.referenceId, staff, total - 10).expect(200);
+      await refund(p.referenceId, staff, 10.01).expect(400);
       expect((await refunded(p.referenceId)).refunded).toBeCloseTo(
         total - 10,
         2,
@@ -686,26 +689,26 @@ describe('M6 Pagos y promos (e2e real)', () => {
     // CP-BE-PAY-022
     it('reembolso con monto inválido (0, negativo) o motivo inválido -> 400; pago PENDING no reembolsable -> 400; inexistente 404', async () => {
       const p = await adminPayment();
-      await refund(p.referenceId, admin, 0).expect(400);
-      await refund(p.referenceId, admin, -3).expect(400);
+      await refund(p.referenceId, staff, 0).expect(400);
+      await refund(p.referenceId, staff, -3).expect(400);
       await http
         .post(`${PREFIX}/admin/payments/${p.referenceId}/refund`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({ amount: 5, reason: 'porque si' })
         .expect(400);
       const svc = await done(admin);
       const pending = unwrap(
         (await pay(admin, paymentBody(svc.referenceId, pro)).expect(201)).body,
       );
-      await refund(pending.referenceId, admin, 5).expect(400);
-      await refund(UNKNOWN_UUID, admin, 5).expect(404);
+      await refund(pending.referenceId, staff, 5).expect(400);
+      await refund(UNKNOWN_UUID, staff, 5).expect(404);
     });
 
     // CP-BE-PAY-023
     it('un cliente sin permiso de auditoría no puede reembolsar (403), ni siquiera su propio pago', async () => {
       const c = await newClient();
       const { payment } = await completedPayment(c);
-      await refund(payment.referenceId, c.token, 10).expect(403);
+      await refund(payment.referenceId, c.token, 10).expect(401);
       expect((await refunded(payment.referenceId)).refunded).toBe(0);
     });
 
@@ -713,7 +716,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     it('DEF-BE-038: el staff (payments.audit:read) puede reembolsar el pago de un cliente', async () => {
       const c = await newClient();
       const { payment } = await completedPayment(c);
-      const r = await refund(payment.referenceId, admin, 10);
+      const r = await refund(payment.referenceId, staff, 10);
       expect(r.status).toBe(200);
       expect((await refunded(payment.referenceId)).refunded).toBe(10);
     });
@@ -725,8 +728,8 @@ describe('M6 Pagos y promos (e2e real)', () => {
         const total = Number(p.totalAmount);
         const amount = Math.round(total * 0.6 * 100) / 100;
         const [a, b] = await Promise.all([
-          refund(p.referenceId, admin, amount),
-          refund(p.referenceId, admin, amount),
+          refund(p.referenceId, staff, amount),
+          refund(p.referenceId, staff, amount),
         ]);
         expect([a.status, b.status].sort()).toEqual([200, 400]);
         const s = await refunded(p.referenceId);
@@ -744,8 +747,8 @@ describe('M6 Pagos y promos (e2e real)', () => {
         const half = Math.floor((total / 2) * 100) / 100;
         const rest = Math.round((total - half) * 100) / 100;
         const [a, b] = await Promise.all([
-          refund(p.referenceId, admin, half),
-          refund(p.referenceId, admin, rest),
+          refund(p.referenceId, staff, half),
+          refund(p.referenceId, staff, rest),
         ]);
         expect([a.status, b.status]).toEqual([200, 200]);
         const s = await refunded(p.referenceId);
@@ -1016,7 +1019,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
         .delete(`${PREFIX}/admin/promotions/${promo.id}`)
         .set(bearer(u.token));
       expect([created.status, edited.status, removed.status]).toEqual([
-        403, 403, 403,
+        401, 401, 401,
       ]);
       const after = await db.extended.promotion.findUnique({
         where: { id: promo.id },
@@ -1037,7 +1040,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       };
       const res = await http
         .post(`${PREFIX}/admin/promotions`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send(body);
       expect(res.status).toBe(201);
       const stored = await db.extended.promotion.findUnique({
@@ -1050,7 +1053,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
     const createByApi = (extra: Record<string, unknown>) =>
       http
         .post(`${PREFIX}/admin/promotions`)
-        .set(bearer(admin))
+        .set(bearer(staff))
         .send({
           code: code('R'),
           name: 'Promo con reglas',
@@ -1381,12 +1384,12 @@ describe('M6 Pagos y promos (e2e real)', () => {
           description: 'El trabajo quedó mal terminado',
           ...body,
         });
-    const claim = (ref: string, token = admin) =>
+    const claim = (ref: string, token = staff) =>
       http.patch(`${PREFIX}/admin/disputes/${ref}/claim`).set(bearer(token));
     const resolve = (
       ref: string,
       body: Record<string, unknown>,
-      token = admin,
+      token = staff,
     ) =>
       http
         .patch(`${PREFIX}/admin/disputes/${ref}/resolve`)
@@ -1449,7 +1452,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const d = unwrap(
         (await open(payment.referenceId, c.token).expect(201)).body,
       );
-      await claim(d.referenceId, c.token).expect(403);
+      await claim(d.referenceId, c.token).expect(401);
       const cl = unwrap((await claim(d.referenceId).expect(200)).body);
       expect(cl.status).toBe('UNDER_REVIEW');
       assertEnvelope(await claim(d.referenceId).expect(409));
@@ -1577,11 +1580,11 @@ describe('M6 Pagos y promos (e2e real)', () => {
       await http
         .get(`${PREFIX}/admin/disputes`)
         .set(bearer(c.token))
-        .expect(403);
+        .expect(401);
       const res = await http
         .get(`${PREFIX}/admin/disputes`)
         .query({ status: 'OPEN' })
-        .set(bearer(admin))
+        .set(bearer(staff))
         .expect(200);
       const body = unwrap(res.body);
       expect(Array.isArray(body.data)).toBe(true);
@@ -1841,7 +1844,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
         (
           await http
             .get(`${PREFIX}/admin/payments/refunds/pending-manual`)
-            .set(bearer(admin))
+            .set(bearer(staff))
             .expect(200)
         ).body,
       ) as any[];

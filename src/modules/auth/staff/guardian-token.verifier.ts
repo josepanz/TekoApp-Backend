@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
-import { decodeJwt, errors, jwtVerify, JWTVerifyGetKey } from 'jose';
+import { errors, jwtVerify, JWTVerifyGetKey } from 'jose';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 
 /** Resolvedor de claves públicas del emisor (JWKS remoto, cacheado por `kid`); `null` = apagado. */
@@ -55,23 +55,17 @@ export class GuardianTokenVerifier implements OnModuleInit {
   onModuleInit(): void {
     if (!this.enabled) {
       this.logger.warn(
-        'GUARDIAN_ISSUER o GUARDIAN_JWKS_URI sin configurar: el emisor de staff externo queda apagado',
+        'GUARDIAN_ISSUER o GUARDIAN_JWKS_URI sin configurar: `/admin/*` queda inaccesible',
+      );
+    } else if (this.config.adminAuth.guardian.trustedActors.length === 0) {
+      this.logger.warn(
+        'TRUSTED_ADMIN_ACTORS vacía: se rechaza todo token de staff',
       );
     }
   }
 
   get enabled(): boolean {
     return Boolean(this.config.adminAuth.guardian.issuer && this.keys);
-  }
-
-  /** `true` si el token DICE ser del emisor externo (sin verificar todavía). */
-  claimsToBeIssuer(token: string): boolean {
-    if (!this.enabled) return false;
-    try {
-      return decodeJwt(token).iss === this.config.adminAuth.guardian.issuer;
-    } catch {
-      return false;
-    }
   }
 
   /** Separa "el token no corresponde a ninguna clave" de "no hay claves para comparar". */
@@ -94,7 +88,7 @@ export class GuardianTokenVerifier implements OnModuleInit {
   /** Verifica firma y claims; lanza si algo no cumple. */
   async verify(token: string): Promise<GuardianClaims> {
     if (!this.enabled) throw new errors.JWTInvalid('issuer disabled');
-    const { issuer, audience, minAcr, tenantId } =
+    const { issuer, audience, minAcr, tenantId, trustedActors } =
       this.config.adminAuth.guardian;
 
     const { payload } = await jwtVerify(token, this.resolveKey, {
@@ -109,6 +103,13 @@ export class GuardianTokenVerifier implements OnModuleInit {
     // El emisor es común a todos los tenants: solo vale el propio.
     if (!tenantId || payload['tid'] !== tenantId) {
       throw new errors.JWTClaimValidationFailed('tid', payload, 'tid');
+    }
+
+    // Solo tokens canjeados (RFC 8693) por un servicio de confianza: un token pedido directamente
+    // por otro cliente, con los mismos permisos, no abre `/admin/*`.
+    const actor = (payload['act'] as { sub?: unknown } | undefined)?.sub;
+    if (typeof actor !== 'string' || !trustedActors.includes(actor)) {
+      throw new errors.JWTClaimValidationFailed('act', payload, 'act');
     }
 
     const level = acrLevel(payload['acr']);

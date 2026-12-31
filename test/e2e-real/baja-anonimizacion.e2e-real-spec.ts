@@ -27,6 +27,7 @@ import {
   PREFIX,
   uniqueSuffix,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import {
   acceptConsent,
@@ -50,6 +51,7 @@ describe('Baja de cuenta: no queda PII (e2e real)', () => {
   let mongo: Connection;
   let s3: S3Client;
   let admin: string;
+  let staff: string;
   let categoryId: number;
   let serviceTypeId: number;
 
@@ -61,6 +63,7 @@ describe('Baja de cuenta: no queda PII (e2e real)', () => {
     s3 = ctx.app.get(S3Client, { strict: false });
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
+    staff = await staffToken();
     categoryId = await plomeriaCategoryId(http);
     serviceTypeId = await firstServiceTypeId(http);
   });
@@ -174,7 +177,7 @@ describe('Baja de cuenta: no queda PII (e2e real)', () => {
   // CP-BE-CMP-031
   it('cliente: se borran sus datos, direcciones, reseña, notificaciones, avatar y fotos', async () => {
     const data = identity();
-    const pro = await createApprovedPro(http, admin, categoryId);
+    const pro = await createApprovedPro(http, staff, categoryId);
     const u = await registerUser(http, 'anon', data.firstName);
     const pk = await pkOf(u);
     await db.extended.users.update({
@@ -266,7 +269,7 @@ describe('Baja de cuenta: no queda PII (e2e real)', () => {
   // CP-BE-CMP-032
   it('profesional: se borran documentos, portafolio y documentos de comercio', async () => {
     const data = identity();
-    const p: ApprovedPro = await createApprovedPro(http, admin, categoryId);
+    const p: ApprovedPro = await createApprovedPro(http, staff, categoryId);
     const pk = await pkOf(p);
     await db.extended.users.update({
       where: { id: pk },
@@ -345,7 +348,7 @@ describe('Baja de cuenta: no queda PII (e2e real)', () => {
 
   // CP-BE-CMP-033
   it('no borra un archivo ajeno que la cuenta eliminada mencionaba', async () => {
-    const owner = await createApprovedPro(http, admin, categoryId);
+    const owner = await createApprovedPro(http, staff, categoryId);
     const attacker = await registerUser(http, 'anon', 'Ajeno');
     await db.extended.users.update({
       where: { id: await pkOf(attacker) },

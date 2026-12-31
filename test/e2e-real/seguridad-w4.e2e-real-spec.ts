@@ -22,6 +22,7 @@ import {
   PREFIX,
   rawLogin,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 import { registerUser } from './helpers/w2';
 
@@ -30,6 +31,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
+  let staff: string;
   let adminRefresh: string;
 
   beforeAll(async () => {
@@ -38,6 +40,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     const s = await login(http, FIXTURE.admin.email, FIXTURE.admin.password);
     admin = s.accessToken;
+    staff = await staffToken();
     adminRefresh = s.refreshCookie!.replace('refreshToken=', '');
   });
   afterAll(async () => {
@@ -61,7 +64,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
         [m](`${PREFIX}${url}`)
         .set(bearer(c.token))
         .send(body);
-      expect([m, url, res.status]).toEqual([m, url, 403]);
+      expect([m, url, res.status]).toEqual([m, url, 401]);
     }
   });
 
@@ -80,10 +83,10 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       .post(`${PREFIX}/admin/users/${me.id}/roles`)
       .set(bearer(c.token))
       .send({ roleIds: [adminRole.id] })
-      .expect(403);
+      .expect(401);
     const roles = await http
       .get(`${PREFIX}/admin/roles`)
-      .set(bearer(admin))
+      .set(bearer(staff))
       .expect(200);
     expect(unwrap(roles.body)).toBeDefined();
     const scope = unwrap(
@@ -135,8 +138,8 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
       expect([
         url,
         (await http.get(`${PREFIX}${url}`).set(bearer(c.token))).status,
-      ]).toEqual([url, 403]);
-      const ok = await http.get(`${PREFIX}${url}`).set(bearer(admin));
+      ]).toEqual([url, 401]);
+      const ok = await http.get(`${PREFIX}${url}`).set(bearer(staff));
       expect([url, ok.status]).toEqual([url, 200]);
     }
   });

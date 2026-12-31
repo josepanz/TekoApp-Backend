@@ -16,6 +16,7 @@ import {
   login,
   PREFIX,
   unwrap,
+  staffToken,
 } from './helpers/e2e-app';
 
 describe('Smoke E2E real', () => {
@@ -41,9 +42,10 @@ describe('Smoke E2E real', () => {
     // puede pasar del 1 s que tiene el indicador de Postgres (falso `down` intermitente).
     await http.get('/tekoapp-backend/api/healthcheck');
     const admin = await loginToken(ADMIN.email, ADMIN.password);
+    const staff = await staffToken();
     const res = await http
       .get('/tekoapp-backend/api/v1/admin/healthcheck/details')
-      .set(bearer(admin));
+      .set(bearer(staff));
     // 503 es válido si SOLO falla `storage_disk` (umbral de disco del host de desarrollo, ajeno a
     // la app); lo que se verifica es que la infraestructura Docker del E2E esté realmente arriba.
     expect(res.status).toBe(200);
@@ -83,6 +85,6 @@ describe('Smoke E2E real', () => {
     await http
       .get(`${PREFIX}/admin/ai-disclosures`)
       .set(bearer(token))
-      .expect(403);
+      .expect(401);
   });
 });
