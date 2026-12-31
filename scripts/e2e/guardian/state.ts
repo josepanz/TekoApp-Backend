@@ -57,19 +57,23 @@ export function writeState(state: IGuardianState): void {
 
 /** Variables del compose de guardian; se generan una sola vez por volumen. */
 export function ensureComposeEnv(): void {
-  if (existsSync(COMPOSE_ENV_FILE)) return;
   mkdirSync(STATE_DIR, { recursive: true });
   const values = {
     GUARDIAN_ROOT_V1: randomBytes(32).toString('hex'),
     GUARDIAN_SEED_ADMIN_PASSWORD: `Aa1-${randomBytes(18).toString('base64url')}`,
   };
-  writeFileSync(
-    COMPOSE_ENV_FILE,
-    Object.entries(values)
-      .map(([key, value]) => `${key}=${value}\n`)
-      .join(''),
-    { mode: 0o600 },
-  );
+  try {
+    // `wx`: crea el archivo solo si no existe, sin ventana entre el chequeo y la escritura.
+    writeFileSync(
+      COMPOSE_ENV_FILE,
+      Object.entries(values)
+        .map(([key, value]) => `${key}=${value}\n`)
+        .join(''),
+      { mode: 0o600, flag: 'wx' },
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
 }
 
 export const clearState = (): void =>
