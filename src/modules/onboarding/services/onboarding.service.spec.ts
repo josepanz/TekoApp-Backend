@@ -7,6 +7,7 @@ import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthPasswordService } from '@modules/auth/services/auth-password.service';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailQuotaService } from '@modules/email/services/email-quota.service';
+import { EmailRulesService } from '@modules/email-rules/services/email-rules.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 
@@ -18,6 +19,7 @@ const mockSendEmailByType = jest.fn();
 const mockFindByEmail = jest.fn();
 const mockHashPassword = jest.fn();
 const mockTryAcquire = jest.fn();
+const mockIsAllowed = jest.fn();
 
 // ─── Fixture de usuario creado ────────────────────────────────────────────────
 
@@ -61,9 +63,11 @@ describe('OnboardingService', () => {
   let service: OnboardingService;
 
   beforeEach(async () => {
+    mockIsAllowed.mockResolvedValue(true);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OnboardingService,
+        { provide: EmailRulesService, useValue: { isAllowed: mockIsAllowed } },
         {
           provide: UsersDBService,
           useValue: {
@@ -233,6 +237,24 @@ describe('OnboardingService', () => {
       // Act & Assert
       await expect(service.registerUser(registerPayload)).rejects.toThrow(
         'DB connection lost',
+      );
+    });
+  });
+
+  describe('reglas de email', () => {
+    it('debe terminar sin crear la cuenta ni mandar correo si el email se rechaza', async () => {
+      mockIsAllowed.mockResolvedValue(false);
+
+      await expect(
+        service.registerUser(registerPayload),
+      ).resolves.toBeUndefined();
+
+      expect(mockUsersCreate).not.toHaveBeenCalled();
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+      expect(mockHashPassword).toHaveBeenCalledWith(registerPayload.password);
+      expect(mockIsAllowed).toHaveBeenCalledWith(
+        registerPayload.email,
+        'onboarding',
       );
     });
   });
