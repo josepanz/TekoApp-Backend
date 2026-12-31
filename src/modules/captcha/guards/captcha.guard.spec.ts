@@ -46,8 +46,8 @@ describe('CaptchaGuard', () => {
   };
 
   const failureOf = async (promise: Promise<boolean>) => {
-    const error = await promise.then(
-      () => undefined,
+    const error: HttpException = await promise.then(
+      (): HttpException => undefined,
       (e: unknown) => e as HttpException,
     );
     const body = error?.getResponse() as Record<string, unknown>;
