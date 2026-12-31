@@ -40,7 +40,11 @@ export class ListUsersRequestDTO {
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ example: 'Fernando' })
+  @ApiPropertyOptional({
+    example: 'Fernando',
+    description:
+      'Nombre, apellido o correo (parcial, sin distinguir mayúsculas; cada palabra debe coincidir)',
+  })
   @IsOptional()
   @IsString()
   name?: string;

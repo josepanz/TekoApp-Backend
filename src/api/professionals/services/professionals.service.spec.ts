@@ -60,6 +60,8 @@ const mockHistoryRecord = jest.fn();
 
 const ADMIN = { id: 99, referenceId: 'admin-ref-99' };
 
+const mockFindManyForAdmin = jest.fn();
+
 describe('ProfessionalsService', () => {
   let service: ProfessionalsService;
 
@@ -73,6 +75,7 @@ describe('ProfessionalsService', () => {
             create: mockCreate,
             findMany: mockFindMany,
             findAllForExport: mockFindAllForExport,
+            findManyForAdmin: mockFindManyForAdmin,
             findNearby: mockFindNearby,
             findById: mockFindById,
             findByUserId: mockFindByUserId,
@@ -1222,6 +1225,62 @@ describe('ProfessionalsService', () => {
       await service.getStatusHistory(1, { page: 2, pageSize: 100 } as never);
 
       expect(mockFindStatusHistory).toHaveBeenCalledWith(1, 2, 100);
+    });
+  });
+
+  // CP-BE-ADM-063
+  describe('listForAdmin', () => {
+    it('debe exponer solo los campos del listado y la paginación', async () => {
+      const createdAt = new Date('2026-01-01T00:00:00Z');
+      mockFindManyForAdmin.mockResolvedValue({
+        total: 11,
+        data: [
+          {
+            id: 10,
+            referenceId: 'pro-ref',
+            status: 'SUSPENDED',
+            isActive: false,
+            createdAt,
+            hourlyRate: 5,
+            user: {
+              referenceId: 'user-ref',
+              firstName: 'Ana',
+              lastName: 'Lopez',
+              email: 'ana@example.com',
+              documentNumber: null,
+              phoneNumber: '0981',
+            },
+            category: { name: 'Plomería' },
+          },
+        ],
+      });
+
+      const result = await service.listForAdmin({ search: 'ana' });
+
+      expect(mockFindManyForAdmin).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 10,
+        search: 'ana',
+        status: undefined,
+      });
+      expect(result).toEqual({
+        data: [
+          {
+            id: 10,
+            referenceId: 'pro-ref',
+            userReferenceId: 'user-ref',
+            firstName: 'Ana',
+            lastName: 'Lopez',
+            email: 'ana@example.com',
+            documentNumber: null,
+            status: 'SUSPENDED',
+            categoryName: 'Plomería',
+            isActive: false,
+            createdAt,
+          },
+        ],
+        pagination: { total: 11, page: 1, pageSize: 10, totalPages: 2 },
+      });
     });
   });
 });

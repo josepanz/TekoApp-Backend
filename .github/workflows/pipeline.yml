@@ -130,6 +130,22 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # La app no llega a levantar (le faltan sus demás variables): se verifica solo la migración al arrancar.
+      - name: Migraciones al arrancar la imagen (Postgres efímero)
+        run: |
+          docker run -d --name pg --network host -e POSTGRES_PASSWORD=ci postgres:15-alpine
+          for i in $(seq 1 30); do docker exec pg pg_isready -h 127.0.0.1 -U postgres && break; sleep 2; done
+          start() {
+            timeout 180 docker run --rm --network host -e RUN_MIGRATIONS_ON_START=true \
+              -e "DATABASE_URL=$1" tekoapp-backend:scan
+          }
+          start postgresql://postgres:ci@127.0.0.1:5432/postgres > start.log 2>&1 || true
+          cat start.log
+          grep -q "All migrations have been successfully applied" start.log
+          if start postgresql://postgres:ci@127.0.0.1:1/none; then
+            echo "Con la base inaccesible el contenedor debía salir con error" && exit 1
+          fi
+
       - name: Trivy (vulnerabilidades de la imagen)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

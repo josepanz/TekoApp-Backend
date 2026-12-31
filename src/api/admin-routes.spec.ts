@@ -77,6 +77,7 @@ const STAFF_ROUTES = [
   'POST /admin/payments/:id/refund',
   'POST /admin/professional-document-types',
   'PATCH /admin/professional-document-types/:referenceId',
+  'GET /admin/professionals',
   'GET /admin/professionals/:id/status-history',
   'POST /admin/professionals/:id/verify',
   'POST /admin/professionals/:id/suspend',
@@ -122,6 +123,9 @@ const USER_ROUTES = [
   'GET /healthcheck',
 ];
 
+/** Rutas de staff cuyo path sin /admin es otra ruta de usuario (no un alias viejo). */
+const OWN_USER_ROUTE = ['GET /admin/professionals'];
+
 /** Contraseña propia del usuario: es una ruta de usuario, no de staff. */
 const PERMISSION_EXCEPTIONS = ['PUT /auth/change-password'];
 
@@ -143,7 +147,7 @@ describe('Rutas de staff bajo /admin', () => {
     expect(matches[0].hasPermissions).toBe(true);
   });
 
-  it.each(STAFF_ROUTES)(
+  it.each(STAFF_ROUTES.filter((route) => !OWN_USER_ROUTE.includes(route)))(
     'no debe conservar el alias anterior de %s',
     (route) => {
       // Act

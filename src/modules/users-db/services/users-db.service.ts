@@ -137,6 +137,7 @@ export class UsersDBService {
             OR: [
               { firstName: { contains: term, mode: ilike } },
               { lastName: { contains: term, mode: ilike } },
+              { email: { contains: term, mode: ilike } },
             ],
           }))
       : undefined;

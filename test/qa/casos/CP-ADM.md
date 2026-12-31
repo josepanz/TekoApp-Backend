@@ -64,3 +64,16 @@ E2E en `test/e2e-real/admin-emisor.e2e-real-spec.ts`, con token del emisor exter
 | CP-BE-ADM-050 | Actualizar un rol registra al staff | crear y actualizar un rol | `lastChangedBy` y `audit_logs.changedBy` = referenceId del staff |
 | CP-BE-ADM-051 | Asignar roles y permisos registra al staff | asignar un rol y un permiso a un usuario | `assignedBy` y `createdBy` = referenceId del staff |
 | CP-BE-ADM-052 | El historial resuelve al staff | suspender y reactivar un profesional, leer `status-history` | actor con referenceId, nombre y email del staff |
+
+## Buscador de profesionales y arranque con migraciones (2026-12-31)
+
+| ID | Título | Prio | Resultado esperado |
+|---|---|---|---|
+| CP-BE-ADM-060 | Buscar profesionales por nombre, correo o documento | P1 | cada palabra coincide en algún campo; incluye suspendidos |
+| CP-BE-ADM-061 | Listar sin filtros | P2 | todos los estados, más recientes primero |
+| CP-BE-ADM-062 | `GET /admin/professionals` exige permiso | P0 | solo `professionals:read` o `admin:all` |
+| CP-BE-ADM-063 | El listado no filtra datos de más | P1 | sin teléfono ni tarifas |
+| CP-BE-ADM-064 | Buscar usuarios por correo con `name` | P1 | `name` coincide también con el correo |
+| CP-BE-OPS-001 | Migrar al arrancar (`RUN_MIGRATIONS_ON_START=true`) | P0 | aplica migraciones y levanta la app |
+| CP-BE-OPS-002 | Fallo de migración | P0 | el contenedor sale con código distinto de 0 sin levantar la app |
+

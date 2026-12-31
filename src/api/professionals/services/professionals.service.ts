@@ -41,6 +41,7 @@ import {
   UpdateProfessionalLocationRequestDTO,
   VerifyProfessionalRequestDTO,
   GetProfessionalStatusHistoryQueryDTO,
+  AdminProfessionalsListQueryDTO,
 } from '../dtos/request';
 import {
   ProfessionalDetailResponseDTO,
@@ -49,6 +50,7 @@ import {
   ProfessionalReviewsListResponseDTO,
   ProfessionalStatsResponseDTO,
   ProfessionalStatusHistoryResponseDTO,
+  AdminProfessionalsListResponseDTO,
 } from '../dtos/response';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -169,6 +171,41 @@ export class ProfessionalsService {
 
   // Mismos filtros que getProfessionals, sin paginar — el volumen lo controla el filtro, no
   // una página.
+  async listForAdmin(
+    query: AdminProfessionalsListQueryDTO,
+  ): Promise<AdminProfessionalsListResponseDTO> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 10;
+    const { data, total } = await this.professionalsDb.findManyForAdmin({
+      page,
+      pageSize,
+      search: query.search,
+      status: query.status,
+    });
+
+    return {
+      data: data.map(({ user, category, ...professional }) => ({
+        id: professional.id,
+        referenceId: professional.referenceId,
+        userReferenceId: user.referenceId,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        documentNumber: user.documentNumber,
+        status: professional.status,
+        categoryName: category.name,
+        isActive: professional.isActive,
+        createdAt: professional.createdAt,
+      })),
+      pagination: {
+        total,
+        page,
+        pageSize,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    };
+  }
+
   async exportToCsv(
     query: GetProfessionalsListQueryDTO,
   ): Promise<IDownloadResponse> {

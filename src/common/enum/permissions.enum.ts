@@ -63,6 +63,7 @@ export const PERMISSIONS = {
     REVIEW: 'professional-portfolio.review:manage',
   },
   PROFESSIONALS: {
+    READ: 'professionals:read',
     VERIFY: 'professionals.verification:manage',
   },
   CATEGORIES: {
