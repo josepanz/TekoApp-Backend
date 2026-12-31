@@ -1,3 +1,7 @@
+## 2.1.0-develop.31 (2026-12-31)
+
+* feat(auth): MFA TOTP opcional con códigos de recuperación (#92) ([9d08376](https://github.com/tekoapp/TekoApp-Backend/commit/9d08376)), closes [#92](https://github.com/tekoapp/TekoApp-Backend/issues/92)
+
 ## 2.1.0-develop.30 (2026-12-30)
 
 * feat(auth): exigir captcha en las rutas públicas de cuenta (#91) ([a4836fd](https://github.com/tekoapp/TekoApp-Backend/commit/a4836fd)), closes [#91](https://github.com/tekoapp/TekoApp-Backend/issues/91)
