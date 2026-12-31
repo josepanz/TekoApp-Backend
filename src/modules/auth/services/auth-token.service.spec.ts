@@ -92,17 +92,6 @@ function sidPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function legacyPayload(overrides: Record<string, unknown> = {}) {
-  return {
-    tokenType: 'refreshToken',
-    sub: 'ref-uuid-123',
-    jti: 'jti-legacy',
-    iat: nowSeconds(),
-    exp: nowSeconds() + 3600,
-    ...overrides,
-  };
-}
-
 function buildSession(overrides: Record<string, unknown> = {}) {
   return {
     id: 10,
@@ -466,83 +455,23 @@ describe('AuthTokenService', () => {
     });
   });
 
-  describe('refreshSession: tokens previos sin sid', () => {
-    it('crea la sesión y rota', async () => {
-      verify.mockReturnValue(legacyPayload());
-      mockSessionFind.mockResolvedValue(null);
+  describe('refresh sin sid', () => {
+    beforeEach(() => verify.mockReturnValue(sidPayload({ sid: undefined })));
 
-      const result = await service.refreshSession('rt', {
-        userAgent: 'ua',
-        ipAddress: '1.1.1.1',
-      });
-
-      const [[, payload]] = signedCalls('refreshToken');
-      expect(mockSessionCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 1,
-          familyId: payload.sid,
-          currentTokenHash: sha(payload.jti),
-          previousTokenHash: sha('jti-legacy'),
-          rotatedAt: expect.any(Date) as Date,
-          userAgent: 'ua',
-          ipAddress: '1.1.1.1',
-        }),
-      );
-      expect(result.refreshToken).toBe('refreshToken-signed');
-    });
-
-    it('usa siempre la misma familia para el mismo token (una sola migración)', async () => {
-      verify.mockReturnValue(legacyPayload());
-      mockSessionFind.mockResolvedValue(null);
-
-      await service.refreshSession('rt');
-      await service.refreshSession('rt');
-
-      const calls = mockSessionCreate.mock.calls as [{ familyId: string }][];
-      expect(calls[0][0].familyId).toBe(calls[1][0].familyId);
-    });
-
-    it('si otra petición ya lo migró (conflicto único), cae en la gracia', async () => {
-      verify.mockReturnValue(legacyPayload());
-      mockSessionFind.mockResolvedValueOnce(null).mockResolvedValueOnce(
-        buildSession({
-          previousTokenHash: sha('jti-legacy'),
-          rotatedAt: new Date(),
-        }),
-      );
-      mockSessionCreate.mockRejectedValue(
-        Object.assign(new Error('unique'), { code: 'P2002' }),
-      );
-
-      await expect(service.refreshSession('rt')).resolves.toEqual({
-        accessToken: 'accessToken-signed',
-      });
-    });
-
-    it('acepta un token anterior a jti identificándolo por su contenido', async () => {
-      verify.mockReturnValue(legacyPayload({ jti: undefined }));
-      mockSessionFind.mockResolvedValue(null);
-
-      await service.refreshSession('rt-sin-jti');
-
-      expect(mockSessionCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ previousTokenHash: sha('rt-sin-jti') }),
-      );
-      expect(mockIsRevoked).not.toHaveBeenCalled();
-    });
-
-    it('rechaza un token emitido antes del último cambio de contraseña', async () => {
-      verify.mockReturnValue(legacyPayload({ iat: nowSeconds() - 600 }));
-      mockSessionFind.mockResolvedValue(null);
-      mockFindFirstCredentials.mockResolvedValue({
-        expiredAt: null,
-        createdAt: new Date(Date.now() - 60_000),
-      });
-
+    it('rechaza la renovación sin tocar sesiones', async () => {
       await expect(service.refreshSession('rt')).rejects.toThrow(
         UnauthorizedException,
       );
+      expect(mockSessionFind).not.toHaveBeenCalled();
       expect(mockSessionCreate).not.toHaveBeenCalled();
+    });
+
+    it('rechaza el logout sin revocar nada', async () => {
+      await expect(service.revokeRefreshToken('rt')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockSessionRevoke).not.toHaveBeenCalled();
+      expect(mockRevoke).not.toHaveBeenCalled();
     });
   });
 
@@ -557,17 +486,6 @@ describe('AuthTokenService', () => {
       expect(jti).toBe('jti-current');
       expect(ttl).toBeGreaterThan(3590);
       expect(ttl).toBeLessThanOrEqual(3600);
-    });
-
-    it('token previo sin jti: revoca la sesión migrada y no usa la denylist', async () => {
-      verify.mockReturnValue(legacyPayload({ jti: undefined }));
-
-      await expect(service.revokeRefreshToken('rt')).resolves.toBeUndefined();
-      expect(mockSessionRevoke).toHaveBeenCalledWith(
-        expect.stringMatching(/^[0-9a-f-]{36}$/),
-        'LOGOUT',
-      );
-      expect(mockRevoke).not.toHaveBeenCalled();
     });
 
     it('rechaza con 401 un token que no es de refresh', async () => {

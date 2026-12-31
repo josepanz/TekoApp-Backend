@@ -459,8 +459,6 @@ describe('AuthApiController', () => {
     it('debe generar nuevo accessToken via authApiService, establecer su cookie y retornar el token', async () => {
       const req = {
         cookies: { refreshToken: 'old-rt' },
-        headers: { 'user-agent': 'ua' },
-        ip: '10.0.0.9',
       } as unknown as IAuthenticatedRequest;
       mockRefreshAccessToken.mockResolvedValue({ accessToken: 'new-at' });
 
@@ -469,10 +467,7 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
-      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt', {
-        userAgent: 'ua',
-        ipAddress: '10.0.0.9',
-      });
+      expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt');
       expect(mockSetRotatedRefreshToken).not.toHaveBeenCalled();
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'new-at');
       expect(result).toEqual({

@@ -436,11 +436,8 @@ export class AuthService {
   }
 
   /** Renueva la sesión (rota el refresh token). Ver `AuthTokenService.refreshSession`. */
-  async refreshAccessToken(
-    refreshToken: string,
-    client?: ISessionClient,
-  ): Promise<IRefreshResult> {
-    return await this.authTokenService.refreshSession(refreshToken, client);
+  async refreshAccessToken(refreshToken: string): Promise<IRefreshResult> {
+    return await this.authTokenService.refreshSession(refreshToken);
   }
 
   /** Cierra la sesión (logout). Ver `AuthTokenService.revokeRefreshToken`. */

@@ -166,9 +166,9 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
   });
 
   // CP-BE-SES-025
-  it('un refresh anterior sin sid se acepta una vez y migra a una sesión', async () => {
+  it('un refresh sin sid se rechaza y no abre ninguna sesión', async () => {
     const { referenceId } = await newSession();
-    const legacy = `refreshToken=${sign(
+    const orphan = `refreshToken=${sign(
       {
         sub: referenceId,
         type: 'refresh',
@@ -183,14 +183,13 @@ describe('Sesiones y rotación de refresh (e2e real)', () => {
         audience: 'urn:tekoapp:session',
       },
     )}`;
+    const count = () =>
+      db.extended.userSession.count({ where: { user: { referenceId } } });
+    const before = await count();
 
-    const res = await refresh(legacy);
-    const migrated = refreshCookieOf(res)!;
-    expect(claims(migrated).sid).toEqual(expect.any(String));
-    await expireGrace(migrated);
+    await refresh(orphan).expect(401);
 
-    await refresh(legacy).expect(401);
-    expect((await sessionOf(migrated)).revokedReason).toBe('REUSE_DETECTED');
+    expect(await count()).toBe(before);
   });
 
   // CP-BE-SES-026

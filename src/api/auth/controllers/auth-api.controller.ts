@@ -225,10 +225,7 @@ export class AuthApiController {
       accessToken,
       refreshToken: rotated,
       refreshExpiresAt,
-    } = await this.authApiService.refreshAccessToken(refreshToken, {
-      userAgent: req.headers['user-agent'],
-      ipAddress: getClientIp(req),
-    });
+    } = await this.authApiService.refreshAccessToken(refreshToken);
     this.cookieService.setAccessToken(res, accessToken);
     if (rotated && refreshExpiresAt) {
       this.cookieService.setRotatedRefreshToken(res, rotated, refreshExpiresAt);
