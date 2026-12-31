@@ -1,3 +1,7 @@
+## 2.1.0-develop.34 (2026-12-31)
+
+* feat(security): captcha en pago y alta de servicio y límites por usuario, búsquedas y listados (#96) ([c21d952](https://github.com/tekoapp/TekoApp-Backend/commit/c21d952)), closes [#96](https://github.com/tekoapp/TekoApp-Backend/issues/96)
+
 ## 2.1.0-develop.33 (2026-12-31)
 
 * feat(professionals): listado de staff, búsqueda por correo y migraciones al arrancar (#95) ([351476d](https://github.com/tekoapp/TekoApp-Backend/commit/351476d)), closes [#95](https://github.com/tekoapp/TekoApp-Backend/issues/95)
