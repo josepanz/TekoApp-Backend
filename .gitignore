@@ -152,3 +152,6 @@ dist
 
 # Artefactos de las corridas QA (logs de servicios, §3.7 del estándar): se regeneran con pnpm qa:e2e
 test/qa/informes/artefactos/
+
+# Secretos generados del stack e2e (guardian local)
+.e2e-state/

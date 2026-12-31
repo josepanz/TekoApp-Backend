@@ -5,6 +5,13 @@
 import { execFileSync, spawn, spawnSync } from 'child_process';
 import { resolve } from 'path';
 import { loadE2eEnv } from './env';
+import { provisionGuardian } from './guardian/provision';
+import {
+  clearState,
+  COMPOSE_ENV_FILE,
+  ensureComposeEnv,
+  GUARDIAN_URL,
+} from './guardian/state';
 
 const ROOT = resolve(__dirname, '..', '..');
 const COMPOSE = ['compose', '-f', 'docker-compose.e2e.yml'];
@@ -75,7 +82,8 @@ function seed(): void {
 
 async function up(): Promise<void> {
   dockerOk();
-  run('docker', [...COMPOSE, 'up', '-d']);
+  ensureComposeEnv();
+  run('docker', [...COMPOSE, '--env-file', COMPOSE_ENV_FILE, 'up', '-d']);
   for (const c of ['postgres', 'mongo', 'redis']) {
     await waitFor(
       `healthcheck de tekoapp-e2e-${c}`,
@@ -89,6 +97,10 @@ async function up(): Promise<void> {
   await waitFor('MailHog', () =>
     http200('http://localhost:58025/api/v2/messages'),
   );
+  await waitFor('guardian', () => http200(`${GUARDIAN_URL}/health/ready`), 240_000);
+  await provisionGuardian();
+  // Las credenciales recién creadas tienen que estar en el entorno de esta corrida.
+  loadE2eEnv();
   run('npx', ['prisma', 'migrate', 'deploy']);
   seed();
   console.log('[e2e] stack arriba y sembrado.');
@@ -97,6 +109,7 @@ async function up(): Promise<void> {
 function down(): void {
   dockerOk();
   run('docker', [...COMPOSE, 'down', '-v', '--remove-orphans']);
+  clearState();
 }
 
 function test(): void {

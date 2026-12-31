@@ -9,7 +9,7 @@
 import { TotpHelper } from '../../src/modules/auth/helpers/totp.helper';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
-  basic,
+  asClient,
   bearer,
   bootApp,
   E2eApp,
@@ -108,7 +108,7 @@ function helpers(http: E2eApp['http']) {
   };
 
   const secondStep = (body: Record<string, unknown>) =>
-    basic(http.post(`${PREFIX}/auth/login/mfa`)).send(body);
+    asClient(http.post(`${PREFIX}/auth/login/mfa`)).send(body);
 
   const encryptedPassword = async (password: string) =>
     rsaEncrypt(
@@ -256,7 +256,7 @@ describe('MFA TOTP (e2e real)', () => {
     const current = await login(http, user.email, E2E_PASSWORD);
     const other = await login(http, user.email, E2E_PASSWORD);
     const refresh = (cookie: string) =>
-      basic(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
+      asClient(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
     const { secret } = unwrap((await h.enroll(current.accessToken)).body);
 
     await http
@@ -313,7 +313,7 @@ describe('MFA TOTP (e2e real)', () => {
     });
     expect(session.userAgent).toBe('e2e-mfa-agent');
     expect(session.ipAddress).toEqual(expect.any(String));
-    await basic(http.post(`${PREFIX}/auth/refresh-token`))
+    await asClient(http.post(`${PREFIX}/auth/refresh-token`))
       .set(
         'Cookie',
         cookies.find((c) => c.startsWith('refreshToken='))!,

@@ -12,7 +12,7 @@ import { TokenType } from '../../src/common/enum/token-type.enum';
 import { LinkTokenService } from '../../src/modules/link-token/link-token.service';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
-  basic,
+  asClient,
   bootApp,
   E2eApp,
   E2E_PASSWORD,
@@ -124,7 +124,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
       ['send-password-reset', '/auth/reset-password'],
     ];
     const send = (route: string, email: string) =>
-      basic(http.post(`${PREFIX}/auth/email/${route}`)).send({ email });
+      asClient(http.post(`${PREFIX}/auth/email/${route}`)).send({ email });
 
     // CP-BE-ENUM-010
     it.each(routes)(
@@ -170,7 +170,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
     it('GET /auth/verification-status ya no existe', async () => {
       const { email } = await newUser();
       for (const target of [email, unknownEmail()]) {
-        await basic(
+        await asClient(
           http.get(`${PREFIX}/auth/verification-status?email=${target}`),
         ).expect(404);
       }
@@ -243,7 +243,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
   describe('correo sin verificar', () => {
     const WRONG = 'Mala-Passw0rd!1';
     const register = (email: string) =>
-      basic(http.post(`${PREFIX}/onboarding`)).send({
+      asClient(http.post(`${PREFIX}/onboarding`)).send({
         firstName: 'Enum',
         lastName: 'Prueba',
         email,
@@ -330,7 +330,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
         const encrypted = rsaEncrypt(pem, password);
 
         if (type === TokenType.PASSWORD_RESET) {
-          await basic(http.put(`${PREFIX}/auth/forgot-password`))
+          await asClient(http.put(`${PREFIX}/auth/forgot-password`))
             .send({
               token,
               encryptedNewPassword: encrypted,
@@ -338,7 +338,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
             })
             .expect(200);
         } else {
-          await basic(http.post(`${PREFIX}/auth/create-password`))
+          await asClient(http.post(`${PREFIX}/auth/create-password`))
             .send({ token, encryptedPassword: encrypted })
             .expect(201);
         }
@@ -357,7 +357,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
     it('no deja cambiar la contraseña expirada ni renovar una sesión', async () => {
       const email = unknownEmail();
       await register(email).expect(202);
-      const change = await basic(
+      const change = await asClient(
         http.put(`${PREFIX}/auth/change-expired-password`),
       ).send({
         email,
@@ -373,7 +373,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
         where: { email },
         data: { status: 'PENDING_VERIFICATION' },
       });
-      await basic(http.post(`${PREFIX}/auth/refresh-token`))
+      await asClient(http.post(`${PREFIX}/auth/refresh-token`))
         .set('Cookie', session.refreshCookie!)
         .expect(401);
     });
@@ -385,7 +385,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
       const real = await newUser();
       const noCredential = await credentialless();
       const change = (email: string) =>
-        basic(http.put(`${PREFIX}/auth/change-expired-password`)).send({
+        asClient(http.put(`${PREFIX}/auth/change-expired-password`)).send({
           email,
           encryptedOldPassword: rsaEncrypt(pem, 'Mala-Passw0rd!1'),
           encryptedNewPassword: rsaEncrypt(pem, 'Nueva-Passw0rd!9'),
@@ -404,7 +404,7 @@ describe('Anti enumeración de cuentas (e2e real)', () => {
 
   describe('POST /onboarding', () => {
     const register = (email: string, password: string) =>
-      basic(http.post(`${PREFIX}/onboarding`)).send({
+      asClient(http.post(`${PREFIX}/onboarding`)).send({
         firstName: 'Enum',
         lastName: 'Prueba',
         email,

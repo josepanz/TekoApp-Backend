@@ -11,7 +11,7 @@ import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { PrismaDatasource } from '../../src/core/database/services/prisma.service';
 import {
-  basic,
+  asClient,
   bootApp,
   E2eApp,
   FIXTURE,
@@ -134,7 +134,7 @@ type Ctx = ReturnType<typeof appWithCaptcha>;
 
 const send = (ctx: Ctx, route: string, body: object, captcha?: string) => {
   const method = route === 'auth/change-expired-password' ? 'put' : 'post';
-  const req = basic(ctx.http[method](`${PREFIX}/${route}`));
+  const req = asClient(ctx.http[method](`${PREFIX}/${route}`));
   if (captcha) req.set(HEADER, captcha);
   return req.send(body);
 };
@@ -187,7 +187,7 @@ describe('Captcha en modo enforce (e2e real)', () => {
 
   // CP-BE-CAP-020
   it('publica la configuración solo a un cliente autenticado', async () => {
-    const res = await basic(
+    const res = await asClient(
       ctx.http.get(`${PREFIX}/auth/captcha-config`),
     ).expect(200);
     expect(unwrap(res.body)).toEqual({
@@ -358,7 +358,7 @@ describe('Captcha apagado (e2e real)', () => {
 
   // CP-BE-CAP-032
   it('no verifica nada y publica la configuración vacía', async () => {
-    const res = await basic(
+    const res = await asClient(
       ctx.http.get(`${PREFIX}/auth/captcha-config`),
     ).expect(200);
     expect(unwrap(res.body)).toEqual({
