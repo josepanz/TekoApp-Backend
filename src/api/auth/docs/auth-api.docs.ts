@@ -47,6 +47,88 @@ export const AuthApiDocs = {
     }),
   ),
 
+  loginMfa: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Segundo paso del login con MFA.',
+      description:
+        'Completa el login con el `mfaToken` y un código TOTP o de recuperación. Responde como el login (cookies y accessToken). Cada desafío admite 5 intentos y vence a los 5 minutos; solo vale el último emitido por usuario. Cada código incorrecto suma al bloqueo temporal del login.',
+    }),
+    ApiOkResponse({ type: DTO.LoginUserResponseDTO }),
+    ApiUnauthorizedResponse({
+      description:
+        'MFA_INVALID_CODE, o MFA_CHALLENGE_EXPIRED (volver a iniciar sesión).',
+    }),
+    ApiResponse({ status: 429, description: 'Límite por IP.' }),
+    ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
+  ),
+
+  mfaStatus: applyDecorators(
+    HttpCode(200),
+    ApiOperation({ summary: 'Estado del MFA del usuario autenticado.' }),
+    ApiOkResponse({ type: DTO.MfaStatusResponseDTO }),
+    ApiUnauthorizedResponse({
+      description: 'Token inválido o expirado, o sesión ya cerrada.',
+    }),
+  ),
+
+  mfaEnroll: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Inicia el alta del MFA (TOTP).',
+      description:
+        'Exige la contraseña (cifrada como en el login, con un nonce nuevo). Crea o reemplaza un secreto pendiente; no queda activo hasta confirmarlo.',
+    }),
+    ApiOkResponse({ type: DTO.MfaEnrollmentResponseDTO }),
+    ApiBadRequestResponse({ description: 'MFA_INVALID_CREDENTIALS.' }),
+    ApiResponse({ status: 429, description: 'MFA_TOO_MANY_ATTEMPTS.' }),
+    ApiConflictResponse({ description: 'MFA_ALREADY_ENABLED.' }),
+    ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
+  ),
+
+  mfaConfirm: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary:
+        'Confirma el alta del MFA y entrega los códigos de recuperación.',
+      description:
+        'Cierra las demás sesiones del usuario (no se pueden renovar) y conserva la actual.',
+    }),
+    ApiOkResponse({ type: DTO.MfaRecoveryCodesResponseDTO }),
+    ApiBadRequestResponse({ description: 'MFA_INVALID_CODE.' }),
+    ApiConflictResponse({ description: 'MFA_NOT_PENDING.' }),
+    ApiResponse({ status: 429, description: 'MFA_TOO_MANY_ATTEMPTS.' }),
+    ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
+  ),
+
+  mfaDisable: applyDecorators(
+    HttpCode(204),
+    ApiOperation({
+      summary: 'Desactiva el MFA.',
+      description:
+        'Exige la contraseña (cifrada como en el login, con un nonce nuevo) y un código TOTP o de recuperación.',
+    }),
+    ApiNoContentResponse({ description: 'MFA desactivado.' }),
+    ApiBadRequestResponse({
+      description: 'MFA_INVALID_CREDENTIALS: contraseña o código incorrectos.',
+    }),
+    ApiResponse({ status: 429, description: 'MFA_TOO_MANY_ATTEMPTS.' }),
+    ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
+  ),
+
+  mfaRecoveryCodes: applyDecorators(
+    HttpCode(200),
+    ApiOperation({
+      summary: 'Regenera los códigos de recuperación.',
+      description: 'Invalida los anteriores. Solo con un código TOTP.',
+    }),
+    ApiOkResponse({ type: DTO.MfaRecoveryCodesResponseDTO }),
+    ApiBadRequestResponse({ description: 'MFA_INVALID_CODE.' }),
+    ApiConflictResponse({ description: 'MFA_NOT_ENABLED.' }),
+    ApiResponse({ status: 429, description: 'MFA_TOO_MANY_ATTEMPTS.' }),
+    ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
+  ),
+
   createPassword: applyDecorators(
     HttpCode(201),
     ApiOperation({

@@ -28,6 +28,10 @@ JWT_REFRESH_SECRET=qa_refresh_secret_min_32_chars
 JWT_EXPIRATION=15m
 JWT_REFRESH_EXPIRATION=7d
 
+# MFA TOTP (opcional): clave secreta de 32 bytes en base64 (`openssl rand -base64 32`), propia de cada
+# ambiente. Vacía = MFA no disponible (503). Cambiarla o quitarla deja sin acceso a las cuentas con MFA.
+MFA_ENCRYPTION_KEY=
+
 # Stripe
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...

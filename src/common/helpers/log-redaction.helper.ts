@@ -25,6 +25,9 @@ const SENSITIVE_KEY_FRAGMENTS = [
   'cvc',
   'cardnumber',
   'signature',
+  // MFA: códigos de recuperación y URI con el secreto TOTP.
+  'recoverycode',
+  'otpauth',
   // Datos personales
   'phone',
   'address',
@@ -93,6 +96,20 @@ export function redactSensitive(value: unknown, depth = 0): unknown {
       : redactSensitive(inner, depth + 1);
   }
   return result;
+}
+
+const MFA_PATH = /\/auth\/(login\/mfa|mfa)(\/|\?|$)/;
+
+/**
+ * En las rutas de MFA el campo `code` del cuerpo es el TOTP (en el resto de la API es un dato
+ * público, por eso no está en las claves sensibles).
+ */
+export function redactMfaBody(url: string | undefined, body: unknown): unknown {
+  if (!url || !MFA_PATH.test(url)) return body;
+  if (typeof body !== 'object' || body === null || !('code' in body)) {
+    return body;
+  }
+  return { ...body, code: REDACTED };
 }
 
 /**

@@ -15,6 +15,7 @@ import { SentryReporterService } from './services/sentry-reporter.service';
 import { AllExceptionsFilter } from '@core/filters/http-exception.filter';
 import {
   redactHeaders,
+  redactMfaBody,
   redactSensitive,
   redactString,
   redactUrl,
@@ -143,7 +144,14 @@ export function formatPayload(payload: unknown): unknown {
                   'user-agent': req.headers['user-agent'],
                   accept: req.headers.accept,
                 }),
-                request: req?.body ? formatPayload(req.body) : undefined,
+                request: req?.body
+                  ? formatPayload(
+                      redactMfaBody(
+                        (req.originalUrl ?? req.url) as string,
+                        req.body,
+                      ),
+                    )
+                  : undefined,
               }),
               res: (res: any) => ({
                 statusCode: res.statusCode,

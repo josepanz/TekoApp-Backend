@@ -6,7 +6,7 @@
  * - Genera un par RSA nuevo en cada proceso (no se commitea ni se guarda en disco).
  */
 import { existsSync, copyFileSync, readFileSync } from 'fs';
-import { generateKeyPairSync } from 'crypto';
+import { generateKeyPairSync, randomBytes } from 'crypto';
 import { resolve } from 'path';
 import * as webpush from 'web-push';
 
@@ -96,6 +96,8 @@ export function loadE2eEnv(): void {
     JWT_PUBLIC_KEY: fileEnv.JWT_PUBLIC_KEY || publicKey,
     VAPID_PUBLIC_KEY: fileEnv.VAPID_PUBLIC_KEY || vapid.publicKey,
     VAPID_PRIVATE_KEY: fileEnv.VAPID_PRIVATE_KEY || vapid.privateKey,
+    MFA_ENCRYPTION_KEY:
+      fileEnv.MFA_ENCRYPTION_KEY || randomBytes(32).toString('base64'),
   };
 
   assertSafeEnv(merged);

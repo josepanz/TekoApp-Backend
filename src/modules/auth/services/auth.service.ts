@@ -24,7 +24,19 @@ import {
   InvalidCredentialsException,
   UnverifiedEmailException,
 } from '@modules/auth/exceptions/invalid-credentials.exception';
-import { LoginAttemptsRepository } from '@modules/auth/repositories';
+import {
+  LoginAttemptsRepository,
+  MfaChallengeRepository,
+} from '@modules/auth/repositories';
+import { MfaService } from '@modules/auth/services/mfa.service';
+import {
+  IMfaSecondFactor,
+  MfaMethod,
+} from '@modules/auth/interfaces/mfa.interface';
+import {
+  MfaChallengeExpiredException,
+  MfaLoginCodeException,
+} from '@modules/auth/exceptions/mfa.exceptions';
 
 import { t } from '@common/i18n/i18n.helper';
 /**
@@ -41,6 +53,8 @@ export class AuthService {
     private readonly authPasswordService: AuthPasswordService,
     private readonly nonceService: NonceService,
     private readonly loginAttempts: LoginAttemptsRepository,
+    private readonly mfaService: MfaService,
+    private readonly mfaChallenges: MfaChallengeRepository,
   ) {}
 
   /**
@@ -52,6 +66,8 @@ export class AuthService {
    *
    * Esos correos cuentan sus fallos por correo y no en la credencial, también con la contraseña
    * correcta: si no, registrar un correo y probar la contraseña delataría si ya tenía cuenta.
+   *
+   * Con MFA activo no abre sesión: devuelve `mfaToken` y el login se completa en `loginWithMfa`.
    */
   async login(payload: {
     email: string;
@@ -64,6 +80,8 @@ export class AuthService {
     pending?: 'PASSWORD_CREATION' | 'EMAIL_VERIFICATION';
     accessToken?: string;
     refreshToken?: string;
+    /** Desafío MFA pendiente; con él no hay tokens. */
+    mfaToken?: string;
     // Tarea 6 (platform-hardening-2026-09): el caller (AuthApiService) lo usa para el aviso de
     // seguridad "nuevo inicio de sesión" — evita un segundo lookup, el user ya está resuelto acá.
     user?: Users;
@@ -126,26 +144,123 @@ export class AuthService {
     // Rechazar el login si la contraseña de la credencial activa expiró
     PasswordExpirationHelper.assertNotExpired(userCredentials.expiredAt);
 
-    // Resetear intentos fallidos
-    await this.authPasswordService.resetFailedAttempts(userCredentials);
-
-    // Actualizar último login
-    await this.userRepository.updateLastLogin(userCredentials.userId);
-
-    // Generar tokens
-    const tokens = await this.authTokenService.generateTokens({
-      user: userCredentials.user,
-      rememberMe: payload.rembemberMe,
-      userAgent: payload.userAgent,
-      ipAddress: payload.ipAddress,
-    });
+    // El contador de fallos no se reinicia acá: con la contraseña sola se podría limpiar entre
+    // tandas de códigos y el bloqueo nunca llegaría.
+    if (await this.mfaService.findEnabled(userCredentials.userId)) {
+      const mfaToken = await this.mfaChallenges.create({
+        userId: userCredentials.userId,
+        credentialId: userCredentials.id,
+        email: payload.email,
+        rememberMe: payload.rembemberMe ?? false,
+        userAgent: payload.userAgent,
+        ipAddress: payload.ipAddress,
+      });
+      return { success: true, mfaToken };
+    }
 
     return {
       success: true,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...(await this.openSession(userCredentials, {
+        rememberMe: payload.rembemberMe,
+        userAgent: payload.userAgent,
+        ipAddress: payload.ipAddress,
+      })),
       user: userCredentials.user,
     };
+  }
+
+  /**
+   * Segundo paso del login con MFA. Cada pedido gasta un intento del desafío y cada código
+   * incorrecto suma además al bloqueo temporal de la cuenta.
+   */
+  async loginWithMfa(
+    payload: IMfaSecondFactor & {
+      mfaToken: string;
+      rememberMe?: boolean;
+      userAgent?: string;
+      ipAddress?: string;
+    },
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    rememberMe: boolean;
+    method: MfaMethod;
+    user: Users;
+  }> {
+    const challenge = await this.mfaChallenges.takeAttempt(payload.mfaToken);
+    if (!challenge) {
+      throw new MfaChallengeExpiredException();
+    }
+
+    const userCredentials = await this.userRepository.findCredentialsByEmail(
+      challenge.email,
+    );
+    const mfa = await this.mfaService.findEnabled(challenge.userId);
+    if (userCredentials?.id !== challenge.credentialId || !mfa) {
+      await this.mfaChallenges.consume(payload.mfaToken);
+      throw new MfaChallengeExpiredException();
+    }
+    this.validateUserStatus(userCredentials.user.status);
+    PasswordExpirationHelper.assertNotExpired(userCredentials.expiredAt);
+
+    const method = await this.mfaService.verify(
+      mfa,
+      payload,
+      userCredentials.user.email,
+    );
+    if (!method) {
+      await this.authPasswordService.handleFailedAttempt(userCredentials);
+      if (challenge.remaining === 0) {
+        await this.mfaChallenges.consume(payload.mfaToken);
+        throw new MfaChallengeExpiredException();
+      }
+      throw new MfaLoginCodeException();
+    }
+
+    if (!(await this.mfaChallenges.consume(payload.mfaToken))) {
+      throw new MfaChallengeExpiredException();
+    }
+    if (method === 'RECOVERY_CODE') {
+      this.logger.warn(
+        `Código de recuperación MFA usado para iniciar sesión, usuario ${challenge.userId}`,
+      );
+    }
+
+    const rememberMe = payload.rememberMe ?? challenge.rememberMe;
+    const tokens = await this.openSession(userCredentials, {
+      rememberMe,
+      userAgent: payload.userAgent ?? challenge.userAgent,
+      ipAddress: payload.ipAddress ?? challenge.ipAddress,
+    });
+    return { ...tokens, rememberMe, method, user: userCredentials.user };
+  }
+
+  /**
+   * Reautenticación con sesión iniciada, con el mismo cifrado `{ password, nonce }` del login.
+   */
+  async verifyOwnPassword(
+    email: string,
+    encryptedPassword: string,
+  ): Promise<boolean> {
+    let password: string;
+    let nonce: string;
+    try {
+      ({ password, nonce } =
+        this.authPasswordService.decryptLoginPayload(encryptedPassword));
+    } catch {
+      return false;
+    }
+    if (!(await this.nonceService.consume(nonce))) return false;
+
+    const userCredentials =
+      await this.userRepository.findCredentialsByEmail(email);
+    return (
+      !!userCredentials &&
+      this.authPasswordService.validatePassword(
+        password,
+        userCredentials.passwordHash,
+      )
+    );
   }
 
   /**
@@ -416,6 +531,23 @@ export class AuthService {
         user,
       );
     }
+  }
+
+  private async openSession(
+    userCredentials: UserCredentialsWithUser,
+    client: { rememberMe: boolean } & ISessionClient,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    // Resetear intentos fallidos
+    await this.authPasswordService.resetFailedAttempts(userCredentials);
+
+    // Actualizar último login
+    await this.userRepository.updateLastLogin(userCredentials.userId);
+
+    // Generar tokens
+    return await this.authTokenService.generateTokens({
+      user: userCredentials.user,
+      ...client,
+    });
   }
 
   /** Equivalente a `rejectFailedPassword` para un correo sin credencial. */

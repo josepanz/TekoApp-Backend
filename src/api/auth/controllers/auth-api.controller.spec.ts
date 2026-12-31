@@ -19,6 +19,7 @@ const passGuard = { canActivate: jest.fn().mockReturnValue(true) };
 
 // Mock functions independientes — evitan @typescript-eslint/unbound-method
 const mockHandleLogin = jest.fn();
+const mockHandleMfaLogin = jest.fn();
 const mockCreatePasswordWithToken = jest.fn();
 const mockUpdatePassword = jest.fn();
 const mockChangeExpiredPassword = jest.fn();
@@ -55,6 +56,7 @@ describe('AuthApiController', () => {
           provide: AuthApiService,
           useValue: {
             handleLogin: mockHandleLogin,
+            handleMfaLogin: mockHandleMfaLogin,
             createPasswordWithToken: mockCreatePasswordWithToken,
             updatePassword: mockUpdatePassword,
             changeExpiredPassword: mockChangeExpiredPassword,
@@ -156,6 +158,39 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
+      expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt', true);
+    });
+
+    it('debe devolver solo el desafío y no setear cookies cuando la cuenta tiene MFA', async () => {
+      mockHandleLogin.mockResolvedValue({ mfaRequired: true, mfaToken: 'm' });
+
+      const result = await controller.login(
+        dto,
+        req,
+        res as unknown as Response,
+      );
+
+      expect(result).toEqual({ mfaRequired: true, mfaToken: 'm' });
+      expect(mockSetAccessToken).not.toHaveBeenCalled();
+      expect(mockSetRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('debe abrir la sesión con cookies al completar el segundo factor', async () => {
+      mockHandleMfaLogin.mockResolvedValue({
+        login: true,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        rememberMe: true,
+      });
+
+      const result = await controller.loginMfa(
+        { mfaToken: 'm', code: '123456' },
+        req,
+        res as unknown as Response,
+      );
+
+      expect(result).toEqual({ login: true, accessToken: 'at' });
+      expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'at');
       expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt', true);
     });
 

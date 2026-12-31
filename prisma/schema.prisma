@@ -135,6 +135,7 @@ model Users {
   refundRequests          RefundRequests[]
   notificationPreferences NotificationPreferences?
   sessions                UserSession[]
+  mfa                     UserMfa?
 
   @@unique([documentTypeId, documentNumber, email], name: "UK_users_document")
   @@map("users")
@@ -352,6 +353,55 @@ model UserSession {
   @@index([userId])
   @@index([expiresAt])
   @@map("user_sessions")
+}
+
+/// MFA TOTP opcional del usuario final. `enabledAt` null = alta pendiente de confirmar.
+model UserMfa {
+  id          Int    @id @default(autoincrement())
+  referenceId String @unique @default(uuid()) @map("reference_id")
+  userId      Int    @unique @map("user_id")
+
+  /// Secreto TOTP cifrado con AES-256-GCM (`iv.tag.cifrado`).
+  secretEncrypted String    @map("secret_encrypted")
+  enabledAt       DateTime? @map("enabled_at")
+  /// Último paso TOTP aceptado: un código de ese paso o anterior no vale.
+  lastUsedStep    Int?      @map("last_used_step")
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by")
+  lastChangedAt DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy String?   @map("last_changed_by")
+  changedReason String?   @map("changed_reason")
+
+  checksum        String? @map("checksum")
+  changeSignature String? @map("change_signature")
+
+  user          Users                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes UserMfaRecoveryCode[]
+
+  @@map("user_mfa")
+}
+
+/// Código de recuperación de un solo uso; solo se guarda su HMAC.
+model UserMfaRecoveryCode {
+  id       Int       @id @default(autoincrement())
+  mfaId    Int       @map("mfa_id")
+  codeHash String    @map("code_hash") @db.VarChar(64)
+  usedAt   DateTime? @map("used_at")
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by")
+  lastChangedAt DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy String?   @map("last_changed_by")
+  changedReason String?   @map("changed_reason")
+
+  checksum        String? @map("checksum")
+  changeSignature String? @map("change_signature")
+
+  mfa UserMfa @relation(fields: [mfaId], references: [id], onDelete: Cascade)
+
+  @@index([mfaId])
+  @@map("user_mfa_recovery_codes")
 }
 
 model ApiClientCredential {

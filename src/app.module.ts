@@ -50,6 +50,7 @@ export class AppModule implements NestModule {
     consumer.apply(limiters.auth).forRoutes(
       // Login y emisión de nonce/refresh son el blanco directo de fuerza bruta.
       { path: 'auth/login', method: RequestMethod.POST, version: '1' },
+      { path: 'auth/login/mfa', method: RequestMethod.POST, version: '1' },
       { path: 'auth/nonce', method: RequestMethod.POST, version: '1' },
       { path: 'auth/refresh-token', method: RequestMethod.POST, version: '1' },
       // Recuperación de contraseña: mismo limitador estricto, mismo motivo (permite enumerar

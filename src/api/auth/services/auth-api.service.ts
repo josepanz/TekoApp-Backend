@@ -145,6 +145,10 @@ export class AuthApiService {
       throw new InvalidCredentialsException();
     }
 
+    if (loginResult.mfaToken) {
+      return { mfaRequired: true, mfaToken: loginResult.mfaToken };
+    }
+
     // Tarea 6: aviso de seguridad de "nuevo inicio de sesión" — no bloquea la respuesta del
     // login (fire-and-forget vía sendSecurityEmail).
     if (loginResult.user) {
@@ -158,6 +162,36 @@ export class AuthApiService {
       login: true,
       accessToken: loginResult.accessToken,
       refreshToken: loginResult.refreshToken,
+    };
+  }
+
+  /** Segundo paso del login con MFA: mismos avisos que un login sin MFA. */
+  async handleMfaLogin(
+    dto: DTO.LoginMfaDTO,
+    userAgent?: string,
+    ipAddress?: string,
+  ): Promise<DTO.LoginUserResponseDTO & { rememberMe: boolean }> {
+    const result = await this.authService.loginWithMfa({
+      mfaToken: dto.mfaToken,
+      code: dto.code,
+      recoveryCode: dto.recoveryCode,
+      rememberMe: dto.rememberMe,
+      userAgent,
+      ipAddress,
+    });
+    this.sendSecurityEmail(result.user.email, EmailTypeEnum.LOGIN, result.user);
+    if (result.method === 'RECOVERY_CODE') {
+      this.sendSecurityEmail(
+        result.user.email,
+        EmailTypeEnum.MFA_RECOVERY_CODE_USED,
+        result.user,
+      );
+    }
+    return {
+      login: true,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      rememberMe: result.rememberMe,
     };
   }
 

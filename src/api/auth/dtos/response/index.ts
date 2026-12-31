@@ -6,3 +6,4 @@ export * from './me.response.dto';
 export * from './public-key.response.dto';
 export * from './session.response.dto';
 export * from './captcha-config.response.dto';
+export * from './mfa.response.dto';

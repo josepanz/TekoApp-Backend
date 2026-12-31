@@ -35,18 +35,33 @@ const ACTIONS = {
 /**
  * `siteverify` falso. El token es `<accion>.<sufijo>`, sirve una sola vez y `bad.*` se rechaza.
  */
-const stub = {
-  server: undefined as Server | undefined,
+interface SiteverifyCall {
+  secret: string;
+  response: string;
+  remoteip?: string;
+}
+
+interface SiteverifyStub {
+  server?: Server;
+  url: string;
+  mode: 'ok' | 'error' | 'hang';
+  calls: SiteverifyCall[];
+  used: Set<string>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+const stub: SiteverifyStub = {
   url: '',
-  mode: 'ok' as 'ok' | 'error' | 'hang',
-  calls: [] as { secret: string; response: string; remoteip?: string }[],
+  mode: 'ok',
+  calls: [],
   used: new Set<string>(),
   async start() {
     const server = createServer((req, res) => {
       let raw = '';
       req.on('data', (chunk) => (raw += chunk));
       req.on('end', () => {
-        const body = JSON.parse(raw);
+        const body = JSON.parse(raw) as SiteverifyCall;
         stub.calls.push(body);
         if (stub.mode === 'hang') return;
         if (stub.mode === 'error') return void res.writeHead(500).end();
@@ -63,13 +78,13 @@ const stub = {
         );
       });
     });
-    this.server = server;
+    stub.server = server;
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    this.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/captcha/v1/siteverify`;
+    stub.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/captcha/v1/siteverify`;
   },
   async stop() {
-    this.server?.closeAllConnections();
-    await new Promise((done) => this.server?.close(done));
+    stub.server?.closeAllConnections();
+    await new Promise((done) => stub.server?.close(done));
   },
 };
 

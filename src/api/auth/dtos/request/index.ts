@@ -6,3 +6,5 @@ export * from './create-password.dto';
 export * from './verify-email.dto';
 export * from './email-send.request.dto';
 export * from './update-me.request.dto';
+export * from './login-mfa.dto';
+export * from './mfa.request.dto';

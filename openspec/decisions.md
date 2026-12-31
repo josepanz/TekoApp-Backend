@@ -1786,3 +1786,22 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Se escribió un verificador propio en vez de usar `@josepanz/guardian-nestjs/captcha`: la versión
   publicada no cumplía la antigüedad mínima de dependencias del repo y responde 401 en vez del
   contrato 403/503.
+
+## AUTH-2: verificación en dos pasos (TOTP) para usuarios finales (2026-12-30)
+
+- Opcional por usuario. Con MFA activo, `POST /v1/auth/login` responde `{ mfaRequired, mfaToken }`
+  sin tokens ni sesión; se completa con `POST /v1/auth/login/mfa`. Es el único camino que abre una
+  sesión sin refresh token previo.
+- TOTP (RFC 6238, SHA-1, 6 dígitos, 30 s, ±1 paso) propio sobre `node:crypto`, sin dependencias. El
+  último paso aceptado se guarda y no se vuelve a admitir.
+- Secreto cifrado con AES-256-GCM y códigos de recuperación como HMAC-SHA256, ambos derivados de
+  `MFA_ENCRYPTION_KEY`. Sin la clave: 503 `MFA_UNAVAILABLE`, sin saltarse el segundo factor. No hay
+  rotación de clave: cambiarla obliga a dar de baja el MFA en la base.
+- Desafío opaco en Redis: 5 minutos, 5 intentos, uno vigente por usuario y atado a la credencial (un
+  cambio de contraseña lo invalida).
+- Cada código incorrecto suma al bloqueo del login de la cuenta, y la contraseña correcta no reinicia
+  ese contador cuando hay MFA (solo completar el segundo factor). `login/mfa` no consulta el bloqueo:
+  el desafío vigente conserva sus 5 intentos.
+- Dar de alta exige la contraseña cifrada como en el login (`{ password, nonce }`); desactivar,
+  la contraseña más un código.
+- Activar el MFA revoca las demás sesiones del usuario (regenerar códigos no).

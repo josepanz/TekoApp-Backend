@@ -291,6 +291,7 @@ describe('AccountDeletionDbService', () => {
         'paymentMethodEntity',
         'notificationPreferences',
         'userSession',
+        'userMfa',
       ]) {
         expect(tx.fn(model, 'deleteMany')).toHaveBeenCalledWith({
           where: { userId: 7 },

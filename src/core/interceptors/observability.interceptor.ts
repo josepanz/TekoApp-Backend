@@ -11,7 +11,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Request } from 'express';
 import { TRACE_ID_HEADER } from '@core/middlewares/trace-id.middleware';
 import { formatPayload } from '@modules/observability/observability.module';
-import { redactUrl } from '@common/helpers/log-redaction.helper';
+import { redactMfaBody, redactUrl } from '@common/helpers/log-redaction.helper';
 
 const SERVER_ERROR_MIN: number = HttpStatus.INTERNAL_SERVER_ERROR;
 
@@ -31,7 +31,9 @@ export class ObservabilityInterceptor implements NestInterceptor {
     const url = redactUrl(req.url);
     this.logger.info(
       {
-        request: req?.body ? formatPayload(req?.body) : undefined,
+        request: req?.body
+          ? formatPayload(redactMfaBody(req.url, req.body))
+          : undefined,
       },
       `Incoming | ${req.method} ${url} | Trace ID: ${req[TRACE_ID_HEADER]}`,
     );
