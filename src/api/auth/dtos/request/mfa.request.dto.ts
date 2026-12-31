@@ -9,6 +9,17 @@ import {
 
 import { ExactlyOneSecondFactorConstraint } from './second-factor.validator';
 
+export class EnrollMfaRequestDTO {
+  @ApiProperty({
+    description:
+      'Igual que `encryptedPassword` del login: RSA-OAEP de `{ password, nonce }`.',
+    format: 'password',
+  })
+  @IsString()
+  @IsNotEmpty()
+  password!: string;
+}
+
 export class ConfirmMfaRequestDTO {
   @ApiProperty({ example: '123456', description: 'Código TOTP vigente.' })
   @IsString()

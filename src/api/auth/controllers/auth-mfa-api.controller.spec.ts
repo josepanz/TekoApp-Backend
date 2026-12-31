@@ -14,7 +14,7 @@ const mockDisable = jest.fn();
 const mockRegenerate = jest.fn();
 
 const passGuard = { canActivate: jest.fn().mockReturnValue(true) };
-const user = { id: 10, email: 'user@test.com' } as IUserDataOnJwt;
+const user = { id: 10, email: 'user@test.com', sid: 's1' } as IUserDataOnJwt;
 
 describe('AuthMfaApiController', () => {
   let controller: AuthMfaApiController;
@@ -58,14 +58,14 @@ describe('AuthMfaApiController', () => {
     const disableDto = { password: 'enc', code: '123456' };
 
     await controller.status(user);
-    await controller.enroll(user);
+    await controller.enroll(user, { password: 'enc' });
     await controller.confirm(user, { code: '1' });
     await controller.disable(user, disableDto);
     await controller.regenerateRecoveryCodes(user, { code: '2' });
 
     expect(mockStatus).toHaveBeenCalledWith(10);
-    expect(mockEnroll).toHaveBeenCalledWith(10, 'user@test.com');
-    expect(mockConfirm).toHaveBeenCalledWith(10, '1');
+    expect(mockEnroll).toHaveBeenCalledWith(10, 'user@test.com', 'enc');
+    expect(mockConfirm).toHaveBeenCalledWith(10, '1', 's1');
     expect(mockDisable).toHaveBeenCalledWith(10, 'user@test.com', disableDto);
     expect(mockRegenerate).toHaveBeenCalledWith(10, '2');
   });

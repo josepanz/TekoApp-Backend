@@ -12,7 +12,7 @@ Especificación según `openspec/ecosystem/qa-doc-standard.md` §2. Trazabilidad
 | CP-BE-MFA-008 | El login con MFA no emite tokens; desafío, intentos, bloqueo y usuario bloqueado entre pasos | P0 | `src/modules/auth/services/auth.service.spec.ts` |
 | CP-BE-MFA-009 | Desafío en Redis (token sin guardar en claro, consumo único) y contador de fallos | P0 | `src/modules/auth/repositories/mfa-challenge.repository.spec.ts`, `mfa-throttle.repository.spec.ts` |
 | CP-BE-MFA-010 | Escrituras condicionales y transaccionales | P0 | `src/modules/user-mfa-db/services/user-mfa-db.service.spec.ts` |
-| CP-BE-MFA-011 | Administración propia: 429, mismo 400 al desactivar y avisos por correo | P0 | `src/api/auth/services/auth-mfa-api.service.spec.ts`, `auth-api.service.spec.ts`, `src/modules/email/services/email.service.spec.ts` |
+| CP-BE-MFA-011 | Administración propia: contraseña en el alta, cierre de las demás sesiones al activar, 429, mismo 400 al desactivar y avisos por correo | P0 | `src/api/auth/services/auth-mfa-api.service.spec.ts`, `auth-api.service.spec.ts`, `src/modules/email/services/email.service.spec.ts` |
 | CP-BE-MFA-012 | Rutas con sesión vigente y cookies solo al completar el segundo factor | P0 | `src/api/auth/controllers/auth-mfa-api.controller.spec.ts`, `auth-api.controller.spec.ts` |
 | CP-BE-MFA-013 | El código TOTP, el secreto y los códigos de recuperación no llegan a los logs | P0 | `src/common/helpers/log-redaction.helper.spec.ts` |
 
@@ -25,7 +25,7 @@ es el procedimiento de referencia. Automatizados en `test/e2e-real/auth-mfa.e2e-
 | ID | Título | Tipo | Prioridad | Resultado esperado |
 |---|---|---|---|---|
 | CP-BE-MFA-020 | Login sin MFA | e2e | P0 | Misma respuesta de siempre (`login`, `accessToken` y cookies) |
-| CP-BE-MFA-021 | Alta y confirmación | e2e | P0 | Secreto cifrado; 400 con código malo; 10 códigos; 409 si ya está activo o no hay alta; correo |
+| CP-BE-MFA-021 | Alta (con contraseña) y confirmación | e2e | P0 | Secreto cifrado; 400 con código malo; 10 códigos; 409 si ya está activo o no hay alta; correo |
 | CP-BE-MFA-022 | Login con MFA | e2e | P0 | `{mfaRequired, mfaToken}`, sin cookies ni sesión nueva |
 | CP-BE-MFA-023 | TOTP válido y reutilización | e2e | P0 | Sesión con user agent e IP; desafío reutilizado vence; código repetido se rechaza |
 | CP-BE-MFA-024 | Códigos incorrectos | e2e | P0 | 4 `MFA_INVALID_CODE`, luego `MFA_CHALLENGE_EXPIRED` y login bloqueado (429) |
@@ -36,3 +36,5 @@ es el procedimiento de referencia. Automatizados en `test/e2e-real/auth-mfa.e2e-
 | CP-BE-MFA-029 | Desactivar | e2e | P0 | Mismo 400 con contraseña o código malos; 204; login normal; correo |
 | CP-BE-MFA-030 | Fallos al administrar | e2e | P0 | 429 `MFA_TOO_MANY_ATTEMPTS` con `Retry-After` |
 | CP-BE-MFA-031 | Sin `MFA_ENCRYPTION_KEY` | e2e | P0 | La app arranca; 503 `MFA_UNAVAILABLE`; una cuenta con MFA no entra sin segundo factor |
+| CP-BE-MFA-032 | Alta sin contraseña o con una incorrecta | e2e | P0 | 400 sin crear el secreto (`MFA_INVALID_CREDENTIALS` si es incorrecta); a los 5 fallos 429 |
+| CP-BE-MFA-033 | Sesiones al activar | e2e | P0 | Las demás no se renuevan ni administran el MFA; la actual sigue |

@@ -28,8 +28,9 @@ export class AuthMfaApiController {
   @AuthDocs('mfaEnroll')
   async enroll(
     @User() user: IUserDataOnJwt,
+    @Body() dto: DTO.EnrollMfaRequestDTO,
   ): Promise<DTO.MfaEnrollmentResponseDTO> {
-    return await this.mfaApiService.enroll(user.id, user.email);
+    return await this.mfaApiService.enroll(user.id, user.email, dto.password);
   }
 
   @Post('enroll/confirm')
@@ -38,7 +39,7 @@ export class AuthMfaApiController {
     @User() user: IUserDataOnJwt,
     @Body() dto: DTO.ConfirmMfaRequestDTO,
   ): Promise<DTO.MfaRecoveryCodesResponseDTO> {
-    return await this.mfaApiService.confirm(user.id, dto.code);
+    return await this.mfaApiService.confirm(user.id, dto.code, user.sid);
   }
 
   @Post('disable')

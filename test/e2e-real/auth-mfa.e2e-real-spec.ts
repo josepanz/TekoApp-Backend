@@ -16,6 +16,7 @@ import {
   E2E_PASSWORD,
   getNonce,
   getPublicKey,
+  login,
   PREFIX,
   rawLogin,
   rsaEncrypt,
@@ -75,13 +76,17 @@ function helpers(http: E2eApp['http']) {
   const status = async (token: string) =>
     unwrap((await http.get(MFA).set(bearer(token)).expect(200)).body);
 
+  const enroll = async (token: string, password: string = E2E_PASSWORD) =>
+    http
+      .post(`${MFA}/enroll`)
+      .set(bearer(token))
+      .send({ password: await encryptedPassword(password) });
+
   const enrolled = async () => {
     const user = await newUser();
-    const enroll = await http
-      .post(`${MFA}/enroll`)
-      .set(bearer(user.token))
-      .expect(200);
-    const { secret } = unwrap(enroll.body);
+    const started = await enroll(user.token);
+    expect(started.status).toBe(200);
+    const { secret } = unwrap(started.body);
     const confirm = await http
       .post(`${MFA}/enroll/confirm`)
       .set(bearer(user.token))
@@ -114,6 +119,7 @@ function helpers(http: E2eApp['http']) {
   return {
     newUser,
     status,
+    enroll,
     enrolled,
     challenge,
     secondStep,
@@ -180,14 +186,8 @@ describe('MFA TOTP (e2e real)', () => {
       .set(bearer(user.token))
       .send({ code: '123456' })
       .expect(409);
-    const first = unwrap(
-      (await http.post(`${MFA}/enroll`).set(bearer(user.token)).expect(200))
-        .body,
-    );
-    const { secret, otpauthUri } = unwrap(
-      (await http.post(`${MFA}/enroll`).set(bearer(user.token)).expect(200))
-        .body,
-    );
+    const first = unwrap((await h.enroll(user.token)).body);
+    const { secret, otpauthUri } = unwrap((await h.enroll(user.token)).body);
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(secret).not.toBe(first.secret);
     expect(otpauthUri).toBe(
@@ -222,13 +222,55 @@ describe('MFA TOTP (e2e real)', () => {
       enabledAt: stored.enabledAt!.toISOString(),
       recoveryCodesRemaining: 10,
     });
-    const again = await http
-      .post(`${MFA}/enroll`)
-      .set(bearer(user.token))
-      .expect(409);
+    const again = await h.enroll(user.token);
+    expect(again.status).toBe(409);
     expect(again.body.error.errorCode).toBe('MFA_ALREADY_ENABLED');
     await waitForMail(user.email, 'vamos a pedirte un código');
     await http.get(MFA).expect(401);
+  });
+
+  // CP-BE-MFA-032
+  it('el alta exige la contraseña y los fallos cuentan para el 429', async () => {
+    const user = await h.newUser();
+    await http.post(`${MFA}/enroll`).set(bearer(user.token)).expect(400);
+
+    for (let i = 0; i < 5; i++) {
+      const res = await h.enroll(user.token, 'Otra-Passw0rd!9');
+      expect(res.status).toBe(400);
+      expect(res.body.error.errorCode).toBe('MFA_INVALID_CREDENTIALS');
+    }
+
+    const limited = await h.enroll(user.token);
+    expect(limited.status).toBe(429);
+    expect(limited.body.error.errorCode).toBe('MFA_TOO_MANY_ATTEMPTS');
+    expect(
+      await db.extended.userMfa.count({
+        where: { user: { referenceId: user.referenceId } },
+      }),
+    ).toBe(0);
+  });
+
+  // CP-BE-MFA-033
+  it('activar el MFA cierra las demás sesiones y conserva la actual', async () => {
+    const user = await h.newUser();
+    const current = await login(http, user.email, E2E_PASSWORD);
+    const other = await login(http, user.email, E2E_PASSWORD);
+    const refresh = (cookie: string) =>
+      basic(http.post(`${PREFIX}/auth/refresh-token`)).set('Cookie', cookie);
+    const { secret } = unwrap((await h.enroll(current.accessToken)).body);
+
+    await http
+      .post(`${MFA}/enroll/confirm`)
+      .set(bearer(current.accessToken))
+      .send({ code: totp(secret) })
+      .expect(200);
+
+    await refresh(other.refreshCookie!).expect(401);
+    await refresh(current.refreshCookie!).expect((r) =>
+      expect([200, 201]).toContain(r.status),
+    );
+    await http.get(MFA).set(bearer(other.accessToken)).expect(401);
+    await http.get(MFA).set(bearer(current.accessToken)).expect(200);
   });
 
   // CP-BE-MFA-022
@@ -487,10 +529,8 @@ describe('MFA sin MFA_ENCRYPTION_KEY (e2e real)', () => {
     const user = await h.newUser();
     expect((await h.status(user.token)).enabled).toBe(false);
 
-    const enroll = await http
-      .post(`${MFA}/enroll`)
-      .set(bearer(user.token))
-      .expect(503);
+    const enroll = await h.enroll(user.token);
+    expect(enroll.status).toBe(503);
     expect(enroll.body.error.errorCode).toBe('MFA_UNAVAILABLE');
 
     await db.extended.userMfa.create({

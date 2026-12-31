@@ -4,6 +4,7 @@ import { MfaThrottleRepository } from '@modules/auth/repositories';
 import { AuthService } from '@modules/auth/services/auth.service';
 import { MfaService } from '@modules/auth/services/mfa.service';
 import { EmailService } from '@modules/email/services/email.service';
+import { UserSessionsDbService } from '@modules/user-sessions-db/services/user-sessions-db.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthMfaApiService } from './auth-mfa-api.service';
 
@@ -19,6 +20,7 @@ const mockRegister = jest.fn();
 const mockClear = jest.fn();
 const mockFindUser = jest.fn();
 const mockSendEmail = jest.fn();
+const mockRevokeOthers = jest.fn();
 
 const USER = { id: 10, email: 'user@test.com' };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -59,6 +61,10 @@ describe('AuthMfaApiService', () => {
           useValue: { register: mockRegister, clear: mockClear },
         },
         { provide: UsersDBService, useValue: { findUserById: mockFindUser } },
+        {
+          provide: UserSessionsDbService,
+          useValue: { revokeOthers: mockRevokeOthers },
+        },
         { provide: EmailService, useValue: { sendEmailByType: mockSendEmail } },
       ],
     }).compile();
@@ -70,20 +76,76 @@ describe('AuthMfaApiService', () => {
   const disable = () =>
     service.disable(10, USER.email, { password: 'enc', code: '123456' });
 
-  it('debe devolver el estado y el alta del usuario', async () => {
+  it('debe devolver el estado y dar el alta con la contraseña correcta', async () => {
     mockStatus.mockResolvedValue({ enabled: false });
     mockEnroll.mockResolvedValue({ secret: 'S' });
 
     await expect(service.status(10)).resolves.toEqual({ enabled: false });
-    await expect(service.enroll(10, USER.email)).resolves.toEqual({
+    await expect(service.enroll(10, USER.email, 'enc')).resolves.toEqual({
       secret: 'S',
     });
+    expect(mockVerifyPassword).toHaveBeenCalledWith(USER.email, 'enc');
+    expect(mockClear).toHaveBeenCalledWith(10);
+  });
+
+  it('debe rechazar el alta con contraseña incorrecta y contar el fallo', async () => {
+    mockVerifyPassword.mockResolvedValue(false);
+
+    const error = (await service
+      .enroll(10, USER.email, 'enc')
+      .catch((e: unknown) => e)) as {
+      getResponse: () => { errorCode: string };
+    };
+
+    expect(error.getResponse().errorCode).toBe('MFA_INVALID_CREDENTIALS');
+    expect(mockEnroll).not.toHaveBeenCalled();
+    expect(mockRegister).toHaveBeenCalledWith(10);
+    expect(mockClear).not.toHaveBeenCalled();
+  });
+
+  it('no debe comprobar la contraseña pasados los 5 fallos', async () => {
+    mockRegister.mockResolvedValue({ count: 6, retryAfterSeconds: 120 });
+
+    await expect(service.enroll(10, USER.email, 'enc')).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(mockVerifyPassword).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['las demás sesiones', 'sid-actual', 'sid-actual'],
+    ['todas si el token no tiene sid', undefined, ''],
+  ])('debe cerrar %s al activar el MFA', async (_case, sid, kept) => {
+    mockConfirm.mockResolvedValue(['a']);
+
+    await service.confirm(10, '1', sid);
+
+    expect(mockRevokeOthers).toHaveBeenCalledWith(10, kept, 'USER_REVOKED');
+  });
+
+  it('debe entregar los códigos aunque falle el cierre de sesiones', async () => {
+    mockConfirm.mockResolvedValue(['a']);
+    mockRevokeOthers.mockRejectedValue(new Error('db'));
+
+    await expect(service.confirm(10, '1', 'sid')).resolves.toEqual({
+      recoveryCodes: ['a'],
+    });
+  });
+
+  it('no debe cerrar sesiones al regenerar los códigos ni al fallar la confirmación', async () => {
+    mockRegenerate.mockResolvedValue(['b']);
+    mockConfirm.mockRejectedValue(new Error('código'));
+
+    await service.regenerateRecoveryCodes(10, '1');
+    await expect(service.confirm(10, '1', 'sid')).rejects.toThrow('código');
+
+    expect(mockRevokeOthers).not.toHaveBeenCalled();
   });
 
   it('debe entregar los códigos al confirmar y avisar por correo', async () => {
     mockConfirm.mockResolvedValue(['a']);
 
-    await expect(service.confirm(10, '1')).resolves.toEqual({
+    await expect(service.confirm(10, '1', 'sid')).resolves.toEqual({
       recoveryCodes: ['a'],
     });
     await flush();
@@ -95,7 +157,7 @@ describe('AuthMfaApiService', () => {
   it('no debe borrar el contador cuando el intento falla', async () => {
     mockConfirm.mockRejectedValue(new Error('código'));
 
-    await expect(service.confirm(10, '1')).rejects.toThrow('código');
+    await expect(service.confirm(10, '1', 'sid')).rejects.toThrow('código');
     expect(mockClear).not.toHaveBeenCalled();
   });
 

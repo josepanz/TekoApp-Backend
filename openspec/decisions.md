@@ -1802,4 +1802,6 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - Cada código incorrecto suma al bloqueo del login de la cuenta, y la contraseña correcta no reinicia
   ese contador cuando hay MFA (solo completar el segundo factor). `login/mfa` no consulta el bloqueo:
   el desafío vigente conserva sus 5 intentos.
-- Desactivar exige la contraseña cifrada como en el login (`{ password, nonce }`) más un código.
+- Dar de alta exige la contraseña cifrada como en el login (`{ password, nonce }`); desactivar,
+  la contraseña más un código.
+- Activar el MFA revoca las demás sesiones del usuario (regenerar códigos no).

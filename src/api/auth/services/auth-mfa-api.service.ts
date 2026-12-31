@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SessionRevocationReason } from '@prisma/client';
 
 import * as DTO from '@api/auth/dtos';
 import { MFA_MANAGE_MAX_FAILURES } from '@modules/auth/constants';
@@ -11,6 +12,7 @@ import { AuthService } from '@modules/auth/services/auth.service';
 import { MfaService } from '@modules/auth/services/mfa.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { EmailService } from '@modules/email/services/email.service';
+import { UserSessionsDbService } from '@modules/user-sessions-db/services/user-sessions-db.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 
 /** Administración del MFA propio, con freno a los intentos fallidos. */
@@ -24,26 +26,38 @@ export class AuthMfaApiService {
     private readonly throttle: MfaThrottleRepository,
     private readonly userService: UsersDBService,
     private readonly emailService: EmailService,
+    private readonly sessions: UserSessionsDbService,
   ) {}
 
   async status(userId: number): Promise<DTO.MfaStatusResponseDTO> {
     return await this.mfaService.status(userId);
   }
 
+  /** Pide la contraseña: un access token robado no alcanza para dejar afuera al dueño. */
   async enroll(
     userId: number,
     email: string,
+    encryptedPassword: string,
   ): Promise<DTO.MfaEnrollmentResponseDTO> {
-    return await this.mfaService.enroll(userId, email);
+    return await this.throttled(userId, async () => {
+      if (
+        !(await this.authService.verifyOwnPassword(email, encryptedPassword))
+      ) {
+        throw new MfaInvalidCredentialsException();
+      }
+      return await this.mfaService.enroll(userId, email);
+    });
   }
 
   async confirm(
     userId: number,
     code: string,
+    currentSid: string | undefined,
   ): Promise<DTO.MfaRecoveryCodesResponseDTO> {
     const recoveryCodes = await this.throttled(userId, () =>
       this.mfaService.confirm(userId, code),
     );
+    await this.revokeOtherSessions(userId, currentSid);
     this.notify(userId, EmailTypeEnum.MFA_ENABLED);
     return { recoveryCodes };
   }
@@ -82,6 +96,28 @@ export class AuthMfaApiService {
       this.mfaService.regenerateRecoveryCodes(userId, code),
     );
     return { recoveryCodes };
+  }
+
+  /**
+   * Al activar el MFA, las sesiones abiertas sin segundo factor no se pueden renovar más. Un token
+   * sin `sid` no identifica la actual, así que se cierran todas. Si falla no se pierde la
+   * respuesta: el MFA ya quedó activo y los códigos se muestran una sola vez.
+   */
+  private async revokeOtherSessions(
+    userId: number,
+    currentSid: string | undefined,
+  ): Promise<void> {
+    try {
+      await this.sessions.revokeOthers(
+        userId,
+        currentSid ?? '',
+        SessionRevocationReason.USER_REVOKED,
+      );
+    } catch (error) {
+      this.logger.error(
+        `No se pudieron cerrar las otras sesiones del usuario ${userId} al activar el MFA: ${String(error)}`,
+      );
+    }
   }
 
   /** El intento se cuenta antes de ejecutar (vale para pedidos en paralelo) y se borra al acertar. */

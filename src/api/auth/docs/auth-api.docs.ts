@@ -77,9 +77,11 @@ export const AuthApiDocs = {
     ApiOperation({
       summary: 'Inicia el alta del MFA (TOTP).',
       description:
-        'Crea o reemplaza un secreto pendiente; no queda activo hasta confirmarlo.',
+        'Exige la contraseña (cifrada como en el login, con un nonce nuevo). Crea o reemplaza un secreto pendiente; no queda activo hasta confirmarlo.',
     }),
     ApiOkResponse({ type: DTO.MfaEnrollmentResponseDTO }),
+    ApiBadRequestResponse({ description: 'MFA_INVALID_CREDENTIALS.' }),
+    ApiResponse({ status: 429, description: 'MFA_TOO_MANY_ATTEMPTS.' }),
     ApiConflictResponse({ description: 'MFA_ALREADY_ENABLED.' }),
     ApiResponse({ status: 503, description: 'MFA_UNAVAILABLE.' }),
   ),
@@ -89,6 +91,8 @@ export const AuthApiDocs = {
     ApiOperation({
       summary:
         'Confirma el alta del MFA y entrega los códigos de recuperación.',
+      description:
+        'Cierra las demás sesiones del usuario (no se pueden renovar) y conserva la actual.',
     }),
     ApiOkResponse({ type: DTO.MfaRecoveryCodesResponseDTO }),
     ApiBadRequestResponse({ description: 'MFA_INVALID_CODE.' }),
