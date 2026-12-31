@@ -75,6 +75,27 @@ export class LegalConsentsDbService {
   }
 
   /**
+   * Versión activa ya publicada más reciente. `countryIso2: null` busca solo la internacional
+   * (sin país); una publicación con fecha futura todavía no está vigente.
+   */
+  async findCurrentVersion(
+    documentType: LegalDocumentType,
+    countryIso2: string | null,
+  ): Promise<LegalDocumentVersions | null> {
+    return this.prisma.extended.legalDocumentVersions.findFirst({
+      where: {
+        documentType,
+        isActive: true,
+        publishedAt: { lte: new Date() },
+        ...(countryIso2
+          ? { country: { iso2: countryIso2 } }
+          : { countryId: null }),
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  /**
    * Documentos activos que un usuario todavía no aceptó. Hoy `Users` no tiene un campo de país
    * (el negocio es Paraguay-only, ver `.agents/rules/datetime.md`) — se filtra solo contra
    * versiones `countryId: null` (internacionales/paraguas) hasta que exista un país por usuario;

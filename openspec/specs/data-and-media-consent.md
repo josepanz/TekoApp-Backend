@@ -136,6 +136,7 @@ model DataRetentionPolicies {
 
 | Método | Ruta | Quién | Descripción |
 |---|---|---|---|
+| GET | `/legal/documents/current?type=&country=` | cliente de aplicación, sin sesión (`tekoapp:auth.public`) | Versión vigente de `PRIVACY_POLICY` o `TERMS_OF_SERVICE`: la del país (ISO2) si existe, si no la internacional; 404 si no hay. La usa la página `/privacidad` de la Web |
 | GET | `/legal/consents/pending` | usuario autenticado | Documentos activos (por su país) que todavía no aceptó |
 | POST | `/legal/consents/:versionReferenceId/accept` | usuario autenticado | Crea `UserConsents` con hash/IP/user-agent server-side |
 | GET | `/users/me/data-consents` | usuario autenticado | Historial propio de aceptaciones + grants de contenido |

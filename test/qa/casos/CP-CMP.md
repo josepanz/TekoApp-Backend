@@ -451,3 +451,33 @@ Consentimientos legales, administración legal, disclosure de IA, USER_CONTENT_L
 | Datos de prueba | Teléfono, documento, nombre y dirección aleatorios por corrida |
 | Resultado esperado | la baja no borra un archivo de otra cuenta mencionado en los datos de la eliminada |
 | Automatizado en | `test/e2e-real/baja-anonimizacion.e2e-real-spec.ts` — `no borra un archivo ajeno que la cuenta eliminada mencionaba` |
+
+### CP-BE-CMP-034 — documento legal vigente sin sesión: país, caída a internacional y 404
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-034 |
+| Título | documento legal vigente sin sesión: país, caída a internacional y 404 |
+| Tipo / Nivel | unitaria |
+| Prioridad | P2 |
+| Trazabilidad | openspec/specs/data-and-media-consent.md (`GET /legal/documents/current`) |
+| Precondiciones | Ninguna (mocks) |
+| Pasos | Ejecutar `pnpm test` sobre el spec indicado |
+| Datos de prueba | Versiones ficticias |
+| Resultado esperado | prefiere la versión del país, cae a la internacional, devuelve solo campos públicos y 404 sin versión |
+| Automatizado en | `src/api/legal-consents/services/legal-consents.service.spec.ts` — `findCurrentDocument`; `src/modules/legal-consents-db/services/legal-consents-db.service.spec.ts` — `findCurrentVersion` |
+
+### CP-BE-CMP-035 — documento legal público: protección de cliente y validación del query
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-035 |
+| Título | documento legal público: protección de cliente y validación del query |
+| Tipo / Nivel | unitaria |
+| Prioridad | P2 |
+| Trazabilidad | openspec/specs/data-and-media-consent.md (`GET /legal/documents/current`) |
+| Precondiciones | Ninguna (mocks) |
+| Pasos | Ejecutar `pnpm test` sobre el spec indicado |
+| Datos de prueba | Queries válidos e inválidos |
+| Resultado esperado | exige cliente de aplicación (`tekoapp:auth.public` o `X-Client-Id`) y solo admite PRIVACY_POLICY y TERMS_OF_SERVICE |
+| Automatizado en | `src/api/legal-consents/controllers/public-legal-documents.controller.spec.ts` — `PublicLegalDocumentsController` |

@@ -10,6 +10,7 @@ const mockPaginate = jest.mocked(PrismaPaginationUtil.paginate);
 
 const mockLegalDocumentVersionsFindMany = jest.fn();
 const mockLegalDocumentVersionsFindUnique = jest.fn();
+const mockLegalDocumentVersionsFindFirst = jest.fn();
 const mockUserConsentsCount = jest.fn();
 const mockUserConsentsFindUnique = jest.fn();
 const mockUserConsentsCreate = jest.fn();
@@ -26,6 +27,7 @@ const mockPrisma = {
     legalDocumentVersions: {
       findMany: mockLegalDocumentVersionsFindMany,
       findUnique: mockLegalDocumentVersionsFindUnique,
+      findFirst: mockLegalDocumentVersionsFindFirst,
     },
     userConsents: {
       count: mockUserConsentsCount,
@@ -98,6 +100,38 @@ describe('LegalConsentsDbService', () => {
 
       // Assert
       expect(result).toBe(false);
+    });
+  });
+
+  describe('findCurrentVersion', () => {
+    it('sin país busca la versión internacional activa, ya publicada y más reciente', async () => {
+      mockLegalDocumentVersionsFindFirst.mockResolvedValue(null);
+
+      await service.findCurrentVersion(LegalDocumentType.PRIVACY_POLICY, null);
+
+      expect(mockLegalDocumentVersionsFindFirst).toHaveBeenCalledWith({
+        where: {
+          documentType: LegalDocumentType.PRIVACY_POLICY,
+          isActive: true,
+          publishedAt: { lte: expect.any(Date) as Date },
+          countryId: null,
+        },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      });
+    });
+
+    it('con país filtra por su código ISO2', async () => {
+      mockLegalDocumentVersionsFindFirst.mockResolvedValue(null);
+
+      await service.findCurrentVersion(LegalDocumentType.PRIVACY_POLICY, 'PY');
+
+      expect(mockLegalDocumentVersionsFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            country: { iso2: 'PY' },
+          }) as object,
+        }),
+      );
     });
   });
 
