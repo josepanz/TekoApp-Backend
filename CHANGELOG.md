@@ -1,3 +1,7 @@
+## 2.1.0-develop.39 (2027-01-01)
+
+* feat(auth): restablecer el MFA desde soporte y rotar su clave de cifrado (#111) ([cbd5d0f](https://github.com/tekoapp/TekoApp-Backend/commit/cbd5d0f)), closes [#111](https://github.com/tekoapp/TekoApp-Backend/issues/111)
+
 ## 2.1.0-develop.38 (2027-01-01)
 
 * fix(audit): registrar el actor de la petición en UPDATE y DELETE (#110) ([50e48c3](https://github.com/tekoapp/TekoApp-Backend/commit/50e48c3)), closes [#110](https://github.com/tekoapp/TekoApp-Backend/issues/110)
