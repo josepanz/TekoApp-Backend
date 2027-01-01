@@ -1,3 +1,7 @@
+## 2.1.0-develop.38 (2027-01-01)
+
+* fix(audit): registrar el actor de la petición en UPDATE y DELETE (#110) ([50e48c3](https://github.com/tekoapp/TekoApp-Backend/commit/50e48c3)), closes [#110](https://github.com/tekoapp/TekoApp-Backend/issues/110)
+
 ## 2.1.0-develop.37 (2027-01-01)
 
 * fix(audit): registrar actor e IP en las escrituras de categorías (#108) ([e444529](https://github.com/tekoapp/TekoApp-Backend/commit/e444529)), closes [#108](https://github.com/tekoapp/TekoApp-Backend/issues/108)
