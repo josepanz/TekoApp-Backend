@@ -1,5 +1,5 @@
 /**
- * Suite: actor de auditoría en acciones de staff (`app.current_user_id`).
+ * Suite: actor de auditoría de la petición (`app.current_user_id`).
  * Casos: CP-BE-ADM-011 (ver test/qa/casos/CP-ADM.md)
  * Tipo: unitaria   Prioridad: P1
  * Precondiciones: request simulado; sin base.
@@ -8,7 +8,7 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, of } from 'rxjs';
 import { auditStorage } from '@core/database/services/prisma.service';
-import { AdminAuditInterceptor } from './admin-audit.interceptor';
+import { RequestAuditInterceptor } from './request-audit.interceptor';
 import { STAFF_PRINCIPAL, toStaffActor } from './staff-principal';
 
 const contextFor = (request: object) =>
@@ -21,8 +21,8 @@ const handler: CallHandler = {
   handle: () => of(auditStorage.getStore()?.userId ?? 'sin-actor'),
 };
 
-describe('AdminAuditInterceptor', () => {
-  const interceptor = new AdminAuditInterceptor();
+describe('RequestAuditInterceptor', () => {
+  const interceptor = new RequestAuditInterceptor();
 
   it('deja el referenceId del staff como actor de la request', async () => {
     const context = contextFor({
@@ -35,7 +35,29 @@ describe('AdminAuditInterceptor', () => {
     expect(actor).toBe('staff-ref');
   });
 
-  it('no fija actor fuera de las rutas de staff', async () => {
+  it('deja el referenceId del usuario autenticado como actor', async () => {
+    const context = contextFor({
+      headers: {},
+      user: { referenceId: 'user-ref', email: 'u@example.com' },
+    });
+
+    const actor = await firstValueFrom(interceptor.intercept(context, handler));
+
+    expect(actor).toBe('user-ref');
+  });
+
+  it('no toma el actor de datos que envía el cliente', async () => {
+    const context = contextFor({
+      headers: {},
+      body: { userEmail: 'otro@example.com' },
+    });
+
+    const actor = await firstValueFrom(interceptor.intercept(context, handler));
+
+    expect(actor).toBe('sin-actor');
+  });
+
+  it('no fija actor sin sesión', async () => {
     const context = contextFor({ headers: {} });
 
     const actor = await firstValueFrom(interceptor.intercept(context, handler));

@@ -46,7 +46,7 @@ describe('bindAuditToTransactions', () => {
       client.$transaction(() => Promise.resolve('ok')),
     );
 
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(5);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     expect(tx.$executeRaw.mock.calls[0]).toContain('staff-ref');
   });
 
@@ -58,6 +58,6 @@ describe('bindAuditToTransactions', () => {
     );
 
     expect(result).toEqual(['a', 'b']);
-    expect(client.$executeRaw).toHaveBeenCalledTimes(5);
+    expect(client.$executeRaw).toHaveBeenCalledTimes(1);
   });
 });

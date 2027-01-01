@@ -4,7 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { createRemoteJWKSet, JWTVerifyGetKey } from 'jose';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { StaffMembersDbModule } from '@modules/staff-members-db/staff-members-db.module';
-import { AdminAuditInterceptor } from './admin-audit.interceptor';
+import { RequestAuditInterceptor } from './request-audit.interceptor';
 import { AdminAuthGuard } from './admin-auth.guard';
 import {
   GUARDIAN_KEY_RESOLVER,
@@ -24,7 +24,10 @@ export function createGuardianKeyResolver(
   });
 }
 
-/** Autenticación de las rutas `/admin/*`, registrada como guard e interceptor globales. */
+/**
+ * Autenticación de las rutas `/admin/*` (guard global) y actor de auditoría de toda petición con
+ * sesión (interceptor global).
+ */
 @Module({
   imports: [StaffMembersDbModule],
   providers: [
@@ -36,7 +39,7 @@ export function createGuardianKeyResolver(
     GuardianTokenVerifier,
     GuardianUserInfoClient,
     { provide: APP_GUARD, useClass: AdminAuthGuard },
-    { provide: APP_INTERCEPTOR, useClass: AdminAuditInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: RequestAuditInterceptor },
   ],
 })
 export class StaffAuthModule {}
