@@ -10,7 +10,7 @@ Trazabilidad: `openspec/decisions.md`, "Dos emisores". Precondiciones e2e: stack
 | CP-BE-ADM-001..004 | Verifica firma, emisor, audiencia, tipo, algoritmo, nivel y permisos del token externo | P0 | solo el token que cumple todo se acepta | `src/modules/auth/staff/guardian-token.verifier.spec.ts` |
 | CP-BE-ADM-005..009 | Decide el emisor aceptado según la ruta | P0 | 401 / 403 / principal de staff | `src/modules/auth/staff/admin-auth.guard.spec.ts` |
 | CP-BE-ADM-010 | Ninguna ruta admin declarada queda sin autenticar | P0 | 401 sin token en todas | `src/modules/auth/staff/admin-routes.spec.ts` |
-| CP-BE-ADM-011 | Fija el actor de auditoría del staff | P1 | actor = referenceId | `src/modules/auth/staff/admin-audit.interceptor.spec.ts` |
+| CP-BE-ADM-011 | Fija el actor de auditoría del staff | P1 | actor = referenceId | `src/modules/auth/staff/request-audit.interceptor.spec.ts` |
 | CP-BE-ADM-012..014 | Alta just-in-time sin duplicados | P0 | una sola fila; P2002 relee | `src/modules/staff-members-db/services/staff-members-db.service.spec.ts` |
 | CP-BE-ADM-015 | Las transacciones explícitas conservan atomicidad con actor | P1 | variables fijadas dentro de la transacción | `src/core/database/services/prisma-audit-transaction.spec.ts` |
 | CP-BE-ADM-016 | El módulo de staff resuelve sus dependencias | P1 | emisor apagado sin configuración | `src/modules/auth/staff/staff-auth.module.spec.ts` |

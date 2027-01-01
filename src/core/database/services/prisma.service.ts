@@ -66,20 +66,22 @@ export const auditStorage = new AsyncLocalStorage<AuditContext>();
 // Guard: evita re-entrar a la lógica de auditoría cuando tx[model][operation] re-dispara la extensión
 const auditTxActive = new AsyncLocalStorage<boolean>();
 
-/** Sentencias que fijan las variables de sesión (locales a la transacción) del trigger de auditoría. */
+/**
+ * Sentencia que fija las variables de sesión (locales a la transacción) del trigger de auditoría.
+ * Una sola ida a la base: la paga cada escritura de una petición autenticada.
+ */
 function auditSettings(
   client: Pick<PrismaClient, '$executeRaw'>,
   context: AuditContext,
   pepper: string,
 ) {
   // set_config con is_local=true. Template literals: parametrizado, sin riesgo de SQL injection.
-  return [
-    client.$executeRaw`SELECT set_config('app.current_user_id', ${context.userId}, true)`,
-    client.$executeRaw`SELECT set_config('app.client_ip', ${context.ip}, true)`,
-    client.$executeRaw`SELECT set_config('app.user_agent', ${context.userAgent}, true)`,
-    client.$executeRaw`SELECT set_config('app.application_name', ${context.applicationName}, true)`,
-    client.$executeRaw`SELECT set_config('app.audit_secret_pepper', ${pepper}, true)`,
-  ];
+  return client.$executeRaw`SELECT
+    set_config('app.current_user_id', ${context.userId}, true),
+    set_config('app.client_ip', ${context.ip}, true),
+    set_config('app.user_agent', ${context.userAgent}, true),
+    set_config('app.application_name', ${context.applicationName}, true),
+    set_config('app.audit_secret_pepper', ${pepper}, true)`;
 }
 
 export type TransactionalClient = Pick<PrismaClient, '$executeRaw'> & {
@@ -107,18 +109,16 @@ export function bindAuditToTransactions(
       if (typeof arg === 'function') {
         const run = arg as (tx: TransactionalClient) => Promise<unknown>;
         return original(async (tx: TransactionalClient) => {
-          for (const statement of auditSettings(tx, context, pepper())) {
-            await statement;
-          }
+          await auditSettings(tx, context, pepper());
           return run(tx);
         }, options);
       }
       const settings = auditSettings(client, context, pepper());
       const results = (await original(
-        [...settings, ...(arg as unknown[])],
+        [settings, ...(arg as unknown[])],
         options,
       )) as unknown[];
-      return results.slice(settings.length);
+      return results.slice(1);
     });
   };
 }
@@ -166,13 +166,11 @@ export class PrismaDatasource extends PrismaClient implements OnModuleInit {
 
             return auditTxActive.run(true, () =>
               base.$transaction(async (tx) => {
-                for (const statement of auditSettings(
+                await auditSettings(
                   tx,
                   context,
                   this.configService.database.auditSecretPepper,
-                )) {
-                  await statement;
-                }
+                );
 
                 // Ejecutar la operación del modelo a través de tx (misma conexión/transacción)
                 // Así el trigger dispara dentro de la misma tx y lee las variables de sesión

@@ -1823,3 +1823,17 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - El emisor de guardian es común a todos sus tenants: se exige `tid` = `GUARDIAN_TENANT_ID` en los tokens de máquina y de staff, y además `client_id` en `TRUSTED_CLIENT_IDS` para los de máquina.
 - Todo refresh token lleva `sid` (y emisor y audiencia propios): se elimina la adopción de refresh anteriores a las sesiones.
 - Los tokens de staff de guardian en `/admin/*` deben venir de un canje RFC 8693 hecho por un servicio de `TRUSTED_ADMIN_ACTORS` (`act.sub`). El JWT propio de staff (`ADMIN_LEGACY_STAFF_TOKENS`) se mantiene: el backoffice todavía no reemplaza las pantallas de la Web.
+
+## Actor de auditoría: sale de la petición, no de la fila (2027-01-01)
+
+- El trigger tomaba `COALESCE(NEW.last_changed_by, OLD.last_changed_by, app.current_user_id)`: `NEW` trae el
+  valor anterior de toda columna que la sentencia no toca, así que un `UPDATE` o `DELETE` quedaba a nombre del
+  actor anterior.
+- Precedencia ahora: actor que la sentencia declara (`last_changed_by` con un valor distinto), después el de la
+  petición (`app.current_user_id`) y, sin petición, el rol de la base en `audit_logs` y `NULL` en la fila.
+- El actor se fija para toda petición con sesión (staff y usuario), solo desde lo que verificó un guard. Las
+  rutas públicas, los jobs y los sockets quedan como sistema.
+- `AuditInterceptor` (`core/interceptors`) sigue sin registrar: toma el actor de `body`/`query.userEmail`, que el
+  cliente controla.
+- Los registros ya escritos no se corrigen.
+
