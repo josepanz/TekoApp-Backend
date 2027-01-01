@@ -1,3 +1,11 @@
+## 2.1.0-qa.2 (2027-01-01)
+
+* chore(release): 2.0.1 [skip ci] ([4941789](https://github.com/tekoapp/TekoApp-Backend/commit/4941789))
+* chore(sync): incorporar master en qa antes de la promoción ([031e958](https://github.com/tekoapp/TekoApp-Backend/commit/031e958))
+* chore(sync): incorporar master en qa antes de la promoción ([aee6f5e](https://github.com/tekoapp/TekoApp-Backend/commit/aee6f5e))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general ([852474e](https://github.com/tekoapp/TekoApp-Backend/commit/852474e))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#85) ([46e2c09](https://github.com/tekoapp/TekoApp-Backend/commit/46e2c09)), closes [#85](https://github.com/tekoapp/TekoApp-Backend/issues/85) [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 2.1.0-qa.1 (2027-01-01)
 
 * chore(api): registrar los modulos de consentimiento legal y disclosure de ia ([58d47bd](https://github.com/tekoapp/TekoApp-Backend/commit/58d47bd))
