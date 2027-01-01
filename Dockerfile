@@ -1,7 +1,7 @@
 # =====================================================================================================================
 # Stage 1: Build
 # =====================================================================================================================
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 RUN corepack enable && corepack use pnpm@10.4
 
@@ -36,7 +36,7 @@ RUN pnpm prune --prod
 # =====================================================================================================================
 # Stage 2: Production
 # =====================================================================================================================
-FROM node:22-alpine AS prod
+FROM node:26-alpine AS prod
 
 # Sin pin de paquetes apk: Alpine retira versiones viejas del índice y un pin exacto rompe el
 # build; la reproducibilidad la da la base node:22-alpine y el escaneo Trivy de la imagen.
