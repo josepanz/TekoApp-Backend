@@ -27,7 +27,7 @@ import {
 } from './helpers/e2e-app';
 import { registerUser } from './helpers/w2';
 
-const MAILHOG = 'http://localhost:58025/api/v2/search?kind=to&query=';
+const MAILHOG = 'http://localhost:18025/api/v2/search?kind=to&query=';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('Anti enumeración de cuentas (e2e real)', () => {

@@ -74,6 +74,7 @@ E2E en `test/e2e-real/admin-emisor.e2e-real-spec.ts`, con token del emisor exter
 | CP-BE-ADM-062 | `GET /admin/professionals` exige permiso | P0 | solo `professionals:read` o `admin:all` |
 | CP-BE-ADM-063 | El listado no filtra datos de más | P1 | sin teléfono ni tarifas |
 | CP-BE-ADM-064 | Buscar usuarios por correo con `name` | P1 | `name` coincide también con el correo |
+| CP-BE-ADM-065 | Alta, edición y baja de categorías quedan auditadas con actor e IP | P1 | las escrituras pasan por el cliente auditado (`src/modules/categories-db/services/categories-db.service.spec.ts`) |
 | CP-BE-OPS-001 | Migrar al arrancar (`RUN_MIGRATIONS_ON_START=true`) | P0 | aplica migraciones y levanta la app |
 | CP-BE-OPS-002 | Fallo de migración | P0 | el contenedor sale con código distinto de 0 sin levantar la app |
 

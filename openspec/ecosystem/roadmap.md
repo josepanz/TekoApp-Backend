@@ -1,18 +1,31 @@
 # TEKO — Hoja de ruta técnica y pendientes
 
 > Lista viva de lo que falta hacer en los tres repos, con el plan de blindaje de seguridad y
-> calidad. Actualizada al **2026-12-11**. Complementa a [`current-state.md`](current-state.md)
+> calidad. Actualizada al **2027-01-01**. Complementa a [`current-state.md`](current-state.md)
 > (estado actual) y a [`e2e-master-plan.md`](e2e-master-plan.md) (oleadas de pruebas).
 >
 > Se marca `[x]` al cerrar cada punto, en el mismo PR que lo cierra.
+
+## Estado al 2027-01-01
+
+Marcado contra el código, los workflows y la configuración de GitHub de los tres repos.
+
+- **Hecho:** S1 casi completo (CodeQL, Semgrep, gitleaks sobre toda la historia, Trivy
+  bloqueante, SBOM, hadolint, kube-linter y Dependabot), la parte de autenticación de S2 (captcha,
+  límites de peticiones, MFA, sesiones y dispositivos, clientes de máquina) y la promoción
+  `develop` → `qa` → `master`.
+- **Pendiente:** inventario y estándar de S0; en S1, SonarQube, `dependabot_security_updates`,
+  `osv-scanner` en Web, DAST y MobSF; la revisión manual de S2; S3 a S5; W5 a W7; SIFEN, legal y
+  Dinelco real.
+- **Al final (decisión de José):** lo propio de Mobile que falta y lo que depende de Google y Apple.
 
 **Orden sugerido: las oleadas W no se frenan**
 
 Las oleadas E2E (W1–W4) encontraron y cerraron más de 80 defectos reales, así que siguen como el
 eje del trabajo. La Fase S corre **en paralelo**, sin frenarlas, y cada oleada aporta a ella:
 
-1. **W4** junto con **S0**: cerradas el 2026-12-20. **S1** (herramientas en CI) sigue pendiente
-   de las decisiones de herramientas.
+1. **W4** junto con **S0**: cerradas el 2026-12-20. **S1** (herramientas en CI): en marcha; queda
+   decidir SonarQube.
 2. **W5** junto con **S4**: crear las tareas de seguridad y registrar el `AuditInterceptor`
    (S2-A09).
 3. **W6** junto con **S2 y S3**, en oleadas de corrección como W1–W3. La auditoría de performance
@@ -84,26 +97,27 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
     ≤ 15, duplicación ≤ 3 % y cobertura del código nuevo ≥ 80 %.
   - [ ] Quality gate obligatorio en el PR (se suma a los checks requeridos de los rulesets).
   - [ ] Importar la cobertura: lcov de jest y vitest, y la de `flutter test` para Mobile.
-- [ ] **SAST** adicional: CodeQL (gratis en públicos) o Semgrep con reglas `p/owasp-top-ten`,
-  `p/nodejs`, `p/typescript`, `p/react` y `p/secrets`.
+- [x] **SAST** adicional: CodeQL y Semgrep en los tres repos (en Mobile, CodeQL analiza solo los
+  workflows porque no soporta Dart).
 - [ ] **Dependencias**:
-  - [ ] Dependabot para npm, pub, github-actions y docker, en los tres repos.
-  - [ ] Activar `dependabot_security_updates`.
-  - [ ] `pnpm audit` y `osv-scanner` también en Web y Mobile.
-- [ ] **Imágenes**:
-  - [ ] Trivy con `exit-code: 1` en HIGH y CRITICAL.
-  - [ ] Agregar Trivy a Web.
-  - [ ] Generar SBOM (CycloneDX) en cada release.
-- [ ] **Secretos**:
-  - [ ] gitleaks sobre toda la historia de los tres repos.
-  - [ ] Revisar `dart_defines.local.json` en Mobile y el envío de `X-Client-Id` (ya no hay secret embebido).
+  - [x] Dependabot en los tres repos: npm, github-actions y docker en Backend y Web; pub, gradle,
+    github-actions y npm en Mobile.
+  - [ ] Activar `dependabot_security_updates` (las alertas ya están activas).
+  - [x] `pnpm audit` en Web y `osv-scanner` en Mobile.
+  - [ ] `osv-scanner` en Web (hoy el lockfile lo cubre Trivy fs).
+- [x] **Imágenes**:
+  - [x] Trivy con `exit-code: 1` en HIGH y CRITICAL.
+  - [x] Agregar Trivy a Web.
+  - [x] Generar SBOM (CycloneDX) en cada release.
+- [x] **Secretos**:
+  - [x] gitleaks sobre toda la historia de los tres repos.
+  - [x] `dart_defines.local.json` no se versiona y la app solo envía `X-Client-Id` (sin secret).
 - [ ] **DAST**: OWASP ZAP baseline y API scan, con el OpenAPI del backend, contra el stack e2e
   local. Nunca contra Supabase.
-- [ ] **Mobile**: MobSF sobre el APK y el AAB (permisos, almacenamiento, red, ofuscación).
-- [ ] **Infra**:
-  - [ ] Checkov o kube-linter sobre `ci/*/1_deployment.yml` (límites, probes, `securityContext`,
-    `runAsNonRoot`).
-  - [ ] Hadolint sobre los Dockerfile.
+- [ ] **Mobile**: MobSF sobre el APK y el AAB (permisos, almacenamiento, red, ofuscación). Al final (decisión de José).
+- [x] **Infra**:
+  - [x] kube-linter sobre los manifiestos de `ci/` (Backend y Web).
+  - [x] Hadolint sobre los Dockerfile.
 
 ### S2. Revisión manual guiada por OWASP Top 10 (2021) y API Top 10 (2023)
 
@@ -116,13 +130,13 @@ Opus audita contra el código; un hallazgo por tarea.
     archivos, documentos, ratings y propinas.
   - [ ] Ningún endpoint resuelve por `id` interno ni acepta un `userId` o `professionalId` del
     cliente sin validar dueño.
-  - [ ] Los WebSockets validan el JWT y la pertenencia a la sala.
+  - [x] Los WebSockets validan el JWT y la pertenencia a la sala.
 - [ ] **API3 — Exposición de propiedades:** los DTOs de respuesta no filtran campos internos
   (`id`, hashes, tokens, datos de otros), y los de request no permiten mass assignment
   (`whitelist` y `forbidNonWhitelisted`).
 - [ ] **A02 — Criptografía**
-  - [ ] RS256: rotación de claves, `exp` corto en el access token y refresh token rotativo con
-    revocación.
+  - [x] Access token de vida corta y refresh token rotativo con revocación.
+  - [ ] RS256: rotación de claves.
   - [ ] Cookies `httpOnly`, `Secure` y `SameSite`.
   - [ ] TLS en todos los ambientes.
   - [ ] Cifrado en reposo de documentos de identidad.
@@ -147,16 +161,22 @@ Opus audita contra el código; un hallazgo por tarea.
 - [ ] **A06 — Componentes vulnerables:** cubierto por S1, más una política de actualización de
   dependencias.
 - [ ] **A07 / API2 — Autenticación**
-  - [ ] Rate limit en login, registro, recuperación y verificación.
-  - [ ] Bloqueo progresivo.
-  - [ ] Política de contraseñas.
+  - [x] Rate limit en login, registro, recuperación y verificación.
+  - [x] Bloqueo progresivo.
+  - [x] Política de contraseñas.
   - [x] Logout que invalida el token.
-  - [ ] Sin enumeración de usuarios en registro y recuperación.
-  - [ ] Evaluar 2FA para admin.
+  - [x] Sin enumeración de usuarios en registro y recuperación.
+  - [x] Evaluar 2FA para admin: MFA TOTP opcional en las cuentas propias; el staff entra por
+    guardian.
+  - [x] Captcha en login, registro, recuperación, pago y alta de servicio (en pago y alta de
+    servicio el modo por defecto es `shadow`).
+  - [x] Reglas de email en el alta, sesiones y dispositivos, y clientes de máquina de guardian en
+    lugar de Basic Auth.
+  - [x] Límites por usuario en acciones, búsquedas y listados.
 - [ ] **A08 — Integridad**
   - [ ] Firma o verificación del callback de la pasarela.
   - [x] Validación de `event.origin` en el `postMessage` del checkout.
-  - [ ] Actions de GitHub fijadas por SHA.
+  - [x] Actions de GitHub fijadas por SHA.
   - [ ] Lockfiles congelados.
 - [ ] **A09 — Logs y monitoreo**
   - [ ] Registrar el `AuditInterceptor` (pendiente de W5).
@@ -173,13 +193,13 @@ Opus audita contra el código; un hallazgo por tarea.
   y endpoints de debug.
 - [ ] **API10 — APIs de terceros:** validar respuestas de Dinelco, FCM, S3 y Twilio, con timeouts y
   sin confiar ciegamente en sus datos.
-- [ ] **Mobile (MASVS)**
-  - [ ] Tokens en `flutter_secure_storage` y nada sensible en SharedPreferences.
+- [ ] **Mobile (MASVS)**. Lo pendiente queda al final (decisión de José).
+  - [x] Tokens en `flutter_secure_storage` y nada sensible en SharedPreferences.
   - [ ] Evaluar certificate pinning.
-  - [ ] Ofuscación del release (`--obfuscate --split-debug-info`).
+  - [x] Ofuscación del release (`--obfuscate --split-debug-info`).
   - [ ] Deep links validados.
   - [ ] Detección de root/jailbreak, si corresponde al riesgo.
-  - [ ] Sacar el secret de Basic Auth del binario (el backend ya usa `X-Client-Id`; falta la app).
+  - [x] Sin secret de Basic Auth en el binario: la app es un cliente público (`X-Client-Id`).
 
 ### S3. Calidad de diseño: SOLID, KISS, DRY y YAGNI
 
@@ -237,7 +257,7 @@ Haiku documenta; Opus valida cada hallazgo contra el código.
 - [ ] **W6**: auditoría de performance y UI/UX, que alimenta S3.
 - [ ] **W7**: e2e nightly en GitHub Actions (interruptor ya creado); se le puede sumar el ZAP
   semanal de S5.
-- [ ] Flujos Maestro de Mobile en un emulador.
+- [ ] Flujos Maestro de Mobile en un emulador. Al final (decisión de José).
 - [ ] Cobertura del backend: funciones ≥ 80 % (hoy 75 %) y ramas ≥ 70 % (hoy 67 %).
 
 ## Cómo retomar cada oleada sin perder contexto
@@ -262,8 +282,7 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
    tres, por ejemplo `test/e2e-w4-ratings-tracking-cumplimiento`.
 3. Docker Desktop encendido y stack e2e del backend: `pnpm e2e:up`, `pnpm e2e:seed` y, para el e2e
    de Web, `pnpm e2e:serve` (backend en `:3100`, Web en `:3001`).
-   - Si `e2e:up` falla por el puerto 58025, es la reserva de Hyper-V de Windows: publicar la UI de
-     MailHog en otro puerto (en W3 se usó 58300) hasta que se corrija el compose.
+   - La UI de MailHog queda en el puerto `18025`, fuera del rango que Windows reserva para Hyper-V.
 4. Nunca contra Supabase ni contra Dinelco real: la pasarela es la fake.
 5. Un agente por repo con la plantilla de §8 del plan, que incluye el estándar QA y la prohibición
    de trailers `Co-Authored-By`.
@@ -290,14 +309,13 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
 
 ## Promoción y repos
 
-- [ ] Promover `develop` → `qa` → `master` con merge commit, en orden backend → Web → Mobile
-  (ver [`gitflow.md`](gitflow.md)). Ideal: después de cerrar críticas y altas de S4.
-- [ ] Revisar el deploy del backend: usa secrets de ArgoCD y `KUBECONFIG_B` que no están cargados.
+- [x] Promover `develop` → `qa` → `master` con merge commit, en orden backend → Web → Mobile
+  (ver [`gitflow.md`](gitflow.md)). Hecho el 2027-01-01: BE #97/#99, Web #71/#72, Mobile #111/#112.
+- [x] Revisar el deploy del backend: el job `deploy` del pipeline es una simulación a propósito
+  (`TODO(deploy-activate)`); el despliegue real lo hace Render por autodeploy de cada rama.
 - [ ] Borrar las ramas ya mergeadas.
-- [ ] Cambiar el puerto 58025 de MailHog en `docker-compose.e2e.yml`: Windows lo reserva para
-  Hyper-V.
-- [ ] Actualizar `.agents/rules/test.md` del backend: menciona una carpeta `test/mocks/` que no
-  existe.
+- [x] Puerto de la UI de MailHog en `docker-compose.e2e.yml`: pasa a `18025`.
+- [x] Actualizar `.agents/rules/test.md` del backend: ya no menciona `test/mocks/`.
 
 ## Tokens y repos privados (los configura José)
 
@@ -311,8 +329,9 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
 
 - [ ] **Dinelco real:** API key propia, dominio autorizado para el iframe y callback público.
   Requiere antes S2-A08 (verificación del callback).
-- [ ] **Mobile:** cupón con el precio del servidor, migración de `material.dart` a `material_ui`
-  (hoy el CI está fijado en Flutter 3.44.8) y secret de Basic Auth fuera del binario (pasar a `X-Client-Id`).
+- [x] **Mobile:** secret de Basic Auth fuera del binario (`X-Client-Id`).
+- [ ] **Mobile:** cupón con el precio del servidor y migración de `material.dart` a `material_ui`
+  (hoy el CI está fijado en Flutter 3.44.8). Al final (decisión de José).
 - [ ] **Web**, mejoras de UI que quedaron a medias:
   - [ ] UI-WEB-005: autocompletado de dirección con geocoding pago (decisión de José).
   - [ ] UI-WEB-007: accesos de modo y admin en la home.
@@ -403,5 +422,6 @@ Obligatoria para facturar en Paraguay. Hoy `TaxConfig` tiene el IVA en 0 y no ha
   alineada con los datos sensibles de S0.
 - [ ] **Producto:** permiso del rol compliance para listar usuarios.
 - [ ] **Fiscal:** `TaxConfig` y SIFEN (sección anterior).
-- [ ] **Infra:** separar los entornos de qa y producción, y publicar en las tiendas.
+- [ ] **Infra:** separar los entornos de qa y producción.
+- [ ] **Tiendas (Google y Apple):** publicar la app. Al final (decisión de José).
 - [ ] **Costos de herramientas:** SonarCloud o SonarQube, CodeQL o Semgrep, pentest externo.
