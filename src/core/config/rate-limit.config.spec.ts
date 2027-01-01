@@ -50,6 +50,24 @@ describe('RateLimitConfig', () => {
   });
 
   describe('createLimiter', () => {
+    it('el límite general no cuenta el healthcheck de las sondas', () => {
+      RateLimitConfig.createLimiter(configService);
+
+      const [general] = mockRateLimit.mock.calls.map(
+        ([options]: [{ skip?: (req: unknown) => boolean }]) => options,
+      );
+      const path = '/tekoapp-backend/api/healthcheck';
+
+      expect(general.skip?.({ method: 'GET', path })).toBe(true);
+      expect(general.skip?.({ method: 'POST', path })).toBe(false);
+      expect(
+        general.skip?.({
+          method: 'GET',
+          path: '/tekoapp-backend/api/v1/users',
+        }),
+      ).toBe(false);
+    });
+
     it('debe darle a cada limitador su propio prefijo de Redis, nunca uno compartido', () => {
       // Arrange
       // (el mock de `rate-limit-redis` registra el `prefix` de cada instancia construida)
