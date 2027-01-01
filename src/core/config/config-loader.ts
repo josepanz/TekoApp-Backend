@@ -78,6 +78,13 @@ export const APP_CONFIG = registerAs('config', () => {
       ),
       // AES-256 del secreto TOTP; `undefined` = MFA no disponible.
       mfaEncryptionKey: process.env.MFA_ENCRYPTION_KEY || undefined,
+      // Claves ya rotadas: solo descifran. Ver README, "Rotación de la clave de MFA".
+      mfaPreviousEncryptionKeys: (
+        process.env.MFA_ENCRYPTION_KEYS_PREVIOUS ?? ''
+      )
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean),
       // 0 (o sin setear) = expiración indefinida.
       passwordExpirationDays: process.env.PASSWORD_EXPIRATION_DAYS
         ? parseInt(process.env.PASSWORD_EXPIRATION_DAYS)

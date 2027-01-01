@@ -75,6 +75,19 @@ export const configSchema = Joi.object({
     )
     .allow('')
     .optional(),
+  // Claves anteriores (separadas por coma): descifran mientras se recifra con la vigente.
+  MFA_ENCRYPTION_KEYS_PREVIOUS: Joi.string()
+    .custom((value: string, helpers) =>
+      value
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean)
+        .every((key) => Buffer.from(key, 'base64').length === 32)
+        ? value
+        : helpers.error('any.invalid'),
+    )
+    .allow('')
+    .optional(),
 
   // Captcha de las rutas públicas de cuenta (ver modules/captcha).
   CAPTCHA_MODE: Joi.string().valid('off', 'shadow', 'enforce').default('off'),

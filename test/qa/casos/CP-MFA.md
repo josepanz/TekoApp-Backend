@@ -38,3 +38,12 @@ es el procedimiento de referencia. Automatizados en `test/e2e-real/auth-mfa.e2e-
 | CP-BE-MFA-031 | Sin `MFA_ENCRYPTION_KEY` | e2e | P0 | La app arranca; 503 `MFA_UNAVAILABLE`; una cuenta con MFA no entra sin segundo factor |
 | CP-BE-MFA-032 | Alta sin contraseña o con una incorrecta | e2e | P0 | 400 sin crear el secreto (`MFA_INVALID_CREDENTIALS` si es incorrecta); a los 5 fallos 429 |
 | CP-BE-MFA-033 | Sesiones al activar | e2e | P0 | Las demás no se renuevan ni administran el MFA; la actual sigue |
+
+## Soporte y rotación de clave
+
+| ID | Título | Nivel | Prio | Resultado esperado |
+|---|---|---|---|---|
+| CP-BE-MFA-040..044 | Restablecimiento por soporte: actor y motivo, 404, sin MFA, cuenta propia y cuenta de staff | unitaria | P0 | `users-mfa-support.service.spec.ts` |
+| CP-BE-MFA-045 | Restablecimiento de punta a punta | e2e | P0 | 403 sin permiso; 204; sesiones cerradas; `audit_logs` con actor y motivo; correo en el idioma del usuario |
+| CP-BE-MFA-046 | Rotación de `MFA_ENCRYPTION_KEY` | e2e | P0 | Con la clave anterior configurada entran TOTP y códigos; el recifrado es idempotente; sin la anterior el TOTP sigue valiendo |
+

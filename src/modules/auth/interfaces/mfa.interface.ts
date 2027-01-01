@@ -15,3 +15,12 @@ export interface IMfaSecondFactor {
 }
 
 export type MfaMethod = 'TOTP' | 'RECOVERY_CODE';
+
+export interface IMfaReencryptSummary {
+  scanned: number;
+  reencrypted: number;
+  /** Secretos que ninguna clave configurada puede descifrar. */
+  failed: number;
+  /** Cuentas con códigos de recuperación sin usar que dependen de una clave anterior. */
+  staleRecoveryCodeAccounts: number;
+}

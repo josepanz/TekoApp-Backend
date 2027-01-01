@@ -366,6 +366,8 @@ model UserMfa {
   enabledAt       DateTime? @map("enabled_at")
   /// Último paso TOTP aceptado: un código de ese paso o anterior no vale.
   lastUsedStep    Int?      @map("last_used_step")
+  /// Clave con la que se generaron los códigos de recuperación (ver `MfaCryptoHelper.keyId`).
+  recoveryKeyId   String?   @map("recovery_key_id")
 
   createdAt     DateTime  @default(now()) @map("created_at")
   createdBy     String?   @map("created_by")

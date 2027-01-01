@@ -21,6 +21,9 @@ export const PERMISSIONS = {
       CREATE: 'user.password:create',
       UPDATE: 'user.password:update',
     },
+    MFA: {
+      RESET: 'user.mfa:reset',
+    },
   },
   // Permisos de Rol (Role)
   ROLE: {

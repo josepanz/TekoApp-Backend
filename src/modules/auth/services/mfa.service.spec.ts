@@ -16,10 +16,16 @@ const mockReplaceCodes = jest.fn();
 const mockAdvanceStep = jest.fn();
 const mockConsumeCode = jest.fn();
 const mockDelete = jest.fn();
+const mockReplaceSecret = jest.fn();
+const mockFindSecrets = jest.fn();
+const mockCountStale = jest.fn();
 
 const KEY = randomBytes(32);
 const SECRET = randomBytes(20);
-const authentication: { mfaEncryptionKey?: string } = {};
+const authentication: {
+  mfaEncryptionKey?: string;
+  mfaPreviousEncryptionKeys?: string[];
+} = {};
 
 const buildMfa = (override: Partial<UserMfa> = {}): UserMfa =>
   ({
@@ -40,6 +46,7 @@ describe('MfaService', () => {
 
   beforeEach(async () => {
     authentication.mfaEncryptionKey = KEY.toString('base64');
+    authentication.mfaPreviousEncryptionKeys = [];
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MfaService,
@@ -54,6 +61,9 @@ describe('MfaService', () => {
             advanceStep: mockAdvanceStep,
             consumeRecoveryCode: mockConsumeCode,
             delete: mockDelete,
+            replaceSecret: mockReplaceSecret,
+            findSecrets: mockFindSecrets,
+            countStaleRecoveryCodeOwners: mockCountStale,
           },
         },
         { provide: APP_CONFIG.KEY, useValue: { authentication } },
@@ -102,9 +112,9 @@ describe('MfaService', () => {
     const stored = (mockSavePending.mock.calls[0] as [number, string])[1];
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(stored).not.toContain(secret);
-    expect(TotpHelper.base32Encode(MfaCryptoHelper.decrypt(stored, KEY))).toBe(
-      secret,
-    );
+    expect(
+      TotpHelper.base32Encode(MfaCryptoHelper.decrypt(stored, [KEY])),
+    ).toBe(secret);
     expect(otpauthUri).toBe(
       `otpauth://totp/TekoApp:a%2Bb%40test.com?secret=${secret}&issuer=TekoApp`,
     );
@@ -202,7 +212,7 @@ describe('MfaService', () => {
     ).resolves.toBeNull();
     expect(mockConsumeCode).toHaveBeenCalledWith(
       1,
-      MfaCryptoHelper.hashRecoveryCode('abcdefghij', KEY),
+      [MfaCryptoHelper.hashRecoveryCode('abcdefghij', KEY)],
       'a@b.com',
     );
   });
@@ -250,4 +260,95 @@ describe('MfaService', () => {
       ]);
     },
   );
+
+  describe('rotación de la clave', () => {
+    const NEXT = randomBytes(32);
+    const legacySecret = () =>
+      MfaCryptoHelper.encrypt(SECRET, KEY).split(':')[1];
+
+    beforeEach(() => {
+      authentication.mfaEncryptionKey = NEXT.toString('base64');
+      authentication.mfaPreviousEncryptionKeys = [KEY.toString('base64')];
+      mockReplaceSecret.mockResolvedValue(true);
+    });
+
+    it('debe aceptar el código de un secreto anterior y recifrarlo con la clave vigente', async () => {
+      mockAdvanceStep.mockResolvedValue(true);
+      const mfa = buildMfa({ secretEncrypted: legacySecret() });
+
+      await expect(
+        service.verify(mfa, { code: currentCode() }, 'ref'),
+      ).resolves.toBe('TOTP');
+
+      const [, expected, next] = mockReplaceSecret.mock.calls[0] as string[];
+      expect(expected).toBe(mfa.secretEncrypted);
+      expect(MfaCryptoHelper.isStale(next, NEXT)).toBe(false);
+      expect(MfaCryptoHelper.decrypt(next, [NEXT])).toEqual(SECRET);
+    });
+
+    it('no debe recifrar si el código es incorrecto', async () => {
+      await expect(
+        service.verify(buildMfa(), { code: wrongCode() }, 'ref'),
+      ).resolves.toBeNull();
+
+      expect(mockReplaceSecret).not.toHaveBeenCalled();
+    });
+
+    it('debe dejar entrar aunque el recifrado falle', async () => {
+      mockAdvanceStep.mockResolvedValue(true);
+      mockReplaceSecret.mockRejectedValue(new Error('base caída'));
+
+      await expect(
+        service.verify(buildMfa(), { code: currentCode() }, 'ref'),
+      ).resolves.toBe('TOTP');
+    });
+
+    it('debe buscar el código de recuperación con la clave vigente y las anteriores', async () => {
+      mockConsumeCode.mockResolvedValue(true);
+
+      await service.verify(buildMfa(), { recoveryCode: 'abcde-fghij' }, 'ref');
+
+      expect(mockConsumeCode).toHaveBeenCalledWith(
+        1,
+        [
+          MfaCryptoHelper.hashRecoveryCode('abcde-fghij', NEXT),
+          MfaCryptoHelper.hashRecoveryCode('abcde-fghij', KEY),
+        ],
+        'ref',
+      );
+    });
+
+    it('debe recifrar solo lo desactualizado y contar lo que no se puede descifrar', async () => {
+      mockFindSecrets.mockResolvedValue([
+        { id: 1, secretEncrypted: legacySecret() },
+        { id: 2, secretEncrypted: MfaCryptoHelper.encrypt(SECRET, NEXT) },
+        {
+          id: 3,
+          secretEncrypted: MfaCryptoHelper.encrypt(SECRET, randomBytes(32)),
+        },
+      ]);
+      mockCountStale.mockResolvedValue(2);
+
+      await expect(service.reencryptAll()).resolves.toEqual({
+        scanned: 3,
+        reencrypted: 1,
+        failed: 1,
+        staleRecoveryCodeAccounts: 2,
+      });
+      expect(mockReplaceSecret).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe recorrer la tabla en lotes', async () => {
+      const row = { secretEncrypted: MfaCryptoHelper.encrypt(SECRET, NEXT) };
+      mockFindSecrets
+        .mockResolvedValueOnce(
+          Array.from({ length: 100 }, (_, i) => ({ ...row, id: i + 1 })),
+        )
+        .mockResolvedValueOnce([]);
+
+      await service.reencryptAll();
+
+      expect(mockFindSecrets).toHaveBeenLastCalledWith(100, 100);
+    });
+  });
 });
