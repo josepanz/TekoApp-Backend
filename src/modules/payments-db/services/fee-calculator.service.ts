@@ -6,6 +6,13 @@ import {
   PlatformCommissionConfig,
 } from '@prisma/client';
 
+/**
+ * Convención de porcentajes del módulo de pagos: PUNTOS PORCENTUALES (5 = 5 %, 3.5 = 3,5 %), la misma
+ * que usan `prisma/seed.ts` (comisión 5) y `prisma/seed-dummy.ts` (feePercentage 3.5/4.0/2.8) y la que
+ * caben en `Decimal(6,4)`. El cálculo divide por 100: monto 100.000 con percentage = 5 -> comisión 5.000.
+ */
+const PERCENT_DIVISOR = 100;
+
 type CacheEntry<T> = { data: T | null; expiresAt: number };
 
 @Injectable()
@@ -24,7 +31,9 @@ export class FeeCalculatorService {
 
     const feeRate = Number(config.feePercentage);
     const fixedFee = Number(config.feeFixed);
-    return Math.round((amount * feeRate + fixedFee) * 100) / 100;
+    return (
+      Math.round(((amount * feeRate) / PERCENT_DIVISOR + fixedFee) * 100) / 100
+    );
   }
 
   async calculatePlatformFee(amount: number): Promise<number> {
@@ -33,7 +42,8 @@ export class FeeCalculatorService {
 
     const rate = Number(config.percentage);
     const fixed = Number(config.fixedAmount);
-    let fee = Math.round((amount * rate + fixed) * 100) / 100;
+    let fee =
+      Math.round(((amount * rate) / PERCENT_DIVISOR + fixed) * 100) / 100;
 
     if (config.minimumFee !== null && fee < Number(config.minimumFee)) {
       fee = Number(config.minimumFee);

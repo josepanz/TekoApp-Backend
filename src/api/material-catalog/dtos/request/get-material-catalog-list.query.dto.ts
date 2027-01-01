@@ -1,3 +1,4 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MaterialQualityTier } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -26,7 +27,7 @@ export class GetMaterialCatalogListQueryDTO extends PaginatedRequest<GetMaterial
     description: 'Omitir = todos (activos e inactivos)',
   })
   @IsOptional()
-  @Type(() => Boolean)
+  @BooleanQuery()
   @IsBoolean()
   isActive?: boolean;
 }

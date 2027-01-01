@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
-import { UserCredentials } from '@prisma/client';
+import { SessionRevocationReason, UserCredentials } from '@prisma/client';
 
 @Injectable()
 export class CredentialsRepository {
@@ -43,16 +43,25 @@ export class CredentialsRepository {
    * de `PASSWORD_EXPIRATION_DAYS`): `null` = expiración indefinida (default), lo
    * que además "limpia" cualquier expiración previa; una fecha = expira en ese
    * instante.
+   *
+   * En la misma transacción revoca todas las sesiones del usuario (`revokedReason`): no puede quedar
+   * la contraseña cambiada con sesiones anteriores vivas.
    */
   async rotatePassword(
     userId: number,
     passwordHash: string,
-    expiredAt: Date | null = null,
+    expiredAt: Date | null,
+    revokedReason: SessionRevocationReason,
   ): Promise<UserCredentials> {
     return await this.prisma.extended.$transaction(async (tx) => {
       await tx.userCredentials.updateMany({
         where: { userId, isActive: true },
         data: { isActive: false },
+      });
+
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason },
       });
 
       return await tx.userCredentials.create({
@@ -110,6 +119,61 @@ export class CredentialsRepository {
     await this.prisma.extended.userCredentials.update({
       where: { id },
       data: { attempts },
+    });
+  }
+
+  /**
+   * Registra un intento fallido y decide el bloqueo de forma ATÓMICA (sin TOCTOU):
+   * dentro de una transacción, el `updateMany` condicional (solo si no hay bloqueo vigente)
+   * toma el lock de fila, así que dos fallos concurrentes se serializan. Si ya había un
+   * bloqueo vigente el intento NO se cuenta. Al llegar a `threshold` fallos se fija
+   * `lockedUntil` (duración según `lockCount` nuevo, vía `computeLockMs`) y se reinicia `attempts`.
+   */
+  async registerFailedAttempt(
+    id: number,
+    threshold: number,
+    computeLockMs: (lockCount: number) => number,
+    now: Date,
+  ): Promise<{ lockedUntil: Date | null; newlyLocked: boolean }> {
+    return await this.prisma.extended.$transaction(async (tx) => {
+      const counted = await tx.userCredentials.updateMany({
+        where: {
+          id,
+          OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+        },
+        data: { attempts: { increment: 1 } },
+      });
+
+      const current = await tx.userCredentials.findUniqueOrThrow({
+        where: { id },
+        select: { attempts: true, lockCount: true, lockedUntil: true },
+      });
+
+      if (counted.count === 0) {
+        return { lockedUntil: current.lockedUntil, newlyLocked: false };
+      }
+
+      if (current.attempts < threshold) {
+        return { lockedUntil: null, newlyLocked: false };
+      }
+
+      const lockCount = current.lockCount + 1;
+      const lockedUntil = new Date(now.getTime() + computeLockMs(lockCount));
+      await tx.userCredentials.update({
+        where: { id },
+        data: { attempts: 0, lockCount, lockedUntil },
+      });
+      return { lockedUntil, newlyLocked: true };
+    });
+  }
+
+  /**
+   * Limpia intentos, bloqueo y contador de bloqueos (login correcto).
+   */
+  async clearLockout(id: number): Promise<void> {
+    await this.prisma.extended.userCredentials.update({
+      where: { id },
+      data: { attempts: 0, lockedUntil: null, lockCount: 0 },
     });
   }
 }

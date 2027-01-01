@@ -26,7 +26,7 @@ Inspirada en la eficiencia logística de modelos como Uber o Bolt, pero adaptada
 
 TekoApp ofrece:
 - **Doble Rol:** Una sola cuenta permite operar como Cliente o Profesional indistintamente.
-- **Tracking en Tiempo Real:** Geolocalización y telemetría de profesionales disponibles con índices `2dsphere`.
+- **Tracking en Tiempo Real:** Posición viva en Redis GEO, histórico en MongoDB (time-series, 90 días) y última posición en PostgreSQL.
 - **Reputación Bidireccional:** Calificaciones mutuas para garantizar confianza entre ambas partes.
 - **Economía Dinámica:** Precios establecidos por cada profesional, pagos integrados vía Stripe.
 - **Ecosistema Completo:** App móvil nativa (Flutter) y panel de administración web (Next.js).
@@ -55,13 +55,22 @@ El nombre de nuestra plataforma fusiona dos conceptos culturales poderosos que d
 
 ---
 
+## Visión, estado y planes del ecosistema
+
+La documentación compartida por los tres repos vive en [`openspec/ecosystem/`](openspec/ecosystem/README.md) y es idéntica en todos:
+
+- [Resumen ejecutivo (PDF)](openspec/ecosystem/teko-ecosystem-ejecutivo.pdf) y su fuente [`executive-summary.md`](openspec/ecosystem/executive-summary.md).
+- [Documento completo (PDF)](openspec/ecosystem/teko-ecosystem-completo.pdf), con todos los documentos de `openspec/ecosystem/`.
+- [Visión del ecosistema](openspec/ecosystem/vision.md) y [estado actual](openspec/ecosystem/current-state.md).
+- [Plan maestro de pruebas E2E](openspec/ecosystem/e2e-master-plan.md), [estándar de documentación QA](openspec/ecosystem/qa-doc-standard.md) y [especificación del checkout Dinelco](openspec/ecosystem/dinelco-checkout-spec.md).
+
 ## Ecosistema de Repositorios
 
 | Componente | Repositorio | Stack |
 |------------|-------------|-------|
-| **Backend Core** | [TekoApp-Backend](https://github.com/josepanz/TekoApp-Backend) | NestJS 10, Prisma, Mongoose, Redis, Sharp |
-| **Mobile App** | [TekoApp-Mobile](https://github.com/josepanz/TekoApp-Frontend-Mobile) | Flutter 3, Riverpod, go_router, dio |
-| **Web Admin** | [TekoApp-Web](https://github.com/josepanz/TekoApp-Frontend-Web) | Next.js 16, shadcn/ui, TanStack Query |
+| **Backend Core** | [TekoApp-Backend](https://github.com/tekoapp/TekoApp-Backend) | NestJS 10, Prisma, Mongoose, Redis, Sharp |
+| **Mobile App** | [TekoApp-Mobile](https://github.com/tekoapp/TekoApp-Frontend-Mobile) | Flutter 3, Riverpod, go_router, dio |
+| **Web Admin** | [TekoApp-Web](https://github.com/tekoapp/TekoApp-Frontend-Web) | Next.js 16, shadcn/ui, TanStack Query |
 
 ---
 
@@ -115,7 +124,6 @@ src/
 │   └── *-db/               # Abstracción Prisma por dominio
 │       ├── analytics-db/
 │       ├── categories-db/
-│       ├── geo-tracking-db/    # Histórico de posiciones (Mongo)
 │       ├── payments-db/
 │       ├── professional-position-db/  # Última posición conocida (Postgres)
 │       ├── professionals-db/
@@ -137,8 +145,8 @@ src/
 | DB | Propósito | Por qué |
 |----|-----------|---------|
 | **PostgreSQL** (Prisma) | Transacciones financieras, perfiles, roles, facturación | ACID garantizado |
-| **MongoDB** (Mongoose) | Telemetría, GeoTracking (`2dsphere`), logs de notificaciones | Writes masivos, schema flexible |
-| **Redis** (BullMQ) | Colas asíncronas: webhooks Stripe, push notifications, presigned URL cache | Desacopla procesamiento pesado del request cycle |
+| **MongoDB** (Mongoose) | Histórico de ubicación (time-series), logs de notificaciones | Writes masivos, schema flexible |
+| **Redis** (BullMQ) | Colas asíncronas (webhooks, push) y posición viva de profesionales | Desacopla procesamiento pesado del request cycle |
 
 ### Proveedores externos
 
@@ -167,7 +175,7 @@ src/
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Backend.git
+git clone https://github.com/tekoapp/TekoApp-Backend.git
 cd TekoApp-Backend
 ```
 
@@ -188,6 +196,11 @@ docker-compose up -d
 
 Crea `.env` en la raíz (usa `.env.example` como referencia):
 
+El arranque valida las variables. Solo son obligatorias `NODE_ENV`, `JWT_PRIVATE_KEY`,
+`JWT_PUBLIC_KEY`, `DATABASE_URL`, `AUDIT_SECRET_PEPPER`, `MONGODB_URI`, `REDIS_HOST` y `REDIS_PORT`.
+Las demás, si faltan, dejan una advertencia en el log; si tienen un formato inválido, el backend no
+arranca. Detalle en `openspec/decisions.md`.
+
 ```properties
 # App
 PORT=3000
@@ -200,6 +213,12 @@ MONGODB_URI="mongodb://localhost:27017/tekoapp_logs"
 # Redis
 REDIS_HOST=localhost
 REDIS_PORT=6379
+
+# Ubicación (opcionales, con estos valores por defecto)
+LOCATION_LIVE_TTL_SEC=300
+LOCATION_HISTORY_RETENTION_DAYS=90
+LOCATION_HISTORY_MIN_INTERVAL_SEC=30
+LOCATION_DB_WRITE_INTERVAL_SEC=60
 
 # Auth — JWT con RS256 (generar con: openssl genrsa -out private.pem 2048)
 JWT_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n..."
@@ -217,7 +236,8 @@ AWS_S3_BUCKET=tekoapp-dev
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
-# Firebase (JSON stringificado del service account)
+# Firebase (JSON stringificado del service account; el valor de abajo es un placeholder)
+# nosemgrep: generic.secrets.security.detected-google-gcm-service-account.detected-google-gcm-service-account
 FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
 
 # Twilio
@@ -256,15 +276,25 @@ pnpm build                 # compilar con tsc
 
 ---
 
+## Migraciones al arrancar el contenedor
+
+Con `RUN_MIGRATIONS_ON_START=true` la imagen ejecuta `prisma migrate deploy` antes de levantar la app y sale con
+código distinto de 0 si falla. Por defecto está apagado. Es para hostings sin paso de release propio (Render): ahí
+`DATABASE_URL` debe apuntar a la conexión de sesión de Supabase (puerto 5432), que ya sirve para migrar, sin
+`directUrl`. El pooler de transacción (6543) no admite `prisma migrate`.
+
+---
+
 ## Despliegue en Producción (Kubernetes / K3s)
 
 TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
 
 - **Secretos:** HashiCorp Vault con Agent Injectors — nunca en ConfigMap
 - **Escalado:** HPA (Horizontal Pod Autoscaler) por CPU/memoria
-- **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER node` antes de `CMD`
-- **Health checks:** Readiness y liveness probes en cada Deployment (`/health`)
-- **CI/CD:** Pipeline `lint → test → build → scan → deploy`
+- **Imágenes:** Multi-stage Docker build con `node:22-alpine`, `USER 1001` (numérico) antes de `CMD`
+- **Health checks:** probes de cada Deployment y de Render sobre `/tekoapp-backend/api/healthcheck`
+  (solo estado; detalle en `/api/v1/admin/healthcheck/details` para administradores)
+- **CI/CD:** Pipeline `lint → test → build → scan → deploy`; seguridad automática (CodeQL, Semgrep, gitleaks, Trivy, SBOM, Hadolint, kube-linter) y Dependabot — ver `.github/SECURITY.md`
 
 Los manifiestos YAML de infraestructura se encuentran en `/ci`.
 
@@ -422,7 +452,7 @@ TekoApp-Web/
 **Requisitos:** Node.js 22+, pnpm.
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Frontend-Web.git
+git clone https://github.com/tekoapp/TekoApp-Frontend-Web.git
 cd TekoApp-Frontend-Web
 
 pnpm install
@@ -651,7 +681,7 @@ dev_dependencies:
 **Requisitos:** Flutter 3.19+, Dart 3.3+, Android Studio / Xcode.
 
 ```bash
-git clone https://github.com/josepanz/TekoApp-Frontend-Mobile.git
+git clone https://github.com/tekoapp/TekoApp-Frontend-Mobile.git
 cd TekoApp-Frontend-Mobile
 
 flutter pub get
@@ -712,3 +742,71 @@ GoRoute(
 
 - 𝕏 (Twitter): [@PanzerPy](https://twitter.com/PanzerPy)
 - Email: josepanza1@gmail.com
+
+## Licencia
+
+Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [LICENSE](LICENSE). Para contribuir: [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). Seguridad: [`.github/SECURITY.md`](.github/SECURITY.md).
+
+## Variables del borde de la API
+
+| Variable | Default | Uso |
+|---|---|---|
+| `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
+| `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
+| `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
+| `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
+| `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |
+| `UPLOAD_MAX_MB_*` | avatar 3, imagen 5, documento 8, portafolio 8, identidad 5 | Tamaño de archivo |
+| `FRONTEND_URL` | `http://localhost:3001` | Origen CORS del WebSocket y base de los links de correo |
+| `CAPTCHA_MODE` | `off` | Captcha de login, registro y `send-*`: `off`, `shadow` (solo registra) o `enforce` |
+| `CAPTCHA_PAYMENT_MODE` | `shadow` | Captcha de `POST /payments` y de `checkout-session`; independiente de `CAPTCHA_MODE`. Sin claves queda apagado |
+| `CAPTCHA_SERVICE_CREATE_MODE` | `shadow` | Captcha de `POST /services`; mismas reglas |
+| `SEARCH_RATE_LIMIT_MAX` / `LISTING_RATE_LIMIT_MAX` | 30 / 60 | Peticiones por minuto e IP a búsquedas y a catálogos/listados |
+| `SERVICE_CREATE_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Altas de servicio por usuario |
+| `SERVICE_ACCEPT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 30 / 60 | Aceptar un servicio o responder una solicitud, por usuario |
+| `CAPTCHA_SITEVERIFY_URL` / `CAPTCHA_SECRET` | vacío (obligatorias si no es `off`) | `POST {issuer}/captcha/v1/siteverify` de guardian y la secreta del sitio |
+| `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
+| `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |
+| `CAPTCHA_TIMEOUT_MS` | 3000 | Espera máxima al verificador |
+| `MFA_ENCRYPTION_KEY` | vacío (MFA no disponible, 503) | 32 bytes en base64 (`openssl rand -base64 32`). Cambiarla o quitarla impide entrar a las cuentas con MFA |
+| `REALTIME_TICKET_TTL_SEC` | 60 | Vida del ticket de `POST /v1/realtime/ticket` |
+| `WS_LOCATION_MIN_INTERVAL_MS` | 3000 | Intervalo mínimo entre `updateLocation` por socket |
+| `WS_APPROX_BROADCAST_INTERVAL_MS` | 15000 | Intervalo de `locationUpdated` por profesional |
+| `WS_SUBSCRIBER_RECHECK_MS` | 30000 | Revalidación de suscriptores y cuentas en el socket |
+| `GUARDIAN_ISSUER` | vacío (emisor apagado) | Emisor de staff aceptado en `/admin/*` |
+| `GUARDIAN_JWKS_URI` | vacío (obligatoria con issuer) | Claves públicas del emisor de staff |
+| `GUARDIAN_AUDIENCE` | `urn:tekoapp:admin` | Audiencia exigida |
+| `GUARDIAN_MIN_ACR` | `urn:guardian:acr:2` | Nivel mínimo de autenticación |
+| `GUARDIAN_API_AUDIENCE` | `urn:tekoapp:api` | Audiencia de los tokens de máquina de las apps cliente |
+| `GUARDIAN_TENANT_ID` | vacío (obligatoria con issuer) | Tenant de guardian aceptado (`tid`), también en `/admin/*` |
+| `TRUSTED_CLIENT_IDS` | vacío (ninguno) | `client_id` de los clientes de máquina aceptados |
+| `TRUSTED_ADMIN_ACTORS` | vacío (rechaza todo token de guardian) | `act.sub` de los servicios que canjean tokens de staff para `/admin/*` |
+| `PUBLIC_CLIENT_IDS` | vacío (ninguno) | Apps sin secreto aceptadas en `X-Client-Id` |
+| `EMAIL_RULES_MODE` | `off` | Reglas de email en alta y cambio de email: `off`, `shadow` o `enforce` |
+| `EMAIL_RULES_RULESET` | `tekoapp-registro` | Ruleset de guardian |
+| `GUARDIAN_M2M_CLIENT_ID` / `_SECRET` | vacío (obligatorias si no es `off`) | API Client del backend (`email-rules:evaluate`) |
+| `EMAIL_REQUIRE_TLS` | `true` salvo `local`/`test` | STARTTLS obligatorio al enviar correo |
+| `ADMIN_LEGACY_STAFF_TOKENS` | `true` | Acepta en `/admin/*` el JWT propio de usuarios con permisos de staff (`true/false/1/0`) |
+
+El contrato de eventos del socket `/locations` está en [`openspec/decisions.md`](openspec/decisions.md).
+
+## Clientes de las rutas previas a la sesión
+
+Login, registro, correos de cuenta, renovación y logout exigen identificar la aplicación que llama (no hay credenciales propias del backend):
+
+| Cliente | Cómo se identifica |
+|---|---|
+| BFF web (confidencial) | `Authorization: Bearer <JWT client_credentials de guardian>`, audiencia `urn:tekoapp:api`, scope `tekoapp:auth.public` |
+| App móvil (pública) | `X-Client-Id: tekoapp-mobile` (de `PUBLIC_CLIENT_IDS`), sin `Authorization` |
+
+Las acciones con sesión (`payment`, `service_create`) usan `X-Captcha-Token` igual que las cuentas, desde la web y desde la app. `GET /v1/auth/captcha-config` informa su modo en `actionModes`. Antes de pasar una a `enforce`, confirmar que las apps instaladas ya envían el token: una versión vieja recibiría 403. En el pago, el token del alta (`POST /payments`) cubre la primera `checkout-session` de ese pago durante 5 minutos; los reintentos piden token nuevo.
+
+`X-Client-Id` identifica, no autentica: cualquiera puede enviarlo. Esas rutas se defienden con captcha, límites de uso y bloqueo de cuenta.
+
+Para reenviar la IP del navegador, el BFF envía `X-Teko-Client-Ip` junto con un token con scope `tekoapp:ip.forward`, en `Authorization` o, si `Authorization` lleva el token del usuario, en `X-Teko-Client-Token`.
+
+Además, el token debe ser del tenant `GUARDIAN_TENANT_ID` y su `client_id` estar en `TRUSTED_CLIENT_IDS`.
+
+Los rechazos traen `error.errorCode` estable: 401 `CLIENT_UNAUTHORIZED`, 403 `CLIENT_SCOPE_MISSING` y 503 `CLIENT_AUTH_UNAVAILABLE`.
+
+El token se verifica localmente con el JWKS cacheado (no hay llamada a guardian por petición); si guardian no responde, las claves conocidas siguen valiendo hasta 24 h.

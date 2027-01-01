@@ -1,10 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
-import { PERMISSIONS_KEY } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { ProfessionalsController } from './professionals.controller';
 import { ProfessionalsService } from '../services/professionals.service';
@@ -18,7 +15,6 @@ import {
   CreateProfessionalRequestDTO,
   UpdateProfessionalRequestDTO,
   UpdateAvailabilityRequestDTO,
-  VerifyProfessionalRequestDTO,
 } from '../dtos/request';
 
 const mockRegisterProfessional = jest.fn();
@@ -36,8 +32,6 @@ const mockUpdateLocation = jest.fn();
 const mockGetProfessionalServices = jest.fn();
 const mockGetProfessionalReviews = jest.fn();
 const mockGetProfessionalStats = jest.fn();
-const mockVerifyProfessional = jest.fn();
-const mockSuspendProfessional = jest.fn();
 
 const mockUser = { id: 1 } as unknown as IUserDataOnJwt;
 const mockReq = { user: mockUser };
@@ -71,8 +65,6 @@ describe('ProfessionalsController', () => {
             getProfessionalServices: mockGetProfessionalServices,
             getProfessionalReviews: mockGetProfessionalReviews,
             getProfessionalStats: mockGetProfessionalStats,
-            verifyProfessional: mockVerifyProfessional,
-            suspendProfessional: mockSuspendProfessional,
           },
         },
       ],
@@ -120,11 +112,11 @@ describe('ProfessionalsController', () => {
       mockGetProfessionals.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getProfessionals(query);
+      const result = await controller.getProfessionals(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetProfessionals).toHaveBeenCalledWith(query);
+      expect(mockGetProfessionals).toHaveBeenCalledWith(query, mockUser);
     });
   });
 
@@ -140,11 +132,11 @@ describe('ProfessionalsController', () => {
       mockGetNearbyProfessionals.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getNearbyProfessionals(query);
+      const result = await controller.getNearbyProfessionals(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetNearbyProfessionals).toHaveBeenCalledWith(query);
+      expect(mockGetNearbyProfessionals).toHaveBeenCalledWith(query, mockUser);
     });
   });
 
@@ -161,11 +153,11 @@ describe('ProfessionalsController', () => {
       mockSearchBySkills.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.searchBySkills(query);
+      const result = await controller.searchBySkills(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockSearchBySkills).toHaveBeenCalledWith(query);
+      expect(mockSearchBySkills).toHaveBeenCalledWith(query, mockUser);
     });
   });
 
@@ -177,11 +169,14 @@ describe('ProfessionalsController', () => {
       mockGetTopRatedProfessionals.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getTopRatedProfessionals(query);
+      const result = await controller.getTopRatedProfessionals(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetTopRatedProfessionals).toHaveBeenCalledWith(query);
+      expect(mockGetTopRatedProfessionals).toHaveBeenCalledWith(
+        query,
+        mockUser,
+      );
     });
   });
 
@@ -192,11 +187,11 @@ describe('ProfessionalsController', () => {
       mockGetProfessionalById.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getProfessionalById(mockParam);
+      const result = await controller.getProfessionalById(mockParam, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetProfessionalById).toHaveBeenCalledWith(10);
+      expect(mockGetProfessionalById).toHaveBeenCalledWith(10, mockUser);
     });
 
     it('debe propagar NotFoundException si el profesional no existe', async () => {
@@ -206,9 +201,9 @@ describe('ProfessionalsController', () => {
       );
 
       // Act & Assert
-      await expect(controller.getProfessionalById(mockParam)).rejects.toThrow(
-        'Profesional no encontrado',
-      );
+      await expect(
+        controller.getProfessionalById(mockParam, mockReq),
+      ).rejects.toThrow('Profesional no encontrado');
     });
   });
 
@@ -250,13 +245,16 @@ describe('ProfessionalsController', () => {
       mockGetProfessionalByReference.mockResolvedValue(expected);
 
       // Act
-      const result =
-        await controller.getProfessionalByReference(mockReferenceParam);
+      const result = await controller.getProfessionalByReference(
+        mockReferenceParam,
+        mockReq,
+      );
 
       // Assert
       expect(result).toEqual(expected);
       expect(mockGetProfessionalByReference).toHaveBeenCalledWith(
         'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        mockUser,
       );
     });
 
@@ -268,7 +266,7 @@ describe('ProfessionalsController', () => {
 
       // Act & Assert
       await expect(
-        controller.getProfessionalByReference(mockReferenceParam),
+        controller.getProfessionalByReference(mockReferenceParam, mockReq),
       ).rejects.toThrow('Profesional no encontrado');
     });
   });
@@ -372,11 +370,19 @@ describe('ProfessionalsController', () => {
       mockGetProfessionalServices.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getProfessionalServices(mockParam, query);
+      const result = await controller.getProfessionalServices(
+        mockParam,
+        query,
+        mockReq,
+      );
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetProfessionalServices).toHaveBeenCalledWith(10, query);
+      expect(mockGetProfessionalServices).toHaveBeenCalledWith(
+        10,
+        query,
+        mockUser,
+      );
     });
   });
 
@@ -415,89 +421,11 @@ describe('ProfessionalsController', () => {
       mockGetProfessionalStats.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getProfessionalStats(mockParam);
+      const result = await controller.getProfessionalStats(mockParam, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetProfessionalStats).toHaveBeenCalledWith(10);
-    });
-  });
-
-  describe('verifyProfessional', () => {
-    it('debe requerir el permiso de verificación de profesionales o admin:all', () => {
-      // Arrange & Act
-      const requiredPermissions = new Reflector().get<string[]>(
-        PERMISSIONS_KEY,
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata, nunca se invoca desatado de la instancia
-        controller.verifyProfessional,
-      );
-
-      // Assert
-      expect(requiredPermissions).toEqual([
-        PERMISSIONS.PROFESSIONALS.VERIFY,
-        PERMISSIONS.ADMIN.ALL,
-      ]);
-    });
-
-    it('debe verificar el profesional con el DTO de verificación y el userId del token', async () => {
-      // Arrange
-      const dto = {
-        documentUrl: 'https://s3.example.com/doc.pdf',
-      } as unknown as VerifyProfessionalRequestDTO;
-      const expected = { id: 10, isVerified: true };
-      mockVerifyProfessional.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.verifyProfessional(
-        mockParam,
-        dto,
-        mockReq,
-      );
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockVerifyProfessional).toHaveBeenCalledWith(10, dto, 1);
-    });
-  });
-
-  describe('suspendProfessional', () => {
-    it('debe requerir el permiso de verificación de profesionales o admin:all', () => {
-      // Arrange & Act
-      const requiredPermissions = new Reflector().get<string[]>(
-        PERMISSIONS_KEY,
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata, nunca se invoca desatado de la instancia
-        controller.suspendProfessional,
-      );
-
-      // Assert
-      expect(requiredPermissions).toEqual([
-        PERMISSIONS.PROFESSIONALS.VERIFY,
-        PERMISSIONS.ADMIN.ALL,
-      ]);
-    });
-
-    it('debe suspender el profesional extrayendo la razón del DTO', async () => {
-      // Arrange
-      const dto = {
-        reason: 'Comportamiento inapropiado',
-      };
-      const expected = { id: 10, isSuspended: true };
-      mockSuspendProfessional.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.suspendProfessional(
-        mockParam,
-        dto,
-        mockReq,
-      );
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockSuspendProfessional).toHaveBeenCalledWith(
-        10,
-        'Comportamiento inapropiado',
-        1,
-      );
+      expect(mockGetProfessionalStats).toHaveBeenCalledWith(10, mockUser);
     });
   });
 });

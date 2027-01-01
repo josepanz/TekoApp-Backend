@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { ServicesController } from './services.controller';
@@ -40,6 +41,8 @@ const mockServiceRequestParams = {
   id: 'service-uuid-001',
   requestId: 'request-uuid-001',
 };
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 
 describe('ServicesController', () => {
   let controller: ServicesController;
@@ -70,6 +73,12 @@ describe('ServicesController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(RequiresActiveConsentGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(CaptchaGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(UserRateLimitGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
@@ -114,11 +123,11 @@ describe('ServicesController', () => {
       mockGetServices.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getServices(query);
+      const result = await controller.getServices(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetServices).toHaveBeenCalledWith(query);
+      expect(mockGetServices).toHaveBeenCalledWith(query, mockUser);
     });
   });
 
@@ -135,11 +144,17 @@ describe('ServicesController', () => {
       mockGetNearbyServices.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getNearbyServices(query);
+      const result = await controller.getNearbyServices(query, mockReq);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetNearbyServices).toHaveBeenCalledWith(-25.3, -57.6, 5, 2);
+      expect(mockGetNearbyServices).toHaveBeenCalledWith(
+        -25.3,
+        -57.6,
+        5,
+        2,
+        mockUser,
+      );
     });
   });
 
@@ -194,11 +209,17 @@ describe('ServicesController', () => {
       mockGetServiceById.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getServiceById(mockServiceIdParam);
+      const result = await controller.getServiceById(
+        mockServiceIdParam,
+        mockReq,
+      );
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetServiceById).toHaveBeenCalledWith('service-uuid-001');
+      expect(mockGetServiceById).toHaveBeenCalledWith(
+        'service-uuid-001',
+        mockUser,
+      );
     });
 
     it('debe propagar NotFoundException si el servicio no existe', async () => {
@@ -209,7 +230,7 @@ describe('ServicesController', () => {
 
       // Act & Assert
       await expect(
-        controller.getServiceById(mockServiceIdParam),
+        controller.getServiceById(mockServiceIdParam, mockReq),
       ).rejects.toThrow('Servicio no encontrado');
     });
   });
@@ -387,11 +408,17 @@ describe('ServicesController', () => {
       mockGetServiceRequests.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getServiceRequests(mockServiceIdParam);
+      const result = await controller.getServiceRequests(
+        mockServiceIdParam,
+        mockReq,
+      );
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetServiceRequests).toHaveBeenCalledWith('service-uuid-001');
+      expect(mockGetServiceRequests).toHaveBeenCalledWith(
+        'service-uuid-001',
+        mockUser,
+      );
     });
   });
 

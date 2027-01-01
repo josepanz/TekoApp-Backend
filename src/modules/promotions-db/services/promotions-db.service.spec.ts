@@ -307,6 +307,41 @@ describe('PromotionsDbService', () => {
       });
     });
 
+    it('DEF-BE-039: con maxUsagePerUser toma el lock, recuenta los usos del usuario y devuelve false si ya lo alcanzó', async () => {
+      // Arrange
+      const mockQueryRaw = jest.fn().mockResolvedValue([{ id: 'promo-1' }]);
+      const mockExecuteRaw = jest.fn().mockResolvedValue(1);
+      const mockUsageCount = jest.fn().mockResolvedValue(1);
+      const mockUsageCreate = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $queryRaw: mockQueryRaw,
+            $executeRaw: mockExecuteRaw,
+            promotionUsage: { count: mockUsageCount, create: mockUsageCreate },
+          }),
+      );
+
+      // Act
+      const result = await service.applyTransaction({
+        promotionId: 'promo-1',
+        userId: 5,
+        originalAmount: 50,
+        discountAmount: 10,
+        finalAmount: 40,
+        maxUsagePerUser: 1,
+      });
+
+      // Assert
+      expect(result).toBe(false);
+      expect(mockExecuteRaw).toHaveBeenCalledTimes(1);
+      expect(mockUsageCount).toHaveBeenCalledWith({
+        where: { promotionId: 'promo-1', userId: 5 },
+      });
+      expect(mockQueryRaw).not.toHaveBeenCalled();
+      expect(mockUsageCreate).not.toHaveBeenCalled();
+    });
+
     it('debe funcionar sin serviceId ni metadata opcionales', async () => {
       // Arrange
       const { mockUsageCreate } = mockTxWithIncrement([{ id: 'promo-1' }]);

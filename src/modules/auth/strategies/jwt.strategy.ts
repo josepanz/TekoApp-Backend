@@ -7,6 +7,8 @@ import { ConfigType } from '@nestjs/config';
 import { IJwtPayload } from '@api/auth/interfaces';
 import { UserWithSecuritiesExtended } from '../types/user.types';
 import { IUserDataOnJwt } from '../interfaces/user-data-on-jwt.interface';
+import { TokenType } from '@common/enum/token-type.enum';
+import { JWT_AUDIENCE, JWT_ISSUER } from '@common/constants/jwt.constants';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -16,19 +18,23 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     private readonly configService: ConfigType<AppConfigType>,
   ) {
     super({
-      // EventSource (SSE) no puede mandar el header Authorization — se agrega el fallback de
-      // query param `access_token` solo para eso (mismo patrón estándar de passport-jwt para SSE
-      // y websockets). El header Bearer sigue siendo la vía normal para el resto de la API.
-      jwtFromRequest: ExtractJwt.fromExtractors([
-        ExtractJwt.fromAuthHeaderAsBearerToken(),
-        ExtractJwt.fromUrlQueryParameter('access_token'),
-      ]),
+      // Solo el header: un token en la URL termina en logs e historiales. El SSE de la Web pasa
+      // por el BFF, que agrega el header.
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: configService.authentication.publicKey,
+      algorithms: ['RS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
     });
   }
 
   async validate(payload: IJwtPayload): Promise<IUserDataOnJwt> {
+    // Solo los tokens de acceso autentican peticiones: un refresh token o un token temporal
+    // (verificación de correo, recuperación de contraseña) válidos y firmados NO sirven de Bearer.
+    if (payload.tokenType !== TokenType.ACCESS) {
+      throw new UnauthorizedException();
+    }
     const user: UserWithSecuritiesExtended | null =
       await this.usersService.findActiveUserByEmailWithPermissions(
         payload.email,
@@ -64,6 +70,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       profileStatus: user.profileStatus,
       permissions: permissions,
       roles: user.roles.map((ur) => ur.role?.name).filter(Boolean),
+      sid: payload.sid,
     };
   }
 }

@@ -29,6 +29,7 @@ import {
   DeletionCancelResponseDTO,
   DeletionRequestResponseDTO,
 } from '../dtos/response';
+import { AccountPurgeService } from './account-purge.service';
 
 const ACTIVE_SERVICE_STATUSES = [
   ServiceStatus.PENDING,
@@ -57,6 +58,7 @@ export class AccountDeletionService {
     private readonly contractsDb: ContractsDbService,
     private readonly disputesDb: PaymentDisputesDbService,
     private readonly notificationsService: NotificationsService,
+    private readonly purgeService: AccountPurgeService,
     @Inject(APP_CONFIG.KEY)
     private readonly configService: ConfigType<AppConfigType>,
   ) {}
@@ -117,6 +119,10 @@ export class AccountDeletionService {
     return blockers;
   }
 
+  /**
+   * Cuenta ACTIVE: abre la ventana de gracia (`PENDING_DELETION`, cancelable).
+   * Cuenta PENDING_VERIFICATION (DEF-BE-077): borrado lógico inmediato (`DELETED`), sin gracia.
+   */
   async requestDeletion(userId: number): Promise<DeletionRequestResponseDTO> {
     const professionalId =
       await this.professionalsDb.findProfessionalIdByUserId(userId);
@@ -141,9 +147,31 @@ export class AccountDeletionService {
       scheduledAt,
     );
     if (updatedCount === 0) {
+      // 0 filas no siempre significa "ya pedido": una cuenta sin verificar (o bloqueada) tampoco
+      // está ACTIVE y recibía este mismo mensaje, que era falso (DEF-BE-077).
+      const status = await this.accountDeletionDb.findStatus(userId);
+      if (status === UserStatus.PENDING_DELETION) {
+        throw new ConflictException({
+          message: t('account-deletion.DELETION_ALREADY_REQUESTED'),
+          errorCode: 'DELETION_ALREADY_REQUESTED',
+        });
+      }
+      if (status === UserStatus.PENDING_VERIFICATION) {
+        // DEF-BE-077 (decisión de José): una cuenta que nunca se verificó se borra de inmediato,
+        // como borrado lógico (misma anonimización que una cuenta verificada, sin gracia).
+        const data = await this.accountDeletionDb.deleteUnverifiedUser(userId);
+        if (data !== null) {
+          await this.purgeService.schedule(data);
+          return {
+            status: UserStatus.DELETED,
+            deletionRequestedAt: requestedAt,
+            deletionScheduledAt: requestedAt,
+          };
+        }
+      }
       throw new ConflictException({
-        message: t('account-deletion.DELETION_ALREADY_REQUESTED'),
-        errorCode: 'DELETION_ALREADY_REQUESTED',
+        message: t('account-deletion.DELETION_NOT_AVAILABLE'),
+        errorCode: 'DELETION_NOT_AVAILABLE',
       });
     }
 

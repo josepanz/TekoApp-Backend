@@ -8,3 +8,4 @@ export * from './content-consent-grants-audit-list.response.dto';
 export * from './data-consents-history.response.dto';
 export * from './retention-policy.response.dto';
 export * from './legal-consents-audit-list.response.dto';
+export * from './public-legal-document.response.dto';

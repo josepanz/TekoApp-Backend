@@ -32,7 +32,7 @@ Todas las tablas nuevas siguen el patrón estándar del proyecto: `id Int @id @d
 + `referenceId String @unique @default(uuid()) @map("reference_id")`, columnas de auditoría
 (`createdAt`/`createdBy`/`lastChangedAt`/`lastChangedBy`/`changedReason`/`isActive`/`checksum`/
 `changeSignature`) para calificar para `fn_attach_audit_triggers()` (ver
-`.claude/rules/database-conventions.md`).
+`.agents/rules/database-conventions.md`).
 
 ```prisma
 enum DocumentCategory {
@@ -131,7 +131,7 @@ en estado `APPROVED` y sin vencer. Se recalcula en cada `review`/expiración, v�
 
 ## Endpoints (contrato)
 
-Estructura de carpetas según `.claude/rules/typescript.md`: `src/api/professional-documents/` +
+Estructura de carpetas según `.agents/rules/typescript.md`: `src/api/professional-documents/` +
 `src/modules/professional-documents-db/`, más `src/api/professional-document-types/` (catálogo, CRUD staff) +
 `src/modules/professional-document-types-db/`.
 

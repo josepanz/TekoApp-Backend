@@ -67,11 +67,7 @@ describe('PaymentDisputesController', () => {
     mockWithdraw.mockResolvedValue({ referenceId: 'dsp-1' });
 
     // Act
-    await controller.withdraw(
-      { id: 'pay-1' },
-      { referenceId: 'dsp-1' },
-      fakeUser,
-    );
+    await controller.withdraw({ id: 'pay-1', referenceId: 'dsp-1' }, fakeUser);
 
     // Assert
     expect(mockWithdraw).toHaveBeenCalledWith('pay-1', 'dsp-1', 1);

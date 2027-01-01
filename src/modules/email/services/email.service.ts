@@ -8,11 +8,14 @@ import {
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
 import { EmailHelper } from '@modules/email/helpers/email.helper';
+import { formatLinkValidity } from '@modules/email/helpers/link-validity.helper';
 import { ISendEmailOptions } from '@modules/email/interfaces/email.interface';
-import { CryptoHelper } from '@common/helpers/crypto-helpers';
+import { TokenType } from '@common/enum/token-type.enum';
+import { LinkTokenService } from '@modules/link-token/link-token.service';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { ConfigType } from '@nestjs/config';
 import { Users } from '@prisma/client';
+import { formatInTimeZone } from 'date-fns-tz';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 
 import { t } from '@common/i18n/i18n.helper';
@@ -24,6 +27,7 @@ export class EmailService {
   constructor(
     @Inject(APP_CONFIG.KEY)
     private configService: ConfigType<AppConfigType>,
+    private readonly linkTokenService: LinkTokenService,
   ) {
     this.initializeTransporter();
   }
@@ -41,6 +45,7 @@ export class EmailService {
       host: this.configService.email.host,
       port: this.configService.email.port,
       secure: false, // true for 465, false for other ports
+      requireTLS: this.configService.email.requireTls, // STARTTLS o no se envía
       auth: {
         user: this.configService.email.user,
         pass: this.configService.email.password,
@@ -59,7 +64,7 @@ export class EmailService {
   async send({ to, subject, content }: ISendEmailOptions): Promise<void> {
     try {
       const mailOptions = {
-        from: `Soporte <${this.configService.email.dir}>`,
+        from: `Soporte TekoApp <${this.configService.email.dir}>`,
         to: to,
         subject: subject,
         html: content,
@@ -110,24 +115,21 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-            user: user,
-          },
-          'RS256',
-          this.configService.authentication.tempTokenExpires,
+        const ttl = this.configService.authentication.linkTtl.emailVerification;
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.EMAIL_VERIFICATION,
+          user.referenceId,
+          ttl,
         );
 
-        const userVerificationLink = `${this.configService.baseUrl}/auth/verify-email/confirm?email=${to}&token=${tempToken}`;
+        const userVerificationLink = `${this.configService.frontendUrl}/auth/verify-email/confirm?token=${linkToken}`;
         await this.send({
           to,
           subject: 'Verificación de correo',
           content: EmailHelper.createUserVerificationTemplate(
             user.firstName + ' ' + user.lastName,
             userVerificationLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
@@ -138,25 +140,23 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-            action: 'forgotPassword',
-          },
-          'RS256',
+        const ttl =
           tokenExpiresOverride ??
-            this.configService.authentication.tempTokenExpires,
+          this.configService.authentication.linkTtl.passwordReset;
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.PASSWORD_RESET,
+          user.referenceId,
+          ttl,
         );
 
-        const forgotPasswordLink = `${this.configService.baseUrl}/auth/reset-password?token=${tempToken}&email=${encodeURIComponent(to)}`;
+        const forgotPasswordLink = `${this.configService.frontendUrl}/auth/reset-password?token=${linkToken}`;
         await this.send({
           to,
-          subject: 'Olvide mi contraseña',
+          subject: 'Olvidé mi contraseña',
           content: EmailHelper.createUserForgotPasswordTemplate(
             user.firstName + ' ' + user.lastName,
             forgotPasswordLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
@@ -167,17 +167,14 @@ export class EmailService {
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
-        const tempToken = CryptoHelper.generateToken(
-          'tempToken',
-          {
-            sub: String(user.id),
-            email: user.email,
-          },
-          'RS256',
-          this.configService.authentication.tempTokenExpires,
+        const ttl = this.configService.authentication.linkTtl.passwordCreate;
+        const linkToken = await this.linkTokenService.issue(
+          TokenType.PASSWORD_CREATE,
+          user.referenceId,
+          ttl,
         );
 
-        const createPasswordLink = `${this.configService.baseUrl}/auth/set-password?email=${to}&token=${tempToken}`;
+        const createPasswordLink = `${this.configService.frontendUrl}/auth/set-password?token=${linkToken}`;
 
         await this.send({
           to,
@@ -185,6 +182,7 @@ export class EmailService {
           content: EmailHelper.createPasswordCreationTemplate(
             user.firstName + ' ' + user.lastName,
             createPasswordLink,
+            formatLinkValidity(ttl),
           ),
         });
         break;
@@ -240,6 +238,69 @@ export class EmailService {
             `${user.firstName} ${user.lastName}`,
             'Tu contraseña fue restablecida',
             'Tu contraseña se restableció correctamente. Si no fuiste vos, contactanos de inmediato.',
+          ),
+        });
+        break;
+      }
+
+      case EmailTypeEnum.ACCOUNT_LOCKED: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        const rawLockedUntil = extraData?.dto?.lockedUntil;
+        const until =
+          typeof rawLockedUntil === 'string'
+            ? formatInTimeZone(
+                new Date(rawLockedUntil),
+                'Etc/GMT+3',
+                "dd/MM/yyyy 'a las' HH:mm",
+              )
+            : null;
+        await this.send({
+          to,
+          subject: 'Bloqueamos tu acceso temporalmente',
+          content: EmailHelper.createGenericNotificationTemplate(
+            `${user.firstName} ${user.lastName}`,
+            'Acceso bloqueado temporalmente',
+            `Por varios intentos fallidos de inicio de sesión bloqueamos el acceso a tu cuenta temporalmente${until ? ` hasta el ${until} (hora de Paraguay)` : ''}. Si no fuiste vos, cambiá tu contraseña desde "Olvidé mi contraseña".`,
+          ),
+        });
+        break;
+      }
+
+      case EmailTypeEnum.REGISTRATION_ATTEMPT: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        await this.send({
+          to,
+          subject: t('email.REGISTRATION_ATTEMPT_SUBJECT'),
+          content: EmailHelper.createRegistrationAttemptTemplate(
+            `${user.firstName} ${user.lastName}`,
+            `${this.configService.frontendUrl}/auth/forgot-password`,
+          ),
+        });
+        break;
+      }
+
+      case EmailTypeEnum.MFA_ENABLED:
+      case EmailTypeEnum.MFA_DISABLED:
+      case EmailTypeEnum.MFA_RECOVERY_CODE_USED: {
+        if (!user) {
+          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
+        }
+        const key = `email.${emailType.replace(/-/g, '_')}`;
+        const subject = t(`${key}_SUBJECT`);
+        await this.send({
+          to,
+          subject,
+          content: EmailHelper.createGenericNotificationTemplate(
+            `${user.firstName} ${user.lastName}`,
+            subject,
+            t(`${key}_MESSAGE`),
           ),
         });
         break;

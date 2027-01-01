@@ -327,3 +327,8 @@ I-03, la tarea siguiente.
 
 **Estado de tests**: 127 suites / 1369 tests, build/lint/format en verde, con la migración ya
 aplicada.
+
+---
+
+**Actualización 2026-12-23**: el alcance vigente de la anonimización está en
+`openspec/decisions.md`, "Baja de cuenta: anonimización completa".

@@ -12,7 +12,7 @@ mejoras de forma/fondo/visuales.
 ## Metodología (y por qué importa para leer este documento)
 
 1. Tres auditorías paralelas, una por repo, cada una partiendo del grafo de `graphify` del repo,
-   sus `openspec/project.md`/`decisions.md`/`PENDING.md` y las reglas de `.claude/rules/`.
+   sus `openspec/project.md`/`decisions.md`/`PENDING.md` y las reglas de `.agents/rules/`.
 2. **Verificación posterior contra el código real** de todos los hallazgos críticos, hecha por
    separado. Esto no fue ceremonia: **4 de los hallazgos venían mal o incompletos** (ver tabla
    abajo). Ningún ítem de este documento se escribió sin abrir el archivo citado.
@@ -24,12 +24,12 @@ mejoras de forma/fondo/visuales.
 | Webhook: "moverlo a un controller público y verificar firma" | No existe decorador `@Public()`/`IS_PUBLIC` en todo el repo (`src/common/decorators/` tiene 7, ninguno de ruta pública). El fix necesita **crear esa infraestructura + middleware de raw-body**, porque el parser JSON global de Nest destruye el cuerpo crudo que `stripe.webhooks.constructEvent()` exige. Fix de 3 partes, no de una línea. |
 | `Professionals` tiene "solo `@@index([status])`" | Tiene dos: `@@index([status])` y `@@index([isAvailable])` (`prisma/schema.prisma:412-413`). El hallazgo de fondo (falta índice geo/compuesto para `findNearby`) sigue en pie; el detalle estaba mal. |
 | `professionalNetAmount` "nunca se escribe" | Es peor: además de no escribirse nunca, **está expuesto en la respuesta pública** (`payment-detail.response.dto.ts:95`). La API publica un campo que siempre viaja `null` y sobre el que un cliente podría construir. |
-| `getSession()` colapsa 401 y 5xx (bug abierto) | **Ya está corregido** (`TekoApp-Frontend-Web/src/core/auth/session.ts:90-95`: 401 → `null`, resto → `SessionUnavailableError`). Lo que está desactualizado es `.claude/rules/auth.md`, que lo sigue declarando abierto — y por eso cada auditoría nueva lo vuelve a reportar como bug. |
+| `getSession()` colapsa 401 y 5xx (bug abierto) | **Ya está corregido** (`TekoApp-Frontend-Web/src/core/auth/session.ts:90-95`: 401 → `null`, resto → `SessionUnavailableError`). Lo que está desactualizado es `.agents/rules/auth.md`, que lo sigue declarando abierto — y por eso cada auditoría nueva lo vuelve a reportar como bug. |
 
-Lección de proceso, aplicable a futuras auditorías: **las reglas de `.claude/rules/` y `decisions.md`
+Lección de proceso, aplicable a futuras auditorías: **las reglas de `.agents/rules/` y `decisions.md`
 envejecen y generan falsos positivos**. Cualquier afirmación de esos documentos sobre el estado del
 código debe re-verificarse antes de accionarse (ya está escrito así en
-`.claude/rules/database-conventions.md`, y esta auditoría lo confirma dos veces más).
+`.agents/rules/database-conventions.md`, y esta auditoría lo confirma dos veces más).
 
 ---
 
@@ -275,7 +275,7 @@ misma rama.
 
 ## 8. Ejecución: workflows con modelos por tipo de trabajo
 
-Dos workflows guardados en `c:/workspace/.claude/workflows/`, invocables por nombre:
+Dos workflows guardados en `c:/workspace/.agents/workflows/`, invocables por nombre:
 
 | Workflow | Modelo | Para qué |
 |---|---|---|

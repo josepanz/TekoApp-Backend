@@ -3,7 +3,7 @@
 Esta carpeta replica el patrón SDD (Specification-Driven Development) ya validado en
 `TekoApp-Frontend-Mobile/openspec/` (ver ese `README.md` para la justificación completa del
 patrón) — se crea acá el 2026-08-23 porque este repo no tenía todavía una convención de spec
-previa a la implementación. `.claude/memory/sessions/` documenta trabajo YA hecho (retrospectiva);
+previa a la implementación. `.agents/memory/sessions/` documenta trabajo YA hecho (retrospectiva);
 esta carpeta documenta comportamiento esperado ANTES de escribir código (prospectiva) — son
 complementarias, no se reemplazan.
 
@@ -11,7 +11,7 @@ complementarias, no se reemplazan.
 
 Las primeras fases de este backend (auth, marketplace, pagos, ratings, ubicación) ya están
 implementadas y no se retrofitea spec para ellas retroactivamente — el contrato real de esas
-capacidades vive en el código + Swagger + `.claude/rules/`. Esta carpeta arranca con las **6
+capacidades vive en el código + Swagger + `.agents/rules/`. Esta carpeta arranca con las **6
 features grandes pedidas 2026-08-22** (ver
 `TekoApp-Frontend-Mobile/openspec/decisions.md`, backlog de esa fecha), que José pidió
 explícitamente documentar como spec antes de implementar por tocar los 3 repos a la vez y tener
@@ -22,7 +22,7 @@ implicancias legales/de datos sensibles.
 ```
 openspec/
 ├── README.md    ← este archivo
-├── project.md    ← dominio de negocio de este repo (referencia .claude/CLAUDE.md, no lo duplica)
+├── project.md    ← dominio de negocio de este repo (referencia .agents/AGENTS.md, no lo duplica)
 ├── decisions.md  ← decisiones de arquitectura específicas de estas 6 features (ADR-style)
 ├── specs/        ← el contrato de cada capacidad nueva: modelo de datos, qué es parametrizable,
 │                   endpoints, casos de error
@@ -46,9 +46,9 @@ openspec/
 1. Abrir el archivo de la fase correspondiente en `changes/`. Cada uno tiene "Antes de empezar"
    (qué spec de `specs/` leer) y "Checkpoint de salida".
 2. Leer la spec de `specs/` de la capacidad — ahí está el modelo de datos (Prisma, patrón
-   `id`+`referenceId` de `.claude/rules/database-conventions.md`), qué es parametrizable/
+   `id`+`referenceId` de `.agents/rules/database-conventions.md`), qué es parametrizable/
    configurable, y el contrato de endpoints.
-3. Implementar siguiendo `.claude/rules/typescript.md` (estructura `api/`+`modules/`, DTOs
+3. Implementar siguiendo `.agents/rules/typescript.md` (estructura `api/`+`modules/`, DTOs
    explícitos, `PrismaPaginationUtil`, transacciones multi-tabla, Prisma extended).
 4. Si aparece una decisión no cubierta por la spec, agregarla a `decisions.md` con su motivo antes
    de seguir.
@@ -67,3 +67,7 @@ multi-país ya documentado en `TekoApp-Frontend-Mobile/openspec/decisions.md` ("
 grandes pedidas 2026-08-08", ítem 4) — ese ítem sigue siendo la única fuente de verdad sobre el
 límite "no soy asesor legal ni impositivo": estas specs modelan el flujo técnico, nunca el
 contenido legal real.
+
+## Ecosistema
+
+[`ecosystem/`](ecosystem/README.md) reúne la visión, el estado actual, el plan maestro E2E, el estándar QA, la especificación del checkout Dinelco y el resumen ejecutivo en PDF. Es la misma carpeta en los tres repos; se edita en uno y se sincroniza con `ecosystem/tools/sync.mjs`.

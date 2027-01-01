@@ -28,6 +28,10 @@ JWT_REFRESH_SECRET=qa_refresh_secret_min_32_chars
 JWT_EXPIRATION=15m
 JWT_REFRESH_EXPIRATION=7d
 
+# MFA TOTP (opcional): clave secreta de 32 bytes en base64 (`openssl rand -base64 32`), propia de cada
+# ambiente. Vacía = MFA no disponible (503). Cambiarla o quitarla deja sin acceso a las cuentas con MFA.
+MFA_ENCRYPTION_KEY=
+
 # Stripe
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
@@ -56,3 +60,29 @@ SMTP_HOST=smtp.qa-mail.example.com
 SMTP_PORT=587
 SMTP_USER=no-reply@qa-tekoapp.com.py
 SMTP_PASS=smtp_password
+
+# Emisor guardian (staff de /admin, clientes de máquina y reglas de email). Los *_SECRET van en Vault.
+GUARDIAN_ISSUER=
+GUARDIAN_JWKS_URI=
+# ─── Aplicaciones cliente de las rutas previas a la sesión (guardian M2M) ───
+# BFF (confidencial): `Authorization: Bearer <token client_credentials>` emitido por GUARDIAN_ISSUER
+# (requiere también GUARDIAN_JWKS_URI), con audiencia GUARDIAN_API_AUDIENCE y scope
+# `tekoapp:auth.public`; con `tekoapp:ip.forward` se acepta además su `X-Teko-Client-Ip`.
+GUARDIAN_API_AUDIENCE=urn:tekoapp:api
+# Tenant de guardian aceptado (claim `tid`); obligatorio con GUARDIAN_ISSUER. Vale también en /admin.
+GUARDIAN_TENANT_ID=
+# `client_id` de los clientes de máquina aceptados (BFF), separados por coma. Vacío: ninguno.
+TRUSTED_CLIENT_IDS=
+# Tokens de staff de guardian en `/admin/*`: servicios que pueden canjearlos (claim `act.sub`, el
+# client_id del BFF del backoffice), separados por coma. Vacío: se rechaza todo token de guardian.
+TRUSTED_ADMIN_ACTORS=
+# Apps sin secreto (móvil): ids aceptados en `X-Client-Id`, separados por coma. Solo identifica.
+PUBLIC_CLIENT_IDS=tekoapp-mobile
+# Reglas de email de guardian en el alta y el cambio de email: off (default) | shadow | enforce.
+# Si guardian no responde se permite. Activas exigen GUARDIAN_ISSUER y la credencial de máquina.
+EMAIL_RULES_MODE=off
+EMAIL_RULES_RULESET=tekoapp-registro
+GUARDIAN_M2M_CLIENT_ID=
+GUARDIAN_M2M_CLIENT_SECRET=
+# STARTTLS obligatorio al enviar. Vacío: apagado con NODE_ENV=local/test, prendido en el resto.
+EMAIL_REQUIRE_TLS=true

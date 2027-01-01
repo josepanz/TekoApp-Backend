@@ -13,6 +13,13 @@ import {
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { LegalDocumentType } from '@prisma/client';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
+import { RequiresActiveConsent } from '@common/decorators/requires-active-consent.decorator';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { UserRateLimit } from '@common/decorators/user-rate-limit.decorator';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 import { ServicesService } from '../services/services.service';
 import {
   CreateServiceRequestDTO,
@@ -58,6 +65,10 @@ export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   @Post()
+  @UseGuards(UserRateLimitGuard, CaptchaGuard, RequiresActiveConsentGuard)
+  @UserRateLimit('service-create')
+  @CaptchaAction('service_create')
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateServiceDocs()
   async createService(
     @Body() dto: CreateServiceRequestDTO,
@@ -70,20 +81,23 @@ export class ServicesController {
   @GetServicesDocs()
   async getServices(
     @Query() query: GetServicesListQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ServicesListResponseDTO> {
-    return this.servicesService.getServices(query);
+    return this.servicesService.getServices(query, req.user);
   }
 
   @Get('nearby')
   @GetNearbyServicesDocs()
   async getNearbyServices(
     @Query() query: GetNearbyServicesQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ServiceDetailResponseDTO[]> {
     return this.servicesService.getNearbyServices(
       query.latitude,
       query.longitude,
       query.radius,
       query.categoryId,
+      req.user,
     );
   }
 
@@ -112,8 +126,9 @@ export class ServicesController {
   @GetServiceByIdDocs()
   async getServiceById(
     @Param() param: ServiceIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ServiceDetailResponseDTO> {
-    return this.servicesService.getServiceById(param.id);
+    return this.servicesService.getServiceById(param.id, req.user);
   }
 
   @Put(':id')
@@ -141,6 +156,8 @@ export class ServicesController {
   }
 
   @Post(':id/accept')
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('service-accept')
   @AcceptServiceDocs()
   async acceptService(
     @Param() param: ServiceIdParamDTO,
@@ -185,11 +202,14 @@ export class ServicesController {
   @GetServiceRequestsDocs()
   async getServiceRequests(
     @Param() param: ServiceIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ServiceRequestsListResponseDTO> {
-    return this.servicesService.getServiceRequests(param.id);
+    return this.servicesService.getServiceRequests(param.id, req.user);
   }
 
   @Put(':id/requests/:requestId')
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('service-accept')
   @RespondToServiceRequestDocs()
   async respondToServiceRequest(
     @Param() params: ServiceRequestParamsDTO,

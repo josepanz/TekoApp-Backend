@@ -9,7 +9,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { LimitedFileInterceptor } from '@common/uploads/limited-upload.interceptor';
 import { ApiTags } from '@nestjs/swagger';
 import { LegalDocumentType } from '@prisma/client';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
@@ -44,7 +44,7 @@ export class ProfessionalDocumentsController {
   @Post('professionals/me/documents')
   @UseGuards(JwtAuthGuard, RequiresActiveConsentGuard)
   @RequiresActiveConsent(LegalDocumentType.DATA_PROCESSING_CONSENT)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('professionalDocument'))
   @ApiUploadProfessionalDocument()
   async upload(
     @Body() dto: CreateProfessionalDocumentRequestDTO,

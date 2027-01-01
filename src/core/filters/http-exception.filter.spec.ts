@@ -103,4 +103,20 @@ describe('AllExceptionsFilter', () => {
       expect.objectContaining({ requestId: 'trace-from-header' }),
     );
   });
+
+  it('no debe reportar el código TOTP de las rutas de MFA', () => {
+    const request = {
+      url: '/tekoapp-backend/api/v1/auth/login/mfa',
+      method: 'POST',
+      headers: {},
+      body: { code: '123456' },
+    };
+
+    filter.catch(new Error('boom'), buildHost(request));
+
+    expect(mockCaptureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ body: { code: '***REDACTED***' } }),
+    );
+  });
 });

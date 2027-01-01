@@ -1,14 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreatePasswordDTO {
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'usuario@example.com',
-    description: 'Email del usuario',
+    description:
+      'Opcional: el usuario sale del link. Si se envía, debe ser el del link.',
   })
+  @IsOptional()
   @IsEmail()
-  @IsNotEmpty()
-  email!: string;
+  email?: string;
 
   @ApiProperty({
     example: 'encryptedPasswordString',

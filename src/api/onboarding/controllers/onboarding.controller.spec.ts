@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
 import { OnboardingController } from './onboarding.controller';
 import { OnboardingApiService } from '@api/onboarding/services/onboarding-api.service';
 import * as DTO from '@api/onboarding/dtos';
@@ -21,7 +22,9 @@ describe('OnboardingController', () => {
         },
       ],
     })
-      .overrideGuard(BasicAuthGuard)
+      .overrideGuard(CaptchaGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(ClientAuthGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
@@ -32,7 +35,7 @@ describe('OnboardingController', () => {
 
   // ── onboarding ────────────────────────────────────────────────────────────
   describe('onboarding', () => {
-    it('debe registrar el usuario y retornar el DTO de respuesta con referenceId', async () => {
+    it('debe registrar el usuario y retornar la confirmación uniforme', async () => {
       // Arrange
       const dto: DTO.OnboardingUserRequestDTO = {
         firstName: 'Juan',
@@ -45,9 +48,8 @@ describe('OnboardingController', () => {
       };
 
       const expected: DTO.OnboardingUserResponseDTO = {
-        referenceId: 'ref-abc-123',
-        email: 'juan@example.com',
-        status: 'ACTIVE',
+        accepted: true,
+        message: 'Te enviamos un correo.',
       };
 
       mockOnboarding.mockResolvedValue(expected);
@@ -94,11 +96,7 @@ describe('OnboardingController', () => {
         acceptTerms: true,
       };
 
-      mockOnboarding.mockResolvedValue({
-        referenceId: 'ref-xyz',
-        email: 'maria@example.com',
-        status: 'PENDING',
-      });
+      mockOnboarding.mockResolvedValue({ accepted: true, message: 'ok' });
 
       // Act
       await controller.onboarding(dto);

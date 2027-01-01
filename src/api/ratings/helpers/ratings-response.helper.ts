@@ -82,6 +82,10 @@ export function mapRatingToResponse(
     } else {
       rest.professionalId = null;
     }
+    // `createdBy`/`lastChangedBy` guardan el id del AUTOR: ocultar solo `userId` los dejaba como
+    // puerta trasera de la identidad (DEF-BE-063).
+    rest.createdBy = null;
+    rest.lastChangedBy = null;
   }
 
   rest.userName = rest.userId === null ? null : fullName(rating.user);

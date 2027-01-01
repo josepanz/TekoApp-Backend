@@ -3,6 +3,7 @@ import { UserStatus } from '@prisma/client';
 import { UsersApiService } from './users-api.service';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserRolesDBService } from '@modules/users-db/services/user-roles-db.service';
+import { EmailRulesService } from '@modules/email-rules/services/email-rules.service';
 import { UploadsService } from '@api/uploads/services/uploads.service';
 import { UserHelper } from '../helpers/user.helper';
 
@@ -14,6 +15,8 @@ const mockUpdateUserWithContext = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockFindUserByReferenceId = jest.fn();
 const mockInactivateUser = jest.fn();
+const mockIsAllowed = jest.fn();
+const mockFindUserById = jest.fn();
 const mockGetUserRoleIds = jest.fn();
 const mockGetAllAvailableRoles = jest.fn();
 
@@ -55,6 +58,7 @@ describe('UsersApiService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersApiService,
+        { provide: EmailRulesService, useValue: { isAllowed: mockIsAllowed } },
         {
           provide: UsersDBService,
           useValue: {
@@ -64,6 +68,7 @@ describe('UsersApiService', () => {
               mockFindUserByReferenceIdWithDetail,
             updateUserWithContext: mockUpdateUserWithContext,
             updateUser: mockUpdateUser,
+            findUserById: mockFindUserById,
             findUserByReferenceId: mockFindUserByReferenceId,
             inactivateUser: mockInactivateUser,
           },
@@ -243,14 +248,14 @@ describe('UsersApiService', () => {
 
       // Act
       const result = await service.updateEditContext('ref-001', dto, {
-        email: 'op@test.com',
+        referenceId: 'op-ref',
       });
 
       // Assert
       expect(mockUpdateUserWithContext).toHaveBeenCalledWith(
         mockUserBase,
         dto,
-        'op@test.com',
+        'op-ref',
       );
       expect(result.message).toBe('Usuario actualizado correctamente');
     });
@@ -264,6 +269,8 @@ describe('UsersApiService', () => {
         ...mockUserBase,
         email: 'nuevo@test.com',
       });
+      mockFindUserById.mockResolvedValue(mockUserBase);
+      mockIsAllowed.mockResolvedValue(true);
 
       // Act
       const result = await service.update(1, dto, 'operador@test.com');
@@ -300,6 +307,64 @@ describe('UsersApiService', () => {
         'operador@test.com',
       );
       expect(result).toEqual(mockUserResponse);
+    });
+  });
+
+  describe('cambio de email', () => {
+    const operator = 'op-ref-001';
+
+    beforeEach(() => {
+      mockFindUserById.mockResolvedValue(mockUserBase);
+      mockFindUserByReferenceId.mockResolvedValue(mockUserBase);
+      mockFindUserByReferenceIdWithDetail.mockResolvedValue(mockUserBase);
+      mockUpdateUser.mockResolvedValue(mockUserBase);
+      mockIsAllowed.mockResolvedValue(false);
+    });
+
+    const email = 'nuevo@yopmail.com';
+    it.each<[string, () => Promise<unknown>]>([
+      ['update', () => service.update(1, { email }, operator)],
+      [
+        'updateByReference',
+        () => service.updateByReference('ref-001', { email }, operator),
+      ],
+      [
+        'updateEditContext',
+        () =>
+          service.updateEditContext('ref-001', { user: { email } } as never, {
+            referenceId: operator,
+          }),
+      ],
+    ])(
+      'debe responder 422 EMAIL_NOT_ALLOWED sin escribir en %s',
+      async (_method, call) => {
+        await expect(call()).rejects.toMatchObject({
+          status: 422,
+          response: { errorCode: 'EMAIL_NOT_ALLOWED' },
+        });
+        expect(mockUpdateUser).not.toHaveBeenCalled();
+        expect(mockUpdateUserWithContext).not.toHaveBeenCalled();
+        expect(mockIsAllowed).toHaveBeenCalledWith(email, 'email-change');
+      },
+    );
+
+    it('no debe consultar las reglas si el email no cambia', async () => {
+      await service.updateByReference(
+        'ref-001',
+        { email: mockUserBase.email.toUpperCase() },
+        operator,
+      );
+
+      expect(mockIsAllowed).not.toHaveBeenCalled();
+      expect(mockUpdateUser).toHaveBeenCalled();
+    });
+
+    it('debe actualizar cuando las reglas lo permiten', async () => {
+      mockIsAllowed.mockResolvedValue(true);
+
+      await service.update(1, { email }, operator);
+
+      expect(mockUpdateUser).toHaveBeenCalled();
     });
   });
 

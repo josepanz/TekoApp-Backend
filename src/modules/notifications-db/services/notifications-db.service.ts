@@ -25,6 +25,11 @@ export class NotificationsDbService {
     >;
   }
 
+  /** Baja de cuenta: las notificaciones son del destinatario y pueden repetir sus datos. */
+  async deleteByUserId(userId: number): Promise<void> {
+    await this.model.deleteMany({ userId }).exec();
+  }
+
   async findByUserId(
     userId: number,
     limit: number,

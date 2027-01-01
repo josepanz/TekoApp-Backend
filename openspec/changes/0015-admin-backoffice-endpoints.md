@@ -26,7 +26,7 @@ uno propio. Antes de tocar código, leer `openspec/changes/platform-hardening-20
 - DoD del §1.2: `pnpm run format`, `pnpm run lint`, `pnpm run test`, `pnpm run build` — los cuatro
   en verde, **0 warnings y 0 errores**. Prohibido reportar "completado" con el lint en rojo.
 - Commits en español, Conventional Commits, header ≤100 chars. **Sin `Co-Authored-By` ni ninguna
-  referencia a Claude/IA.**
+  referencia a asistentes de IA.**
 - Ninguna de estas 3 tareas necesita migración: son endpoints de lectura sobre tablas que ya
   existen. Si alguna parece necesitar un cambio de schema, **parar y avisar** — la base de
   Supabase es compartida y toda migración necesita autorización explícita de José.

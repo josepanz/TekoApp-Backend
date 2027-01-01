@@ -8,9 +8,22 @@ interface PackageJson {
   version: string;
   [key: string]: unknown;
 }
+import {
+  CLIENT_ID_SECURITY,
+  CLIENT_TOKEN_SECURITY,
+} from '@api/auth/docs/client-auth.docs';
 
 export class SwaggerConfig {
   private static readonly logger = new Logger(SwaggerConfig.name);
+
+  /** Swagger y Compodoc: apagados en production salvo `SWAGGER_ENABLED=true`. */
+  static isEnabled(
+    nodeEnv: string | undefined,
+    flag: string | boolean | undefined,
+  ): boolean {
+    if (flag !== undefined && flag !== '') return String(flag) === 'true';
+    return nodeEnv !== 'production';
+  }
 
   static setup(app: INestApplication): void {
     let version = '1.0.0';
@@ -88,7 +101,18 @@ export class SwaggerConfig {
       .setLicense('MIT', 'https://opensource.org/licenses/MIT')
       .addServer('http://localhost:3000', 'Servidor de desarrollo')
       .addServer('https://api.tekoapp.com', 'Servidor de producción')
-      .addBasicAuth()
+      .addSecurity(CLIENT_TOKEN_SECURITY, {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Token client_credentials de guardian (BFF)',
+      })
+      .addSecurity(CLIENT_ID_SECURITY, {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-Client-Id',
+        description: 'Id de cliente público (app móvil); solo identifica',
+      })
       .addBearerAuth(
         {
           type: 'http',

@@ -1,28 +1,34 @@
-import { UserStatus } from '@prisma/client';
 import {
   BadRequestException,
   Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { ConfigType } from '@nestjs/config';
+import { SessionRevocationReason } from '@prisma/client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { CryptoHelper } from '@common/helpers/crypto-helpers';
 import { UserCredentialsWithUser } from '@modules/auth/types';
 import { CredentialsRepository } from '@modules/auth/repositories';
-import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import {
+  LoginLockoutHelper,
   PasswordExpirationHelper,
   PasswordPolicyHelper,
 } from '@modules/auth/helpers';
+import { LOGIN_LOCKOUT_THRESHOLD } from '@modules/auth/constants';
 import { ILoginPayload } from '@modules/auth/interfaces';
+import { InvalidCredentialsException } from '@modules/auth/exceptions/invalid-credentials.exception';
 import { t } from '@common/i18n/i18n.helper';
 
 @Injectable()
 export class AuthPasswordService {
+  private readonly dummyHash = CryptoHelper.hashValue(
+    randomBytes(32).toString('hex'),
+  );
+
   constructor(
     private readonly credentialsRepository: CredentialsRepository,
-    private readonly userRepository: UsersDBService,
     @Inject(APP_CONFIG.KEY)
     private readonly configService: ConfigType<AppConfigType>,
   ) {}
@@ -75,7 +81,7 @@ export class AuthPasswordService {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      throw new InvalidCredentialsException();
     }
 
     const payload = parsed as Partial<ILoginPayload>;
@@ -84,10 +90,18 @@ export class AuthPasswordService {
       typeof payload.password !== 'string' ||
       typeof payload.nonce !== 'string'
     ) {
-      throw new UnauthorizedException(t('auth.INVALID_CREDENTIALS'));
+      throw new InvalidCredentialsException();
     }
 
     return { password: payload.password, nonce: payload.nonce };
+  }
+
+  /**
+   * Hace el mismo trabajo de bcrypt que `validatePassword` cuando no hay credencial contra la cual
+   * comparar, para que el tiempo de respuesta no delate si la cuenta existe.
+   */
+  simulatePasswordCheck(plainPassword: string): void {
+    this.validatePassword(plainPassword, this.dummyHash);
   }
 
   /**
@@ -101,38 +115,49 @@ export class AuthPasswordService {
   // ==================== BUSINESS LOGIC ====================
 
   /**
-   * Maneja un intento fallido de login
+   * Maneja un intento fallido de login (DEF-BE-070): cada `LOGIN_LOCKOUT_THRESHOLD` fallos
+   * consecutivos bloquea el LOGIN de forma temporal con backoff exponencial (5, 10, 20... min,
+   * tope 24 h). Nunca cambia `UserStatus` (BLOCKED queda solo para bloqueo administrativo).
+   * Un intento durante un bloqueo vigente no se cuenta.
    */
-  async handleFailedAttempt(
-    userCredential: UserCredentialsWithUser,
-  ): Promise<{ shouldBlock: boolean }> {
-    userCredential.attempts += 1;
-    await this.credentialsRepository.updateAttempts(
+  async handleFailedAttempt(userCredential: UserCredentialsWithUser): Promise<{
+    locked: boolean;
+    newlyLocked: boolean;
+    lockedUntil: Date | null;
+    retryAfterSeconds: number;
+  }> {
+    const now = new Date();
+    const result = await this.credentialsRepository.registerFailedAttempt(
       userCredential.id,
-      userCredential.attempts,
+      LOGIN_LOCKOUT_THRESHOLD,
+      (lockCount) => LoginLockoutHelper.computeDurationMs(lockCount),
+      now,
     );
-
-    const shouldBlock = userCredential.attempts > 3;
-
-    if (shouldBlock) {
-      await this.userRepository.updateStatus(
-        userCredential.userId,
-        UserStatus.BLOCKED,
-      );
-    }
-
-    return { shouldBlock };
+    const locked = LoginLockoutHelper.isLocked(result.lockedUntil, now);
+    return {
+      locked,
+      newlyLocked: result.newlyLocked,
+      lockedUntil: locked ? result.lockedUntil : null,
+      retryAfterSeconds:
+        locked && result.lockedUntil
+          ? LoginLockoutHelper.retryAfterSeconds(result.lockedUntil, now)
+          : 0,
+    };
   }
 
   /**
-   * Resetea los intentos fallidos después de un login exitoso
+   * Resetea intentos, bloqueo temporal y contador de bloqueos tras un login exitoso.
    */
 
   async resetFailedAttempts(
     userCredential: UserCredentialsWithUser,
   ): Promise<void> {
-    if (userCredential.attempts > 0) {
-      await this.credentialsRepository.updateAttempts(userCredential.id, 0);
+    if (
+      userCredential.attempts > 0 ||
+      userCredential.lockCount > 0 ||
+      userCredential.lockedUntil
+    ) {
+      await this.credentialsRepository.clearLockout(userCredential.id);
     }
   }
 
@@ -186,6 +211,7 @@ export class AuthPasswordService {
       userId,
       hash,
       this.resolveExpiresAt(),
+      SessionRevocationReason.PASSWORD_RESET,
     );
   }
 
@@ -231,6 +257,7 @@ export class AuthPasswordService {
       userCredentials.userId,
       hash,
       this.resolveExpiresAt(),
+      SessionRevocationReason.PASSWORD_CHANGED,
     );
   }
 

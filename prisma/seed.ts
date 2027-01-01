@@ -32,47 +32,6 @@ const SEED_USER_PASSWORD = 'Tekoapp123!';
  * login real, modo admin, modo profesional y catálogo mínimo para el modo cliente.
  */
 async function main() {
-  // ─── Cliente BFF (Basic Auth) ──────────────────────────────────────────────
-  // El secretKey se guarda HASHEADO (bcrypt); el guard compara con
-  // CryptoHelper.compareHashes. `update` también refresca el hash para que
-  // re-ejecutar el seed sobre una DB existente lo deje consistente.
-  const clientSecretHash = bcrypt.hashSync(
-    process.env.WEB_CLIENT_SECRET ?? 'dev-only-change-me',
-    bcrypt.genSaltSync(),
-  );
-  await prisma.apiClientCredential.upsert({
-    where: { clientId: 'tekoapp-web' },
-    update: { secretKey: clientSecretHash, isActive: true },
-    create: {
-      clientId: 'tekoapp-web',
-      clientName: 'TekoApp-Frontend-Web',
-      secretKey: clientSecretHash,
-      isActive: true,
-      createdBy: 'seed',
-    },
-  });
-
-  // Cliente móvil (Basic Auth) — TekoApp-Frontend-Mobile no tiene BFF, así que este secreto vive
-  // embebido en el binario/config de la app (ver TekoApp-Frontend-Mobile/.claude/rules/auth.md,
-  // "Qué NO replicar del BFF de TekoApp-Web"). Faltaba: sin este registro, `POST /auth/nonce` y
-  // `/auth/login` rechazan a mobile con INVALID_CLIENT_ID pese a que el código Flutter ya lee
-  // BASIC_AUTH_CLIENT_ID/SECRET vía --dart-define desde la Fase 0002.
-  const mobileClientSecretHash = bcrypt.hashSync(
-    process.env.MOBILE_CLIENT_SECRET ?? 'dev-only-change-me',
-    bcrypt.genSaltSync(),
-  );
-  await prisma.apiClientCredential.upsert({
-    where: { clientId: 'tekoapp-mobile' },
-    update: { secretKey: mobileClientSecretHash, isActive: true },
-    create: {
-      clientId: 'tekoapp-mobile',
-      clientName: 'TekoApp-Frontend-Mobile',
-      secretKey: mobileClientSecretHash,
-      isActive: true,
-      createdBy: 'seed',
-    },
-  });
-
   // ─── Tablas de referencia ───────────────────────────────────────────────────
   // `documents_type` id=1 es un bloqueante duro: todo el código de creación de usuarios
   // (onboarding, admin) asume que existe (ver users-db.service.ts, onboarding.service.ts).
@@ -135,6 +94,63 @@ async function main() {
       where: { name: code },
       update: {},
       create: { name: code, createdBy: 'seed' },
+    });
+  }
+
+  // Decisión de reembolsos: solo staff; el rol ADMIN la recibe de forma explícita.
+  const refundDecide = await prisma.permissions.findUniqueOrThrow({
+    where: { name: PERMISSIONS.PAYMENTS.REFUND_DECIDE },
+  });
+  await prisma.rolePermissions.upsert({
+    where: {
+      roleId_permissionId: {
+        roleId: adminRole.id,
+        permissionId: refundDecide.id,
+      },
+    },
+    update: {},
+    create: {
+      roleId: adminRole.id,
+      permissionId: refundDecide.id,
+      createdBy: 'seed',
+    },
+  });
+
+  // ─── Rol COMPLIANCE (auditoría legal) ───────────────────────────────────────
+  // Pedido en TekoApp-Frontend-Web/PENDING.md: versiones legales + políticas de retención
+  // (`legal.config:manage`) y auditoría de consentimientos (`legal.consent-audit:read`).
+  // Upsert idempotente de rol y asignaciones.
+  const complianceRole = await prisma.roles.upsert({
+    where: { name: 'COMPLIANCE' },
+    update: {},
+    create: {
+      name: 'COMPLIANCE',
+      displayName: 'Compliance',
+      description:
+        'Auditoría legal: versiones de documentos, retención y consentimientos',
+      createdBy: 'seed',
+    },
+  });
+  for (const code of [
+    PERMISSIONS.LEGAL.CONFIG_MANAGE,
+    PERMISSIONS.LEGAL.CONSENT_AUDIT_VIEW,
+  ]) {
+    const permission = await prisma.permissions.findUniqueOrThrow({
+      where: { name: code },
+    });
+    await prisma.rolePermissions.upsert({
+      where: {
+        roleId_permissionId: {
+          roleId: complianceRole.id,
+          permissionId: permission.id,
+        },
+      },
+      update: {},
+      create: {
+        roleId: complianceRole.id,
+        permissionId: permission.id,
+        createdBy: 'seed',
+      },
     });
   }
 
@@ -267,24 +283,30 @@ async function main() {
 
   // ─── Documentos legales con consentimiento activo ───────────────────────────
   // Sembrar solo los `LegalDocumentType` que algún guard exige de verdad hoy
-  // (`grep -rn "RequiresActiveConsent(" src/`): `professional-documents` y
-  // `professional-portfolio`. No sembrar el enum completo — el resto no bloquea ningún flujo.
+  // (`grep -rn "RequiresActiveConsent(" src/`): `professional-documents`,
+  // `professional-portfolio`, `services` (crear) y `ratings` (crear). No sembrar el enum completo — el resto no bloquea ningún flujo.
   // Contenido: placeholder honesto marcado como tal, no texto legal real (lo redacta José con
   // asesoría legal).
+  // `countryId: null`: `LegalConsentsDbService` (pendientes, `hasActiveConsent`, versión vigente) solo
+  // considera versiones sin país mientras `Users` no tenga país (DEF-BE-014: sembradas con
+  // `paraguay.id` quedaban invisibles y ningún usuario podía aceptar el consentimiento).
   const legalDocumentTypesRequiredByGuards = [
     LegalDocumentType.DATA_PROCESSING_CONSENT,
     LegalDocumentType.IMAGE_USAGE_CONSENT,
+    // Decisión de José (2026-12-21): se exige por defecto al crear servicios y calificaciones
+    // (desactivable con CONSENT_USER_CONTENT_LIABILITY_REQUIRED=false).
+    LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER,
   ];
 
   for (const documentType of legalDocumentTypesRequiredByGuards) {
     const existingActiveVersion = await prisma.legalDocumentVersions.findFirst({
-      where: { documentType, countryId: paraguay.id, isActive: true },
+      where: { documentType, countryId: null, isActive: true },
     });
     if (!existingActiveVersion) {
       await prisma.legalDocumentVersions.create({
         data: {
           documentType,
-          countryId: paraguay.id,
+          countryId: null,
           version: 'v1-dev-placeholder',
           contentUrl: `https://dev.tekoapp.local/legal-placeholder/${documentType.toLowerCase()}`,
           publishedAt: new Date(),

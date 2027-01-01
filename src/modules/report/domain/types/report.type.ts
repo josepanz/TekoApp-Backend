@@ -19,16 +19,11 @@ export interface IReportPayload<T = unknown> {
   items: T[]; // Datos crudos mapeados (filas)
 }
 
-export interface IReportOptions {
-  format: IReportFormat;
-  templateHtml?: string; // Requerido solo si el formato es 'pdf'
-}
-
-export type IPdfEngine = 'html' | 'native'; // <-- Añadimos esto
+/** Único motor PDF: pdfmake nativo (sin Chromium ni HTML). */
+export type IPdfEngine = 'native';
 
 export interface IReportOptions {
   format: IReportFormat;
-  pdfEngine?: IPdfEngine; // Opcional: por defecto puede ser 'html'
-  templateHtml?: string; // Requerido si pdfEngine es 'html'
-  nativeDefinition?: TDocumentDefinitions; // Requerido si pdfEngine es 'native' (Estructura pdfMake)
+  pdfEngine?: IPdfEngine; // Opcional: 'native' es el único y el default
+  nativeDefinition?: TDocumentDefinitions; // Requerido si el formato es 'pdf' (estructura pdfmake)
 }

@@ -15,9 +15,6 @@ import {
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { RatingsService } from '../services/ratings.service';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@auth/guards/permissions.guard';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@auth/interfaces/user-data-on-jwt.interface';
 import {
   CreateRatingRequestDTO,
@@ -40,7 +37,6 @@ import {
 import {
   CreateRatingDocs,
   CreateProfessionalToClientRatingDocs,
-  FindAllRatingsDocs,
   GetRecentRatingsDocs,
   GetTopRatedProfessionalsDocs,
   FindByUserDocs,
@@ -55,6 +51,9 @@ import {
   RemoveRatingDocs,
   ReportRatingDocs,
 } from '../docs/ratings.docs';
+import { LegalDocumentType } from '@prisma/client';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
+import { RequiresActiveConsent } from '@common/decorators/requires-active-consent.decorator';
 
 interface RequestWithUser {
   user: IUserDataOnJwt;
@@ -68,6 +67,8 @@ export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
 
   @Post()
+  @UseGuards(RequiresActiveConsentGuard)
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateRatingDocs()
   async create(
     @Request() req: { user: { id: number } },
@@ -77,6 +78,8 @@ export class RatingsController {
   }
 
   @Post('professional-to-client')
+  @UseGuards(RequiresActiveConsentGuard)
+  @RequiresActiveConsent(LegalDocumentType.USER_CONTENT_LIABILITY_DISCLAIMER)
   @CreateProfessionalToClientRatingDocs()
   async createProfessionalToClientRating(
     @Request() req: { user: { id: number } },
@@ -86,16 +89,6 @@ export class RatingsController {
       req.user.id,
       dto,
     );
-  }
-
-  // Único endpoint sin masking de identidad — ve TODO (trazabilidad legal/disputas), por eso
-  // requiere un permiso de auditoría explícito, no solo estar logueado.
-  @Get()
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.RATINGS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @FindAllRatingsDocs()
-  async findAll(): Promise<RatingDetailResponseDTO[]> {
-    return this.ratingsService.findAll();
   }
 
   @Get('recent')
@@ -127,9 +120,13 @@ export class RatingsController {
   @Get('user/:userId/stats')
   @GetUserRatingStatsDocs()
   async getUserRatingStats(
+    @Request() req: RequestWithUser,
     @Param() param: UserIdParamDTO,
   ): Promise<UserRatingStatsResponseDTO> {
-    return this.ratingsService.getUserRatingStats(String(param.userId));
+    return this.ratingsService.getUserRatingStatsAsViewer(
+      param.userId,
+      req.user,
+    );
   }
 
   // Antes de `user/:userId`/`professional/:professionalId` a propósito — `me/stats` es un

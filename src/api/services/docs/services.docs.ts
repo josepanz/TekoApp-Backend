@@ -170,7 +170,13 @@ export const CreateServiceRequestDocs = () =>
 
 export const GetServiceRequestsDocs = () =>
   applyDecorators(
-    ApiOperation({ summary: 'Obtener solicitudes de un servicio' }),
+    ApiOperation({
+      summary: 'Obtener solicitudes de un servicio',
+      description:
+        'El cliente dueño (y admin) ve todas las ofertas, cada una con `professional.user` (nombre y ' +
+        'apellido). Un profesional ve únicamente sus propias ofertas sobre el servicio (DEF-BE-053). ' +
+        'Cualquier otro usuario recibe 403.',
+    }),
     ApiResponse({
       status: 200,
       description: 'Solicitudes obtenidas',

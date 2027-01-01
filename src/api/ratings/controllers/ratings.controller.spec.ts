@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { RequiresActiveConsentGuard } from '@api/legal-consents/guards/requires-active-consent.guard';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { RatingsController } from './ratings.controller';
 import { RatingsService } from '../services/ratings.service';
@@ -15,11 +16,11 @@ import {
 
 const mockCreate = jest.fn();
 const mockCreateProfessionalToClientRating = jest.fn();
-const mockFindAll = jest.fn();
 const mockGetRecentRatings = jest.fn();
 const mockGetTopRatedProfessionals = jest.fn();
 const mockFindByUser = jest.fn();
 const mockGetUserRatingStats = jest.fn();
+const mockGetUserRatingStatsAsViewer = jest.fn();
 const mockFindByProfessional = jest.fn();
 const mockFindClientRatings = jest.fn();
 const mockGetAverageRating = jest.fn();
@@ -54,11 +55,11 @@ describe('RatingsController', () => {
             create: mockCreate,
             createProfessionalToClientRating:
               mockCreateProfessionalToClientRating,
-            findAll: mockFindAll,
             getRecentRatings: mockGetRecentRatings,
             getTopRatedProfessionals: mockGetTopRatedProfessionals,
             findByUser: mockFindByUser,
             getUserRatingStats: mockGetUserRatingStats,
+            getUserRatingStatsAsViewer: mockGetUserRatingStatsAsViewer,
             findByProfessional: mockFindByProfessional,
             findClientRatings: mockFindClientRatings,
             getAverageRating: mockGetAverageRating,
@@ -72,6 +73,8 @@ describe('RatingsController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(RequiresActiveConsentGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
@@ -151,21 +154,6 @@ describe('RatingsController', () => {
     });
   });
 
-  describe('findAll', () => {
-    it('debe retornar todas las calificaciones', async () => {
-      // Arrange
-      const expected = [{ id: 'uuid-1', rating: 4 }];
-      mockFindAll.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.findAll();
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockFindAll).toHaveBeenCalled();
-    });
-  });
-
   describe('getRecentRatings', () => {
     it('debe retornar las calificaciones recientes con el límite indicado', async () => {
       // Arrange
@@ -216,22 +204,20 @@ describe('RatingsController', () => {
   });
 
   describe('getUserRatingStats', () => {
-    it('debe retornar las estadísticas de calificación del usuario convirtiendo el ID a string', async () => {
+    it('debe pedir las estadísticas con el usuario que consulta', async () => {
       // Arrange
-      const expected = {
-        givenRatings: 10,
-        receivedRatings: 8,
-        averageGivenRating: 4.5,
-        averageReceivedRating: 4.8,
-      };
-      mockGetUserRatingStats.mockResolvedValue(expected);
+      const req = { user: { id: 5 } } as never;
+      const expected = { givenRatings: 10, receivedRatings: 8 };
+      mockGetUserRatingStatsAsViewer.mockResolvedValue(expected);
 
       // Act
-      const result = await controller.getUserRatingStats(mockUserIdParam);
+      const result = await controller.getUserRatingStats(req, mockUserIdParam);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetUserRatingStats).toHaveBeenCalledWith('5');
+      expect(mockGetUserRatingStatsAsViewer).toHaveBeenCalledWith(5, {
+        id: 5,
+      });
     });
   });
 

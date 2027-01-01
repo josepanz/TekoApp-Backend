@@ -6,7 +6,7 @@ import { APP_CONFIG } from '@core/config/config-loader';
 
 describe('AuthCookieService', () => {
   let service: AuthCookieService;
-  let res: { cookie: jest.Mock };
+  let res: { cookie: jest.Mock; clearCookie: jest.Mock };
 
   const mockConfig = {
     authentication: {
@@ -17,7 +17,7 @@ describe('AuthCookieService', () => {
   };
 
   beforeEach(async () => {
-    res = { cookie: jest.fn() };
+    res = { cookie: jest.fn(), clearCookie: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -129,6 +129,46 @@ describe('AuthCookieService', () => {
         secure: true,
         sameSite: 'strict',
       });
+    });
+  });
+
+  describe('setRotatedRefreshToken', () => {
+    it('setea la cookie de refresh con la vida restante de la sesión', () => {
+      service.setRotatedRefreshToken(
+        res as unknown as Response,
+        'rotado',
+        new Date(Date.now() + 60_000),
+      );
+
+      const [name, value, opts] = res.cookie.mock.calls[0] as [
+        string,
+        string,
+        { maxAge: number },
+      ];
+      expect([name, value]).toEqual(['refreshToken', 'rotado']);
+      expect(opts).toMatchObject({
+        httpOnly: true,
+        secure: true,
+        sameSite: 'strict',
+        path: '/',
+      });
+      expect(opts.maxAge).toBeGreaterThan(55_000);
+      expect(opts.maxAge).toBeLessThanOrEqual(60_000);
+    });
+  });
+
+  describe('clearSession', () => {
+    it('borra accessToken y refreshToken con los mismos atributos con que se setean', () => {
+      service.clearSession(res as unknown as Response);
+
+      for (const name of ['accessToken', 'refreshToken']) {
+        expect(res.clearCookie).toHaveBeenCalledWith(name, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'strict',
+          path: '/',
+        });
+      }
     });
   });
 });

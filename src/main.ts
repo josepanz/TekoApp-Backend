@@ -10,6 +10,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  // Vacía los buffers en memoria (histórico de posiciones) al recibir SIGTERM/SIGINT.
+  app.enableShutdownHooks();
+
   // 1. ESTABLECER PREFIJO GLOBAL (Es crítico que sea lo primero para estructurar las rutas base)
   app.enableVersioning({
     type: VersioningType.URI,
@@ -21,7 +24,11 @@ async function bootstrap() {
   MiddlewareConfig.setup(app, configService);
 
   // 3. Inicialización dinámica del ecosistema de documentación de Swagger UI
-  SwaggerConfig.setup(app);
+  const docsEnabled = SwaggerConfig.isEnabled(
+    configService.get<string>('NODE_ENV'),
+    configService.get<string>('SWAGGER_ENABLED'),
+  );
+  if (docsEnabled) SwaggerConfig.setup(app);
 
   // 4. Lectura de variables validadas mediante el token cargador core
   const config: ConfigType<AppConfigType> = app.get(APP_CONFIG.KEY);
@@ -32,12 +39,14 @@ async function bootstrap() {
   console.log(
     `\n🚀 TekoApp Backend ejecutándose con éxito en el puerto ${port}`,
   );
-  console.log(
-    `📚 OpenAPI Swagger disponible en: http://localhost:${port}/tekoapp-backend/api/swagger`,
-  );
-  console.log(
-    `📄 Documentación Compodoc disponible en: http://localhost:${port}/tekoapp-backend/api/docs\n`,
-  );
+  if (docsEnabled) {
+    console.log(
+      `📚 OpenAPI Swagger disponible en: http://localhost:${port}/tekoapp-backend/api/swagger`,
+    );
+    console.log(
+      `📄 Documentación Compodoc disponible en: http://localhost:${port}/tekoapp-backend/api/docs\n`,
+    );
+  }
 }
 
 void bootstrap();

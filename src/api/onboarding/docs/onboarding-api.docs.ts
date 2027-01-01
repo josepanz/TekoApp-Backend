@@ -1,10 +1,9 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiOperation,
-  ApiCreatedResponse,
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
-  ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import { OnboardingUserResponseDTO } from '../dtos/response';
@@ -14,10 +13,11 @@ export const OnboardingApiDocs = {
   onboarding: applyDecorators(
     ApiOperation({
       summary: 'Onboarding de un nuevo usuario',
-      description: 'Registrar un nuevo usuario con datos proveidos',
+      description:
+        'Responde lo mismo si el correo es nuevo o ya estaba registrado. En el segundo caso la cuenta no se modifica y se avisa a su dueño por correo.',
     }),
-    ApiCreatedResponse({
-      description: 'Usuario creado satisfactoriamente',
+    ApiAcceptedResponse({
+      description: 'Registro aceptado.',
       type: OnboardingUserResponseDTO,
     }),
     ApiBadRequestResponse({
@@ -27,9 +27,6 @@ export const OnboardingApiDocs = {
     ApiUnauthorizedResponse({
       description: 'Credenciales inválidas.',
       type: UnauthorizedException,
-    }),
-    ApiForbiddenResponse({
-      description: 'Usuario bloqueado.',
     }),
     ApiInternalServerErrorResponse({
       description: 'Error interno del servidor al procesar la solicitud.',

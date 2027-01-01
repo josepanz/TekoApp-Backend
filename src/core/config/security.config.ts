@@ -1,6 +1,7 @@
 // src/core/config/security.config.ts
 import { ConfigService } from '@nestjs/config';
 import * as compression from 'compression';
+import { getClientIp } from '@common/helpers/client-ip.helper';
 
 export const getHelmetOptions = () => ({
   contentSecurityPolicy: {
@@ -88,8 +89,11 @@ export const getRateLimitOptions = (configService: ConfigService) => ({
   },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req: { user?: { id: string }; ip?: string }): string =>
-    req.user?.id ?? req.ip ?? 'anonymous',
+  keyGenerator: (req: {
+    user?: { id: string };
+    clientIp?: string;
+    ip?: string;
+  }): string => req.user?.id ?? getClientIp(req) ?? 'anonymous',
   skip: (req: { path: string }) =>
     req.path === '/health' || req.path === '/api/v1/health',
 });
@@ -107,11 +111,6 @@ export const getCompressionOptions = () => ({
   },
   threshold: 1024, // Solo comprimir respuestas mayores a 1KB
   level: 6,
-});
-
-export const getTrustProxyOptions = () => ({
-  trust: 'loopback',
-  enable: true,
 });
 
 export const getSecurityHeaders = () => ({

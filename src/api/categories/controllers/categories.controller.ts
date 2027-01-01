@@ -1,45 +1,27 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '@modules/auth/guards/optional-jwt-auth.guard';
+import { User } from '@common/decorators/user.decorator';
+import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { CategoriesService } from '../services/categories.service';
-import { CreateCategoryDto } from '../dtos/request/create-category.dto';
-import { UpdateCategoryDto } from '../dtos/request/update-category.dto';
 import {
   CategoryIdParamDTO,
   GetSubcategoriesParamDTO,
   SearchCategoriesQueryDTO,
-  ChangeCategoryStatusQueryDTO,
 } from '../dtos/request';
 import {
   CategoryDetailResponseDTO,
   CategoryStatsResponseDTO,
 } from '../dtos/response';
 import {
-  ApiCreateCategory,
   ApiGetAllCategories,
-  ApiGetAllCategoriesWithRelations,
   ApiGetMainCategories,
   ApiGetSubcategories,
   ApiSearchCategories,
   ApiGetCategoryById,
   ApiGetCategoryBySlug,
   ApiGetCategoryStats,
-  ApiUpdateCategory,
-  ApiChangeCategoryStatus,
-  ApiToggleCategoryVisibility,
-  ApiDeleteCategory,
 } from '../docs/categories.docs';
 
 @ApiTags('Categorías')
@@ -47,30 +29,10 @@ import {
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
-  @Post()
-  @UseGuards(JwtAuthGuard)
-  @ApiCreateCategory()
-  async create(
-    @Body() createCategoryDto: CreateCategoryDto,
-  ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.create(
-      createCategoryDto,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
-  }
-
   @Get()
   @ApiGetAllCategories()
   async findAll(): Promise<CategoryDetailResponseDTO[]> {
     return this.categoriesService.findAll() as unknown as Promise<
-      CategoryDetailResponseDTO[]
-    >;
-  }
-
-  @Get('all')
-  @UseGuards(JwtAuthGuard)
-  @ApiGetAllCategoriesWithRelations()
-  async findAllWithRelations(): Promise<CategoryDetailResponseDTO[]> {
-    return this.categoriesService.findAllWithRelations() as unknown as Promise<
       CategoryDetailResponseDTO[]
     >;
   }
@@ -104,12 +66,21 @@ export class CategoriesController {
   }
 
   @Get(':id')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiGetCategoryById()
   async findOne(
     @Param() param: CategoryIdParamDTO,
+    @User() user?: IUserDataOnJwt,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.findOne(
+    // DEF-BE-008: las categorías ocultas/inactivas solo las ve quien puede administrarlas.
+    const canSeeHidden =
+      user?.permissions?.some(
+        (p) =>
+          p === PERMISSIONS.CATEGORIES.MANAGE || p === PERMISSIONS.ADMIN.ALL,
+      ) ?? false;
+    return this.categoriesService.findOneForViewer(
       param.id,
+      canSeeHidden,
     ) as unknown as Promise<CategoryDetailResponseDTO>;
   }
 
@@ -129,50 +100,5 @@ export class CategoriesController {
     @Param() param: CategoryIdParamDTO,
   ): Promise<CategoryStatsResponseDTO> {
     return this.categoriesService.getCategoryStats(param.id);
-  }
-
-  @Patch(':id')
-  @UseGuards(JwtAuthGuard)
-  @ApiUpdateCategory()
-  async update(
-    @Param() param: CategoryIdParamDTO,
-    @Body() updateCategoryDto: UpdateCategoryDto,
-  ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.update(
-      param.id,
-      updateCategoryDto,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
-  }
-
-  @Patch(':id/status')
-  @UseGuards(JwtAuthGuard)
-  @ApiChangeCategoryStatus()
-  async changeStatus(
-    @Param() param: CategoryIdParamDTO,
-    @Query() query: ChangeCategoryStatusQueryDTO,
-  ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.changeStatus(
-      param.id,
-      query.status,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
-  }
-
-  @Patch(':id/toggle-visibility')
-  @UseGuards(JwtAuthGuard)
-  @ApiToggleCategoryVisibility()
-  async toggleVisibility(
-    @Param() param: CategoryIdParamDTO,
-  ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.toggleVisibility(
-      param.id,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
-  }
-
-  @Delete(':id')
-  @UseGuards(JwtAuthGuard)
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiDeleteCategory()
-  async remove(@Param() param: CategoryIdParamDTO): Promise<void> {
-    return this.categoriesService.remove(param.id);
   }
 }

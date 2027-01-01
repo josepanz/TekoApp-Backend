@@ -4,15 +4,15 @@ import { RolesPermissionDBModule } from '@modules/roles-permission-db/roles-perm
 import { UsersDBModule } from '@modules/users-db/users-db.module';
 import { DatabaseModule } from '@core/database/database.module';
 
-import { RolesApiController } from '@api/roles-permission/controllers/roles-api.controller';
+import { AdminRolesApiController } from '@api/roles-permission/controllers/admin-roles-api.controller';
 
 import { RolesApiService } from '@api/roles-permission/services/roles-permission-api.service';
-import { UsersRolesApiController } from '@api/roles-permission/controllers';
+import { AdminUsersRolesApiController } from '@api/roles-permission/controllers';
 import { RolesPermissionsMapper } from '@api/roles-permission/helpers';
 
 @Module({
   imports: [DatabaseModule, RolesPermissionDBModule, UsersDBModule],
-  controllers: [RolesApiController, UsersRolesApiController],
+  controllers: [AdminRolesApiController, AdminUsersRolesApiController],
   providers: [RolesApiService, RolesPermissionsMapper],
   exports: [RolesApiService],
 })

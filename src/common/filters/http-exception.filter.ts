@@ -4,9 +4,15 @@ import {
   ArgumentsHost,
   HttpException,
 } from '@nestjs/common';
+import { STATUS_CODES } from 'http';
 import { Request, Response } from 'express';
 
 import { t } from '@common/i18n/i18n.helper';
+
+const SESSION_ERROR_CODES = new Set<unknown>([
+  'TOKEN_EXPIRED',
+  'INVALID_TOKEN',
+]);
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -18,7 +24,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const exceptionResponse = exception.getResponse();
 
     let message = t('common.INTERNAL_SERVER_ERROR');
-    let error = 'Internal Server Error';
+    // DEF-BE-004: el nombre por defecto sale del status real (ej. el 401 de `AuthGuard` viene sin
+    // `error` y salía como 'Internal Server Error').
+    let error = STATUS_CODES[status] ?? 'Internal Server Error';
     // `errorCode` es un identificador MÁQUINA-legible opcional (ej. `CONSENT_REQUIRED`,
     // `LEGAL_HOLD_ACTIVE`) — a diferencia de `message` (texto humano, cambia con el idioma) y
     // `error` (nombre genérico de la excepción HTTP, ej. "Forbidden"), este campo es estable y
@@ -49,10 +57,27 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if ('errorCode' in resp) {
         const raw = resp['errorCode'];
         errorCode = typeof raw === 'string' ? raw : undefined;
+      } else if (SESSION_ERROR_CODES.has(resp['code'])) {
+        // Los guards de sesión informan el motivo en `code`: el cliente lo necesita para decidir
+        // entre refrescar o cerrar la sesión.
+        errorCode = resp['code'] as string;
       }
       if ('details' in resp) {
         details = resp['details'];
       }
+    }
+
+    // DEF-BE-070: `details.retryAfter` (segundos) => header estándar Retry-After y, además,
+    // `error.retryAfter` (misma convención del 429 del rate limit, que Web ya consume).
+    let retryAfter: number | undefined;
+    if (
+      typeof details === 'object' &&
+      details !== null &&
+      'retryAfter' in details &&
+      typeof details.retryAfter === 'number'
+    ) {
+      retryAfter = details.retryAfter;
+      response.setHeader('Retry-After', String(retryAfter));
     }
 
     const errorResponse = {
@@ -63,6 +88,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         error,
         ...(errorCode ? { errorCode } : {}),
         ...(details !== undefined ? { details } : {}),
+        ...(retryAfter !== undefined ? { retryAfter } : {}),
         timestamp: new Date().toISOString(),
         path: request.url,
       },

@@ -1,0 +1,13 @@
+# Excepciones de Trivy (imagen y filesystem). Una línea por CVE/ID, cada una con su motivo
+# y fecha de revisión. Vacío = sin excepciones. Por defecto Trivy corre con --ignore-unfixed:
+# solo se listan aquí hallazgos CON corrección disponible que no se puedan aplicar todavía.
+
+# node-forge (via firebase-admin): la version corregida (1.5.0) se publico el 2026-12-27 y la
+# politica local de instalacion exige 7 dias. Se fuerza con pnpm.overrides al cumplir el plazo.
+# Mismo caso en pnpm.auditConfig (ver .github/SECURITY.md). Revisar: 2027-01-03.
+CVE-2026-159117 exp:2027-01-04
+CVE-2026-161164 exp:2027-01-04
+CVE-2026-159083 exp:2027-01-04
+CVE-2026-161284 exp:2027-01-04
+CVE-2026-161286 exp:2027-01-04
+CVE-2026-161287 exp:2027-01-04

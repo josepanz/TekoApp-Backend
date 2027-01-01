@@ -1,7 +1,7 @@
 # Fase 0008 — id/referenceId estandarizado
 
 **Implementada 2026-08-28.** Ejecuta la "Decisión final (2026-08-08)" de
-`.claude/rules/database-conventions.md`: exponer `id` (Int, solo ordenamiento) y `referenceId`
+`.agents/rules/database-conventions.md`: exponer `id` (Int, solo ordenamiento) y `referenceId`
 (UUID, clave pública) por separado en los dominios que hoy solo devolvían el UUID bajo la clave
 `id`. Primer punto del backlog documentado en
 `TekoApp-Frontend-Mobile/openspec/decisions.md`, sección "Backlog — features grandes pedidas

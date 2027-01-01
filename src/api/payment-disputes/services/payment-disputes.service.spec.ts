@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   DisputeReason,
@@ -17,7 +18,7 @@ import { PaymentDisputesService } from './payment-disputes.service';
 const mockFindPaymentByReferenceId = jest.fn();
 const mockFindPaymentById = jest.fn();
 const mockFindProfessionalById = jest.fn();
-const mockDbCreate = jest.fn();
+const mockDbCreate = jest.fn(); // createIfNoActive
 const mockDbFindActiveDisputeForPayment = jest.fn();
 const mockDbFindByPaymentId = jest.fn();
 const mockDbFindByReferenceId = jest.fn();
@@ -73,6 +74,8 @@ function fakeUser(overrides: Partial<IUserDataOnJwt> = {}): IUserDataOnJwt {
   };
 }
 
+const mockActor = { referenceId: 'user-ref', userId: 99 };
+
 describe('PaymentDisputesService', () => {
   let service: PaymentDisputesService;
 
@@ -94,7 +97,7 @@ describe('PaymentDisputesService', () => {
         {
           provide: PaymentDisputesDbService,
           useValue: {
-            create: mockDbCreate,
+            createIfNoActive: mockDbCreate,
             findActiveDisputeForPayment: mockDbFindActiveDisputeForPayment,
             findByPaymentId: mockDbFindByPaymentId,
             findByReferenceId: mockDbFindByReferenceId,
@@ -117,6 +120,23 @@ describe('PaymentDisputesService', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('openDispute', () => {
+    it('DEF-BE-047: debe lanzar ConflictException cuando createIfNoActive pierde la carrera (devuelve null)', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(fakePayment);
+      mockFindProfessionalById.mockResolvedValue({ userId: 999 });
+      mockDbFindActiveDisputeForPayment.mockResolvedValue(null);
+      mockDbCreate.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.openDispute('pay-1', 1, 'user-ref', {
+          reason: DisputeReason.SERVICE_NOT_PROVIDED,
+          description: 'no llegó',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
+
     it('debe crear la disputa cuando quien llama es el cliente del pago', async () => {
       // Arrange
       mockFindPaymentByReferenceId.mockResolvedValue(fakePayment);
@@ -247,7 +267,7 @@ describe('PaymentDisputesService', () => {
       mockDbClaim.mockResolvedValue(0);
 
       // Act & Assert
-      await expect(service.claim('dsp-1', 99)).rejects.toThrow();
+      await expect(service.claim('dsp-1', mockActor)).rejects.toThrow();
     });
 
     it('debe devolver la disputa actualizada cuando el claim aplica', async () => {
@@ -261,7 +281,7 @@ describe('PaymentDisputesService', () => {
       mockDbClaim.mockResolvedValue(1);
 
       // Act
-      const result = await service.claim('dsp-1', 99);
+      const result = await service.claim('dsp-1', mockActor);
 
       // Assert
       expect(result.status).toBe(DisputeStatus.UNDER_REVIEW);
@@ -275,7 +295,7 @@ describe('PaymentDisputesService', () => {
 
       // Act & Assert
       await expect(
-        service.resolve('dsp-1', 99, {
+        service.resolve('dsp-1', mockActor, {
           resolution: DisputeResolution.FULL_REFUND,
           resolutionNotes: 'procede',
         }),
@@ -290,7 +310,7 @@ describe('PaymentDisputesService', () => {
 
       // Act & Assert
       await expect(
-        service.resolve('dsp-1', 99, {
+        service.resolve('dsp-1', mockActor, {
           resolution: DisputeResolution.NO_REFUND,
           resolutionNotes: 'improcedente',
         }),
@@ -311,7 +331,7 @@ describe('PaymentDisputesService', () => {
       mockFindProfessionalById.mockResolvedValue({ userId: 999 });
 
       // Act
-      const result = await service.resolve('dsp-1', 99, {
+      const result = await service.resolve('dsp-1', mockActor, {
         resolution: DisputeResolution.NO_REFUND,
         resolutionNotes: 'improcedente',
       });

@@ -83,7 +83,7 @@ Anotado para que la implementación no lo descubra a mitad de camino.
 
 ## Decisión: sí persistir en una tabla propia, con auditoría automática
 
-Sigue el patrón estándar del repo (ver `.claude/rules/database-conventions.md`): `id Int
+Sigue el patrón estándar del repo (ver `.agents/rules/database-conventions.md`): `id Int
 @id @default(autoincrement())` + `referenceId String @unique @default(uuid())` + columnas de
 auditoría completas, migración terminada con `SELECT fn_attach_audit_triggers();`. Al calificar
 para el trigger genérico (tiene `id` + `created_by` + `change_signature`), la tabla queda visible

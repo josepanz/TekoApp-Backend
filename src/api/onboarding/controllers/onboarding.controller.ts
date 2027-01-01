@@ -1,6 +1,19 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiBasicAuth } from '@nestjs/swagger';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { ApiClientAuth } from '@api/auth/docs/client-auth.docs';
+import { AllowPublicClient } from '@modules/auth/client/allow-public-client.decorator';
+import { CLIENT_SCOPES } from '@modules/auth/client/client-auth.constants';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
+import { RequireClientScope } from '@modules/auth/client/require-client-scope.decorator';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
 import * as DTO from '@/api/onboarding/dtos';
 import { OnboardingDocs } from '@api/onboarding/docs/onboarding-api.docs';
 import { OnboardingApiService } from '@api/onboarding/services/onboarding-api.service';
@@ -11,8 +24,12 @@ export class OnboardingController {
   constructor(private readonly onboardingApiService: OnboardingApiService) {}
 
   @Post()
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('register')
   @OnboardingDocs('onboarding')
   async onboarding(
     @Body() dto: DTO.OnboardingUserRequestDTO,

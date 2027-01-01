@@ -52,7 +52,7 @@ duplicarlo.
 
 **`RequiresActiveConsentGuard` vive en `src/api/legal-consents/guards/`, no en `common/` como decía
 la spec original.** La spec de diseño (`data-and-media-consent.md`) decía "en `common/`" en un
-sentido conceptual (compartido/reusable), pero `CLAUDE.md` de este repo prohíbe explícitamente
+sentido conceptual (compartido/reusable), pero `AGENTS.md` de este repo prohíbe explícitamente
 conexiones a DB o lógica de negocio en `common/` ("solo para utilidades compartidas"). El guard
 necesita consultar `UserConsents` (vía `LegalConsentsDbService` inyectado), así que es lógica de
 negocio real — se sigue el patrón ya existente de `PermissionsGuard` (vive en
@@ -63,7 +63,7 @@ en `api/legal-consents/guards/`, exportado desde `LegalConsentsModule` para que 
 importen cuando se implementen.
 
 **Limitación real, documentada, no resuelta**: `Users` no tiene ningún campo de país hoy (el
-negocio es Paraguay-only, ver `.claude/rules/datetime.md`). La spec asume "documentos pendientes
+negocio es Paraguay-only, ver `.agents/rules/datetime.md`). La spec asume "documentos pendientes
 por país del usuario" — sin ese campo, `findPendingVersionsForUser`/`hasActiveConsent` filtran
 únicamente contra `LegalDocumentVersions.countryId: null` (versión internacional/paraguas). No se
 agregó un campo de país a `Users` en esta fase (sería scope creep de una feature de consentimiento
@@ -159,6 +159,7 @@ endpoint `/admin/...` dedicado — es el mismo GET, según lo confirmado (ver
 
 **2 correcciones a la spec original, encontradas al implementar (verificando contra el código real,
 no asumiendo)**:
+
 - El POST no es multipart — el patrón real de este backend para imágenes es subir cada foto antes
   vía `POST /uploads/image` (ya existente) y mandar solo las keys de S3 en el body JSON del create.
 - El consentimiento de imagen (`RequiresActiveConsentGuard`) no se aplicó como guard estático —
@@ -211,7 +212,7 @@ ya documentado arriba, antes de escribir código.
 - **`professionalDocumentTypeReferenceId` (UUID), no un id numérico**, en
   `CreateProfessionalDocumentRequestDTO` — la spec original tenía `{ documentTypeId, issuedAt? }`
   con `documentTypeId` Int. Corregido contra la regla global del proyecto (nunca exponer el `id`
-  interno en un DTO público, `.claude/rules/database-conventions.md`) — la spec de esta fase
+  interno en un DTO público, `.agents/rules/database-conventions.md`) — la spec de esta fase
   puntual no la respetaba, aplicada igual.
 - **Catálogo NO paginado** (`GET /professional-document-types` devuelve `{data: [...]}` plano) —
   mismo criterio que `Category`/`findAll()`, que tampoco pagina: es un catálogo acotado (decenas de
@@ -289,7 +290,7 @@ por estado/categoría). Sin esa ruta, staff tendría que saber de antemano qué 
 - `ProfessionalDocumentsDbService.findPaginatedForAdmin()` — pagina con `PrismaPaginationUtil`,
   incluye `professional.user` para que la fila muestre nombre real, no solo el id.
 - Respuesta: `AdminProfessionalDocumentResponseDTO` (extiende el DTO de documento + `professional:
-  {referenceId, firstName, lastName}`), paginada (`AdminProfessionalDocumentsListResponseDTO`) —
+{referenceId, firstName, lastName}`), paginada (`AdminProfessionalDocumentsListResponseDTO`) —
   a diferencia del catálogo de tipos y de los otros listados de esta fase (no paginados), ESTE sí
   pagina porque es potencialmente grande (todos los documentos de todos los profesionales, no un
   catálogo acotado).
@@ -338,6 +339,7 @@ que la rama de `hourlyRate`): si no hay tarifa por hora, se busca la `BudgetOpti
 separada, fuera de alcance de esta decisión.
 
 **Resumen de lo no trivial**:
+
 - `MaterialCatalog` sin DELETE (solo `PATCH isActive`) — mismo criterio que
   `ProfessionalDocumentTypes`, evita romper la FK de `BudgetLineItems.catalogItemId` en
   presupuestos históricos si se borrara un ítem de catálogo referenciado.
@@ -412,7 +414,7 @@ Mobile lo necesitara.
 **Idempotencia de `generateContract`**: `Contracts.budgetOptionId` es `@unique` — un segundo
 intento de generar contrato para la misma opción no falla, devuelve el contrato ya existente
 (mismo criterio que la protección P2002 de `ratings.service.ts` documentada en
-`.claude/rules/typescript.md`).
+`.agents/rules/typescript.md`).
 
 **Verificado**: 102 suites/1209 tests, `pnpm run build`/`lint`/`format` en 0 warnings, boot real
 contra la DB de desarrollo confirmando que las 6 rutas nuevas se registran
@@ -424,7 +426,7 @@ la línea al `.sql`, mismo procedimiento que fases anteriores).
 ## Fase 0008 — id/referenceId estandarizado (2026-08-28)
 
 Ver `openspec/changes/0008-id-referenceid-standardization.md` para el detalle completo. Resumen:
-ejecuta la "Decisión final (2026-08-08)" de `.claude/rules/database-conventions.md`, pendiente
+ejecuta la "Decisión final (2026-08-08)" de `.agents/rules/database-conventions.md`, pendiente
 desde esa fecha. Alcance real verificado contra código (no coincidía 100% con el backlog
 original): 5 dominios (Services, ServiceRequests, PaymentMethodEntity, Payments, Rating) tenían un
 mapper de respuesta (`exposeReferenceAsId` o reimplementación manual del mismo patrón) que borraba
@@ -868,44 +870,44 @@ Commit: `07c852e`.
 ## I-04 — Versionado a v1 global + excepción del healthcheck (2026-09-07)
 
 Corte de versionado de la API: implementación del `defaultVersion: '1'` a nivel de `enableVersioning()`
-en `src/main.ts`, con remoción de los `@Version('1')` redundantes de los 6 controllers que ya 
-versionaban a mano (auth-api, onboarding, roles-api, users-roles-api, uploads, users). Decisión 
-técnica: un `defaultVersion` global heredado automáticamente por todo controller nuevo, sin la carga 
-cognitiva de decorar controller por controller — un developer que agrega un endpoint nuevo consume 
-`/v1` sin que tenga que acordarse nada. Resultado: 170 rutas en el Swagger, 169 bajo `/v1`, 1 
+en `src/main.ts`, con remoción de los `@Version('1')` redundantes de los 6 controllers que ya
+versionaban a mano (auth-api, onboarding, roles-api, users-roles-api, uploads, users). Decisión
+técnica: un `defaultVersion` global heredado automáticamente por todo controller nuevo, sin la carga
+cognitiva de decorar controller por controller — un developer que agrega un endpoint nuevo consume
+`/v1` sin que tenga que acordarse nada. Resultado: 170 rutas en el Swagger, 169 bajo `/v1`, 1
 excepción deliberada.
 
-**La excepción**: `src/modules/health/health.controller.ts` (`@Controller('healthcheck')`) lleva 
-`@Version(VERSION_NEUTRAL)` a nivel de **método**, no de clase. (El tipado de `@Version` en esta 
-versión de Nest es un `MethodDecorator`; aplicarlo en la clase rompe tsc con TS1238/TS1270.) Motivo: 
-9 paths de probes de Kubernetes apuntan al path sin versión — `ci/develop/1_deployment.yml`, 
-`ci/qa/1_deployment.yml` y `ci/master/1_deployment.yml`, líneas 60/67/75 de cada uno 
-(startupProbe + readinessProbe + livenessProbe), todos contra `/tekoapp-backend/api/healthcheck`. 
-Además, el health check de Render está configurado fuera del repo (en su dashboard) contra ese mismo 
-path. Si el health se movía a `/v1`, las probes daban 404, el pod nunca llegaba a Ready y el deploy 
-se caía con rollback inmediato. Se eligió `VERSION_NEUTRAL` en vez de editar los 9 paths a propósito: 
+**La excepción**: `src/modules/health/health.controller.ts` (`@Controller('healthcheck')`) lleva
+`@Version(VERSION_NEUTRAL)` a nivel de **método**, no de clase. (El tipado de `@Version` en esta
+versión de Nest es un `MethodDecorator`; aplicarlo en la clase rompe tsc con TS1238/TS1270.) Motivo:
+9 paths de probes de Kubernetes apuntan al path sin versión — `ci/develop/1_deployment.yml`,
+`ci/qa/1_deployment.yml` y `ci/master/1_deployment.yml`, líneas 60/67/75 de cada uno
+(startupProbe + readinessProbe + livenessProbe), todos contra `/tekoapp-backend/api/healthcheck`.
+Además, el health check de Render está configurado fuera del repo (en su dashboard) contra ese mismo
+path. Si el health se movía a `/v1`, las probes daban 404, el pod nunca llegaba a Ready y el deploy
+se caía con rollback inmediato. Se eligió `VERSION_NEUTRAL` en vez de editar los 9 paths a propósito:
 cambiando los manifiestos, un rollback a una imagen anterior también fallaría.
 
-**Dato técnico importante, verificado empíricamente** leyendo `route-path-factory.js` de 
-`@nestjs/core` y con la app levantada: bajo `VersioningType.URI`, un endpoint `VERSION_NEUTRAL` 
-registra **únicamente** el path sin prefijo de versión, **nunca** ambos. `/tekoapp-backend/api/healthcheck` 
-responde; `/tekoapp-backend/api/v1/healthcheck` da 404 a propósito. Es contraintuitivo y debe 
-documentarse explícitamente — una sesión futura puede asumir que un `VERSION_NEUTRAL` registra ambos 
+**Dato técnico importante, verificado empíricamente** leyendo `route-path-factory.js` de
+`@nestjs/core` y con la app levantada: bajo `VersioningType.URI`, un endpoint `VERSION_NEUTRAL`
+registra **únicamente** el path sin prefijo de versión, **nunca** ambos. `/tekoapp-backend/api/healthcheck`
+responde; `/tekoapp-backend/api/v1/healthcheck` da 404 a propósito. Es contraintuitivo y debe
+documentarse explícitamente — una sesión futura puede asumir que un `VERSION_NEUTRAL` registra ambos
 paths y tropezar cuando Render o una probe da 404.
 
-**Bug concreto que este corte cierra**: `AccountDeletionController` (`@Controller('auth/me')`) había 
-nacido sin `@Version` mientras `AuthApiController` tenía `@Version('1')` por método, así que convivían 
-`GET /v1/auth/me` y `POST /auth/me/deletion-request`. Mobile ya tenía todo auth bajo `/v1`, así que 
-la llamada de borrado de cuenta le habría dado 404 — mismo género de bug que M-07 de Mobile, que 
+**Bug concreto que este corte cierra**: `AccountDeletionController` (`@Controller('auth/me')`) había
+nacido sin `@Version` mientras `AuthApiController` tenía `@Version('1')` por método, así que convivían
+`GET /v1/auth/me` y `POST /auth/me/deletion-request`. Mobile ya tenía todo auth bajo `/v1`, así que
+la llamada de borrado de cuenta le habría dado 404 — mismo género de bug que M-07 de Mobile, que
 costó una sesión de prueba con teléfono real.
 
-**Deuda preexistente detectada de paso, NO corregida** (anotada como tal, no como parte de I-04): 
-`test/app.e2e-spec.ts` ya estaba roto antes de este corte porque el módulo 
-`@/core/database/base/mongo/database.config` no resuelve con `test/jest-e2e.json`. No es parte de la 
+**Deuda preexistente detectada de paso, NO corregida** (anotada como tal, no como parte de I-04):
+`test/app.e2e-spec.ts` ya estaba roto antes de este corte porque el módulo
+`@/core/database/base/mongo/database.config` no resuelve con `test/jest-e2e.json`. No es parte de la
 Definition of Done del §1.2.
 
-Commits: `bedcca1` (versionado), `7e22526` (healthcheck version-neutral), `6f48d01` (doc). 
-Verificado: app levantada con Postgres/Mongo/Redis reales; 127 suites / 1369 tests en verde; 
+Commits: `bedcca1` (versionado), `7e22526` (healthcheck version-neutral), `6f48d01` (doc).
+Verificado: app levantada con Postgres/Mongo/Redis reales; 127 suites / 1369 tests en verde;
 format/lint/build limpios.
 
 ## T-03 (deuda diferida) — rename de `locations-db`/`tracking-db` (2026-09-14)
@@ -923,7 +925,7 @@ servicio en curso, MongoDB con índice `2dsphere`). Clases renombradas en consec
 `TrackingDbModule`→`GeoTrackingDbModule`), imports actualizados en `src/api/locations` y
 `src/api/tracking`, y cada módulo lleva ahora un docstring explicando su división de
 responsabilidad respecto del otro (la falta de esa explicación era el hallazgo original de T-03).
-Actualizados también el árbol de módulos de `README.md` y el ejemplo de `.claude/CLAUDE.md` que
+Actualizados también el árbol de módulos de `README.md` y el ejemplo de `.agents/AGENTS.md` que
 mencionaban el nombre viejo.
 
 No se tocaron los comentarios dentro de `prisma/migrations/**` (registro histórico inmutable) que
@@ -1050,7 +1052,7 @@ borrado de cuenta, `aac052d` profesionales.
 `I-05-notification-triggers.md` dice "16 IMPRESCINDIBLE" pero la tabla fila-por-fila marca 18
 filas como `**IMPRESCINDIBLE**` (excluyendo la #15 bloqueada): las filas #33 y #34 (verificar/
 suspender profesional) están explícitamente marcadas `**IMPRESCINDIBLE**` en la tabla pero, por
-su encabezado *("hallazgo adicional, adyacente a documentos profesionales")*, quedaron fuera del
+su encabezado _("hallazgo adicional, adyacente a documentos profesionales")_, quedaron fuera del
 resumen aritmético de abajo, que no se actualizó al agregarlas. Se implementaron las 18 (incluidas
 #33/#34) por ser inequívocamente IMPRESCINDIBLE según la propia tabla — omitirlas hubiera sido
 inconsistente, más aún habiendo tocado ese mismo código en la tarea 2 de esta tanda. Detalle
@@ -1088,7 +1090,7 @@ de la tarea 4), format/lint/build limpios en cada uno, sin regresión de `app.mo
 
 Estado previo real (verificado leyendo el código, no asumido): de los 7 eventos que pidió José,
 3 ya estaban completamente wireados (`VERIFICATION`, `CREATE_PASSWORD` con call sites reales;
-`FORGOT_PASSWORD` cubre la *solicitud* del reseteo, no la confirmación) y 1 tenía enum + plantilla
+`FORGOT_PASSWORD` cubre la _solicitud_ del reseteo, no la confirmación) y 1 tenía enum + plantilla
 pero ningún `case` en el switch (`PAYMENT_RECEIPT`, que además nunca tuvo ningún llamador). Los
 otros 3 (login, cambio de contraseña, alta de medio de pago) no existían en absoluto.
 
@@ -1099,12 +1101,13 @@ bespoke, porque ninguno lleva un link de acción — a diferencia de VERIFICATIO
 CREATE_PASSWORD, que sí son botón-con-token.
 
 **Call sites nuevos**:
+
 - `AuthApiService.handleLogin` → `LOGIN`, tras un login exitoso.
 - `AuthApiService.updatePassword` (`PUT /auth/change-password`, autenticado) y
   `changeExpiredPassword` (`PUT /auth/change-expired-password`, pre-login) → `PASSWORD_CHANGED`.
-- `AuthApiService.forgotPassword` (la función que, pese al nombre, es la *finalización* del
+- `AuthApiService.forgotPassword` (la función que, pese al nombre, es la _finalización_ del
   reseteo — usa el token para fijar la contraseña nueva) → `PASSWORD_RESET`. Distinto del email
-  `FORGOT_PASSWORD` que ya se manda en la *solicitud* (`sendPasswordResetEmail`), no en el cierre.
+  `FORGOT_PASSWORD` que ya se manda en la _solicitud_ (`sendPasswordResetEmail`), no en el cierre.
 - `PaymentApiService.createPaymentMethod` → `PAYMENT_METHOD_CREATED`, con `dto.name` como
   `methodLabel` (campo siempre presente, a diferencia de `details.cardLast4` que es opcional).
 
@@ -1165,7 +1168,7 @@ necesita para deshabilitar el método en el selector en vez de mostrar un mensaj
 
 **`createPaymentMethod` ahora calcula y persiste `expiresAt`** cuando el tipo es tarjeta y
 `details` trae `cardExpMonth`/`cardExpYear` (mismos campos no sensibles de presentación que ya
-documenta `.claude/rules/typescript.md` sobre PCI — marca, últimos 4, mes/año). Sin tipo tarjeta
+documenta `.agents/rules/typescript.md` sobre PCI — marca, últimos 4, mes/año). Sin tipo tarjeta
 o sin esos campos, `expiresAt` queda `null` (igual que antes).
 
 Commit: `242812d`. Verificado: 138 suites / 1520 tests en verde (+7 tests); format/lint/build
@@ -1259,9 +1262,9 @@ limpios.
 Pedido explícito de José. `TekoApp-Frontend-Mobile/openspec/specs/support-channel.md` ya tiene la
 parte cliente diseñada (pantalla "Ayuda y soporte", formulario, 2 accesos contextuales desde
 pago fallido y servicio en curso) y queda textualmente bloqueada esperando esta definición del
-lado backend — la cita exacta: *"Backend necesita (dependencia de esta spec)... Migración
+lado backend — la cita exacta: _"Backend necesita (dependencia de esta spec)... Migración
 Prisma: tabla `support_requests`... `POST /support/contact`... Nueva entrada en `EmailTypeEnum` +
-template"*.
+template"_.
 
 **Solo spec — cero cambios en `src/`** (verificado con `git status` antes de commitear: el único
 archivo tocado es `I-06-support-channel.md`).
@@ -1272,6 +1275,7 @@ como pidió la tarea) — Contexto, Objetivo, Alcance, decisiones de diseño, mo
 dominio, fuera de alcance, riesgos.
 
 **Decisiones clave**:
+
 - Reusa `EmailModule` (no un proveedor de soporte de terceros) — mismo razonamiento que ya cerró
   la spec de Mobile. Anotado un problema real que la implementación va a encontrar:
   `EmailService.sendEmailByType` asume que `user?: Users` es el destinatario real; para el aviso
@@ -1293,3 +1297,529 @@ dominio, fuera de alcance, riesgos.
 
 Commit: `5892ac5`. Verificado: 140 suites / 1535 tests en verde (sin cambios, cero código
 tocado); format/lint/build limpios.
+
+## Backlog posterior a W4 — decisiones de José (2026-12-21)
+
+Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código antes de tocarlo.
+
+- **OBS-W4-01 (propina inválida):** se mantiene `400` (decisión de DEF-BE-042). Sin cambios de código;
+  CP-TIP queda anotado como decisión cerrada.
+- **DEF-BE-077 (cuenta sin verificar):** `POST /auth/me/deletion-request` sobre una cuenta
+  `PENDING_VERIFICATION` la borra **de inmediato** como borrado lógico: reutiliza la misma
+  transacción de anonimización que una cuenta verificada (`AccountDeletionDbService.applyAnonymization`,
+  Users + Professionals + documentos + push/FCM + `UserCredentials`), pero sin ventana de gracia (nunca
+  operó). Responde `200` con `status: DELETED` (`deletionRequestedAt == deletionScheduledAt`). El correo
+  anonimizado (`deleted-user-<id>@deleted.tekoapp.internal`) deja libre el original para re-registrarse.
+- **USER_CONTENT_LIABILITY:** se exige por defecto vía `@RequiresActiveConsent` en `POST /services`,
+  `POST /ratings` y `POST /ratings/professional-to-client` (`403`, `errorCode: CONSENT_REQUIRED`).
+  Flag `CONSENT_USER_CONTENT_LIABILITY_REQUIRED` (Joi boolean, default `true`, expuesto en
+  `APP_CONFIG.consents.userContentLiabilityRequired`). Se eligió env y no una tabla de parámetros porque
+  no existe una tabla genérica de parámetros del sistema editable por admin (`TipConfig`/`TaxConfig` son
+  de dominio) y esto es un interruptor de despliegue. Si no hay versión activa publicada, no se exige
+  (si no, nadie podría aceptarlo). El seed siembra una versión placeholder para dev/e2e.
+- **OBS-BE-W4-01:** el include de crear/editar/reportar calificación trae `user` y `professional.user`;
+  `userName`/`professionalName` ya no vuelven en `null`.
+- **OBS-BE-W4-04:** `subscribeToProfessional`/`unsubscribeFromProfessional` reciben el `referenceId` (UUID)
+  público del profesional; el id numérico ya no se acepta (sin shim: el proyecto no tiene usuarios reales,
+  mismo criterio que la Fase 0008). Los eventos emitidos (`locationUpdated`, `exactLocationUpdated`,
+  `subscriptionRevoked`) siguen llevando el `professionalId` numérico: queda pendiente decidir si pasan
+  a `referenceId`.
+- **OBS-W4-02:** la autenticación del WebSocket de `/locations` corre como middleware de socket.io
+  (`afterInit`) antes de aceptar la conexión; un handshake inválido recibe `connect_error: unauthorized`.
+  `handleConnection` solo une a la sala propia usando lo ya resuelto.
+- **OBS-W4-04:** redacción centralizada en `src/common/helpers/log-redaction.helper.ts` (claves sensibles
+  a cualquier profundidad, JWT/Bearer/Basic embebidos, query string de las URLs, cabeceras). La usan
+  `formatPayload` (cuerpos de request/response en logs y Sentry), los mensajes de nestjs-pino y del
+  interceptor, el log de rate-limit y la ruta enviada a GlitchTip. Se quitó el prefijo de token FCM del
+  log y un `console.debug` de validator que volcaba los argumentos.
+- **Admin borrar calificaciones:** NO se habilita. Verificado: no existe ningún endpoint de borrado de
+  calificaciones para admin (`DELETE /ratings/:id` es solo del autor dentro de 24 h; `isReported` +
+  `deactivate` son los únicos caminos de moderación). No se agrega el endpoint.
+
+## Borde de la API: IP del cliente, límites y exposición (2026-12-23)
+
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
+- **IP del cliente:** un solo punto de lectura (`getClientIp`). `trust proxy` = `TRUST_PROXY_HOPS`
+  (por defecto 1 en production, `loopback` en el resto). El BFF web reenvía la IP del navegador en
+  `X-Teko-Client-Ip` junto con `X-Teko-Bff-Key` (`BFF_FORWARD_SECRET`, mínimo 32 caracteres); sin
+  secreto configurado el header se ignora. Ambos headers se quitan antes de los controllers.
+- **Límites:** `express-rate-limit` v8 (IPv6 agrupado por /64). Onboarding, verificación y envíos de
+  correo usan el limitador de autenticación; además hay un tope por correo de destino (hash) y uno
+  propio del callback de pasarela (por IP y por `clientReferenceId`), que no consume el general.
+- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`).
+  `GET /healthcheck` responde solo `{status}`; el detalle está en `GET /healthcheck/details`
+  (administradores). Las probes usan el código HTTP, no cambian.
+- **Subidas:** tope por contexto (`UPLOAD_MAX_MB_*`, máximo 9 MB por el ingress de 10 MB), 413.
+- **Avatar:** la clave incluye el `referenceId` de quien la subió; `PUT /auth/me` solo acepta esas.
+- **Notificaciones:** los canales `email` y `sms` de `POST /notifications` son solo de administradores.
+
+## Tipos de token y links de un solo uso
+
+- **Un tipo por uso** (`TokenType`, claim `tokenType`): `accessToken`, `refreshToken`, `emailVerification`,
+  `passwordCreate`, `passwordReset`. Cada verificador exige el suyo. Los de sesión conservan su valor, así
+  que las sesiones vigentes no se cortan; los links enviados antes del despliegue dejan de valer (se pide
+  uno nuevo).
+- **Payload de link:** `sub` (`referenceId`), `tokenType`, `jti`, `iat`, `exp`. Sin correo ni datos del
+  usuario: al crear la contraseña se compara el usuario del correo recibido con el `sub`.
+- **Un solo uso** (`LinkTokenService`, único emisor y consumidor): `link:current:<tipo>:<sub>` guarda el
+  identificador vigente y se borra atómicamente al consumir. Pedir otro link del mismo tipo invalida el
+  anterior. Si la operación falla (contraseña rechazada), el link vuelve a quedar disponible. Sin Redis no
+  se consume ninguno.
+- **Formato opaco (opcional):** 32 bytes aleatorios en base64url (43 caracteres), pensado para SMS u otros
+  canales. `LINK_TOKEN_FORMAT=jwt|opaque` elige el formato por defecto e `issue` permite forzarlo; el
+  consumo acepta ambos. Se guarda `link:opaque:<sha256>` con `{type, sub, exp, usedAt}`, nunca el valor.
+- **Persistencia en Redis y no en tabla:** expiración nativa, consumo atómico, sin migración ni tarea de
+  limpieza, y Redis ya es dependencia del login. Costo: si Redis pierde datos, los links pendientes dejan
+  de valer, y no queda historial después de `exp`. Si se necesita auditoría de envíos, pasar a tabla.
+- **Sin token en la URL como sesión:** la API solo lee el header `Authorization`.
+- **Verificación de correo:** solo con el link (`POST /auth/email/verify`, sin sesión). Se quitó
+  `GET /auth/user-verify`. Contrato de URLs en `specs/user-registration-and-account-emails.md`.
+- **Vigencia por tipo:** `LINK_TTL_EMAIL_VERIFICATION` (24h), `LINK_TTL_PASSWORD_RESET` (1h),
+  `LINK_TTL_PASSWORD_CREATE` (24h). Reemplazan a `TEMP_TOKEN_EXPIRES`, que ya no se lee: como era
+  obligatoria, usarla de respaldo habría anulado los valores por defecto.
+- **Base de los links:** `FRONTEND_URL` (antes `BASE_URL`, que es la URL de la API).
+
+## Baja de cuenta: anonimización completa (2026-12-23)
+
+**Decisión**: cuando la baja se hace efectiva (vencida la ventana de gracia, o de inmediato si la
+cuenta nunca se verificó) los datos personales se anonimizan por completo. La ventana se configura
+con `ACCOUNT_DELETION_GRACE_PERIOD_DAYS` (default 14); durante ella se puede cancelar.
+
+**Identidad**: nombre "Usuario eliminado", email `deleted+<referenceId>@invalid` (no reutilizable;
+el email original queda libre), teléfono, documento, avatar y último acceso en null. Se borran
+credenciales, medios de pago guardados, tokens push y preferencias de notificación.
+
+**Contenido**:
+
+- Servicios pedidos como cliente: título, descripción y dirección neutros, coordenadas en 0, sin
+  notas ni fotos.
+- Perfil profesional: suspendido, sin ubicación, descripción, habilidades ni certificaciones;
+  documentos sin archivo y portafolio borrado.
+- Bitácora y evidencias de disputas propias: sin texto ni archivos.
+- Reseñas dadas y recibidas: se conserva el puntaje (promedio del profesional) y se borra el texto;
+  las escritas por la cuenta quedan anónimas. El vínculo en base apunta al usuario ya anonimizado.
+- Notificaciones (Mongo): borradas. Archivos en S3 del usuario y `onboarding/merchants/<ref>/`:
+  borrados.
+- Auditoría: se conserva quién, qué tabla y cuándo, sin el contenido de las filas del usuario ni su
+  IP o user agent. En pagos se quitan solo `payment_details` y `description`.
+
+**Se conserva** (a validar con legal): pagos, transacciones, propinas, promociones usadas y disputas
+(montos y resolución); contratos con su snapshot, PDF y firmas; aceptaciones de términos sin IP ni
+user agent. Un contrato nunca firmado pierde el nombre tipeado.
+
+**Ejecución**: los cambios en Postgres van en una transacción. El borrado en Mongo y S3 corre después
+del commit por la cola `account-purge` (8 intentos con espera exponencial) y es idempotente. Un
+archivo que otro registro sigue referenciando no se borra.
+
+**Límite conocido**: un archivo subido que nunca se asoció a ningún registro (p. ej. un avatar
+reemplazado o su miniatura) no se puede atribuir a una cuenta y no se borra con la baja.
+
+## Contrato del socket de ubicación por referenceId y ticket de realtime (2026-12-28)
+
+**Decisión**: el socket `/locations` identifica a los profesionales solo por `referenceId` (UUID); el
+id numérico interno no sale ni se acepta. Sin compatibilidad hacia atrás: Backend, Web y Mobile
+cambian juntos.
+
+**Credencial del handshake**: `auth.ticket` (Web) o `auth.token` / `Authorization: Bearer` (Mobile).
+Si vienen los dos manda el ticket; inválido, usado o vencido → `unauthorized`.
+
+**Ticket**: `POST /tekoapp-backend/api/v1/realtime/ticket` (access token) →
+`{ ticket, expiresIn }`. Opaco, de un solo uso, vida `REALTIME_TICKET_TTL_SEC` (60), hasta 20 por
+minuto por usuario (429). Así el navegador no necesita el access token para abrir el socket.
+
+**Vida del socket**: termina cuando vence el access token (el propio, o el usado para pedir el
+ticket): el servidor emite `sessionExpired` y desconecta; el cliente reconecta con credencial nueva.
+También se desconecta una cuenta que dejó de estar activa.
+
+| Cliente → servidor            | Payload                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `updateLocation`              | `{ location: { latitude, longitude } }` (solo profesional) |
+| `subscribeToProfessional`     | `{ professionalReferenceId }`                              |
+| `unsubscribeFromProfessional` | `{ professionalReferenceId }`                              |
+
+| Servidor → cliente                                  | Payload                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `locationUpdated`                                   | `{ professionalReferenceId, location: { latitude, longitude, timestamp } }` aproximada |
+| `exactLocationUpdated`                              | `{ professionalReferenceId, location: { latitude, longitude, timestamp } }` solo sala  |
+| `locationUpdateConfirmed`                           | `{ success: true, location: { latitude, longitude, timestamp } }`                      |
+| `locationUpdateError`                               | `{ success: false, error, code, retryAfterMs? }`                                       |
+| `subscriptionConfirmed` / `unsubscriptionConfirmed` | `{ professionalReferenceId, message }`                                                 |
+| `subscriptionError` / `subscriptionRevoked`         | `{ professionalReferenceId, error }`                                                   |
+| `sessionExpired`                                    | `{}`                                                                                   |
+
+`code`: `THROTTLED` (con `retryAfterMs`), `INVALID` (payload inválido o no se pudo guardar),
+`NOT_PROFESSIONAL`.
+
+**Límites**: un `updateLocation` cada `WS_LOCATION_MIN_INTERVAL_MS` (3000) por socket; un
+`locationUpdated` cada `WS_APPROX_BROADCAST_INTERVAL_MS` (15000) por profesional; cada suscriptor se
+revalida como mucho cada `WS_SUBSCRIBER_RECHECK_MS` (30000), así que perder el permiso se refleja
+dentro de ese plazo. El CORS del socket usa `FRONTEND_URL` (`RealtimeIoAdapter`).
+
+**REST**: `GET /locations/professional/:professionalReferenceId` (UUID) reemplaza al id numérico, con
+la misma autorización y respuesta; un referenceId inexistente responde 404.
+
+**Límite conocido**: los intervalos por profesional y por socket viven en memoria de cada instancia.
+## Almacenamiento de ubicación: Redis GEO, histórico time-series con retención y Postgres espaciado (2026-12-28)
+
+Cada dato de ubicación vive en la capa que le corresponde:
+
+| Capa | Qué guarda | Detalle |
+|---|---|---|
+| Redis (`live-position-db`) | posición viva exacta | `geo:professionals:live` (GEOADD), `geo:professionals:seen` (última señal) y `geo:professionals:pos` (coordenada tal cual llegó, porque el geohash redondea). Sin señal por `LOCATION_LIVE_TTL_SEC` (300) se barre; se quita al pasar a offline y al borrar la cuenta |
+| Mongo (`location-history-db`) | histórico | `location_pings`, time-series con `expireAfterSeconds` según `LOCATION_HISTORY_RETENTION_DAYS` (90; `collMod` si cambia). Un punto cada `LOCATION_HISTORY_MIN_INTERVAL_SEC` (30) por profesional, en lotes (5 s o 500) con vaciado al apagar |
+| Postgres | última posición durable | se escribe como mucho cada `LOCATION_DB_WRITE_INTERVAL_SEC` (60), con `updateMany` condicional |
+
+- `nearby` y `area` buscan candidatos en Redis y filtran en Postgres por ids (estado, verificación,
+  categoría, disponibilidad, en línea). La posición publicada sale de Redis, ofuscada igual que antes.
+  Si Redis no responde se usa la consulta a Postgres. Un área de 180° o más de ancho va a Postgres.
+- **Cambio de comportamiento**: con Redis disponible, un profesional sin señal en los últimos 5
+  minutos deja de aparecer en `nearby`/`area`, aunque siga marcado en línea. Los clientes deben
+  enviar la posición periódicamente mientras el profesional esté en línea, incluso sin moverse.
+- `PATCH /professionals/:id/location` también actualiza Redis e histórico.
+- El muestreo y el buffer son por proceso: con varias instancias puede haber algún punto extra, y un
+  corte abrupto pierde como mucho el lote en memoria. Un fallo de Mongo o Redis no rompe el ping.
+- `app.enableShutdownHooks()` para que el buffer se vacíe con SIGTERM.
+- La colección `geo_tracking_logs` quedó sin uso: `pnpm geo:drop-legacy` informa (dry-run) y con
+  `--confirm` la elimina. Ejecución manual por ambiente.
+## Validación de variables al arrancar (2026-12-28)
+
+El schema de `config-schema.ts` estaba definido pero el arranque no lo aplicaba. Ahora se valida
+al instanciar `ConfigModule` (loader `ENV_VALIDATION`): los errores se listan juntos y los mensajes
+nombran la variable, nunca su valor.
+
+**Imprescindibles** (sin ellas no arranca): `NODE_ENV`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`,
+`DATABASE_URL`, `AUDIT_SECRET_PEPPER`, `MONGODB_URI`, `REDIS_HOST`, `REDIS_PORT`.
+
+| Opcionales | Sin ellas |
+|---|---|
+| PROJECT_NAME, PROJECT_DESCRIPTION | valores de package.json |
+| BASE_URL | callbacks de pago a localhost (salvo PAYMENT_GATEWAY_CALLBACK_URL) |
+| FRONTEND_URL | links de correo y CORS del socket a localhost:3001 |
+| PORT | 3000 |
+| ALLOWED_ORIGINS | CORS HTTP solo localhost |
+| ACCESS_TOKEN_EXPIRES, REFRESH_TOKEN_EXPIRES, REFRESH_TOKEN_SHORT_EXPIRES | 15m, 7d, 12h |
+| DATABASE_CONNECTION_STRING | sin efecto: Prisma usa DATABASE_URL |
+| EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASSWORD, EMAIL_DIR | el envío de correos falla al usarse |
+| S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET_NAME, S3_REGION | subidas y descargas fallan al usarse |
+| GOOGLE_MAPS_API_KEY | sin consumidor hoy |
+| FIREBASE_PROJECT_ID, FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL | push móvil deshabilitado |
+| VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT | Web Push deshabilitado |
+| STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET | sin consumidor hoy |
+| TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER | sin consumidor hoy (SMS sin implementar) |
+| SEQ_URL (solo si SEQ_ENABLED=true) | los logs no llegan a Seq |
+
+Cada opcional que falte deja una advertencia al arrancar (`EnvValidation`).
+
+Reglas:
+- Una variable vacía (`CLAVE=`) cuenta como no definida.
+- Un valor definido con formato inválido (URL, número, booleano, duración o enum) sí impide arrancar.
+- `NODE_ENV`: `local`, `develop`, `qa`, `production` o `test`.
+- No se usa `validationSchema` de `ConfigModule`: con ella `ConfigService.get` devuelve una copia
+  convertida del entorno tomada al importar el módulo, y cambian tipos y comportamiento. La
+  validación no modifica ni convierte `process.env`; los `default` del schema son documentales y los
+  efectivos siguen en `config-loader.ts`.
+
+## Dos emisores: staff por guardian en /admin y usuarios con auth propio (2026-12-28)
+
+**Regla**: toda ruta bajo `/tekoapp-backend/api/v1/admin/*` es solo de staff; el resto solo acepta el JWT
+propio (RS256). El prefijo se decide por la ruta declarada del controller y el método, no por la URL.
+
+**Implementación** (sin tocar controllers): `AdminAuthGuard` es un guard global (`StaffAuthModule`), así
+que un controller admin nuevo queda autenticado aunque no declare guards. `JwtAuthGuard` bajo `admin/`
+exige el resultado de ese guard. `PermissionsGuard` lee `req.user.permissions` en ambos casos.
+
+**Emisor externo (guardian)**: access token `at+jwt` firmado con ES256, verificado contra el JWKS
+(`GUARDIAN_JWKS_URI`, claves cacheadas por `kid`); `iss = GUARDIAN_ISSUER`, `aud` contiene
+`GUARDIAN_AUDIENCE`, `exp`/`nbf` con 5 s de tolerancia, número final de `acr` >= el de
+`GUARDIAN_MIN_ACR` y claim `permissions` (array de strings, obligatorio). Sin issuer o JWKS el emisor
+queda apagado y se avisa al arrancar.
+
+**Transición**: con `ADMIN_LEGACY_STAFF_TOKENS=true` (default) también entra el JWT propio de un usuario
+con al menos un permiso de staff (cualquiera de la lista de abajo; `user.password:*` no cuenta). Sin
+permisos de staff, o con permiso de staff pero sin el requerido por el endpoint, la respuesta es 403
+(la sesión es válida: el cliente no debe darla por vencida). Token inválido, vencido, de otro emisor o
+JWT propio con la transición apagada: 401. Se apaga cuando existan teko-backoffice y guardian en producción.
+
+**Staff**: tabla `staff_members` (`guardian_sub` único), alta en la primera request válida;
+`status = DISABLED` responde 403. `lastSeenAt` se refresca como mucho cada 5 minutos. Un staff externo no
+tiene `Users`: en `req.user`, `id` es `-1` (no existe) y viene `staffId`.
+
+**Auditoría**: en rutas admin el actor (`app.current_user_id`) es `StaffMembers.referenceId` o
+`Users.referenceId`. Las transacciones explícitas fijan las variables dentro de la misma transacción. El
+trigger sigue priorizando `last_changed_by` de la fila cuando ya está cargado.
+
+**Actor persistido por las rutas admin**: en campos de texto y metadata (`lastChangedBy`, `createdBy`,
+`changedReason`, `confirmedBy` del reembolso manual) va el `referenceId` del actor, ya no su email ni
+el id numérico. Las FK numéricas a `Users` quedan en `null` para el staff externo
+(`Promotions.createdById`); `confirmedByUserId` solo se guarda con JWT propio.
+
+**Disputas**: `payment_disputes.adjudicated_by_staff_id` para staff externo; `adjudicated_by_user_id`
+sigue para el JWT propio. La respuesta expone `adjudicatedBy` igual en ambos casos.
+
+**Contraseña propia**: `PUT /auth/change-password` solo exige sesión, y el email del cuerpo debe ser el de
+la sesión (403 si no).
+
+**Permisos que guardian debe emitir en `permissions` para el recurso `urn:tekoapp:admin`** (audiencia
+por defecto, `GUARDIAN_AUDIENCE`; según el rol de cada persona; `admin:all` habilita todo). El emisor
+no admite `.` en sus claves: allí se registran con `:` (`payments:refund:manage`) y el backend las
+traduce al verificar:
+
+`admin:all`, `dashboard:read`, `user:create`, `user:read`, `user:update`, `user:delete`,
+`user.clients:read`, `role:create`, `role:read`, `role:update`, `role:delete`, `permission:create`,
+`permission:read`, `permission:update`, `permission:delete`, `role.permission.assignment:create`,
+`user.permission.assignment:create`, `user.permission.unassignment:delete`,
+`role.permission.unassignment:delete`, `legal.config:manage`, `legal.consent-audit:read`,
+`ai-disclosure.audit:read`, `service-progress.audit:read`, `professional-document-types.catalog:manage`,
+`professional-documents.review:manage`, `professional-portfolio.review:manage`,
+`professionals.verification:manage`, `categories.catalog:manage`, `material-catalog.catalog:manage`,
+`contracts.audit:read`, `ratings.audit:read`, `payments.audit:read`, `disputes.adjudication:manage`,
+`system.audit:read`.
+
+## Rutas de staff bajo /admin (2026-12-28)
+
+Todo endpoint que exige permisos de staff vive bajo `/api/v1/admin/*`. Mismo verbo, parámetros, DTOs,
+respuesta, guards y `@Permissions`; no quedan alias de las rutas anteriores. `src/api/admin-routes.spec.ts`
+fija la tabla y falla si aparece un `@Permissions` fuera de `/admin` (excepción: la contraseña propia,
+`PUT /auth/change-password`).
+
+| Verbo | Antes | Ahora |
+|---|---|---|
+| GET | `/analytics/dashboard` | `/admin/analytics/dashboard` |
+| GET | `/analytics/categories` | `/admin/analytics/categories` |
+| POST | `/categories` | `/admin/categories` |
+| GET | `/categories/all` | `/admin/categories/all` |
+| PATCH | `/categories/:id` | `/admin/categories/:id` |
+| PATCH | `/categories/:id/status` | `/admin/categories/:id/status` |
+| PATCH | `/categories/:id/toggle-visibility` | `/admin/categories/:id/toggle-visibility` |
+| DELETE | `/categories/:id` | `/admin/categories/:id` |
+| GET | `/payments` | `/admin/payments` |
+| GET | `/payments/summary` | `/admin/payments/summary` |
+| GET | `/payments/trends` | `/admin/payments/trends` |
+| POST | `/payments/:id/refund` | `/admin/payments/:id/refund` |
+| GET | `/professionals/:id/status-history` | `/admin/professionals/:id/status-history` |
+| POST | `/professionals/:id/verify` | `/admin/professionals/:id/verify` |
+| POST | `/professionals/:id/suspend` | `/admin/professionals/:id/suspend` |
+| POST | `/professionals/:id/reactivate` | `/admin/professionals/:id/reactivate` |
+| POST | `/promotions` | `/admin/promotions` |
+| GET | `/promotions/stats` | `/admin/promotions/stats` |
+| PUT | `/promotions/:id` | `/admin/promotions/:id` |
+| DELETE | `/promotions/:id` | `/admin/promotions/:id` |
+| GET | `/ratings` | `/admin/ratings` |
+| POST | `/roles` | `/admin/roles` |
+| GET | `/roles` | `/admin/roles` |
+| GET | `/roles/:id` | `/admin/roles/:id` |
+| PUT | `/roles/:id` | `/admin/roles/:id` |
+| POST | `/users/:userId/roles` | `/admin/users/:userId/roles` |
+| GET | `/users/:userId/roles` | `/admin/users/:userId/roles` |
+| POST | `/users/:userId/permissions` | `/admin/users/:userId/permissions` |
+| GET | `/users` | `/admin/users` |
+| GET | `/users/reference/:referenceId/edit-context` | `/admin/users/reference/:referenceId/edit-context` |
+| PUT | `/users/reference/:referenceId/edit-context` | `/admin/users/reference/:referenceId/edit-context` |
+| GET | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| PUT | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| DELETE | `/users/reference/:referenceId` | `/admin/users/reference/:referenceId` |
+| GET | `/users/:id` | `/admin/users/:id` |
+| PUT | `/users/:id` | `/admin/users/:id` |
+| PATCH | `/users/:id/block` | `/admin/users/:id/block` |
+| PATCH | `/users/:id/unblock` | `/admin/users/:id/unblock` |
+| GET | `/healthcheck/details` | `/admin/healthcheck/details` |
+
+- Ya estaban bajo `/admin` y no cambiaron: `POST`/`PATCH` de `material-catalog` y de
+  `professional-document-types`.
+- `/admin/healthcheck/details` pasa a estar versionado (`/api/v1/...`); `/api/healthcheck` (probes) no
+  cambia.
+- El limitador de pagos sigue al reembolso en su ruta nueva.
+- Sin colisiones con las rutas admin previas (`admin/payments`: `reconcile`, `refunds/*`, `export`;
+  `admin/professionals`: `export`, `:referenceId/documents`).
+- Algunas rutas anteriores coinciden ahora con una ruta `:id` de usuario (`/payments/summary`,
+  `/categories/all`, `/promotions/stats`): responden el error de validación o 404 de esa ruta.
+- Las rutas de usuario de los mismos recursos no se movieron.
+
+## Solicitudes de reembolso (2026-12-28)
+
+Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con motivo.
+
+| Ruta | Quién |
+|---|---|
+| `POST /payments/:paymentReferenceId/refund-requests` `{ reason, amount? }` | el pagador |
+| `GET /refund-requests/me` (paginado, `status`, fechas) | el usuario |
+| `POST /refund-requests/:referenceId/cancel` | quien la pidió, solo pendiente |
+| `GET /admin/refund-requests`, `GET /admin/refund-requests/:referenceId` | staff |
+| `POST /admin/refund-requests/:referenceId/approve` o `/reject` `{ decisionReason }` | staff |
+
+- Permiso nuevo `payments.refund:manage` (o `admin:all`); el seed lo asigna al rol ADMIN. **El emisor
+  de identidad de staff tiene que emitirlo** en el claim `permissions`.
+- Estados `PENDING | APPROVED | REJECTED | CANCELLED`, transiciones con `updateMany` condicional. Un
+  índice único parcial (solo en SQL) admite una sola `PENDING` por pago.
+- `amount` opcional: sin monto se reembolsa el saldo disponible al aprobar.
+- Aprobar usa la misma lógica que el reembolso directo (`PaymentApiService.runRefund`). La reserva del
+  monto y la toma de la solicitud van en una transacción; si la pasarela falla se devuelve el saldo y
+  la solicitud sigue `PENDING`. Un reembolso `MANUAL` deja la solicitud `APPROVED` y la transferencia
+  en la cola de reembolsos manuales.
+- La columna `processing_at` marca un reembolso en curso: mientras esté puesta no se puede aprobar,
+  rechazar ni cancelar. **Límite conocido**: si el proceso se cae entre la reserva y la respuesta de
+  la pasarela, la solicitud queda `PENDING` con `processing_at`; hay que revisar la transacción
+  (`refund_transaction_ref`) en la pasarela y resolverla a mano.
+- El motivo guardado en el pago y la transacción es el de staff, no el texto del usuario. El texto del
+  usuario se reemplaza al anonimizar la cuenta.
+- El aprobar o rechazar notifica al usuario (`refund_request_approved` / `refund_request_rejected`,
+  in-app y push, es/en).
+- `POST /payments/:id/refund` sigue existiendo para reembolsos iniciados por staff.
+
+## API de staff para el backoffice (2026-12-29)
+
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
+- **Permisos del emisor externo**: no admite `.` en sus claves. El backend, solo para sus tokens,
+  convierte todos los `:` menos el último en `.` (`payments:refund:manage` → `payments.refund:manage`).
+- **Mover dinero**: `POST /admin/payments/:id/refund` y la confirmación de reembolsos manuales exigen
+  `payments.refund:manage` (o `admin:all`). `payments.audit:read` queda solo para lectura. El seed no
+  cambia: `ADMIN` ya tiene los dos permisos de dinero y ningún rol sembrado tenía solo el de lectura.
+  Los roles creados a mano con solo `payments.audit:read` dejan de poder reembolsar.
+- **Lecturas nuevas**: `GET /admin/payments/:referenceId` (`payments.audit:read`; partes, saldo
+  reembolsable y reembolsos, sin datos del medio de pago) y `GET /admin/categories/:id`
+  (`categories.catalog:manage`; incluye ocultas e inactivas, id numérico como el resto).
+- **Errores de sesión**: `error.errorCode` informa `TOKEN_EXPIRED` o `INVALID_TOKEN`. Si no se pueden
+  obtener las claves del emisor la respuesta es 503 `AUTH_PROVIDER_UNAVAILABLE`, no 401.
+- **Perfil del staff**: el access token no trae email ni nombre. En el alta se consultan en
+  `<GUARDIAN_ISSUER>/userinfo` con el mismo token (2 s como máximo, sin redirecciones); si falla, el
+  staff queda sin esos datos y la request sigue. No se reintenta después.
+- **BFF**: `BFF_FORWARD_SECRET` admite varias claves separadas por coma, una por BFF.
+- **Límites de uso**: cada ruta declara `version: '1'`, así los de pagos (20/h), subidas (10/h) y
+  búsqueda (30/min) se aplican. Las lecturas `uploads/presigned-url` y `uploads/info` quedan solo bajo
+  el límite general: los clientes piden una por imagen. La clave es la IP, por lo que cada BFF tiene
+  que reenviar la del navegador (`BFF_FORWARD_SECRET`).
+- **Booleanos en query**: `true|1` y `false|0`; cualquier otro valor responde 400.
+## Cobros del profesional y pendientes de reembolsos (2026-12-29)
+
+- **Cobros:** `GET /payments/received` (paginado, `status`, fechas) y `GET /payments/received/:referenceId`.
+  Requieren perfil profesional (403 si no); un cobro ajeno responde 404. El DTO es explícito y no lleva
+  ningún dato del pagador: importes, estado, `serviceId`, propina y `refundedAmount`. `GET /payments/:id`
+  sigue siendo el contrato del pagador.
+- **Avisos:** tipo nuevo `payment_collected` para el profesional (Mobile rutea por tipo).
+  `payment_received`, `payment_collected`, `payment_refunded` y `refund_request_*` llevan
+  `data.referenceId` = referenceId del **pago**; los de solicitudes agregan `refundRequestReferenceId`.
+- **Canal `push`:** despacha Web Push y FCM; si la llamada ya trae `fcm` no se duplica.
+- **Filtro:** `paymentReferenceId` en `GET /refund-requests/me` y `GET /admin/refund-requests`.
+- **Cierre de un reembolso por pasarela:** solo se revierte si falla la pasarela. Si la pasarela
+  reembolsó y falla el registro, la transacción queda `PROCESSING` (y la solicitud con `processingAt`,
+  visible para staff) para conciliar a mano; completar y revertir exigen que siga `PROCESSING`. La
+  conciliación automática queda para la integración real de la pasarela.
+  Si al completar la transacción ya no está `PROCESSING`, responde 409
+  `REFUND_TRANSACTION_ALREADY_CLOSED` y no avisa éxito.
+- **Aviso de reembolso:** `payment_refunded` dice "en proceso" mientras está pendiente manual, y se
+  vuelve a avisar al pagador cuando staff lo confirma.
+- **Actor de auditoría:** actualizar roles y asignar roles o permisos registra el `referenceId` de quien
+  opera; el historial de estados de un profesional también resuelve al staff externo.
+
+## AUTH-1: sesiones de usuario y rotación del refresh token (2026-12-30)
+
+- Cada login abre una fila en `user_sessions`; solo se guardan hashes SHA-256 del `jti`.
+- El refresh rota en cada uso. El token anterior sigue dando access token durante
+  `REFRESH_REUSE_GRACE_SECONDS` (30) para peticiones paralelas; después, reusarlo revoca la sesión.
+- Rotar no extiende la sesión: vence cuando vencía el token del login.
+- Cambiar, crear o resetear la contraseña revoca todas las sesiones, incluida la actual.
+- Los refresh sin `sid` se aceptan una vez y migran, salvo que la contraseña haya cambiado después.
+- El access token ya emitido sigue válido hasta su vencimiento (15 min).
+- El access token lleva `sid` (familia de la sesión), tanto al iniciar sesión como al renovar; los
+  emitidos sin él siguen funcionando.
+- El usuario lista y cierra sus sesiones: `GET /auth/sessions`, `DELETE /auth/sessions/:id` y
+  `POST /auth/sessions/revoke-others` (motivo `USER_REVOKED`). El identificador público es el
+  `referenceId`; una sesión inexistente, ajena o no vigente responde el mismo 404. Sin `sid`,
+  `revoke-others` responde 409 `CURRENT_SESSION_UNKNOWN`.
+- En las tres rutas de `/auth/sessions`, si el token trae `sid` la sesión debe seguir vigente y ser
+  del usuario; si no, 401 igual que un token expirado. Así un dispositivo ya cerrado no puede cerrar
+  las sesiones del dueño. El resto de la API no consulta la sesión.
+
+## AUTH-1: las rutas públicas de cuenta no revelan si un correo existe (2026-12-30)
+
+- `POST /auth/email/send-*` y `POST /onboarding` responden 202 `{accepted:true, message}` siempre; la
+  búsqueda y el envío de `send-*` ocurren después de responder.
+- Login: correo inexistente, contraseña incorrecta y cuenta sin contraseña reciben el mismo 401
+  (`INVALID_CREDENTIALS`) con un bcrypt de por medio. A la cuenta sin contraseña se le envía el link
+  para crearla. Desapareció `requiredNewPassword`.
+- Los estados de la cuenta solo se informan con la contraseña correcta. El bloqueo temporal aplica
+  también a correos sin cuenta: contador en Redis con los mismos umbral y duraciones, que se
+  descarta tras 30 días sin fallos (el de las cuentas reales no vence).
+- El contador de Redis usa el correo tal como lo busca la base (distingue mayúsculas). Normalizarlo
+  solo ahí volvería a distinguir las cuentas reales.
+- El cupo de correos por dirección de los `send-*` y del aviso de registro se aplica en silencio
+  (`EmailQuotaService`); un 429 queda solo para los límites por IP. `onboarding` conserva su 429 por
+  dirección porque cuenta pedidos, exista o no la cuenta.
+- `change-expired-password`: todo fallo de identificación responde el mismo 401.
+- Se eliminaron `GET /auth/verification-status` y `UserByEmailLoaderGuard`.
+
+### El login exige el correo verificado (2026-12-30)
+
+- Una cuenta `PENDING_VERIFICATION` no abre sesión. Con la contraseña correcta recibe el mismo 401
+  `INVALID_CREDENTIALS` (un código propio volvería a delatar correos registrando y probando) y se le
+  reenvía la verificación, dentro del cupo por dirección.
+- Sus intentos, también los correctos, cuentan en el contador por correo de Redis, igual que un
+  correo inexistente: así el contador continúa al registrarse. Al verificar pasa al contador de la
+  credencial y queda sin bloqueo.
+- El refresh exige correo verificado: las sesiones abiertas por cuentas sin verificar terminan al
+  vencer el access token. `change-expired-password` responde el mismo 401.
+- El mensaje genérico (`auth.INVALID_LOGIN_CREDENTIALS`) menciona la confirmación del correo.
+- Se eliminaron `validateUser`, `LocalStrategy` y `LocalAuthGuard` (sin uso, saltaban este control).
+- Las cuentas reales que hoy sigan sin verificar tienen que abrir el link que les llega al intentar
+  entrar. No hace falta migración.
+- Completar el restablecimiento o la creación de contraseña desde un link enviado por correo también
+  verifica la dirección (`PENDING_VERIFICATION` → `ACTIVE`): prueba que es suya y, de paso, anula la
+  contraseña y las sesiones de un tercero que la hubiera registrado antes.
+- El correo de verificación avisa que, si no se creó la cuenta, se ignore.
+
+## AUTH-1: captcha en las rutas públicas de cuenta (2026-12-30)
+
+> Reemplazado el 2026-12-30: ver "Clientes de máquina con guardian" (ya no hay Basic Auth ni `BFF_FORWARD_SECRET`).
+
+- El motor es el de guardian (`POST {issuer}/captcha/v1/siteverify`, compatible con Turnstile). El
+  backend solo habla con él; el proveedor externo y el failover al motor local los resuelve guardian.
+- `CAPTCHA_MODE`: `off` (default) no verifica; `shadow` verifica y registra sin bloquear; `enforce`
+  exige `X-Captcha-Token`. El resto de las variables solo se valida con `shadow` o `enforce`.
+- Acciones: `login` (login y `change-expired-password`), `register` (`onboarding`), `reset`
+  (`send-password-reset`) y `email` (`send-verification` y `send-create-password`).
+- Token ausente, rechazado o de otra acción: un único 403 `CAPTCHA_REQUIRED`. Verificador caído, con
+  error, sin respuesta a tiempo, con 4xx/5xx o que rechaza nuestro secreto: 503
+  `CAPTCHA_UNAVAILABLE`. `enforce` falla cerrado; para abrir ante una caída se pasa a `shadow`.
+- Se comprueba la acción si el verificador la devuelve y el hostname si hay
+  `CAPTCHA_ALLOWED_HOSTNAMES`. Se envía la IP de cliente que ya resuelve el backend. El uso único del
+  token es responsabilidad de guardian.
+- La verificación es un guard: corre después del Basic Auth y antes de validar el cuerpo y de buscar
+  el correo, así que la respuesta no depende de la cuenta. Todo intento consume el token: el cliente
+  pide uno nuevo antes de reintentar.
+- `GET /v1/auth/captcha-config` entrega modo, sitekey, issuer y acciones a los clientes.
+- Se escribió un verificador propio en vez de usar `@josepanz/guardian-nestjs/captcha`: la versión
+  publicada no cumplía la antigüedad mínima de dependencias del repo y responde 401 en vez del
+  contrato 403/503.
+
+## AUTH-2: verificación en dos pasos (TOTP) para usuarios finales (2026-12-30)
+
+- Opcional por usuario. Con MFA activo, `POST /v1/auth/login` responde `{ mfaRequired, mfaToken }`
+  sin tokens ni sesión; se completa con `POST /v1/auth/login/mfa`. Es el único camino que abre una
+  sesión sin refresh token previo.
+- TOTP (RFC 6238, SHA-1, 6 dígitos, 30 s, ±1 paso) propio sobre `node:crypto`, sin dependencias. El
+  último paso aceptado se guarda y no se vuelve a admitir.
+- Secreto cifrado con AES-256-GCM y códigos de recuperación como HMAC-SHA256, ambos derivados de
+  `MFA_ENCRYPTION_KEY`. Sin la clave: 503 `MFA_UNAVAILABLE`, sin saltarse el segundo factor. No hay
+  rotación de clave: cambiarla obliga a dar de baja el MFA en la base.
+- Desafío opaco en Redis: 5 minutos, 5 intentos, uno vigente por usuario y atado a la credencial (un
+  cambio de contraseña lo invalida).
+- Cada código incorrecto suma al bloqueo del login de la cuenta, y la contraseña correcta no reinicia
+  ese contador cuando hay MFA (solo completar el segundo factor). `login/mfa` no consulta el bloqueo:
+  el desafío vigente conserva sus 5 intentos.
+- Dar de alta exige la contraseña cifrada como en el login (`{ password, nonce }`); desactivar,
+  la contraseña más un código.
+- Activar el MFA revoca las demás sesiones del usuario (regenerar códigos no).
+
+## Clientes de máquina con guardian (2026-12-30)
+
+- Se eliminan las credenciales Basic propias (`api_client_credential`, `WEB_CLIENT_SECRET`, `MOBILE_CLIENT_SECRET`) y la clave estática `BFF_FORWARD_SECRET`. Sin transición: no había usuarios.
+- El BFF es un cliente confidencial de guardian (`client_credentials`, verificación local). La app móvil es un cliente público: `X-Client-Id` solo identifica, porque un secreto embebido es extraíble.
+- El BFF web se registra como cliente OAuth `m2m` (no como API Client): los scopes `tekoapp:auth.public` y `tekoapp:ip.forward` llevan punto, que los API Client no admiten.
+- Los JWT propios llevan y exigen `iss=urn:tekoapp:backend` y `aud=urn:tekoapp:session`; las sesiones anteriores dejan de valer.
+- Las reglas de email fallan abiertas: un guardian dormido no frena altas. En `enforce`, el alta rechazada responde igual que la aceptada (no revela el motivo); el cambio de email responde 422 `EMAIL_NOT_ALLOWED`.
+- `GET /ratings/user/:userId/stats` solo responde al propio usuario o al staff de auditoría.
+- El emisor de guardian es común a todos sus tenants: se exige `tid` = `GUARDIAN_TENANT_ID` en los tokens de máquina y de staff, y además `client_id` en `TRUSTED_CLIENT_IDS` para los de máquina.
+- Todo refresh token lleva `sid` (y emisor y audiencia propios): se elimina la adopción de refresh anteriores a las sesiones.
+- Los tokens de staff de guardian en `/admin/*` deben venir de un canje RFC 8693 hecho por un servicio de `TRUSTED_ADMIN_ACTORS` (`act.sub`). El JWT propio de staff (`ADMIN_LEGACY_STAFF_TOKENS`) se mantiene: el backoffice todavía no reemplaza las pantallas de la Web.

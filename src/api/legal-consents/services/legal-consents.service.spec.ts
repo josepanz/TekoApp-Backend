@@ -11,6 +11,7 @@ const mockFindActiveContentGrantByReferenceId = jest.fn();
 const mockFindRetentionPolicy = jest.fn();
 const mockRevokeContentGrant = jest.fn();
 const mockFindPendingVersionsForUser = jest.fn();
+const mockFindCurrentVersion = jest.fn();
 const mockFindConsentsAuditPaginated = jest.fn();
 const mockFindContentConsentGrantsAuditPaginated = jest.fn();
 
@@ -32,6 +33,7 @@ describe('LegalConsentsService', () => {
             findRetentionPolicy: mockFindRetentionPolicy,
             revokeContentGrant: mockRevokeContentGrant,
             findPendingVersionsForUser: mockFindPendingVersionsForUser,
+            findCurrentVersion: mockFindCurrentVersion,
             findConsentsAuditPaginated: mockFindConsentsAuditPaginated,
             findContentConsentGrantsAuditPaginated:
               mockFindContentConsentGrantsAuditPaginated,
@@ -44,6 +46,60 @@ describe('LegalConsentsService', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  describe('findCurrentDocument', () => {
+    const row = {
+      id: 7,
+      countryId: null,
+      documentType: LegalDocumentType.PRIVACY_POLICY,
+      version: '2.0',
+      contentUrl: 'https://example.com/privacidad.pdf',
+      publishedAt: new Date('2026-01-01T00:00:00Z'),
+      createdBy: 'staff',
+    };
+    const publicView = {
+      documentType: row.documentType,
+      version: row.version,
+      contentUrl: row.contentUrl,
+      publishedAt: row.publishedAt,
+    };
+
+    it('prefiere la versión del país y devuelve solo los campos públicos', async () => {
+      mockFindCurrentVersion.mockResolvedValue(row);
+
+      await expect(
+        service.findCurrentDocument(LegalDocumentType.PRIVACY_POLICY, 'PY'),
+      ).resolves.toEqual(publicView);
+      expect(mockFindCurrentVersion).toHaveBeenCalledTimes(1);
+      expect(mockFindCurrentVersion).toHaveBeenCalledWith(
+        LegalDocumentType.PRIVACY_POLICY,
+        'PY',
+      );
+    });
+
+    it('cae a la internacional cuando el país no tiene versión', async () => {
+      mockFindCurrentVersion
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(row);
+
+      await expect(
+        service.findCurrentDocument(LegalDocumentType.PRIVACY_POLICY, 'PY'),
+      ).resolves.toEqual(publicView);
+      expect(mockFindCurrentVersion).toHaveBeenLastCalledWith(
+        LegalDocumentType.PRIVACY_POLICY,
+        null,
+      );
+    });
+
+    it('sin país consulta solo la internacional y lanza 404 si no hay', async () => {
+      mockFindCurrentVersion.mockResolvedValue(null);
+
+      await expect(
+        service.findCurrentDocument(LegalDocumentType.PRIVACY_POLICY),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindCurrentVersion).toHaveBeenCalledTimes(1);
+    });
+  });
 
   describe('findPendingForUser', () => {
     it('debe retornar las versiones pendientes del usuario', async () => {
@@ -149,14 +205,14 @@ describe('LegalConsentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('debe lanzar ConflictException si quien revoca no es el dueño del contenido', async () => {
+    it('DEF-BE-076: debe lanzar NotFoundException (no 409) si quien revoca no es el dueño del contenido', async () => {
       // Arrange
       mockFindActiveContentGrantByReferenceId.mockResolvedValue(grant);
 
       // Act & Assert
       await expect(
         service.revokeContentConsent(999, 'content-ref'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(NotFoundException);
       expect(mockRevokeContentGrant).not.toHaveBeenCalled();
     });
 

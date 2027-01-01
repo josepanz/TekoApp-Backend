@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentStatus, PaymentMethod, PaymentProvider } from '@prisma/client';
 import { TipResponseDTO } from '@api/tips/dtos/response';
+import { RefundOutcomeResponseDTO } from './refund-outcome.response.dto';
 
 export class PaymentDetailResponseDTO {
   @ApiProperty({
@@ -88,7 +89,26 @@ export class PaymentDetailResponseDTO {
   @ApiPropertyOptional()
   refundDetails?: Record<string, unknown> | null;
 
-  @ApiProperty({ example: 0 })
+  @ApiPropertyOptional({
+    example: 'dinelco',
+    nullable: true,
+    description:
+      'Pasarela que procesa el cobro (null = aún sin sesión de checkout)',
+  })
+  gatewayProvider?: string | null;
+
+  @ApiPropertyOptional({
+    type: RefundOutcomeResponseDTO,
+    description: 'Solo en la respuesta de POST /payments/:id/refund',
+  })
+  refund?: RefundOutcomeResponseDTO;
+
+  @ApiProperty({
+    example: 5000,
+    description:
+      'Comisión de plataforma en moneda (PYG). Se calcula con PlatformCommissionConfig.percentage en ' +
+      'PUNTOS PORCENTUALES (5 = 5 %): 100.000 * 5 / 100 = 5.000, más fixedAmount y con min/max (DEF-BE-051).',
+  })
   platformFee!: number;
 
   @ApiPropertyOptional({

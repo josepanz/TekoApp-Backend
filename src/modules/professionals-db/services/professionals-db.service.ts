@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import {
+  AuditLogs,
   Prisma,
   ProfessionalStatus,
   ServiceStatus,
@@ -29,6 +31,21 @@ import {
 } from '../types/professionals-db.type';
 
 import { t } from '@common/i18n/i18n.helper';
+
+export interface ProfessionalStatusActor {
+  id: number;
+  referenceId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface ProfessionalStatusStaffActor {
+  referenceId: string;
+  email: string | null;
+  displayName: string | null;
+}
+
 @Injectable()
 export class ProfessionalsDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -46,9 +63,7 @@ export class ProfessionalsDbService {
       where: { userId },
     });
     if (existing)
-      throw new BadRequestException(
-        t('professionals.USER_ALREADY_PROFESSIONAL'),
-      );
+      throw new ConflictException(t('professionals.USER_ALREADY_PROFESSIONAL'));
 
     const category = await this.prisma.extended.category.findUnique({
       where: { id: dto.categoryId },
@@ -74,6 +89,7 @@ export class ProfessionalsDbService {
     const where: Prisma.ProfessionalsWhereInput = { isActive: true };
 
     if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.onlyApproved) where.status = ProfessionalStatus.APPROVED;
     if (filters.isAvailable !== undefined)
       where.isAvailable = filters.isAvailable;
     if (filters.minRating) where.averageRating = { gte: filters.minRating };
@@ -150,11 +166,52 @@ export class ProfessionalsDbService {
     });
   }
 
+  /**
+   * Listado de staff: incluye todos los estados y los inactivos. La búsqueda es `ILIKE %término%`
+   * (no usa índices B-tree); con el volumen actual no justifica `pg_trgm`.
+   */
+  async findManyForAdmin(params: {
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: ProfessionalStatus;
+  }): Promise<{ data: ProfessionalWithRelations[]; total: number }> {
+    const mode = Prisma.QueryMode.insensitive;
+    const terms = params.search?.split(/\s+/).filter(Boolean) ?? [];
+    const where: Prisma.ProfessionalsWhereInput = {
+      status: params.status,
+      AND: terms.map((term) => ({
+        user: {
+          OR: [
+            { firstName: { contains: term, mode } },
+            { lastName: { contains: term, mode } },
+            { email: { contains: term, mode } },
+            { documentNumber: { contains: term, mode } },
+          ],
+        },
+      })),
+    };
+
+    const [data, total] = await this.prisma.extended.$transaction([
+      this.prisma.extended.professionals.findMany({
+        where,
+        include: professionalWithRelationsInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (params.page - 1) * params.pageSize,
+        take: params.pageSize,
+      }),
+      this.prisma.extended.professionals.count({ where }),
+    ]);
+
+    return { data, total };
+  }
+
   async findNearby(
     latitude: number,
     longitude: number,
     radius = 10,
     categoryId?: number,
+    onlyApproved = false,
   ): Promise<ProfessionalWithRelations[]> {
     const latRange = radius / 111;
     const lngRange = radius / (111 * Math.cos((latitude * Math.PI) / 180));
@@ -162,6 +219,7 @@ export class ProfessionalsDbService {
     const where: Prisma.ProfessionalsWhereInput = {
       isAvailable: true,
       isActive: true,
+      ...(onlyApproved && { status: ProfessionalStatus.APPROVED }),
       currentLatitude: { gte: latitude - latRange, lte: latitude + latRange },
       currentLongitude: {
         gte: longitude - lngRange,
@@ -260,6 +318,79 @@ export class ProfessionalsDbService {
     return result.count;
   }
 
+  /**
+   * Transiciones de estado de un profesional, tomadas de `audit_logs` (las escribe el trigger de
+   * auditoría): solo UPDATE donde `old_data.status != new_data.status`, más recientes primero.
+   * El filtro se arma con los pares (from, to) del enum porque Prisma no compara dos paths JSON entre sí.
+   * `actors` resuelve `changed_by` (referenceId; filas viejas pueden traer el id numérico) a usuarios
+   * y `staffActors` al staff externo.
+   */
+  async findStatusHistory(
+    professionalId: number,
+    page: number,
+    pageSize: number,
+  ): Promise<{
+    rows: AuditLogs[];
+    total: number;
+    actors: ProfessionalStatusActor[];
+    staffActors: ProfessionalStatusStaffActor[];
+  }> {
+    const statuses = Object.values(ProfessionalStatus);
+    const where: Prisma.AuditLogsWhereInput = {
+      tableName: 'professionals',
+      recordId: String(professionalId),
+      operationType: 'UPDATE',
+      OR: statuses.flatMap((from) =>
+        statuses
+          .filter((to) => to !== from)
+          .map((to) => ({
+            AND: [
+              { oldData: { path: ['status'], equals: from } },
+              { newData: { path: ['status'], equals: to } },
+            ],
+          })),
+      ),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.extended.auditLogs.findMany({
+        where,
+        orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.extended.auditLogs.count({ where }),
+    ]);
+
+    const changedBy = [...new Set(rows.map((r) => r.changedBy))];
+    const numericIds = changedBy.filter((c) => /^\d+$/.test(c)).map(Number);
+    if (!changedBy.length) {
+      return { rows, total, actors: [], staffActors: [] };
+    }
+    const [actors, staffActors] = await Promise.all([
+      this.prisma.extended.users.findMany({
+        where: {
+          OR: [
+            { referenceId: { in: changedBy } },
+            ...(numericIds.length ? [{ id: { in: numericIds } }] : []),
+          ],
+        },
+        select: {
+          id: true,
+          referenceId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+        },
+      }),
+      // Staff del emisor externo: no es usuario de la app.
+      this.prisma.extended.staffMembers.findMany({
+        where: { referenceId: { in: changedBy } },
+        select: { referenceId: true, email: true, displayName: true },
+      }),
+    ]);
+    return { rows, total, actors, staffActors };
+  }
+
   async findServices(
     professionalId: number,
     query: PaginationQueryDTO & Record<string, unknown>,
@@ -333,6 +464,7 @@ export class ProfessionalsDbService {
   async searchBySkills(
     skills: string[],
     query: PaginationQueryDTO & Record<string, unknown>,
+    onlyApproved = false,
   ): Promise<{
     data: ProfessionalWithRelations[];
     pagination: PaginationResponseDTO;
@@ -340,6 +472,7 @@ export class ProfessionalsDbService {
     const where: Prisma.ProfessionalsWhereInput = {
       isActive: true,
       skills: { hasSome: skills },
+      ...(onlyApproved && { status: ProfessionalStatus.APPROVED }),
     };
 
     return PrismaPaginationUtil.paginate<ProfessionalWithRelations>(
@@ -357,10 +490,12 @@ export class ProfessionalsDbService {
   async getTopRated(
     categoryId?: number,
     limit = 10,
+    onlyApproved = false,
   ): Promise<ProfessionalWithRelations[]> {
     const where: Prisma.ProfessionalsWhereInput = {
       isActive: true,
       averageRating: { gt: 0 },
+      ...(onlyApproved && { status: ProfessionalStatus.APPROVED }),
     };
     if (categoryId) where.categoryId = categoryId;
 

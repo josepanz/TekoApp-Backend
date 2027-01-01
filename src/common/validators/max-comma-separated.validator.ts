@@ -7,9 +7,7 @@ import {
 import { t } from '@common/i18n/i18n.helper';
 
 @ValidatorConstraint({ name: 'maxCommaSeparated', async: false })
-export class MaxCommaSeparatedConstraint
-  implements ValidatorConstraintInterface
-{
+export class MaxCommaSeparatedConstraint implements ValidatorConstraintInterface {
   validate(value: unknown, args: ValidationArguments) {
     if (typeof value !== 'string') return false;
 

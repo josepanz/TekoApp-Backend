@@ -151,4 +151,31 @@ describe('mapRatingToResponse', () => {
     expect(result[0].userName).toBe('Juan Pérez');
     expect(result[1].userName).toBeNull();
   });
+
+  it('DEF-BE-063: no debe filtrar al autor anónimo por createdBy ni lastChangedBy', () => {
+    // Arrange
+    const rating = buildRating({
+      isAnonymous: true,
+      createdBy: '1',
+      lastChangedBy: '1',
+    });
+
+    // Act
+    const result = mapRatingToResponse(rating, strangerViewer);
+
+    // Assert
+    expect(result.createdBy).toBeNull();
+    expect(
+      (result as unknown as Record<string, unknown>).lastChangedBy,
+    ).toBeNull();
+  });
+
+  it('DEF-BE-063: el propio autor y el staff conservan createdBy en una calificación anónima', () => {
+    // Arrange
+    const rating = buildRating({ isAnonymous: true, createdBy: '1' });
+
+    // Act & Assert
+    expect(mapRatingToResponse(rating, authorViewer).createdBy).toBe('1');
+    expect(mapRatingToResponse(rating, privilegedViewer).createdBy).toBe('1');
+  });
 });

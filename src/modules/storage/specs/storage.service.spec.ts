@@ -1,6 +1,7 @@
 /* eslint-disable */
 import {
   DeleteObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -108,5 +109,46 @@ describe('StorageService', () => {
     expect((s3.send as jest.Mock).mock.calls[0][0]).toBeInstanceOf(
       DeleteObjectCommand,
     );
+  });
+
+  it('borra todos los objetos de un prefijo recorriendo las páginas', async () => {
+    const send = jest.fn(async (command: unknown) => {
+      if (!(command instanceof ListObjectsV2Command)) return {};
+      return command.input.ContinuationToken
+        ? { Contents: [{ Key: 'docs/ref/b.pdf' }], IsTruncated: false }
+        : {
+            Contents: [{ Key: 'docs/ref/a.pdf' }],
+            IsTruncated: true,
+            NextContinuationToken: 'pagina-2',
+          };
+    });
+    const service = new StorageService(
+      { send } as unknown as S3Client,
+      options,
+    );
+
+    await service.deleteByPrefix('docs/ref/');
+
+    const deleted = send.mock.calls
+      .map((call) => call[0])
+      .filter((command) => command instanceof DeleteObjectCommand)
+      .map((command) => (command as DeleteObjectCommand).input.Key);
+    expect(deleted).toEqual(['docs/ref/a.pdf', 'docs/ref/b.pdf']);
+  });
+
+  it('rechaza un prefijo que no termina en una carpeta', async () => {
+    const send = jest.fn();
+    const service = new StorageService(
+      { send } as unknown as S3Client,
+      options,
+    );
+
+    await expect(service.deleteByPrefix('docs/ref')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(service.deleteByPrefix('')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 });
