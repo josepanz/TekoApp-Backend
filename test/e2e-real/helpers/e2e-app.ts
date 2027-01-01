@@ -171,7 +171,7 @@ export async function login(
  * los links anteriores (y llega después de responder), así que reintenta hasta dar con el vigente.
  */
 export async function verifyEmail(http: Http, email: string): Promise<void> {
-  const url = `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`;
+  const url = `http://localhost:18025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`;
   for (let i = 0; i < 50; i++) {
     const { items } = (await (await fetch(url)).json()) as { items: any[] };
     for (const item of items) {

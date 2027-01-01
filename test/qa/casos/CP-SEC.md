@@ -86,7 +86,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Los 3 primeros fallos responden 401 y el 4.º 429 con `errorCode` ACCOUNT_TEMPORARILY_LOCKED, header `Retry-After` (≈300 s) y `details.retryAfter`; el usuario nunca pasa a status BLOCKED; `lockCount` = 1; llega a MailHog el aviso «Bloqueamos tu acceso temporalmente». |
@@ -101,7 +101,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Con el bloqueo vigente, tanto la contraseña correcta como una incorrecta responden 429 con Retry-After; `attempts`, `lockCount` y `lockedUntil` no cambian (no se cuenta el intento ni se renueva el bloqueo). |
@@ -116,7 +116,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Con `lockedUntil` en el pasado el login correcto responde 200 y la credencial queda con `attempts` 0, `lockCount` 0 y `lockedUntil` null. |
@@ -131,7 +131,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Tras expirar el primer bloqueo, 4 nuevos fallos dan 429 con Retry-After ≈600 s y `lockCount` = 2 (backoff exponencial 5, 10, 20... min con tope de 24 h). |

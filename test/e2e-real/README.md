@@ -35,7 +35,7 @@ espera el healthcheck (200, o 503 solo por `storage_disk`) y recién entonces im
   `localhost`/`127.0.0.1`, si `DATABASE_URL` usa el puerto 5432 (Postgres nativo de Windows) o si
   `.env.e2e` no define alguna clave de `.env.example` (se leería de `.env`).
 - Puertos propios: Postgres 55432, Mongo 57017, Redis 56379, MinIO 59000 (consola 59001),
-  MailHog SMTP 51025 / UI 58025. Contenedores `tekoapp-e2e-*`.
+  MailHog SMTP 51025 / UI 18025. Contenedores `tekoapp-e2e-*`.
 - Claves RSA (JWT) y VAPID se generan en cada corrida; no se commitean ni se guardan.
 - Stripe: claves `sk_test_*` stub. FCM/Twilio: stub (FCM degrada a "deshabilitado"). Email: MailHog.
 - `RATE_LIMIT_MULTIPLIER` (1000 en `.env.e2e`) escala los `max` del rate limit; se IGNORA con

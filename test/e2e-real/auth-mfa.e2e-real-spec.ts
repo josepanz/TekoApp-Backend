@@ -48,7 +48,7 @@ const cookiesOf = (res: { headers: any }): string[] =>
 
 /** Cuerpos de los correos a `email`, decodificados de quoted-printable. */
 async function mailsTo(email: string): Promise<string[]> {
-  const url = `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`;
+  const url = `http://localhost:18025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`;
   const { items } = (await (await fetch(url)).json()) as { items: any[] };
   return items.map((item) =>
     Buffer.from(

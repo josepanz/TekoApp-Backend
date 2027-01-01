@@ -29,7 +29,7 @@ se declara como "No automatizado / Brecha".
 | Entorno | Uso | Notas |
 |---|---|---|
 | Local (unit) | Jest en la máquina del desarrollador/agente | Node 22; sin red |
-| Compose e2e (`tekoapp-e2e`) | Smoke real | Puertos propios: Postgres 55432, Mongo 57017, Redis 56379, MinIO 59000, MailHog 51025/58025. Volúmenes descartables (`down -v`). Claves RSA/VAPID generadas por corrida. Stripe `sk_test_*` stub, FCM/Twilio stub, email a MailHog. `RATE_LIMIT_MULTIPLIER=1000` solo en `.env.e2e` |
+| Compose e2e (`tekoapp-e2e`) | Smoke real | Puertos propios: Postgres 55432, Mongo 57017, Redis 56379, MinIO 59000, MailHog 51025/18025. Volúmenes descartables (`down -v`). Claves RSA/VAPID generadas por corrida. Stripe `sk_test_*` stub, FCM/Twilio stub, email a MailHog. `RATE_LIMIT_MULTIPLIER=1000` solo en `.env.e2e` |
 | CI (GitHub Actions, `pipeline.yml`) | lint, `pnpm test --coverage=false`, build, scan, deploy | El e2e real NO corre en CI (nightly previsto en la oleada W7) |
 
 Prohibido: ejecutar pruebas contra Supabase o cualquier base compartida; el `.env` del repo la apunta y ningún script e2e lo lee.
@@ -37,7 +37,7 @@ Prohibido: ejecutar pruebas contra Supabase o cualquier base compartida; el `.en
 ## 4. Criterios de entrada
 
 - Rama sin cambios sin commitear que afecten lo probado; `pnpm install` al día; `pnpm check:types` sin errores.
-- Para e2e: Docker corriendo (`docker info` responde) y puertos 55432/57017/56379/59000/51025/58025/58025 libres; `.env.e2e` presente (se crea desde `.env.e2e.example`).
+- Para e2e: Docker corriendo (`docker info` responde) y puertos 55432/57017/56379/59000/51025/18025 libres; `.env.e2e` presente (se crea desde `.env.e2e.example`).
 - Para e2e: `assertSafeEnv` sin abortar (ninguna conexión a Supabase/pooler, host local, puerto distinto de 5432).
 
 ## 5. Criterios de salida
