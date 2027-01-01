@@ -1,3 +1,7 @@
+## 2.1.0-develop.36 (2027-01-01)
+
+* fix(deps): actualizar transitivas con alertas de Dependabot (#107) ([a59ba73](https://github.com/tekoapp/TekoApp-Backend/commit/a59ba73)), closes [#107](https://github.com/tekoapp/TekoApp-Backend/issues/107)
+
 ## 2.1.0-develop.35 (2027-01-01)
 
 * chore(release): 1.0.0-qa.8 [skip ci] ([2d56cb9](https://github.com/tekoapp/TekoApp-Backend/commit/2d56cb9))
