@@ -16,5 +16,8 @@
   "MFA_DISABLED_SUBJECT": "You disabled two-step verification",
   "MFA_DISABLED_MESSAGE": "Your account now signs in with the password only. If it was not you, change your password and contact us right away.",
   "MFA_RECOVERY_CODE_USED_SUBJECT": "A recovery code was used",
-  "MFA_RECOVERY_CODE_USED_MESSAGE": "One of your recovery codes was used and will not work again. If it was not you, change your password and contact us right away."
+  "MFA_RECOVERY_CODE_USED_MESSAGE": "One of your recovery codes was used and will not work again. If it was not you, change your password and contact us right away.",
+  "MFA_RESET_SUBJECT": "We reset your two-step verification",
+  "MFA_RESET_GREETING": "Hi, {name}!",
+  "MFA_RESET_MESSAGE": "Our support team turned off two-step verification on your account and closed your sessions. Sign in with your password and turn it on again. If you did not ask for this, change your password and contact us right away."
 }

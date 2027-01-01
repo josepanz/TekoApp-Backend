@@ -28,7 +28,13 @@ const ipKey = (req: Request): string => {
 };
 
 const userOrIpKey = (req: Request): string => {
-  const user = (req as Request & { user?: { id: string | number } }).user;
+  const user = (
+    req as Request & {
+      user?: { id: string | number; staffId?: number };
+    }
+  ).user;
+  // Todo el staff externo comparte un `id` centinela: su cupo va por `staffId`.
+  if (user?.staffId) return `staff:${user.staffId}`;
   return user?.id ? String(user.id) : ipKey(req);
 };
 
@@ -54,6 +60,11 @@ export const USER_RATE_LIMITS = {
   'service-accept': {
     envPrefix: 'SERVICE_ACCEPT_RATE_LIMIT',
     max: 30,
+    windowMinutes: 60,
+  },
+  'mfa-support': {
+    envPrefix: 'MFA_SUPPORT_RATE_LIMIT',
+    max: 20,
     windowMinutes: 60,
   },
 } as const;

@@ -1,3 +1,5 @@
+import { UsersMfaSupportService } from '@api/users/services/users-mfa-support.service';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
@@ -37,6 +39,8 @@ const mockStaffOperator = {
   referenceId: 'staff-ref',
 } as unknown as IUserDataOnJwt;
 
+const mockResetMfa = jest.fn();
+
 describe('AdminUsersController', () => {
   let controller: AdminUsersController;
 
@@ -59,11 +63,14 @@ describe('AdminUsersController', () => {
             unblock: mockUnblock,
           },
         },
+        { provide: UsersMfaSupportService, useValue: { reset: mockResetMfa } },
       ],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .overrideGuard(PermissionsGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(UserRateLimitGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
@@ -306,6 +313,20 @@ describe('AdminUsersController', () => {
       expect(mockUpdate).toHaveBeenCalledWith(2, dto, 'staff-ref');
       expect(mockBlock).toHaveBeenCalledWith(2, dto, 'staff-ref');
       expect(mockUnblock).toHaveBeenCalledWith(2, dto, 'staff-ref');
+    });
+  });
+
+  describe('resetMfa', () => {
+    it('debe pasar el motivo y el operador al servicio de soporte', async () => {
+      const operator = { referenceId: 'op' } as never;
+
+      await controller.resetMfa('ref', { reason: 'motivo válido' }, operator);
+
+      expect(mockResetMfa).toHaveBeenCalledWith(
+        'ref',
+        'motivo válido',
+        operator,
+      );
     });
   });
 });

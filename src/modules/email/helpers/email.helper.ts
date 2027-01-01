@@ -1,5 +1,5 @@
 import { escapeHtml } from '@common/helpers/escape-html.helper';
-import { t } from '@common/i18n/i18n.helper';
+import { SupportedLanguage, t } from '@common/i18n/i18n.helper';
 
 // Paleta de la Web de TekoApp. Sin imágenes ni fuentes remotas: muchos clientes de correo
 // las bloquean y no queremos depender de hosts externos.
@@ -113,6 +113,26 @@ export class EmailHelper {
       </p>
     `,
       'Este mensaje ha sido generado de forma automática a partir de tu actividad en TekoApp; favor no respondas el mismo.',
+    );
+  }
+
+  /** Aviso de seguridad en el idioma del destinatario, que puede no ser el del pedido. */
+  public static createMfaResetTemplate(
+    firstName: string,
+    lang: SupportedLanguage,
+  ): string {
+    const text = (key: string, args?: Record<string, unknown>) =>
+      escapeHtml(t(key, args, lang));
+    return EmailHelper.renderLayout(
+      `
+      <h2 style="${HEADING_STYLE}">${text('email.MFA_RESET_GREETING', { name: firstName })}</h2>
+      <h3 style="${SUBHEADING_STYLE}">${text('email.MFA_RESET_SUBJECT')}</h3>
+      <p style="${TEXT_STYLE}">
+        ${text('email.MFA_RESET_MESSAGE')}
+      </p>
+    `,
+      text('email.REGISTRATION_ATTEMPT_FOOTER'),
+      text('email.SUPPORT_NOTICE'),
     );
   }
 

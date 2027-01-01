@@ -1837,3 +1837,17 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
   cliente controla.
 - Los registros ya escritos no se corrigen.
 
+## Soporte y rotación de MFA (2027-01-01)
+
+Reemplaza la nota "no hay rotación de clave" de AUTH-2.
+
+- `POST /v1/admin/users/reference/{referenceId}/mfa/reset` (`user.mfa:reset` o `admin:all`, motivo obligatorio, cupo
+  `MFA_SUPPORT_RATE_LIMIT`): borra el MFA y sus códigos, revoca las sesiones (`ADMIN`) en la misma transacción y
+  avisa en el idioma del usuario. Nadie restablece el propio y una cuenta de staff exige `admin:all`. El motivo
+  queda en `audit_logs` junto con el actor. Los access tokens ya emitidos vencen solos, como al cambiar la
+  contraseña.
+- El secreto cifrado lleva el identificador de su clave (8 hex del SHA-256). `MFA_ENCRYPTION_KEYS_PREVIOUS` solo
+  descifra; cada acierto recifra y `POST /v1/admin/mfa/reencrypt` (`admin:all`) recorre el resto por lotes.
+- Los códigos de recuperación son HMAC y no se pueden recalcular: se aceptan con cualquier clave configurada y
+  `user_mfa.recovery_key_id` permite saber cuántas cuentas siguen dependiendo de una anterior.
+

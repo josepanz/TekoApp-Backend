@@ -285,6 +285,29 @@ código distinto de 0 si falla. Por defecto está apagado. Es para hostings sin 
 
 ---
 
+## Rotación de la clave de MFA
+
+`MFA_ENCRYPTION_KEY` cifra los secretos TOTP y firma los códigos de recuperación. Para cambiarla sin dejar a nadie
+afuera:
+
+1. Generar la clave nueva (`openssl rand -base64 32`).
+2. Desplegar con `MFA_ENCRYPTION_KEY=<nueva>` y `MFA_ENCRYPTION_KEYS_PREVIOUS=<anterior>` (varias separadas por coma).
+   Desde ese momento se descifra con cualquiera y se cifra con la nueva; cada acierto recifra la fila.
+3. Recifrar el resto: `POST /tekoapp-backend/api/v1/admin/mfa/reencrypt` (staff con `admin:all`). Es idempotente y
+   responde `{ scanned, reencrypted, failed, staleRecoveryCodeAccounts }`.
+4. Quitar la clave anterior solo con `failed: 0`. De los códigos de recuperación se guarda únicamente el HMAC, así que
+   no se recalculan: los de las `staleRecoveryCodeAccounts` dejan de valer al quitarla (esas personas los regeneran
+   desde su cuenta antes, o entran con TOTP).
+
+No volver a una versión sin rotación después de activar, confirmar o recifrar un MFA: no lee el formato
+`idClave:...` de los secretos nuevos.
+
+Si alguien perdió su segundo factor, soporte lo restablece con
+`POST /tekoapp-backend/api/v1/admin/users/reference/{referenceId}/mfa/reset` (permiso `user.mfa:reset`, motivo
+obligatorio): se cierran sus sesiones, queda en `audit_logs` y le llega un correo.
+
+---
+
 ## Despliegue en Producción (Kubernetes / K3s)
 
 TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
