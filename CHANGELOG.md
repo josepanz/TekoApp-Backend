@@ -1,3 +1,7 @@
+## 2.1.0-develop.40 (2027-01-01)
+
+* fix(deps): actualizar minimatch y glob por alertas de Dependabot (#112) ([8573fc4](https://github.com/tekoapp/TekoApp-Backend/commit/8573fc4)), closes [#112](https://github.com/tekoapp/TekoApp-Backend/issues/112)
+
 ## 2.1.0-develop.39 (2027-01-01)
 
 * feat(auth): restablecer el MFA desde soporte y rotar su clave de cifrado (#111) ([cbd5d0f](https://github.com/tekoapp/TekoApp-Backend/commit/cbd5d0f)), closes [#111](https://github.com/tekoapp/TekoApp-Backend/issues/111)
