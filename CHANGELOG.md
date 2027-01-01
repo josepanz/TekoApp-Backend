@@ -1,3 +1,11 @@
+## 2.1.0-develop.35 (2027-01-01)
+
+* chore(release): 1.0.0-qa.8 [skip ci] ([2d56cb9](https://github.com/tekoapp/TekoApp-Backend/commit/2d56cb9))
+* chore(sync): incorporar qa en develop antes de la promoción ([c2017dc](https://github.com/tekoapp/TekoApp-Backend/commit/c2017dc))
+* chore(sync): incorporar qa en develop antes de la promoción ([0628618](https://github.com/tekoapp/TekoApp-Backend/commit/0628618))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general ([efadfaa](https://github.com/tekoapp/TekoApp-Backend/commit/efadfaa))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#86) ([8a80779](https://github.com/tekoapp/TekoApp-Backend/commit/8a80779)), closes [#86](https://github.com/tekoapp/TekoApp-Backend/issues/86) [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 2.1.0-develop.34 (2026-12-31)
 
 * feat(security): captcha en pago y alta de servicio y límites por usuario, búsquedas y listados (#96) ([c21d952](https://github.com/tekoapp/TekoApp-Backend/commit/c21d952)), closes [#96](https://github.com/tekoapp/TekoApp-Backend/issues/96)
