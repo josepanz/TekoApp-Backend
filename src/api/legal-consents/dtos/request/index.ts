@@ -7,3 +7,4 @@ export * from './get-legal-document-versions.query.dto';
 export * from './upsert-retention-policy.request.dto';
 export * from './get-legal-consents-audit.query.dto';
 export * from './get-content-consent-grants-audit.query.dto';
+export * from './get-current-legal-document.query.dto';

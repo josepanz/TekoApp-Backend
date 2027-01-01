@@ -39,5 +39,3 @@ export const IMAGE_PROCESSING = {
   thumbnailHeight: 150,
   thumbnailQuality: 70,
 } as const;
-
-export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB

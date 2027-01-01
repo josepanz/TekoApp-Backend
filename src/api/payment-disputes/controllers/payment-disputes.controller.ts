@@ -16,7 +16,7 @@ import { PaymentIdParamDTO } from '@api/payments/dtos/request';
 import { PaymentDisputesService } from '../services/payment-disputes.service';
 import {
   CreateDisputeRequestDTO,
-  DisputeReferenceParamDTO,
+  WithdrawDisputeParamsDTO,
 } from '../dtos/request';
 import { DisputeResponseDTO, DisputesListResponseDTO } from '../dtos/response';
 import {
@@ -63,14 +63,9 @@ export class PaymentDisputesController {
   @HttpCode(HttpStatus.OK)
   @ApiWithdrawDispute()
   async withdraw(
-    @Param() param: PaymentIdParamDTO,
-    @Param() disputeParam: DisputeReferenceParamDTO,
+    @Param() param: WithdrawDisputeParamsDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<DisputeResponseDTO> {
-    return this.service.withdraw(
-      param.id,
-      disputeParam.referenceId,
-      req.user.id,
-    );
+    return this.service.withdraw(param.id, param.referenceId, req.user.id);
   }
 }

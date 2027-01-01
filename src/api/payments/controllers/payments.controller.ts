@@ -6,47 +6,48 @@ import {
   Delete,
   Body,
   Param,
-  Query,
   HttpCode,
   HttpStatus,
   UseGuards,
   Request,
+  Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@auth/guards/permissions.guard';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CheckoutSessionCaptchaGuard } from '../guards/checkout-session-captcha.guard';
 import { PaymentApiService } from '../services/payments.service';
+import { PaymentGatewayFlowService } from '../services/payment-gateway-flow.service';
 import {
   CreatePaymentDto,
   UpdatePaymentDto,
-  RefundPaymentDto,
   UpdatePaymentMethodDto,
   PaymentIdParamDTO,
   PaymentMethodIdParamDTO,
-  PaymentListQueryDTO,
-  PaymentSummaryQueryDTO,
-  PaymentTrendsQueryDTO,
   CreatePaymentMethodRequestDTO,
+  ReceivedPaymentsQueryDTO,
+  ReceivedPaymentParamDTO,
 } from '../dtos/request';
 import {
   PaymentDetailResponseDTO,
+  CheckoutSessionResponseDTO,
+  PaymentStatusResponseDTO,
   PaymentMethodDetailResponseDTO,
-  PaymentSummaryResponseDTO,
-  PaymentTrendsResponseDTO,
+  ReceivedPaymentResponseDTO,
+  ReceivedPaymentsListResponseDTO,
 } from '../dtos/response';
 import {
   ApiCreatePayment,
-  ApiGetPayments,
   ApiGetMyPayments,
-  ApiGetPaymentSummary,
-  ApiGetPaymentTrends,
   ApiGetPaymentById,
+  ApiListReceivedPayments,
+  ApiGetReceivedPayment,
   ApiUpdatePayment,
   ApiCancelPayment,
-  ApiRefundPayment,
+  ApiCreateCheckoutSession,
+  ApiGetPaymentStatus,
   ApiGetPaymentMethods,
   ApiCreatePaymentMethod,
   ApiUpdatePaymentMethod,
@@ -57,9 +58,14 @@ import {
 @Controller('payments')
 @UseGuards(JwtAuthGuard)
 export class PaymentController {
-  constructor(private readonly apiService: PaymentApiService) {}
+  constructor(
+    private readonly apiService: PaymentApiService,
+    private readonly gatewayFlow: PaymentGatewayFlowService,
+  ) {}
 
   @Post()
+  @UseGuards(CaptchaGuard)
+  @CaptchaAction('payment')
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatePayment()
   async create(
@@ -69,47 +75,7 @@ export class PaymentController {
     return this.apiService.createPayment(req.user.id, dto);
   }
 
-  // Listado sin scope (acepta cualquier userId/professionalId por query) — solo staff con
-  // permiso de auditoría, mismo criterio que `RatingsController.findAll`. El listado propio del
-  // usuario autenticado es `GET /payments/me`, más abajo.
-  @Get()
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @ApiGetPayments()
-  async findAll(
-    @Query() query: PaymentListQueryDTO,
-  ): Promise<PaymentDetailResponseDTO[]> {
-    return this.apiService.getPayments(
-      query.userId,
-      query.professionalId,
-      query.status,
-    );
-  }
-
-  @Get('summary')
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @ApiGetPaymentSummary()
-  async getSummary(
-    @Query() query: PaymentSummaryQueryDTO,
-  ): Promise<PaymentSummaryResponseDTO> {
-    return this.apiService.getMetricsSummary(
-      query.userId,
-      query.professionalId,
-    );
-  }
-
-  @Get('trends')
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @ApiGetPaymentTrends()
-  async getTrends(
-    @Query() query: PaymentTrendsQueryDTO,
-  ): Promise<PaymentTrendsResponseDTO> {
-    return this.apiService.getMetricsTrends(query.days, query.userId);
-  }
-
-  // `methods`/`me` DEBEN ir antes de `:id` — de lo contrario `GET /payments/methods` o
+  // `methods`/`me`/`received` DEBEN ir antes de `:id` — de lo contrario `GET /payments/methods` o
   // `GET /payments/me` matchean `findOne(:id='methods'|'me')` primero (Express/Nest registran
   // rutas GET en orden de declaración).
   @Get('methods')
@@ -128,6 +94,24 @@ export class PaymentController {
     return this.apiService.getPayments(req.user.id);
   }
 
+  @Get('received')
+  @ApiListReceivedPayments()
+  async findReceived(
+    @Query() query: ReceivedPaymentsQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<ReceivedPaymentsListResponseDTO> {
+    return this.apiService.listReceivedPayments(req.user.id, query);
+  }
+
+  @Get('received/:referenceId')
+  @ApiGetReceivedPayment()
+  async findReceivedOne(
+    @Param() param: ReceivedPaymentParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<ReceivedPaymentResponseDTO> {
+    return this.apiService.getReceivedPayment(req.user.id, param.referenceId);
+  }
+
   @Get(':id')
   @ApiGetPaymentById()
   async findOne(
@@ -142,8 +126,9 @@ export class PaymentController {
   async update(
     @Param() param: PaymentIdParamDTO,
     @Body() dto: UpdatePaymentDto,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<PaymentDetailResponseDTO> {
-    return this.apiService.updatePayment(param.id, dto);
+    return this.apiService.updatePayment(param.id, dto, req.user.id);
   }
 
   @Post(':id/cancel')
@@ -156,17 +141,25 @@ export class PaymentController {
     return this.apiService.cancelPayment(param.id, req.user.id);
   }
 
-  @Post(':id/refund')
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
-  @ApiRefundPayment()
-  async refund(
+  @Post(':id/checkout-session')
+  @UseGuards(CheckoutSessionCaptchaGuard)
+  @CaptchaAction('payment')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiCreateCheckoutSession()
+  async createCheckoutSession(
     @Param() param: PaymentIdParamDTO,
-    @Body() dto: RefundPaymentDto,
     @Request() req: { user: IUserDataOnJwt },
-  ): Promise<PaymentDetailResponseDTO> {
-    return this.apiService.refundPayment(param.id, dto, req.user.id);
+  ): Promise<CheckoutSessionResponseDTO> {
+    return this.gatewayFlow.createCheckoutSession(param.id, req.user);
+  }
+
+  @Get(':id/status')
+  @ApiGetPaymentStatus()
+  async getStatus(
+    @Param() param: PaymentIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
+  ): Promise<PaymentStatusResponseDTO> {
+    return this.gatewayFlow.getStatus(param.id, req.user);
   }
 
   // --- MÉTODOS DE PAGO ---

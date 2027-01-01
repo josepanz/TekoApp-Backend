@@ -1,18 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import type { Response } from 'express';
-
-import { Users } from '@prisma/client';
+import type { Request, Response } from 'express';
 
 import { AuthApiController } from './auth-api.controller';
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CaptchaService } from '@modules/captcha/services/captcha.service';
 import { IAuthenticatedRequest } from '@api/auth/interfaces';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
-import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import * as DTO from '@api/auth/dtos';
 
@@ -20,6 +19,7 @@ const passGuard = { canActivate: jest.fn().mockReturnValue(true) };
 
 // Mock functions independientes — evitan @typescript-eslint/unbound-method
 const mockHandleLogin = jest.fn();
+const mockHandleMfaLogin = jest.fn();
 const mockCreatePasswordWithToken = jest.fn();
 const mockUpdatePassword = jest.fn();
 const mockChangeExpiredPassword = jest.fn();
@@ -29,15 +29,18 @@ const mockPublicKey = jest.fn();
 const mockMe = jest.fn();
 const mockUpdateMe = jest.fn();
 const mockRefreshAccessToken = jest.fn();
+const mockLogout = jest.fn();
+const mockClearSession = jest.fn();
 const mockScope = jest.fn();
-const mockUserVerify = jest.fn();
-const mockUserVerificationStatus = jest.fn();
+const mockPublicConfig = jest.fn();
+const mockVerifyEmail = jest.fn();
 const mockSendVerificationEmail = jest.fn();
 const mockSendPasswordCreationEmail = jest.fn();
 const mockSendPasswordResetEmail = jest.fn();
 
 const mockSetAccessToken = jest.fn();
 const mockSetRefreshToken = jest.fn();
+const mockSetRotatedRefreshToken = jest.fn();
 
 describe('AuthApiController', () => {
   let controller: AuthApiController;
@@ -53,6 +56,7 @@ describe('AuthApiController', () => {
           provide: AuthApiService,
           useValue: {
             handleLogin: mockHandleLogin,
+            handleMfaLogin: mockHandleMfaLogin,
             createPasswordWithToken: mockCreatePasswordWithToken,
             updatePassword: mockUpdatePassword,
             changeExpiredPassword: mockChangeExpiredPassword,
@@ -62,19 +66,25 @@ describe('AuthApiController', () => {
             me: mockMe,
             updateMe: mockUpdateMe,
             refreshAccessToken: mockRefreshAccessToken,
+            logout: mockLogout,
             scope: mockScope,
-            userVerify: mockUserVerify,
-            userVerificationStatus: mockUserVerificationStatus,
+            verifyEmail: mockVerifyEmail,
             sendVerificationEmail: mockSendVerificationEmail,
             sendPasswordCreationEmail: mockSendPasswordCreationEmail,
             sendPasswordResetEmail: mockSendPasswordResetEmail,
           },
         },
         {
+          provide: CaptchaService,
+          useValue: { publicConfig: mockPublicConfig },
+        },
+        {
           provide: AuthCookieService,
           useValue: {
             setAccessToken: mockSetAccessToken,
             setRefreshToken: mockSetRefreshToken,
+            setRotatedRefreshToken: mockSetRotatedRefreshToken,
+            clearSession: mockClearSession,
           },
         },
       ],
@@ -83,9 +93,9 @@ describe('AuthApiController', () => {
       .useValue(passGuard)
       .overrideGuard(PermissionsGuard)
       .useValue(passGuard)
-      .overrideGuard(BasicAuthGuard)
+      .overrideGuard(CaptchaGuard)
       .useValue(passGuard)
-      .overrideGuard(UserByEmailLoaderGuard)
+      .overrideGuard(ClientAuthGuard)
       .useValue(passGuard)
       .overrideGuard(AuthGuard('jwt-refresh'))
       .useValue(passGuard)
@@ -106,6 +116,7 @@ describe('AuthApiController', () => {
     };
     const req = {
       headers: { 'user-agent': 'Mozilla/5.0' },
+      ip: '10.0.0.9',
     } as unknown as Request;
 
     it('debe establecer accessToken y refreshToken via cookieService y retornar datos de sesión cuando el login es exitoso', async () => {
@@ -113,7 +124,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at-token',
         refreshToken: 'rt-token',
-        requiredNewPassword: false,
       });
 
       const result = await controller.login(
@@ -122,12 +132,15 @@ describe('AuthApiController', () => {
         res as unknown as Response,
       );
 
-      expect(mockHandleLogin).toHaveBeenCalledWith(dto, 'Mozilla/5.0');
+      expect(mockHandleLogin).toHaveBeenCalledWith(
+        dto,
+        'Mozilla/5.0',
+        '10.0.0.9',
+      );
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'at-token');
       expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt-token', false);
       expect(result).toEqual({
         login: true,
-        requiredNewPassword: false,
         accessToken: 'at-token',
       });
     });
@@ -137,7 +150,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at',
         refreshToken: 'rt',
-        requiredNewPassword: false,
       });
 
       await controller.login(
@@ -149,10 +161,42 @@ describe('AuthApiController', () => {
       expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt', true);
     });
 
+    it('debe devolver solo el desafío y no setear cookies cuando la cuenta tiene MFA', async () => {
+      mockHandleLogin.mockResolvedValue({ mfaRequired: true, mfaToken: 'm' });
+
+      const result = await controller.login(
+        dto,
+        req,
+        res as unknown as Response,
+      );
+
+      expect(result).toEqual({ mfaRequired: true, mfaToken: 'm' });
+      expect(mockSetAccessToken).not.toHaveBeenCalled();
+      expect(mockSetRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('debe abrir la sesión con cookies al completar el segundo factor', async () => {
+      mockHandleMfaLogin.mockResolvedValue({
+        login: true,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        rememberMe: true,
+      });
+
+      const result = await controller.loginMfa(
+        { mfaToken: 'm', code: '123456' },
+        req,
+        res as unknown as Response,
+      );
+
+      expect(result).toEqual({ login: true, accessToken: 'at' });
+      expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'at');
+      expect(mockSetRefreshToken).toHaveBeenCalledWith(res, 'rt', true);
+    });
+
     it('no debe llamar a setRefreshToken cuando el servicio no devuelve refreshToken', async () => {
       mockHandleLogin.mockResolvedValue({
         login: false,
-        requiredNewPassword: true,
       });
 
       await controller.login(dto, req, res as unknown as Response);
@@ -163,7 +207,6 @@ describe('AuthApiController', () => {
     it('no debe llamar a setAccessToken cuando el servicio no devuelve accessToken', async () => {
       mockHandleLogin.mockResolvedValue({
         login: false,
-        requiredNewPassword: true,
       });
 
       await controller.login(dto, req, res as unknown as Response);
@@ -176,7 +219,6 @@ describe('AuthApiController', () => {
         login: true,
         accessToken: 'at',
         refreshToken: 'rt',
-        requiredNewPassword: false,
       });
 
       await controller.login(
@@ -231,6 +273,7 @@ describe('AuthApiController', () => {
   // ── changePassword ─────────────────────────────────────────────────────────
 
   describe('changePassword', () => {
+    const sessionUser = { email: 'u@t.com' } as IUserDataOnJwt;
     const dto: DTO.UpdateUserPasswordDTO = {
       email: 'u@t.com',
       encryptedOldPassword: 'old',
@@ -243,20 +286,23 @@ describe('AuthApiController', () => {
         message: 'Actualizado.',
       });
 
-      const result = await controller.changePassword(dto);
+      const result = await controller.changePassword(dto, sessionUser);
 
-      expect(mockUpdatePassword).toHaveBeenCalledWith({
-        email: 'u@t.com',
-        encryptedOldPassword: 'old',
-        encryptedNewPassword: 'new',
-      });
+      expect(mockUpdatePassword).toHaveBeenCalledWith(
+        {
+          email: 'u@t.com',
+          encryptedOldPassword: 'old',
+          encryptedNewPassword: 'new',
+        },
+        'u@t.com',
+      );
       expect(result).toEqual({ success: true, message: 'Actualizado.' });
     });
 
     it('debe propagar errores del servicio', async () => {
       mockUpdatePassword.mockRejectedValue(new UnauthorizedException());
 
-      await expect(controller.changePassword(dto)).rejects.toThrow(
+      await expect(controller.changePassword(dto, sessionUser)).rejects.toThrow(
         UnauthorizedException,
       );
     });
@@ -422,6 +468,7 @@ describe('AuthApiController', () => {
       );
 
       expect(mockRefreshAccessToken).toHaveBeenCalledWith('old-rt');
+      expect(mockSetRotatedRefreshToken).not.toHaveBeenCalled();
       expect(mockSetAccessToken).toHaveBeenCalledWith(res, 'new-at');
       expect(result).toEqual({
         message: 'Token actualizado',
@@ -436,6 +483,34 @@ describe('AuthApiController', () => {
         controller.refreshToken(req, res as unknown as Response),
       ).rejects.toThrow(new UnauthorizedException('No se provee el token.'));
       expect(mockRefreshAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('debe setear la cookie de refresh rotada sin exponerla en el cuerpo', async () => {
+      const req = {
+        cookies: { refreshToken: 'old-rt' },
+        headers: {},
+      } as unknown as IAuthenticatedRequest;
+      const refreshExpiresAt = new Date(Date.now() + 60_000);
+      mockRefreshAccessToken.mockResolvedValue({
+        accessToken: 'new-at',
+        refreshToken: 'new-rt',
+        refreshExpiresAt,
+      });
+
+      const result = await controller.refreshToken(
+        req,
+        res as unknown as Response,
+      );
+
+      expect(mockSetRotatedRefreshToken).toHaveBeenCalledWith(
+        res,
+        'new-rt',
+        refreshExpiresAt,
+      );
+      expect(result).toEqual({
+        message: 'Token actualizado',
+        accessToken: 'new-at',
+      });
     });
 
     it('debe lanzar UnauthorizedException cuando cookies es undefined', async () => {
@@ -462,88 +537,78 @@ describe('AuthApiController', () => {
     });
   });
 
-  // ── userVerify ─────────────────────────────────────────────────────────────
+  // ── verifyEmail ────────────────────────────────────────────────────────────
 
-  describe('userVerify', () => {
-    it('debe invocar la verificación del usuario delegando el objeto user completo', async () => {
-      const user = { id: 1 } as unknown as Users;
-      mockUserVerify.mockResolvedValue(undefined);
+  describe('verifyEmail', () => {
+    it('debe delegar el token del link al servicio', async () => {
+      mockVerifyEmail.mockResolvedValue({ message: 'ok' });
 
-      await controller.userVerify(user);
-
-      expect(mockUserVerify).toHaveBeenCalledWith(user);
+      await expect(controller.verifyEmail({ token: 'link' })).resolves.toEqual({
+        message: 'ok',
+      });
+      expect(mockVerifyEmail).toHaveBeenCalledWith({ token: 'link' });
     });
   });
 
   // ── userVerificationStatus ─────────────────────────────────────────────────
 
-  describe('userVerificationStatus', () => {
-    it('debe retornar el estado de verificación usando el user del guard, no el query', async () => {
-      const query: DTO.VerificationStatusQueryDTO = { email: 'u@t.com' };
-      const user = { email: 'u@t.com' } as unknown as Users;
-      mockUserVerificationStatus.mockResolvedValue({
-        verified: true,
-        email: 'u@t.com',
-      });
+  // ── envíos de correo sin sesión ────────────────────────────────────────────
 
-      const result = await controller.userVerificationStatus(query, user);
+  describe.each([
+    ['sendVerificationEmail', mockSendVerificationEmail],
+    ['sendCreatePasswordEmail', mockSendPasswordCreationEmail],
+    ['sendPasswordResetEmail', mockSendPasswordResetEmail],
+  ] as const)('%s', (method, mock) => {
+    it('debe delegar solo el correo y retornar la confirmación del servicio', () => {
+      const accepted = { accepted: true, message: 'ok' };
+      mock.mockReturnValue(accepted);
 
-      expect(mockUserVerificationStatus).toHaveBeenCalledWith(user);
-      expect(result).toEqual({ verified: true, email: 'u@t.com' });
+      const result = controller[method]({ email: 'a@test.com' });
+
+      expect(result).toEqual(accepted);
+      expect(mock).toHaveBeenCalledWith('a@test.com');
     });
   });
 
-  // ── sendVerificationEmail ──────────────────────────────────────────────────
+  // ── logout ─────────────────────────────────────────────────────────────────
 
-  describe('sendVerificationEmail', () => {
-    it('debe invocar el servicio con email y user, y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 1 } as unknown as Users;
-      mockSendVerificationEmail.mockResolvedValue(undefined);
+  describe('logout', () => {
+    it('revoca el refresh de la cookie y limpia las cookies de sesión', async () => {
+      const req = {
+        cookies: { refreshToken: 'rt' },
+      } as unknown as IAuthenticatedRequest;
+      mockLogout.mockResolvedValue(undefined);
 
-      const result = await controller.sendVerificationEmail(dto, user);
+      await controller.logout(req, res as unknown as Response);
 
-      expect(mockSendVerificationEmail).toHaveBeenCalledWith('u@t.com', user);
-      expect(result).toEqual({
-        message: 'Email de verificación enviado correctamente.',
-      });
+      expect(mockLogout).toHaveBeenCalledWith('rt');
+      expect(mockClearSession).toHaveBeenCalledWith(res);
+    });
+
+    it('lanza UnauthorizedException si no hay cookie refreshToken', async () => {
+      const req = { cookies: {} } as unknown as IAuthenticatedRequest;
+
+      await expect(
+        controller.logout(req, res as unknown as Response),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockLogout).not.toHaveBeenCalled();
+    });
+
+    it('responde 204', () => {
+      const code = Reflect.getMetadata(
+        '__httpCode__',
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata
+        AuthApiController.prototype.logout,
+      ) as number;
+      expect(code).toBe(204);
     });
   });
 
-  // ── sendCreatePasswordEmail ────────────────────────────────────────────────
+  // CP-BE-CAP-017
+  it('captchaConfig devuelve la configuración pública', () => {
+    const config = { mode: 'off', siteKey: null, issuer: null, actions: {} };
+    mockPublicConfig.mockReturnValue(config);
 
-  describe('sendCreatePasswordEmail', () => {
-    it('debe invocar el servicio y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 2 } as unknown as Users;
-      mockSendPasswordCreationEmail.mockResolvedValue(undefined);
-
-      const result = await controller.sendCreatePasswordEmail(dto, user);
-
-      expect(mockSendPasswordCreationEmail).toHaveBeenCalledWith(
-        'u@t.com',
-        user,
-      );
-      expect(result).toEqual({
-        message: 'Email para creación de contraseña enviado correctamente.',
-      });
-    });
-  });
-
-  // ── sendPasswordResetEmail ─────────────────────────────────────────────────
-
-  describe('sendPasswordResetEmail', () => {
-    it('debe invocar el servicio y retornar el mensaje fijo de confirmación', async () => {
-      const dto: DTO.EmailSendRequestDTO = { email: 'u@t.com' };
-      const user = { id: 3 } as unknown as Users;
-      mockSendPasswordResetEmail.mockResolvedValue(undefined);
-
-      const result = await controller.sendPasswordResetEmail(dto, user);
-
-      expect(mockSendPasswordResetEmail).toHaveBeenCalledWith('u@t.com', user);
-      expect(result).toEqual({
-        message: 'Email para recuperación de cuenta enviado correctamente.',
-      });
-    });
+    expect(controller.captchaConfig()).toBe(config);
   });
 });

@@ -1,3 +1,4 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
@@ -38,7 +39,7 @@ export class AssignRolesToUserRequestDTO {
 export class GetUserRoleListQueryDTO extends PaginatedRequest<GetUserRoleListQueryDTO> {
   @ApiPropertyOptional({ description: 'Estado del permiso', example: true })
   @IsBoolean()
-  @Type(() => Boolean)
+  @BooleanQuery()
   @IsOptional()
   isActive?: boolean;
 

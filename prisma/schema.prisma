@@ -132,7 +132,10 @@ model Users {
   tips                    Tips[]
   disputesOpened          PaymentDisputes[]        @relation("DisputeOpenedBy")
   disputesAdjudicated     PaymentDisputes[]        @relation("DisputeAdjudicatedBy")
+  refundRequests          RefundRequests[]
   notificationPreferences NotificationPreferences?
+  sessions                UserSession[]
+  mfa                     UserMfa?
 
   @@unique([documentTypeId, documentNumber, email], name: "UK_users_document")
   @@map("users")
@@ -289,6 +292,10 @@ model UserCredentials {
   createdAt    DateTime  @default(now()) @map("created_at")
   expiredAt    DateTime? @map("expired_at")
   attempts     Int       @default(0) @map("attempts")
+  // DEF-BE-070: bloqueo TEMPORAL del login (backoff exponencial). `lockedUntil` null = sin bloqueo;
+  // `lockCount` cuenta bloqueos sucesivos sin un login correcto en el medio.
+  lockedUntil  DateTime? @map("locked_until")
+  lockCount    Int       @default(0) @map("lock_count")
 
   lastChangedAt   DateTime? @map("last_changed_at")
   createdBy       String?   @map("created_by")
@@ -303,22 +310,98 @@ model UserCredentials {
   @@map("user_credentials")
 }
 
-model ApiClientCredential {
-  id            Int       @id @default(autoincrement())
-  clientId      String    @unique @map("client_id")
-  clientName    String?   @map("client_name")
-  secretKey     String    @map("secret_key")
-  isActive      Boolean   @default(true) @map("is_active")
+enum SessionRevocationReason {
+  LOGOUT
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  REUSE_DETECTED
+  USER_REVOKED
+  ADMIN
+}
+
+// Sesión por dispositivo. El `familyId` viaja como claim `sid` del refresh token; solo se guardan
+// hashes SHA-256 del `jti`, nunca tokens.
+model UserSession {
+  id          Int    @id @default(autoincrement())
+  referenceId String @unique @default(uuid()) @map("reference_id")
+  userId      Int    @map("user_id")
+  familyId    String @unique @default(uuid()) @map("family_id")
+
+  currentTokenHash  String    @map("current_token_hash") @db.VarChar(64)
+  previousTokenHash String?   @map("previous_token_hash") @db.VarChar(64)
+  rotatedAt         DateTime? @map("rotated_at")
+
+  userAgent String? @map("user_agent") @db.VarChar(255)
+  ipAddress String? @map("ip_address") @db.VarChar(45)
+
+  lastUsedAt    DateTime                 @default(now()) @map("last_used_at")
+  expiresAt     DateTime                 @map("expires_at")
+  revokedAt     DateTime?                @map("revoked_at")
+  revokedReason SessionRevocationReason? @map("revoked_reason")
+
   createdAt     DateTime  @default(now()) @map("created_at")
-  lastChangedAt DateTime? @map("last_changed_at")
   createdBy     String?   @map("created_by")
+  lastChangedAt DateTime? @default(now()) @map("last_changed_at")
   lastChangedBy String?   @map("last_changed_by")
   changedReason String?   @map("changed_reason")
 
   checksum        String? @map("checksum")
   changeSignature String? @map("change_signature")
 
-  @@map("api_client_credential")
+  user Users @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+/// MFA TOTP opcional del usuario final. `enabledAt` null = alta pendiente de confirmar.
+model UserMfa {
+  id          Int    @id @default(autoincrement())
+  referenceId String @unique @default(uuid()) @map("reference_id")
+  userId      Int    @unique @map("user_id")
+
+  /// Secreto TOTP cifrado con AES-256-GCM (`iv.tag.cifrado`).
+  secretEncrypted String    @map("secret_encrypted")
+  enabledAt       DateTime? @map("enabled_at")
+  /// Último paso TOTP aceptado: un código de ese paso o anterior no vale.
+  lastUsedStep    Int?      @map("last_used_step")
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by")
+  lastChangedAt DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy String?   @map("last_changed_by")
+  changedReason String?   @map("changed_reason")
+
+  checksum        String? @map("checksum")
+  changeSignature String? @map("change_signature")
+
+  user          Users                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes UserMfaRecoveryCode[]
+
+  @@map("user_mfa")
+}
+
+/// Código de recuperación de un solo uso; solo se guarda su HMAC.
+model UserMfaRecoveryCode {
+  id       Int       @id @default(autoincrement())
+  mfaId    Int       @map("mfa_id")
+  codeHash String    @map("code_hash") @db.VarChar(64)
+  usedAt   DateTime? @map("used_at")
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by")
+  lastChangedAt DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy String?   @map("last_changed_by")
+  changedReason String?   @map("changed_reason")
+
+  checksum        String? @map("checksum")
+  changeSignature String? @map("change_signature")
+
+  mfa UserMfa @relation(fields: [mfaId], references: [id], onDelete: Cascade)
+
+  @@index([mfaId])
+  @@map("user_mfa_recovery_codes")
 }
 
 // =====================================================================================================================
@@ -945,34 +1028,40 @@ model Language {
 }
 
 model Payments {
-  id                    Int             @id @default(autoincrement())
-  referenceId           String          @unique @default(uuid()) @map("reference_id")
-  userId                Int             @map("user_id")
-  professionalId        Int             @map("professional_id")
-  serviceId             Int             @map("service_id")
-  amount                Decimal         @db.Decimal(10, 2)
-  currencyCode          String          @map("currency_code") @db.VarChar(3)
-  fee                   Decimal         @default(0.00) @db.Decimal(10, 2)
-  tax                   Decimal         @default(0.00) @db.Decimal(10, 2)
-  totalAmount           Decimal         @map("total_amount") @db.Decimal(10, 2)
-  status                PaymentStatus   @default(PENDING)
-  paymentMethod         PaymentMethod   @map("payment_method")
-  paymentProvider       PaymentProvider @map("payment_provider")
-  transactionId         String          @unique @map("transaction_id") @db.VarChar(255)
-  externalTransactionId String?         @map("external_transaction_id") @db.VarChar(255)
-  description           String?         @db.Text
-  paymentDetails        Json?           @map("payment_details") @db.JsonB
-  metadata              Json?           @db.JsonB
-  processedAt           DateTime?       @map("processed_at") @db.Timestamp
-  failedAt              DateTime?       @map("failed_at") @db.Timestamp
-  paidAt                DateTime?       @map("paid_at")
-  failureReason         String?         @map("failure_reason") @db.Text
-  refundDetails         Json?           @map("refund_details") @db.JsonB
-  platformFee           Decimal         @default(0.00) @map("platform_fee") @db.Decimal(10, 2)
-  professionalNetAmount Decimal?        @map("professional_net_amount") @db.Decimal(10, 2)
-  isRecurring           Boolean         @default(false) @map("is_recurring")
-  recurringInterval     String?         @map("recurring_interval") @db.VarChar(50)
-  nextPaymentDate       DateTime?       @map("next_payment_date") @db.Timestamp
+  id                      Int             @id @default(autoincrement())
+  referenceId             String          @unique @default(uuid()) @map("reference_id")
+  userId                  Int             @map("user_id")
+  professionalId          Int             @map("professional_id")
+  serviceId               Int             @map("service_id")
+  amount                  Decimal         @db.Decimal(10, 2)
+  currencyCode            String          @map("currency_code") @db.VarChar(3)
+  fee                     Decimal         @default(0.00) @db.Decimal(10, 2)
+  tax                     Decimal         @default(0.00) @db.Decimal(10, 2)
+  totalAmount             Decimal         @map("total_amount") @db.Decimal(10, 2)
+  status                  PaymentStatus   @default(PENDING)
+  paymentMethod           PaymentMethod   @map("payment_method")
+  paymentProvider         PaymentProvider @map("payment_provider")
+  transactionId           String          @unique @map("transaction_id") @db.VarChar(255)
+  externalTransactionId   String?         @map("external_transaction_id") @db.VarChar(255)
+  description             String?         @db.Text
+  paymentDetails          Json?           @map("payment_details") @db.JsonB
+  metadata                Json?           @db.JsonB
+  processedAt             DateTime?       @map("processed_at") @db.Timestamp
+  failedAt                DateTime?       @map("failed_at") @db.Timestamp
+  paidAt                  DateTime?       @map("paid_at")
+  failureReason           String?         @map("failure_reason") @db.Text
+  refundDetails           Json?           @map("refund_details") @db.JsonB
+  platformFee             Decimal         @default(0.00) @map("platform_fee") @db.Decimal(10, 2)
+  professionalNetAmount   Decimal?        @map("professional_net_amount") @db.Decimal(10, 2)
+  isRecurring             Boolean         @default(false) @map("is_recurring")
+  recurringInterval       String?         @map("recurring_interval") @db.VarChar(50)
+  nextPaymentDate         DateTime?       @map("next_payment_date") @db.Timestamp
+  // Pasarela agnóstica (src/modules/payment-gateway): provider que procesó el cobro, última sesión
+  // de checkout, su vencimiento y el número de operación (necesario para reversar).
+  gatewayProvider         String?         @map("gateway_provider") @db.VarChar(30)
+  gatewaySessionId        String?         @map("gateway_session_id") @db.VarChar(255)
+  gatewaySessionExpiresAt DateTime?       @map("gateway_session_expires_at")
+  gatewayOperationNumber  String?         @map("gateway_operation_number") @db.VarChar(255)
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")
@@ -982,16 +1071,18 @@ model Payments {
   checksum        String?   @map("checksum")
   changeSignature String?   @map("change_signature")
 
-  transactions  PaymentTransaction[]
-  service       Services             @relation(fields: [serviceId], references: [id])
-  currency      Currency             @relation(fields: [currencyCode], references: [alphaCode])
-  users         Users                @relation(fields: [userId], references: [id])
-  professionals Professionals?       @relation(fields: [professionalId], references: [id])
-  tip           Tips?
-  disputes      PaymentDisputes[]
+  transactions   PaymentTransaction[]
+  service        Services             @relation(fields: [serviceId], references: [id])
+  currency       Currency             @relation(fields: [currencyCode], references: [alphaCode])
+  users          Users                @relation(fields: [userId], references: [id])
+  professionals  Professionals?       @relation(fields: [professionalId], references: [id])
+  tip            Tips?
+  disputes       PaymentDisputes[]
+  refundRequests RefundRequests[]
 
   @@index([professionalId, status])
   @@index([status, createdAt])
+  @@index([gatewaySessionId])
   @@map("payments")
 }
 
@@ -1074,6 +1165,7 @@ model PaymentDisputes {
   evidenceKeys        String[]           @default([]) @map("evidence_keys") // S3 keys, mismo patrón que professional-documents
   status              DisputeStatus      @default(OPEN)
   adjudicatedByUserId Int?               @map("adjudicated_by_user_id")
+  adjudicatedByStaffId Int?              @map("adjudicated_by_staff_id")
   resolution          DisputeResolution?
   resolutionNotes     String?            @map("resolution_notes") @db.Text
   refundAmount        Decimal?           @map("refund_amount") @db.Decimal(10, 2) // solo si resolution es FULL_REFUND/PARTIAL_REFUND
@@ -1082,6 +1174,8 @@ model PaymentDisputes {
   payment       Payments @relation(fields: [paymentId], references: [id])
   openedBy      Users    @relation("DisputeOpenedBy", fields: [openedByUserId], references: [id])
   adjudicatedBy Users?   @relation("DisputeAdjudicatedBy", fields: [adjudicatedByUserId], references: [id])
+
+  adjudicatedByStaff StaffMembers? @relation(fields: [adjudicatedByStaffId], references: [id])
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")
@@ -1098,6 +1192,48 @@ model PaymentDisputes {
   @@index([paymentId])
   @@index([status])
   @@map("payment_disputes")
+}
+
+// =====================================================================================================================
+// SOLICITUDES DE REEMBOLSO: el pagador solicita, staff aprueba o rechaza (ver openspec/decisions.md).
+// =====================================================================================================================
+enum RefundRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model RefundRequests {
+  id                   Int                 @id @default(autoincrement())
+  referenceId          String              @unique @default(uuid()) @map("reference_id")
+  paymentId            Int                 @map("payment_id")
+  requestedByUserId    Int                 @map("requested_by_user_id")
+  amount               Decimal?            @db.Decimal(10, 2) // null = todo lo reembolsable al aprobar
+  reason               String              @db.Text
+  status               RefundRequestStatus @default(PENDING)
+  decisionReason       String?             @map("decision_reason") @db.Text
+  decidedBy            String?             @map("decided_by") // referenceId del actor staff
+  decidedAt            DateTime?           @map("decided_at")
+  refundTransactionRef String?             @map("refund_transaction_ref")
+  processingAt         DateTime?           @map("processing_at") // reembolso en curso: bloquea otra decisión
+
+  payment     Payments @relation(fields: [paymentId], references: [id])
+  requestedBy Users    @relation(fields: [requestedByUserId], references: [id])
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  createdBy       String?   @map("created_by")
+  lastChangedAt   DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy   String?   @map("last_changed_by")
+  changedReason   String?   @map("changed_reason")
+  checksum        String?   @map("checksum")
+  changeSignature String?   @map("change_signature")
+
+  // Además, índice único parcial (una sola PENDING por pago) creado a mano en la migración.
+  @@index([paymentId])
+  @@index([requestedByUserId])
+  @@index([status])
+  @@map("refund_requests")
 }
 
 // =====================================================================================================================
@@ -1298,24 +1434,30 @@ enum PromotionStatus {
 }
 
 model Promotion {
-  id                 String          @id @default(uuid()) @db.Uuid
-  code               String          @unique @db.VarChar(50)
-  name               String          @db.VarChar(255)
-  description        String?         @db.Text
-  type               PromotionType   @default(PERCENTAGE)
-  status             PromotionStatus @default(ACTIVE)
-  discountPercentage Decimal?        @map("discount_percentage") @db.Decimal(5, 2)
-  discountAmount     Decimal?        @map("discount_amount") @db.Decimal(10, 2)
-  minimumAmount      Decimal?        @map("minimum_amount") @db.Decimal(10, 2)
-  maximumDiscount    Decimal?        @map("maximum_discount") @db.Decimal(10, 2)
-  maxUsage           Int             @default(-1) @map("max_usage")
-  maxUsagePerUser    Int             @default(1) @map("max_usage_per_user")
-  currentUsage       Int             @default(0) @map("current_usage")
-  validFrom          DateTime        @map("valid_from")
-  validUntil         DateTime        @map("valid_until")
-  allowedUserTypes   String[]        @default([]) @map("allowed_user_types")
-  specificUserIds    Int[]           @default([]) @map("specific_user_ids")
-  createdById        Int?            @map("created_by_id")
+  id                   String          @id @default(uuid()) @db.Uuid
+  code                 String          @unique @db.VarChar(50)
+  name                 String          @db.VarChar(255)
+  description          String?         @db.Text
+  type                 PromotionType   @default(PERCENTAGE)
+  status               PromotionStatus @default(ACTIVE)
+  discountPercentage   Decimal?        @map("discount_percentage") @db.Decimal(5, 2)
+  discountAmount       Decimal?        @map("discount_amount") @db.Decimal(10, 2)
+  minimumAmount        Decimal?        @map("minimum_amount") @db.Decimal(10, 2)
+  maximumDiscount      Decimal?        @map("maximum_discount") @db.Decimal(10, 2)
+  maxUsage             Int             @default(-1) @map("max_usage")
+  maxUsagePerUser      Int             @default(1) @map("max_usage_per_user")
+  currentUsage         Int             @default(0) @map("current_usage")
+  validFrom            DateTime        @map("valid_from")
+  validUntil           DateTime        @map("valid_until")
+  allowedUserTypes     String[]        @default([]) @map("allowed_user_types")
+  specificUserIds      Int[]           @default([]) @map("specific_user_ids")
+  createdById          Int?            @map("created_by_id")
+  // DEF-BE-049: reglas de alcance. Vacío = sin restricción. `applicableCategories` guarda slugs de
+  // Category; `applicableServices`, referenceId (UUID) de Services. `allowedUserTypes` admite
+  // 'CLIENT' / 'PROFESSIONAL' (isClientOnly / isProfessionalOnly del DTO).
+  applicableCategories String[]        @default([]) @map("applicable_categories")
+  applicableServices   String[]        @default([]) @map("applicable_services")
+  isFirstTimeOnly      Boolean         @default(false) @map("is_first_time_only")
 
   createdAt       DateTime  @default(now()) @map("created_at")
   createdBy       String?   @map("created_by")
@@ -1716,4 +1858,35 @@ model Contracts {
   @@index([clientUserId])
   @@index([professionalId])
   @@map("contracts")
+}
+
+// =====================================================================================================================
+// STAFF — personal de operación autenticado por un emisor externo (rutas /admin). Separado de `Users`.
+// Alta just-in-time en la primera request válida; `status = DISABLED` corta el acceso.
+// =====================================================================================================================
+enum StaffMemberStatus {
+  ACTIVE
+  DISABLED
+}
+
+model StaffMembers {
+  id          Int               @id @default(autoincrement())
+  referenceId String            @unique @default(uuid()) @map("reference_id")
+  guardianSub String            @unique @map("guardian_sub")
+  email       String?
+  displayName String?           @map("display_name")
+  status      StaffMemberStatus @default(ACTIVE)
+  lastSeenAt  DateTime?         @map("last_seen_at")
+
+  disputesAdjudicated PaymentDisputes[]
+
+  createdAt       DateTime  @default(now()) @map("created_at")
+  createdBy       String?   @map("created_by")
+  lastChangedAt   DateTime? @default(now()) @map("last_changed_at")
+  lastChangedBy   String?   @map("last_changed_by")
+  changedReason   String?   @map("changed_reason")
+  checksum        String?   @map("checksum")
+  changeSignature String?   @map("change_signature")
+
+  @@map("staff_members")
 }

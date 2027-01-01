@@ -1,6 +1,5 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
-import { Users } from '@prisma/client';
 
 import {
   Controller,
@@ -8,26 +7,32 @@ import {
   Post,
   Put,
   Body,
-  Query,
   Res,
   Req,
   UseGuards,
   UnauthorizedException,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiBasicAuth, ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiClientAuth } from '@api/auth/docs/client-auth.docs';
 
 import * as DTO from '@api/auth/dtos';
 
 import { IAuthenticatedRequest } from '@api/auth/interfaces';
 
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
-import { BasicAuthGuard } from '@modules/auth/guards/basic-auth.guard';
-import { UserByEmailLoaderGuard } from '@modules/auth/guards/user-by-email-loader.guard';
+import { AllowPublicClient } from '@modules/auth/client/allow-public-client.decorator';
+import { CLIENT_SCOPES } from '@modules/auth/client/client-auth.constants';
+import { ClientAuthGuard } from '@modules/auth/client/client-auth.guard';
+import { RequireClientScope } from '@modules/auth/client/require-client-scope.decorator';
+
+import { CaptchaAction } from '@modules/captcha/decorators/captcha-action.decorator';
+import { CaptchaGuard } from '@modules/captcha/guards/captcha.guard';
+import { CaptchaService } from '@modules/captcha/services/captcha.service';
 
 import { User } from '@common/decorators/user.decorator';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { getClientIp } from '@common/helpers/client-ip.helper';
 
 import { AuthApiService } from '@api/auth/services/auth-api.service';
 import { AuthCookieService } from '@api/auth/services/auth-cookie.service';
@@ -41,19 +46,41 @@ export class AuthApiController {
   constructor(
     private readonly authApiService: AuthApiService,
     private readonly cookieService: AuthCookieService,
+    private readonly captchaService: CaptchaService,
   ) {}
 
+  @Get('captcha-config')
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
+  @AuthDocs('captchaConfig')
+  captchaConfig(): DTO.CaptchaConfigResponseDTO {
+    return this.captchaService.publicConfig();
+  }
+
   @Post('login')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('login')
   @AuthDocs('login')
   async login(
     @Body() dto: DTO.LoginUserDTO,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<DTO.LoginUserResponseDTO> {
-    const userAgent = req.headers['user-agent'] as string;
-    const data = await this.authApiService.handleLogin(dto, userAgent);
+    const userAgent = req.headers['user-agent'];
+    const data = await this.authApiService.handleLogin(
+      dto,
+      userAgent,
+      getClientIp(req),
+    );
+
+    if (data.mfaRequired) {
+      return { mfaRequired: true, mfaToken: data.mfaToken };
+    }
 
     if (data.accessToken) {
       this.cookieService.setAccessToken(res, data.accessToken);
@@ -67,16 +94,35 @@ export class AuthApiController {
       );
     }
 
-    return {
-      login: data.login,
-      requiredNewPassword: data.requiredNewPassword,
-      accessToken: data.accessToken,
-    };
+    return { login: data.login, accessToken: data.accessToken };
+  }
+
+  @Post('login/mfa')
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
+  @AuthDocs('loginMfa')
+  async loginMfa(
+    @Body() dto: DTO.LoginMfaDTO,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DTO.LoginUserResponseDTO> {
+    const data = await this.authApiService.handleMfaLogin(
+      dto,
+      req.headers['user-agent'],
+      getClientIp(req),
+    );
+    this.cookieService.setAccessToken(res, data.accessToken);
+    this.cookieService.setRefreshToken(res, data.refreshToken, data.rememberMe);
+    return { login: data.login, accessToken: data.accessToken };
   }
 
   @Post('create-password')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
   @AuthDocs('createPassword')
   async createPassword(
     @Body() dto: DTO.CreatePasswordDTO,
@@ -86,18 +132,21 @@ export class AuthApiController {
 
   @Put('change-password')
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions(PERMISSIONS.USER.PASSWORD.UPDATE, PERMISSIONS.ADMIN.ALL)
+  @UseGuards(JwtAuthGuard)
   @AuthDocs('changePassword')
   async changePassword(
     @Body() dto: DTO.UpdateUserPasswordDTO,
+    @User() user: IUserDataOnJwt,
   ): Promise<DTO.PasswordResponseDTO> {
-    return await this.authApiService.updatePassword(dto);
+    return await this.authApiService.updatePassword(dto, user.email);
   }
 
   @Put('change-expired-password')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('login')
   @AuthDocs('changeExpiredPassword')
   async changeExpiredPassword(
     @Body() dto: DTO.ChangeExpiredPasswordDTO,
@@ -106,8 +155,10 @@ export class AuthApiController {
   }
 
   @Put('forgot-password')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
   @AuthDocs('forgotPassword')
   async forgotPassword(
     @Body() dto: DTO.ForgotUserPasswordDTO,
@@ -116,16 +167,20 @@ export class AuthApiController {
   }
 
   @Post('nonce')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
   @AuthDocs('nonce')
   async nonce(): Promise<DTO.NonceResponseDTO> {
     return await this.authApiService.generateNonce();
   }
 
   @Get('public-key')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
   @AuthDocs('publicKey')
   publicKey(): DTO.PublicKeyResponseDTO {
     return this.authApiService.publicKey();
@@ -151,7 +206,10 @@ export class AuthApiController {
   }
 
   @Post('refresh-token')
-  @UseGuards(AuthGuard('jwt-refresh'), BasicAuthGuard)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(AuthGuard('jwt-refresh'), ClientAuthGuard)
   @AuthDocs('refreshToken')
   async refreshToken(
     @Req() req: IAuthenticatedRequest,
@@ -163,11 +221,41 @@ export class AuthApiController {
       throw new UnauthorizedException(t('auth.TOKEN_NOT_PROVIDED'));
     }
 
-    const { accessToken } =
-      await this.authApiService.refreshAccessToken(refreshToken);
+    const {
+      accessToken,
+      refreshToken: rotated,
+      refreshExpiresAt,
+    } = await this.authApiService.refreshAccessToken(refreshToken);
     this.cookieService.setAccessToken(res, accessToken);
+    if (rotated && refreshExpiresAt) {
+      this.cookieService.setRotatedRefreshToken(res, rotated, refreshExpiresAt);
+    }
 
     return { message: t('auth.TOKEN_REFRESHED'), accessToken };
+  }
+
+  /**
+   * DEF-BE-006: cierra la sesión del refresh token de la cookie (y deja su `jti` en la denylist). Misma autenticación
+   * que `refresh-token` (cookie de refresh + cliente identificado): la posesión del refresh es la
+   * credencial, así que funciona aunque el access token ya haya vencido. Idempotente: repetirlo
+   * con el mismo refresh responde 204 igual. Limpia las cookies de sesión.
+   */
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(AuthGuard('jwt-refresh'), ClientAuthGuard)
+  async logout(
+    @Req() req: IAuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const refreshToken = req.cookies?.refreshToken;
+    if (!refreshToken) {
+      throw new UnauthorizedException(t('auth.TOKEN_NOT_PROVIDED'));
+    }
+    await this.authApiService.logout(refreshToken);
+    this.cookieService.clearSession(res);
   }
 
   @Get('scope')
@@ -178,62 +266,57 @@ export class AuthApiController {
     return this.authApiService.scope(user);
   }
 
-  @Get('user-verify')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @AuthDocs('userVerify')
-  async userVerify(@User() user: Users): Promise<void> {
-    return this.authApiService.userVerify(user);
-  }
-
-  @Get('verification-status')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
-  @AuthDocs('verificationStatus')
-  async userVerificationStatus(
-    @Query() query: DTO.VerificationStatusQueryDTO,
-    @User() user: Users,
-  ): Promise<DTO.VerificationStatusResponseDTO> {
-    return await this.authApiService.userVerificationStatus(user);
+  @Post('email/verify')
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard)
+  @AuthDocs('verifyEmail')
+  async verifyEmail(
+    @Body() dto: DTO.VerifyEmailDTO,
+  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
+    return await this.authApiService.verifyEmail(dto);
   }
 
   @Post('email/send-verification')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('email')
   @AuthDocs('sendVerificationEmail')
-  async sendVerificationEmail(
+  sendVerificationEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendVerificationEmail(dto.email, user);
-    return { message: t('auth.VERIFICATION_EMAIL_SENT') };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendVerificationEmail(dto.email);
   }
 
   @Post('email/send-create-password')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('email')
   @AuthDocs('sendCreatePasswordEmail')
-  async sendCreatePasswordEmail(
+  sendCreatePasswordEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendPasswordCreationEmail(dto.email, user);
-    return {
-      message: t('auth.SET_PASSWORD_EMAIL_SENT'),
-    };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendPasswordCreationEmail(dto.email);
   }
 
   @Post('email/send-password-reset')
-  @ApiBasicAuth()
-  @UseGuards(BasicAuthGuard, UserByEmailLoaderGuard)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiClientAuth()
+  @RequireClientScope(CLIENT_SCOPES.AUTH_PUBLIC)
+  @AllowPublicClient()
+  @UseGuards(ClientAuthGuard, CaptchaGuard)
+  @CaptchaAction('reset')
   @AuthDocs('sendPasswordResetEmail')
-  async sendPasswordResetEmail(
+  sendPasswordResetEmail(
     @Body() dto: DTO.EmailSendRequestDTO,
-    @User() user: Users,
-  ): Promise<DTO.PasswordOnlyMessageResponseDTO> {
-    await this.authApiService.sendPasswordResetEmail(dto.email, user);
-    return {
-      message: t('auth.RECOVERY_EMAIL_SENT'),
-    };
+  ): DTO.AccountEmailAcceptedResponseDTO {
+    return this.authApiService.sendPasswordResetEmail(dto.email);
   }
 }

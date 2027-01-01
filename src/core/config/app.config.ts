@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { getMongooseConfig } from '../database/base/mongo/database.config';
 import { getBullConfig } from './redis.config';
 import * as security from './security.config';
+import { resolveTrustProxy } from '@common/helpers/client-ip.helper';
 import { ValidationConfig, ValidationRuleItem } from './validation.config';
 import { getCacheModuleConfig } from './cache.config';
 import { ValidationPipeOptions } from '@nestjs/common';
@@ -45,7 +46,10 @@ export class AppConfig {
       cors: security.getCorsOptions(this.configService),
       rateLimit: security.getRateLimitOptions(this.configService),
       compression: security.getCompressionOptions(),
-      trustProxy: security.getTrustProxyOptions(),
+      trustProxy: resolveTrustProxy(
+        this.configService.get<string>('config.env'),
+        this.configService.get<string>('TRUST_PROXY_HOPS'),
+      ),
       headers: security.getSecurityHeaders(),
       inputValidation: security.getInputValidationOptions(),
       logging: security.getSecurityLoggingOptions(),

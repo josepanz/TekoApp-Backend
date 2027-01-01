@@ -63,7 +63,11 @@ export const PERMISSIONS = {
     REVIEW: 'professional-portfolio.review:manage',
   },
   PROFESSIONALS: {
+    READ: 'professionals:read',
     VERIFY: 'professionals.verification:manage',
+  },
+  CATEGORIES: {
+    MANAGE: 'categories.catalog:manage',
   },
   MATERIAL_CATALOG: {
     MANAGE: 'material-catalog.catalog:manage',
@@ -76,6 +80,7 @@ export const PERMISSIONS = {
   },
   PAYMENTS: {
     AUDIT_VIEW: 'payments.audit:read',
+    REFUND_DECIDE: 'payments.refund:manage',
   },
   DISPUTES: {
     ADJUDICATE: 'disputes.adjudication:manage',

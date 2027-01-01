@@ -3,6 +3,7 @@ import { ConfigType } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { formatPayload } from '../observability.module';
+import { redactUrl } from '@common/helpers/log-redaction.helper';
 
 /**
  * Contexto de request que se adjunta a cada excepción reportada — nunca el body/headers crudos.
@@ -82,7 +83,7 @@ export class SentryReporterService implements OnModuleInit {
       Sentry.captureException(exception, {
         contexts: {
           request: {
-            route: context.route,
+            route: redactUrl(context.route),
             method: context.method,
             requestId: context.requestId,
             userId: context.userId,

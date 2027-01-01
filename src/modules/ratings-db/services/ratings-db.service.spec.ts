@@ -42,6 +42,13 @@ const mockPrisma = {
   },
 };
 
+// Include esperado en crear/editar/reportar (OBS-BE-W4-01: resuelve userName/professionalName).
+const ratingWithNames = {
+  user: true,
+  professional: { include: { user: true } },
+  service: true,
+};
+
 describe('RatingsDbService', () => {
   let service: RatingsDbService;
 
@@ -102,6 +109,25 @@ describe('RatingsDbService', () => {
       expect(mockServicesFindUnique).toHaveBeenCalledWith({
         where: { referenceId: 'svc-uuid-1' },
         select: { id: true },
+      });
+    });
+  });
+
+  // ─── findServiceForRating ────────────────────────────────────────────────
+  describe('findServiceForRating', () => {
+    it('debe seleccionar dueño, profesional y estado del servicio por su UUID público', async () => {
+      // Arrange
+      const row = { id: 30, userId: 1, professionalId: 5, status: 'COMPLETED' };
+      mockServicesFindUnique.mockResolvedValue(row);
+
+      // Act
+      const result = await service.findServiceForRating('svc-uuid-1');
+
+      // Assert
+      expect(result).toEqual(row);
+      expect(mockServicesFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: 'svc-uuid-1' },
+        select: { id: true, userId: true, professionalId: true, status: true },
       });
     });
   });
@@ -170,7 +196,7 @@ describe('RatingsDbService', () => {
       expect(result).toEqual(created);
       expect(mockRatingCreate).toHaveBeenCalledWith({
         data,
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });
@@ -214,6 +240,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
+        where: { isActive: true },
         include: {
           user: true,
           professional: { include: { user: true } },
@@ -238,7 +265,7 @@ describe('RatingsDbService', () => {
       // Assert
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
-        where: { userId: 10 },
+        where: { userId: 10, isActive: true },
         include: { professional: { include: { user: true } }, service: true },
         orderBy: { createdAt: 'desc' },
       });
@@ -425,7 +452,7 @@ describe('RatingsDbService', () => {
       expect(mockRatingUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { rating: 3 },
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });
@@ -462,7 +489,7 @@ describe('RatingsDbService', () => {
       expect(mockRatingUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isReported: true, reportReason: 'ofensivo' },
-        include: { service: true },
+        include: ratingWithNames,
       });
     });
   });

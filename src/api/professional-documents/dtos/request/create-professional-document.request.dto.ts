@@ -5,7 +5,7 @@ export class CreateProfessionalDocumentRequestDTO {
   @ApiProperty({
     description:
       'referenceId (UUID) del ProfessionalDocumentTypes del catálogo — nunca el id interno, ' +
-      'ver .claude/rules/database-conventions.md',
+      'ver .agents/rules/database-conventions.md',
   })
   @IsUUID('4')
   professionalDocumentTypeReferenceId!: string;

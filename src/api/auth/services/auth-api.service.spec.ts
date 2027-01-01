@@ -1,21 +1,29 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import { AccountLockedException } from '@modules/auth/exceptions/account-locked.exception';
 import { UserProfileStatus, UserStatus, Users } from '@prisma/client';
 
 import { AuthApiService } from './auth-api.service';
-import { AuthMigrationService } from './auth-migration.service';
+import { LinkTokenService } from '@modules/link-token/link-token.service';
+import { TokenType } from '@common/enum/token-type.enum';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { AuthService } from '@modules/auth/services/auth.service';
+import { EmailQuotaService } from '@modules/email/services/email-quota.service';
 import { EmailService } from '@modules/email/services/email.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { UploadsService } from '@api/uploads/services/uploads.service';
+import { UploadsAccessService } from '@api/uploads/services/uploads-access.service';
 import { APP_CONFIG } from '@core/config/config-loader';
 import * as DTO from '@api/auth/dtos';
+import { UnverifiedEmailException } from '@modules/auth/exceptions/invalid-credentials.exception';
+import { t } from '@common/i18n/i18n.helper';
 
 // ─── Mock functions (module-scope standalone, evita @typescript-eslint/unbound-method) ───
 
 const mockLogin = jest.fn();
+const mockLoginWithMfa = jest.fn();
 const mockCreatePassword = jest.fn();
 const mockChangePassword = jest.fn();
 const mockChangeExpiredPassword = jest.fn();
@@ -24,19 +32,18 @@ const mockResetPassword = jest.fn();
 const mockAuthRefreshAccessToken = jest.fn();
 const mockGetUserScope = jest.fn();
 const mockVerifyUser = jest.fn();
-const mockCheckVerificationStatus = jest.fn();
 
 const mockFindUserById = jest.fn();
 const mockUpdateUser = jest.fn();
 
-const mockLoginAndVerifyLegacyUser = jest.fn();
-
-const mockMigrateAndLogin = jest.fn();
-const mockVerifyTempToken = jest.fn();
-const mockVerifyForgotPasswordToken = jest.fn();
+const mockRedeem = jest.fn();
+const mockFindActiveUserByEmail = jest.fn();
+const mockFindActiveUserByReferenceId = jest.fn();
 
 const mockSendEmailByType = jest.fn();
 const mockGetPresignedUrl = jest.fn();
+const mockAssertOwnAvatarKey = jest.fn();
+const mockTryAcquire = jest.fn();
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -78,6 +85,8 @@ const mockJwtUser: IUserDataOnJwt = {
   roles: [],
 };
 
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
 describe('AuthApiService', () => {
@@ -92,12 +101,15 @@ describe('AuthApiService', () => {
           useValue: {
             findUserById: mockFindUserById,
             updateUser: mockUpdateUser,
+            findActiveUserByEmail: mockFindActiveUserByEmail,
+            findActiveUserByReferenceId: mockFindActiveUserByReferenceId,
           },
         },
         {
           provide: AuthService,
           useValue: {
             login: mockLogin,
+            loginWithMfa: mockLoginWithMfa,
             createPassword: mockCreatePassword,
             changePassword: mockChangePassword,
             changeExpiredPassword: mockChangeExpiredPassword,
@@ -106,7 +118,6 @@ describe('AuthApiService', () => {
             refreshAccessToken: mockAuthRefreshAccessToken,
             getUserScope: mockGetUserScope,
             verifyUser: mockVerifyUser,
-            checkVerificationStatus: mockCheckVerificationStatus,
           },
         },
         {
@@ -114,16 +125,17 @@ describe('AuthApiService', () => {
           useValue: { sendEmailByType: mockSendEmailByType },
         },
         {
-          provide: AuthMigrationService,
-          useValue: {
-            migrateAndLogin: mockMigrateAndLogin,
-            verifyTempToken: mockVerifyTempToken,
-            verifyForgotPasswordToken: mockVerifyForgotPasswordToken,
-          },
+          provide: EmailQuotaService,
+          useValue: { tryAcquire: mockTryAcquire },
         },
+        { provide: LinkTokenService, useValue: { redeem: mockRedeem } },
         {
           provide: UploadsService,
           useValue: { getPresignedUrl: mockGetPresignedUrl },
+        },
+        {
+          provide: UploadsAccessService,
+          useValue: { assertOwnAvatarKey: mockAssertOwnAvatarKey },
         },
         {
           provide: APP_CONFIG.KEY,
@@ -142,6 +154,75 @@ describe('AuthApiService', () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  // ─── MFA ──────────────────────────────────────────────────────────────────
+
+  describe('login con MFA', () => {
+    const loginDto: DTO.LoginUserDTO = {
+      email: 'usuario@test.com',
+      encryptedPassword: 'enc',
+    };
+    const sentTypes = () =>
+      mockSendEmailByType.mock.calls.map((call: unknown[]) => call[1]);
+    const mfaResult = {
+      accessToken: 'at',
+      refreshToken: 'rt',
+      rememberMe: true,
+      user: mockUser,
+    };
+
+    it('debe devolver solo el desafío y no avisar de un inicio de sesión', async () => {
+      mockLogin.mockResolvedValue({ success: true, mfaToken: 'm' });
+
+      const result = await service.handleLogin(loginDto);
+      await flush();
+
+      expect(result).toEqual({ mfaRequired: true, mfaToken: 'm' });
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+    });
+
+    it('debe completar el login y avisar del nuevo inicio de sesión', async () => {
+      mockLoginWithMfa.mockResolvedValue({ ...mfaResult, method: 'TOTP' });
+
+      const result = await service.handleMfaLogin(
+        { mfaToken: 'm', code: '123456' },
+        'UA',
+        '10.0.0.1',
+      );
+      await flush();
+
+      expect(result).toEqual({
+        login: true,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        rememberMe: true,
+      });
+      expect(mockLoginWithMfa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mfaToken: 'm',
+          code: '123456',
+          userAgent: 'UA',
+          ipAddress: '10.0.0.1',
+        }),
+      );
+      expect(sentTypes()).toEqual([EmailTypeEnum.LOGIN]);
+    });
+
+    it('debe avisar además cuando se usó un código de recuperación', async () => {
+      mockLoginWithMfa.mockResolvedValue({
+        ...mfaResult,
+        method: 'RECOVERY_CODE',
+      });
+
+      await service.handleMfaLogin({ mfaToken: 'm', recoveryCode: 'a-b' });
+      await flush();
+
+      expect(sentTypes()).toEqual([
+        EmailTypeEnum.LOGIN,
+        EmailTypeEnum.MFA_RECOVERY_CODE_USED,
+      ]);
+    });
+  });
+
   // ─── handleLogin ──────────────────────────────────────────────────────────
 
   describe('handleLogin', () => {
@@ -156,7 +237,6 @@ describe('AuthApiService', () => {
         success: true,
         accessToken: 'access-token',
         refreshToken: 'refresh-token',
-        requiresPasswordCreation: false,
       });
 
       const result = await service.handleLogin(loginDto);
@@ -165,12 +245,12 @@ describe('AuthApiService', () => {
         login: true,
         accessToken: 'access-token',
         refreshToken: 'refresh-token',
-        requiredNewPassword: false,
       });
       expect(mockLogin).toHaveBeenCalledWith({
         email: loginDto.email,
         encryptedPassword: loginDto.encryptedPassword,
         userAgent: undefined,
+        ipAddress: undefined,
         rembemberMe: false,
       });
     });
@@ -181,7 +261,6 @@ describe('AuthApiService', () => {
         success: true,
         accessToken: 'access-token',
         refreshToken: 'refresh-token',
-        requiresPasswordCreation: false,
         user: mockUser,
       });
       mockSendEmailByType.mockResolvedValue(undefined);
@@ -199,12 +278,82 @@ describe('AuthApiService', () => {
       );
     });
 
+    it('avisa por email al dueño solo cuando el intento dispara el bloqueo temporal y propaga el 429', async () => {
+      // Arrange
+      const lockedUntil = new Date('2026-12-20T15:00:00.000Z');
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(lockedUntil, 300, true, mockUser),
+      );
+      mockSendEmailByType.mockResolvedValue(undefined);
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect(mockSendEmailByType).toHaveBeenCalledWith(
+        mockUser.email,
+        EmailTypeEnum.ACCOUNT_LOCKED,
+        mockUser,
+        undefined,
+        expect.objectContaining({
+          dto: { lockedUntil: lockedUntil.toISOString() },
+        }),
+      );
+    });
+
+    it('no envía email cuando el login se rechaza por un bloqueo ya vigente', async () => {
+      // Arrange
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(
+          new Date(Date.now() + 1000),
+          1,
+          false,
+          mockUser,
+        ),
+      );
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+    });
+
+    it('no rompe el login si falla el envío del aviso de bloqueo', async () => {
+      // Arrange
+      mockLogin.mockRejectedValue(
+        new AccountLockedException(
+          new Date(Date.now() + 1000),
+          1,
+          true,
+          mockUser,
+        ),
+      );
+      mockSendEmailByType.mockRejectedValue(new Error('smtp caído'));
+
+      // Act
+      const error = await service
+        .handleLogin(loginDto)
+        .catch((e: unknown) => e);
+      await Promise.resolve();
+
+      // Assert
+      expect(error).toBeInstanceOf(AccountLockedException);
+    });
+
     it('propaga el userAgent al AuthService cuando es proporcionado', async () => {
       mockLogin.mockResolvedValue({
         success: true,
         accessToken: 'token',
         refreshToken: 'refresh',
-        requiresPasswordCreation: false,
       });
 
       await service.handleLogin(loginDto, 'Mozilla/5.0');
@@ -214,38 +363,41 @@ describe('AuthApiService', () => {
       );
     });
 
-    it('retorna requiredNewPassword cuando el usuario existe pero no tiene contraseña', async () => {
-      mockLogin.mockResolvedValue({
-        success: false,
-        requiresPasswordCreation: true,
+    it.each([
+      ['PASSWORD_CREATION', EmailTypeEnum.CREATE_PASSWORD],
+      ['EMAIL_VERIFICATION', EmailTypeEnum.VERIFICATION],
+    ])(
+      'debe responder el 401 genérico y enviar en segundo plano el correo que falta (%s)',
+      async (pending, type) => {
+        mockLogin.mockResolvedValue({ success: false, pending });
+        mockTryAcquire.mockResolvedValue(true);
+        mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+        mockSendEmailByType.mockResolvedValue(undefined);
+
+        await expect(service.handleLogin(loginDto)).rejects.toMatchObject({
+          status: 401,
+          response: { errorCode: 'INVALID_CREDENTIALS' },
+        });
+        await flush();
+
+        expect(mockSendEmailByType).toHaveBeenCalledWith(
+          loginDto.email,
+          type,
+          mockUser,
+        );
+      },
+    );
+
+    it('debe responder el mismo 401 sin enviar nada cuando no falta ningún correo', async () => {
+      mockLogin.mockResolvedValue({ success: false });
+
+      await expect(service.handleLogin(loginDto)).rejects.toMatchObject({
+        response: { errorCode: 'INVALID_CREDENTIALS' },
       });
+      await flush();
 
-      const result = await service.handleLogin(loginDto);
-
-      expect(result).toEqual({ login: false, requiredNewPassword: true });
-    });
-
-    it('retorna login fallido cuando no existe usuario legacy', async () => {
-      mockLogin.mockResolvedValue({
-        success: false,
-        requiresPasswordCreation: false,
-      });
-      mockLoginAndVerifyLegacyUser.mockResolvedValue(undefined);
-
-      const result = await service.handleLogin(loginDto);
-
-      expect(result).toEqual({ login: false, requiredNewPassword: false });
-    });
-
-    it('retorna login fallido si el usuario no se encuentra tras migrar el usuario legacy', async () => {
-      mockLogin.mockResolvedValue({
-        success: false,
-        requiresPasswordCreation: false,
-      });
-
-      const result = await service.handleLogin(loginDto);
-
-      expect(result).toEqual({ login: false, requiredNewPassword: false });
+      expect(mockTryAcquire).not.toHaveBeenCalled();
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
     });
   });
 
@@ -258,8 +410,31 @@ describe('AuthApiService', () => {
       token: 'valid-token',
     };
 
-    it('crea contraseña cuando el token es válido y el email coincide', async () => {
-      mockVerifyTempToken.mockReturnValue(undefined);
+    /** Doble de `redeem`: ejecuta la operación con el `sub` del link. */
+    const linkFor = (sub: string) =>
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) => action(sub),
+      );
+
+    it.each([
+      ['sin correo en el pedido', undefined],
+      ['con el correo del usuario del link', mockUser.email],
+    ])('crea la contraseña del usuario del link %s', async (_caso, email) => {
+      linkFor(mockUser.referenceId);
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
+      mockCreatePassword.mockResolvedValue({ success: true, message: 'ok' });
+
+      await service.createPasswordWithToken({ ...dto, email });
+
+      expect(mockCreatePassword).toHaveBeenCalledWith({
+        email: mockUser.email,
+        encryptedPassword: dto.encryptedPassword,
+      });
+    });
+
+    it('crea la contraseña con un link de creación del mismo usuario', async () => {
+      linkFor(mockUser.referenceId);
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
       mockCreatePassword.mockResolvedValue({
         success: true,
         message: 'Contraseña creada.',
@@ -268,27 +443,173 @@ describe('AuthApiService', () => {
       const result = await service.createPasswordWithToken(dto);
 
       expect(result).toEqual({ success: true, message: 'Contraseña creada.' });
-      expect(mockVerifyTempToken).toHaveBeenCalledWith(dto.token, dto.email);
-      expect(mockCreatePassword).toHaveBeenCalledWith({
-        email: dto.email,
-        encryptedPassword: dto.encryptedPassword,
+      expect(mockRedeem).toHaveBeenCalledWith(
+        TokenType.PASSWORD_CREATE,
+        dto.token,
+        expect.any(Function),
+      );
+    });
+
+    it.each([
+      ['el correo del pedido es de otro', mockUser, 'otro@test.com'],
+      ['el usuario del link ya no está activo', null, mockUser.email],
+    ])('rechaza con 401 si %s', async (_caso, user, email) => {
+      linkFor(mockUser.referenceId);
+      mockFindActiveUserByReferenceId.mockResolvedValue(user);
+
+      await expect(
+        service.createPasswordWithToken({ ...dto, email }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockCreatePassword).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── el link de correo confirma la dirección ──────────────────────────────
+
+  describe.each([
+    [
+      'createPasswordWithToken',
+      () =>
+        service.createPasswordWithToken({
+          token: 'link',
+          encryptedPassword: 'x',
+        }),
+      mockCreatePassword,
+    ],
+    [
+      'forgotPassword',
+      () =>
+        service.forgotPassword({
+          token: 'link',
+          encryptedNewPassword: 'x',
+          encryptedConfirmPassword: 'x',
+        }),
+      mockResetPassword,
+    ],
+  ] as const)('%s', (_name, run, operation) => {
+    const arrange = (status: UserStatus) => {
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) =>
+          action(mockUser.referenceId),
+      );
+      mockFindActiveUserByReferenceId.mockResolvedValue({
+        ...mockUser,
+        status,
+      });
+      operation.mockResolvedValue({ success: true, user: mockUser });
+    };
+
+    it('debe marcar el correo como verificado al completarse', async () => {
+      arrange(UserStatus.PENDING_VERIFICATION);
+
+      await run();
+
+      expect(mockVerifyUser).toHaveBeenCalledWith(mockUser.id);
+    });
+
+    it.each([UserStatus.ACTIVE, UserStatus.PENDING_DELETION])(
+      'no debe cambiar el estado de una cuenta %s',
+      async (status) => {
+        arrange(status);
+
+        await run();
+
+        expect(mockVerifyUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('no debe verificar el correo si la contraseña se rechaza', async () => {
+      arrange(UserStatus.PENDING_VERIFICATION);
+      operation.mockRejectedValue(new Error('contraseña débil'));
+
+      await expect(run()).rejects.toThrow('contraseña débil');
+      expect(mockVerifyUser).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── forgotPassword ───────────────────────────────────────────────────────
+
+  describe('forgotPassword', () => {
+    const dto: DTO.ForgotUserPasswordDTO = {
+      token: 'link',
+      encryptedNewPassword: 'a',
+      encryptedConfirmPassword: 'a',
+    };
+
+    beforeEach(() => {
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) =>
+          action(mockUser.referenceId),
+      );
+    });
+
+    it('resetea la contraseña del usuario del link, resuelto por referenceId', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
+      mockResetPassword.mockResolvedValue({
+        success: true,
+        message: 'ok',
+        user: mockUser,
+      });
+
+      await service.forgotPassword(dto);
+
+      expect(mockRedeem).toHaveBeenCalledWith(
+        TokenType.PASSWORD_RESET,
+        dto.token,
+        expect.any(Function),
+      );
+      expect(mockResetPassword).toHaveBeenCalledWith({
+        email: mockUser.email,
+        encryptedNewPassword: 'a',
+        encryptedConfirmPassword: 'a',
       });
     });
 
-    it('lanza UnauthorizedException cuando el token es inválido', async () => {
-      mockVerifyTempToken.mockImplementation(() => {
-        throw new UnauthorizedException('Token inválido o expirado.');
+    it('dispara la confirmación PASSWORD_RESET, distinta del email de solicitud', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue(mockUser);
+      mockResetPassword.mockResolvedValue({
+        success: true,
+        message: 'ok',
+        user: mockUser,
       });
+      mockSendEmailByType.mockResolvedValue(undefined);
 
-      await expect(service.createPasswordWithToken(dto)).rejects.toThrow(
+      await service.forgotPassword(dto);
+      await Promise.resolve();
+
+      expect(mockSendEmailByType).toHaveBeenCalledWith(
+        mockUser.email,
+        EmailTypeEnum.PASSWORD_RESET,
+        mockUser,
+      );
+    });
+
+    it('rechaza con 401 si el usuario del link ya no está activo', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue(null);
+
+      await expect(service.forgotPassword(dto)).rejects.toThrow(
         UnauthorizedException,
       );
+      expect(mockResetPassword).not.toHaveBeenCalled();
     });
   });
 
   // ─── updatePassword ───────────────────────────────────────────────────────
 
   describe('updatePassword', () => {
+    it('rechaza cambiar la contraseña de un email distinto al de la sesión', async () => {
+      const payload = {
+        email: 'otro@test.com',
+        encryptedOldPassword: 'oldPass',
+        encryptedNewPassword: 'newPass',
+      };
+
+      await expect(
+        service.updatePassword(payload, 'usuario@test.com'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockChangePassword).not.toHaveBeenCalled();
+    });
+
     it('delega el cambio de contraseña al AuthService y retorna el resultado', async () => {
       const payload = {
         email: 'usuario@test.com',
@@ -302,7 +623,7 @@ describe('AuthApiService', () => {
       });
       mockSendEmailByType.mockResolvedValue(undefined);
 
-      const result = await service.updatePassword(payload);
+      const result = await service.updatePassword(payload, payload.email);
 
       expect(result).toEqual({
         success: true,
@@ -327,7 +648,7 @@ describe('AuthApiService', () => {
       mockSendEmailByType.mockResolvedValue(undefined);
 
       // Act
-      await service.updatePassword(payload);
+      await service.updatePassword(payload, payload.email);
       await Promise.resolve();
 
       // Assert
@@ -392,6 +713,34 @@ describe('AuthApiService', () => {
     });
   });
 
+  describe('changeExpiredPassword con el correo sin verificar', () => {
+    it('debe propagar el 401 genérico y reenviar la verificación en segundo plano', async () => {
+      mockChangeExpiredPassword.mockRejectedValue(
+        new UnverifiedEmailException(),
+      );
+      mockTryAcquire.mockResolvedValue(true);
+      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+      mockSendEmailByType.mockResolvedValue(undefined);
+
+      await expect(
+        service.changeExpiredPassword({
+          email: mockUser.email,
+          encryptedOldPassword: 'a',
+          encryptedNewPassword: 'b',
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'INVALID_CREDENTIALS' },
+      });
+      await flush();
+
+      expect(mockSendEmailByType).toHaveBeenCalledWith(
+        mockUser.email,
+        EmailTypeEnum.VERIFICATION,
+        mockUser,
+      );
+    });
+  });
+
   // ─── generateNonce ────────────────────────────────────────────────────────
 
   describe('generateNonce', () => {
@@ -441,6 +790,16 @@ describe('AuthApiService', () => {
   // ─── updateMe ─────────────────────────────────────────────────────────────
 
   describe('updateMe', () => {
+    it('no debe persistir un avatar que el usuario no puede asignarse', async () => {
+      mockAssertOwnAvatarKey.mockRejectedValueOnce(new ForbiddenException());
+
+      await expect(
+        service.updateMe(mockJwtUser, { avatarKey: 'avatar_otro_x.jpg' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
     it('debe actualizar los datos propios del usuario y devolver el perfil con la URL del avatar resuelta fresca', async () => {
       // Arrange
       const dto: DTO.UpdateMeRequestDTO = {
@@ -504,72 +863,6 @@ describe('AuthApiService', () => {
         mockJwtUser.email,
       );
       expect(result.shareContactInfo).toBe(false);
-    });
-  });
-
-  // ─── forgotPassword ───────────────────────────────────────────────────────
-
-  describe('forgotPassword', () => {
-    const payload = {
-      token: 'valid-reset-token',
-      encryptedNewPassword: 'newPass',
-      encryptedConfirmPassword: 'newPass',
-    };
-
-    it('resetea la contraseña cuando el token de recuperación es válido', async () => {
-      mockVerifyForgotPasswordToken.mockReturnValue('usuario@test.com');
-      mockResetPassword.mockResolvedValue({
-        success: true,
-        message: 'Contraseña actualizada correctamente.',
-        user: mockUser,
-      });
-      mockSendEmailByType.mockResolvedValue(undefined);
-
-      const result = await service.forgotPassword(payload);
-
-      expect(result).toEqual({
-        success: true,
-        message: 'Contraseña actualizada correctamente.',
-        user: mockUser,
-      });
-      expect(mockVerifyForgotPasswordToken).toHaveBeenCalledWith(payload.token);
-      expect(mockResetPassword).toHaveBeenCalledWith({
-        email: 'usuario@test.com',
-        encryptedNewPassword: payload.encryptedNewPassword,
-        encryptedConfirmPassword: payload.encryptedConfirmPassword,
-      });
-    });
-
-    it('dispara la confirmación PASSWORD_RESET (tarea 6), distinta del email de solicitud', async () => {
-      // Arrange
-      mockVerifyForgotPasswordToken.mockReturnValue('usuario@test.com');
-      mockResetPassword.mockResolvedValue({
-        success: true,
-        message: 'Contraseña actualizada correctamente.',
-        user: mockUser,
-      });
-      mockSendEmailByType.mockResolvedValue(undefined);
-
-      // Act
-      await service.forgotPassword(payload);
-      await Promise.resolve();
-
-      // Assert
-      expect(mockSendEmailByType).toHaveBeenCalledWith(
-        mockUser.email,
-        EmailTypeEnum.PASSWORD_RESET,
-        mockUser,
-      );
-    });
-
-    it('lanza UnauthorizedException cuando el token es inválido o expirado', async () => {
-      mockVerifyForgotPasswordToken.mockImplementation(() => {
-        throw new UnauthorizedException('Token inválido o expirado.');
-      });
-
-      await expect(service.forgotPassword(payload)).rejects.toThrow(
-        UnauthorizedException,
-      );
     });
   });
 
@@ -647,80 +940,113 @@ describe('AuthApiService', () => {
     });
   });
 
-  // ─── userVerify ───────────────────────────────────────────────────────────
+  // ─── verifyEmail ──────────────────────────────────────────────────────────
 
-  describe('userVerify', () => {
-    it('delega la verificación del usuario al AuthService con su ID', async () => {
-      mockVerifyUser.mockResolvedValue(undefined);
-
-      await service.userVerify(mockUser);
-
-      expect(mockVerifyUser).toHaveBeenCalledWith(mockUser.id);
+  describe('verifyEmail', () => {
+    beforeEach(() => {
+      mockRedeem.mockImplementation(
+        (_type, _token, action: (s: string) => Promise<unknown>) =>
+          action(mockUser.referenceId),
+      );
     });
-  });
 
-  // ─── userVerificationStatus ───────────────────────────────────────────────
-
-  describe('userVerificationStatus', () => {
-    it('retorna el estado de verificación del usuario', async () => {
-      mockCheckVerificationStatus.mockResolvedValue({
-        verified: true,
-        email: mockUser.email,
+    it('consume un link de verificación y activa al usuario pendiente', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue({
+        ...mockUser,
+        status: UserStatus.PENDING_VERIFICATION,
       });
 
-      const result = await service.userVerificationStatus(mockUser);
+      await service.verifyEmail({ token: 'link' });
 
-      expect(result).toEqual({ verified: true, email: mockUser.email });
-      expect(mockCheckVerificationStatus).toHaveBeenCalledWith(mockUser);
+      expect(mockRedeem).toHaveBeenCalledWith(
+        TokenType.EMAIL_VERIFICATION,
+        'link',
+        expect.any(Function),
+      );
+      expect(mockVerifyUser).toHaveBeenCalledWith(mockUser.id);
+    });
+
+    it.each([UserStatus.ACTIVE, UserStatus.PENDING_DELETION])(
+      'responde bien sin cambiar el estado de un usuario %s',
+      async (status) => {
+        mockFindActiveUserByReferenceId.mockResolvedValue({
+          ...mockUser,
+          status,
+        });
+
+        await expect(
+          service.verifyEmail({ token: 'link' }),
+        ).resolves.toBeDefined();
+        expect(mockVerifyUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rechaza con 401 si el usuario del link ya no está activo', async () => {
+      mockFindActiveUserByReferenceId.mockResolvedValue(null);
+
+      await expect(service.verifyEmail({ token: 'link' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockVerifyUser).not.toHaveBeenCalled();
     });
   });
 
-  // ─── sendVerificationEmail ────────────────────────────────────────────────
+  // ─── envíos de correo sin sesión ──────────────────────────────────────────
 
-  describe('sendVerificationEmail', () => {
-    it('envía email de verificación al destino indicado', async () => {
+  describe.each([
+    ['sendVerificationEmail', EmailTypeEnum.VERIFICATION],
+    ['sendPasswordResetEmail', EmailTypeEnum.FORGOT_PASSWORD],
+    ['sendPasswordCreationEmail', EmailTypeEnum.CREATE_PASSWORD],
+  ] as const)('%s', (method, type) => {
+    const accepted = {
+      accepted: true,
+      message: t('auth.ACCOUNT_EMAIL_ACCEPTED'),
+    };
+
+    it('debe aceptar de inmediato y enviar después al dueño de la cuenta', async () => {
+      mockTryAcquire.mockResolvedValue(true);
+      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
       mockSendEmailByType.mockResolvedValue(undefined);
 
-      await service.sendVerificationEmail(mockUser.email, mockUser);
+      expect(service[method](mockUser.email)).toEqual(accepted);
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+      await flush();
 
       expect(mockSendEmailByType).toHaveBeenCalledWith(
         mockUser.email,
-        EmailTypeEnum.VERIFICATION,
+        type,
         mockUser,
       );
     });
-  });
 
-  // ─── sendPasswordResetEmail ───────────────────────────────────────────────
+    it('debe aceptar igual un correo inexistente, contándolo en el cupo y sin enviar', async () => {
+      mockTryAcquire.mockResolvedValue(true);
+      mockFindActiveUserByEmail.mockResolvedValue(null);
 
-  describe('sendPasswordResetEmail', () => {
-    it('envía email de recuperación de contraseña con expiración de 24h', async () => {
-      mockSendEmailByType.mockResolvedValue(undefined);
+      expect(service[method]('nadie@test.com')).toEqual(accepted);
+      await flush();
 
-      await service.sendPasswordResetEmail(mockUser.email, mockUser);
-
-      expect(mockSendEmailByType).toHaveBeenCalledWith(
-        mockUser.email,
-        EmailTypeEnum.FORGOT_PASSWORD,
-        mockUser,
-        '24h',
-      );
+      expect(mockTryAcquire).toHaveBeenCalledWith('nadie@test.com');
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
     });
-  });
 
-  // ─── sendPasswordCreationEmail ────────────────────────────────────────────
+    it('debe descartar en silencio el envío que supera el cupo de la dirección', async () => {
+      mockTryAcquire.mockResolvedValue(false);
 
-  describe('sendPasswordCreationEmail', () => {
-    it('envía email de creación de contraseña al usuario', async () => {
-      mockSendEmailByType.mockResolvedValue(undefined);
+      expect(service[method](mockUser.email)).toEqual(accepted);
+      await flush();
 
-      await service.sendPasswordCreationEmail(mockUser.email, mockUser);
+      expect(mockFindActiveUserByEmail).not.toHaveBeenCalled();
+      expect(mockSendEmailByType).not.toHaveBeenCalled();
+    });
 
-      expect(mockSendEmailByType).toHaveBeenCalledWith(
-        mockUser.email,
-        EmailTypeEnum.CREATE_PASSWORD,
-        mockUser,
-      );
+    it('debe aceptar aunque falle el envío en segundo plano', async () => {
+      mockTryAcquire.mockResolvedValue(true);
+      mockFindActiveUserByEmail.mockResolvedValue(mockUser);
+      mockSendEmailByType.mockRejectedValue(new Error('smtp caído'));
+
+      expect(service[method](mockUser.email)).toEqual(accepted);
+      await flush();
     });
   });
 });

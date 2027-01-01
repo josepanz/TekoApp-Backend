@@ -43,6 +43,7 @@ export class TaxService {
   async calculateTax(platformFee: number): Promise<number> {
     const config = await this.getConfig();
     if (!config.isEnabled) return 0;
-    return Math.round(platformFee * config.rate * 100) / 100;
+    // `rate` en puntos porcentuales (10 = 10 %), igual que las comisiones (DEF-BE-051).
+    return Math.round(((platformFee * config.rate) / 100) * 100) / 100;
   }
 }

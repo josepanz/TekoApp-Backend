@@ -4,6 +4,8 @@ import {
   Prisma,
   Professionals,
   ProfessionalStatus,
+  ServiceStatus,
+  UserStatus,
   VerificationStatus,
 } from '@prisma/client';
 import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-query.dto';
@@ -17,6 +19,13 @@ export class ProfessionalPositionDbService {
     return this.prisma.extended.professionals.findUnique({ where: { id } });
   }
 
+  async findByReferenceId(referenceId: string): Promise<{ id: number } | null> {
+    return this.prisma.extended.professionals.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+  }
+
   async setOnlineStatus(id: number, isOnline: boolean): Promise<Professionals> {
     return this.prisma.extended.professionals.update({
       where: { id },
@@ -26,11 +35,73 @@ export class ProfessionalPositionDbService {
 
   async findByUserReferenceId(
     userReferenceId: string,
-  ): Promise<{ id: number } | null> {
+  ): Promise<{ id: number; referenceId: string } | null> {
     return this.prisma.extended.professionals.findFirst({
       where: { user: { referenceId: userReferenceId } },
-      select: { id: true },
+      select: { id: true, referenceId: true },
     });
+  }
+
+  /** Servicio ACCEPTED/IN_PROGRESS entre el cliente (por referenceId del User) y el profesional. */
+  async hasActiveServiceWith(
+    clientUserReferenceId: string,
+    professionalId: number,
+  ): Promise<boolean> {
+    const count = await this.prisma.extended.services.count({
+      where: {
+        professionalId,
+        status: { in: [ServiceStatus.ACCEPTED, ServiceStatus.IN_PROGRESS] },
+        users: { referenceId: clientUserReferenceId },
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Cuenta que puede operar: mismos estados que acepta `JwtStrategy` para HTTP. Un token firmado
+   * y vigente de una cuenta bloqueada, inactiva o eliminada no debe abrir el WebSocket.
+   */
+  async isUserActive(userReferenceId: string): Promise<boolean> {
+    const count = await this.prisma.extended.users.count({
+      where: {
+        referenceId: userReferenceId,
+        status: {
+          in: [
+            UserStatus.ACTIVE,
+            UserStatus.PENDING_VERIFICATION,
+            UserStatus.PENDING_DELETION,
+          ],
+        },
+      },
+    });
+    return count > 0;
+  }
+
+  /** Permiso directo o vía rol (mismo criterio que JwtStrategy.validate) para un User. */
+  async userHasPermission(
+    userReferenceId: string,
+    permissionName: string,
+  ): Promise<boolean> {
+    const count = await this.prisma.extended.users.count({
+      where: {
+        referenceId: userReferenceId,
+        OR: [
+          { permissions: { some: { permission: { name: permissionName } } } },
+          {
+            roles: {
+              some: {
+                role: {
+                  rolePermissions: {
+                    some: { permission: { name: permissionName } },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+    return count > 0;
   }
 
   async countOnline(
@@ -45,17 +116,55 @@ export class ProfessionalPositionDbService {
     return this.prisma.extended.professionals.findMany(args);
   }
 
-  async updateLocation(
+  /**
+   * Persiste la última posición solo si la guardada tiene al menos `minIntervalSec`. Condicional
+   * en la base: dos pings concurrentes no escriben dos veces.
+   */
+  async updateLocationIfDue(
     id: number,
     latitude: number,
     longitude: number,
-  ): Promise<Professionals> {
-    return this.prisma.extended.professionals.update({
-      where: { id },
+    at: Date,
+    minIntervalSec: number,
+  ): Promise<void> {
+    const dueBefore = new Date(at.getTime() - minIntervalSec * 1000);
+    await this.prisma.extended.professionals.updateMany({
+      where: {
+        id,
+        OR: [
+          { lastLocationUpdate: null },
+          { lastLocationUpdate: { lte: dueBefore } },
+        ],
+      },
       data: {
         currentLatitude: latitude,
         currentLongitude: longitude,
-        lastLocationUpdate: new Date(),
+        lastLocationUpdate: at,
+      },
+    });
+  }
+
+  /**
+   * De los candidatos que dio el índice vivo, los que pueden publicarse (mismos filtros que
+   * `findNearby`). La posición no se lee de acá.
+   */
+  async findPublishableByIds(
+    ids: number[],
+    filters: {
+      categoryId?: number;
+      availableOnly?: boolean;
+      onlineOnly?: boolean;
+    },
+  ): Promise<Professionals[]> {
+    if (ids.length === 0) return [];
+    return this.prisma.extended.professionals.findMany({
+      where: {
+        id: { in: ids },
+        status: ProfessionalStatus.APPROVED,
+        verificationStatus: VerificationStatus.VERIFIED,
+        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...(filters.availableOnly ? { isAvailable: true } : {}),
+        ...(filters.onlineOnly ? { isOnline: true } : {}),
       },
     });
   }
@@ -99,28 +208,29 @@ export class ProfessionalPositionDbService {
     // enum nativo de Postgres — mismo motivo que `approvedStatus` arriba, mismo patrón.
     const verifiedStatus = Prisma.raw(`'${VerificationStatus.VERIFIED}'`);
 
-    // SQL parametrizado (tagged template) usando Haversine Fórmula
+    // SQL parametrizado (tagged template) usando Haversine Fórmula. La distancia se calcula en una
+    // subconsulta y el radio se filtra afuera: un `HAVING` sin `GROUP BY` sobre columnas de la fila
+    // falla en Postgres real (42803, DEF-BE-018 -> 500). El argumento de `acos` se acota a [-1, 1]
+    // porque el error de punto flotante en puntos coincidentes lo deja en 1.0000000000000002 y
+    // `acos` revienta con "input is out of range".
     return this.prisma.extended.$queryRaw<NearbyProfessionalRow[]>`
-      SELECT *, (
-        6371 * acos(
-          cos(radians(${latitude})) * cos(radians(current_latitude)) * cos(radians(current_longitude) - radians(${longitude})) +
-          sin(radians(${latitude})) * sin(radians(current_latitude))
-        )
-      ) AS distance
-      FROM professionals
-      WHERE current_latitude IS NOT NULL
-        AND current_longitude IS NOT NULL
-        AND status = ${approvedStatus}
-        AND verification_status = ${verifiedStatus}
-        ${categoryFilter}
-        ${availableFilter}
-        ${onlineFilter}
-      HAVING (
-        6371 * acos(
-          cos(radians(${latitude})) * cos(radians(current_latitude)) * cos(radians(current_longitude) - radians(${longitude})) +
-          sin(radians(${latitude})) * sin(radians(current_latitude))
-        )
-      ) <= ${radius}
+      SELECT * FROM (
+        SELECT *, (
+          6371 * acos(LEAST(1, GREATEST(-1,
+            cos(radians(${latitude})) * cos(radians(current_latitude)) * cos(radians(current_longitude) - radians(${longitude})) +
+            sin(radians(${latitude})) * sin(radians(current_latitude))
+          )))
+        ) AS distance
+        FROM professionals
+        WHERE current_latitude IS NOT NULL
+          AND current_longitude IS NOT NULL
+          AND status = ${approvedStatus}
+          AND verification_status = ${verifiedStatus}
+          ${categoryFilter}
+          ${availableFilter}
+          ${onlineFilter}
+      ) AS candidates
+      WHERE distance <= ${radius}
       ORDER BY distance ASC, average_rating DESC
       LIMIT ${limit}
     `;

@@ -2,5 +2,19 @@
   "SET_PASSWORD_SEND_ERROR": "Error al enviar el correo de creación de contraseña.",
   "UNKNOWN_EMAIL_TYPE": "Tipo de email no reconocido.",
   "USER_NOT_FOUND_OR_INACTIVE": "Usuario no encontrado o inactivo.",
-  "PAYMENT_RECEIPT_DATA_REQUIRED": "Faltan los datos del comprobante de pago para generar el correo."
+  "PAYMENT_RECEIPT_DATA_REQUIRED": "Faltan los datos del comprobante de pago para generar el correo.",
+  "REGISTRATION_ATTEMPT_SUBJECT": "Intento de registro con tu correo",
+  "REGISTRATION_ATTEMPT_GREETING": "¡Hola, {name}!",
+  "REGISTRATION_ATTEMPT_TITLE": "Alguien intentó registrarse con tu correo.",
+  "REGISTRATION_ATTEMPT_MESSAGE": "Ya tenés una cuenta en TekoApp, así que no creamos otra ni cambiamos nada. Si fuiste vos, recuperá tu contraseña. Si no fuiste vos, podés ignorar este correo.",
+  "REGISTRATION_ATTEMPT_BUTTON": "Recuperar contraseña",
+  "REGISTRATION_ATTEMPT_FOOTER": "Este mensaje se generó automáticamente; no lo respondas.",
+  "SUPPORT_NOTICE": "Si necesitás asistencia, comunicate con el equipo de soporte de TekoApp.",
+  "VERIFICATION_NOT_YOU": "Si no creaste esta cuenta, ignorá este correo: nadie podrá usarla sin confirmarlo. Si después querés usarla, restablecé tu contraseña.",
+  "MFA_ENABLED_SUBJECT": "Activaste la verificación en dos pasos",
+  "MFA_ENABLED_MESSAGE": "Desde ahora vamos a pedirte un código además de tu contraseña. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato.",
+  "MFA_DISABLED_SUBJECT": "Desactivaste la verificación en dos pasos",
+  "MFA_DISABLED_MESSAGE": "Tu cuenta vuelve a ingresar solo con la contraseña. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato.",
+  "MFA_RECOVERY_CODE_USED_SUBJECT": "Se usó un código de recuperación",
+  "MFA_RECOVERY_CODE_USED_MESSAGE": "Se usó uno de tus códigos de recuperación; ya no vuelve a funcionar. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato."
 }

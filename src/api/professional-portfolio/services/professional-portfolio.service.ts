@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  PayloadTooLargeException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -11,10 +12,8 @@ import { StorageService } from '@modules/storage/services/storage.service';
 import { StorageUploadInput } from '@modules/storage/interfaces/storage.interface';
 import { ProfessionalPortfolioDbService } from '@modules/professional-portfolio-db/services/professional-portfolio-db.service';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
-import {
-  MAX_FILE_SIZE,
-  PORTFOLIO_ALLOWED_MIME_TYPES,
-} from '@api/uploads/const/uploads.const';
+import { PORTFOLIO_ALLOWED_MIME_TYPES } from '@api/uploads/const/uploads.const';
+import { getUploadLimitBytes, toMb } from '@common/uploads/upload-limits';
 import { t } from '@common/i18n/i18n.helper';
 import {
   CreatePortfolioItemRequestDTO,
@@ -167,11 +166,10 @@ export class ProfessionalPortfolioService {
   }
 
   private validateFile(file: Express.Multer.File): void {
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException(
-        t('professional-portfolio.FILE_TOO_LARGE', {
-          maxSizeMb: MAX_FILE_SIZE / (1024 * 1024),
-        }),
+    const limit = getUploadLimitBytes('portfolio', file.mimetype);
+    if (file.size > limit) {
+      throw new PayloadTooLargeException(
+        t('professional-portfolio.FILE_TOO_LARGE', { maxSizeMb: toMb(limit) }),
       );
     }
     if (!PORTFOLIO_ALLOWED_MIME_TYPES.includes(file.mimetype)) {

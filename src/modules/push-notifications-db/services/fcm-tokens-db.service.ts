@@ -50,9 +50,8 @@ export class FcmTokensDbService {
   }
 
   async deactivateByToken(token: string): Promise<void> {
-    this.logger.warn(
-      `Token FCM inválido/no registrado, desactivando: ${token.slice(0, 12)}...`,
-    );
+    // OBS-W4-04: ni siquiera un prefijo del token de dispositivo va al log.
+    this.logger.warn('Token FCM inválido/no registrado, desactivando.');
     await this.prisma.extended.fcmTokens.updateMany({
       where: { token },
       data: {

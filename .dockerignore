@@ -20,7 +20,7 @@ node_modules/
 # Dev tooling
 .vscode/
 .turbo/
-.claude/
+.agents/
 
 # Tests y documentación (no necesarios en producción)
 test/

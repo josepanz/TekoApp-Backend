@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, RatingType } from '@prisma/client';
+import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
+
+// Relaciones que `mapRatingToResponse` necesita para resolver `userName`/`professionalName`
+// (OBS-BE-W4-01: sin ellas, la respuesta de crear/editar/reportar devolvía los nombres en null).
+const ratingWithNamesInclude = {
+  user: true,
+  professional: { include: { user: true } },
+  service: true,
+} satisfies Prisma.RatingInclude;
 
 @Injectable()
 export class RatingsDbService {
@@ -43,6 +51,19 @@ export class RatingsDbService {
     });
   }
 
+  /** Servicio con lo necesario para validar quién puede calificarlo (dueño, profesional, estado). */
+  async findServiceForRating(referenceId: string): Promise<{
+    id: number;
+    userId: number;
+    professionalId: number | null;
+    status: ServiceStatus;
+  } | null> {
+    return this.prisma.extended.services.findUnique({
+      where: { referenceId },
+      select: { id: true, userId: true, professionalId: true, status: true },
+    });
+  }
+
   async findDuplicate(
     userId: number,
     professionalId: number,
@@ -57,7 +78,7 @@ export class RatingsDbService {
   async create(data: Prisma.RatingUncheckedCreateInput) {
     return this.prisma.extended.rating.create({
       data,
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 
@@ -74,6 +95,7 @@ export class RatingsDbService {
 
   async findRecent(limit: number) {
     return this.prisma.extended.rating.findMany({
+      where: { isActive: true },
       include: {
         user: true,
         professional: { include: { user: true } },
@@ -86,7 +108,7 @@ export class RatingsDbService {
 
   async findByUser(userId: number) {
     return this.prisma.extended.rating.findMany({
-      where: { userId },
+      where: { userId, isActive: true },
       include: { professional: { include: { user: true } }, service: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -165,7 +187,7 @@ export class RatingsDbService {
     return this.prisma.extended.rating.update({
       where: { id },
       data,
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 
@@ -180,7 +202,7 @@ export class RatingsDbService {
     return this.prisma.extended.rating.update({
       where: { id },
       data: { isReported: true, reportReason: reason },
-      include: { service: true },
+      include: ratingWithNamesInclude,
     });
   }
 

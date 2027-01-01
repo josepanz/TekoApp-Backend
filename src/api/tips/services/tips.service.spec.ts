@@ -4,9 +4,10 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, TipMode } from '@prisma/client';
+import { PaymentStatus, Prisma, TipMode } from '@prisma/client';
 import { TipsDbService } from '@modules/tips-db/services/tips-db.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
+import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { TipsService } from './tips.service';
 
 const mockFindByPaymentId = jest.fn();
@@ -17,6 +18,10 @@ const mockFindPaymentByReferenceId = jest.fn();
 const PAYMENT_REF = 'pay-uuid-1';
 const PAYMENT_PK = 10;
 const CLIENT_USER_ID = 1;
+const OWNER = {
+  id: CLIENT_USER_ID,
+  permissions: [],
+} as unknown as IUserDataOnJwt;
 const PROFESSIONAL_ID = 5;
 
 function buildPayment(overrides: Record<string, unknown> = {}) {
@@ -105,6 +110,24 @@ describe('TipsService', () => {
       mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
       mockFindByPaymentId.mockResolvedValue(null);
       mockFindActiveConfig.mockResolvedValue(null); // usa el default seguro
+    });
+
+    it('DEF-BE-042: traduce el P2002 de una propina concurrente a BadRequestException (no 500)', async () => {
+      // Arrange
+      mockCreate.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createTip(PAYMENT_REF, CLIENT_USER_ID, {
+          mode: TipMode.FREE,
+          amount: 1000,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('debe calcular el monto server-side cuando mode=PERCENTAGE', async () => {
@@ -260,6 +283,34 @@ describe('TipsService', () => {
   });
 
   describe('getTip', () => {
+    it('DEF-BE-043: debe lanzar ForbiddenException si quien consulta no es el pagador ni staff', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      const stranger = {
+        id: 999,
+        permissions: [],
+      } as unknown as IUserDataOnJwt;
+
+      // Act & Assert
+      await expect(service.getTip(PAYMENT_REF, stranger)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockFindByPaymentId).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-043: el staff con payments.audit:read puede consultar la propina de un pago ajeno', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockFindByPaymentId.mockResolvedValue(null);
+      const staff = {
+        id: 999,
+        permissions: ['payments.audit:read'],
+      } as unknown as IUserDataOnJwt;
+
+      // Act & Assert
+      await expect(service.getTip(PAYMENT_REF, staff)).resolves.toBeNull();
+    });
+
     it('debe retornar la propina mapeada cuando existe', async () => {
       // Arrange
       mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
@@ -273,7 +324,7 @@ describe('TipsService', () => {
       });
 
       // Act
-      const result = await service.getTip(PAYMENT_REF);
+      const result = await service.getTip(PAYMENT_REF, OWNER);
 
       // Assert
       expect(result?.referenceId).toBe('tip-uuid-1');
@@ -285,7 +336,7 @@ describe('TipsService', () => {
       mockFindByPaymentId.mockResolvedValue(null);
 
       // Act
-      const result = await service.getTip(PAYMENT_REF);
+      const result = await service.getTip(PAYMENT_REF, OWNER);
 
       // Assert
       expect(result).toBeNull();

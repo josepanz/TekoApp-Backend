@@ -10,6 +10,8 @@ import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { UserWithSecurities } from '@modules/auth/types/user.types';
 
 import { t } from '@common/i18n/i18n.helper';
+import { TokenType } from '@common/enum/token-type.enum';
+import { JWT_AUDIENCE, JWT_ISSUER } from '@common/constants/jwt.constants';
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
   Strategy,
@@ -29,11 +31,23 @@ export class JwtRefreshStrategy extends PassportStrategy(
       passReqToCallback: false,
       ignoreExpiration: false,
       secretOrKey: configService.authentication.publicKey,
+      algorithms: ['RS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
     });
   }
 
   async validate(payload: IJwtPayload): Promise<UserWithSecurities> {
-    const user = await this.usersService.findActiveUserByEmail(payload.email);
+    if (payload.tokenType !== TokenType.REFRESH) {
+      throw new UnauthorizedException(t('auth.INVALID_REFRESH_TOKEN'));
+    }
+    if (!payload.sub) {
+      throw new UnauthorizedException(t('auth.USER_NOT_FOUND_OR_INACTIVE'));
+    }
+
+    const user = await this.usersService.findActiveUserByReferenceId(
+      payload.sub,
+    );
 
     if (!user) {
       throw new UnauthorizedException(t('auth.USER_NOT_FOUND_OR_INACTIVE'));

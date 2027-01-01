@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthApiModule } from './auth/auth-api.module';
+import { StaffAuthModule } from '@modules/auth/staff/staff-auth.module';
+import { ClientAuthModule } from '@modules/auth/client/client-auth.module';
+import { RealtimeApiModule } from '@/api/realtime/realtime.module';
 import { RolesApiModule } from './roles-permission/roles-permission.module';
 import { OnboardingApiModule } from '@api/onboarding/onboarding-api.module';
 import { AnalyticsModule } from '@/api/analytics/analytics.module';
@@ -31,11 +34,15 @@ import { TaxModule } from '@/api/tax/tax.module';
 import { AuditLogModule } from '@/api/audit-log/audit-log.module';
 import { AccountDeletionModule } from '@/api/account-deletion/account-deletion.module';
 import { PaymentDisputesModule } from '@/api/payment-disputes/payment-disputes.module';
+import { PaymentGatewayApiModule } from '@/api/payment-gateway/payment-gateway-api.module';
 import { NotificationPreferencesModule } from '@/api/notification-preferences/notification-preferences.module';
+import { RefundRequestsModule } from '@/api/refund-requests/refund-requests.module';
 
 @Module({
   imports: [
     AuthApiModule,
+    StaffAuthModule,
+    ClientAuthModule,
     RolesApiModule,
     OnboardingApiModule,
     UsersApiModule,
@@ -43,6 +50,7 @@ import { NotificationPreferencesModule } from '@/api/notification-preferences/no
     ServicesModule,
     ServiceTypesModule,
     LocationsModule,
+    RealtimeApiModule,
     PaymentsModule,
     NotificationsApiModule,
     PromotionsModule,
@@ -67,6 +75,8 @@ import { NotificationPreferencesModule } from '@/api/notification-preferences/no
     AuditLogModule,
     AccountDeletionModule,
     PaymentDisputesModule,
+    RefundRequestsModule,
+    PaymentGatewayApiModule,
     NotificationPreferencesModule,
   ],
 })

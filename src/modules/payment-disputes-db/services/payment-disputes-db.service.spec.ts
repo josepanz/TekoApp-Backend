@@ -31,6 +31,8 @@ const mockPrisma = {
   },
 };
 
+const mockActor = { referenceId: 'user-ref', userId: 99 };
+
 describe('PaymentDisputesDbService', () => {
   let service: PaymentDisputesDbService;
 
@@ -50,6 +52,63 @@ describe('PaymentDisputesDbService', () => {
   });
 
   afterEach(() => jest.clearAllMocks());
+
+  describe('createIfNoActive', () => {
+    const input = {
+      paymentId: 10,
+      openedByUserId: 5,
+      reason: DisputeReason.SERVICE_NOT_PROVIDED,
+      description: 'no llegó',
+      evidenceKeys: [],
+      createdBy: 'user-ref',
+    };
+
+    it('DEF-BE-047: toma el lock del pago, no crea y devuelve null si ya hay una disputa activa', async () => {
+      // Arrange
+      const mockTxCreate = jest.fn();
+      const mockLock = jest.fn().mockResolvedValue(1);
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: mockLock,
+            paymentDisputes: {
+              findFirst: jest.fn().mockResolvedValue({ id: 1 }),
+              create: mockTxCreate,
+            },
+          }),
+      );
+
+      // Act
+      const result = await service.createIfNoActive(input);
+
+      // Assert
+      expect(result).toBeNull();
+      expect(mockLock).toHaveBeenCalledTimes(1);
+      expect(mockTxCreate).not.toHaveBeenCalled();
+    });
+
+    it('crea y devuelve la disputa cuando el pago no tiene ninguna activa', async () => {
+      // Arrange
+      const mockTxCreate = jest.fn().mockResolvedValue({ id: 2 });
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            paymentDisputes: {
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: mockTxCreate,
+            },
+          }),
+      );
+
+      // Act
+      const result = await service.createIfNoActive(input);
+
+      // Assert
+      expect(result).toEqual({ id: 2 });
+      expect(mockTxCreate).toHaveBeenCalledTimes(1);
+    });
+  });
 
   describe('create', () => {
     it('debe crear la disputa con los campos recibidos', async () => {
@@ -105,17 +164,41 @@ describe('PaymentDisputesDbService', () => {
   });
 
   describe('claim', () => {
+    it('con staff del emisor externo escribe la columna de StaffMembers', async () => {
+      // Arrange
+      mockUpdateMany.mockResolvedValue({ count: 1 });
+
+      // Act
+      await service.claim(1, { referenceId: 'staff-ref', staffId: 7 });
+
+      // Assert
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { id: 1, status: DisputeStatus.OPEN },
+        data: {
+          status: DisputeStatus.UNDER_REVIEW,
+          adjudicatedByUserId: null,
+          adjudicatedByStaffId: 7,
+          lastChangedBy: 'staff-ref',
+        },
+      });
+    });
+
     it('debe pasar de OPEN a UNDER_REVIEW de forma condicional', async () => {
       // Arrange
       mockUpdateMany.mockResolvedValue({ count: 1 });
 
       // Act
-      const count = await service.claim(1, 99);
+      const count = await service.claim(1, mockActor);
 
       // Assert
       expect(mockUpdateMany).toHaveBeenCalledWith({
         where: { id: 1, status: DisputeStatus.OPEN },
-        data: { status: DisputeStatus.UNDER_REVIEW, adjudicatedByUserId: 99 },
+        data: {
+          status: DisputeStatus.UNDER_REVIEW,
+          adjudicatedByUserId: 99,
+          adjudicatedByStaffId: null,
+          lastChangedBy: 'user-ref',
+        },
       });
       expect(count).toBe(1);
     });
@@ -125,7 +208,7 @@ describe('PaymentDisputesDbService', () => {
       mockUpdateMany.mockResolvedValue({ count: 0 });
 
       // Act
-      const count = await service.claim(1, 99);
+      const count = await service.claim(1, mockActor);
 
       // Assert
       expect(count).toBe(0);
@@ -173,7 +256,7 @@ describe('PaymentDisputesDbService', () => {
       mockTxWithDispute({ paymentId: 10, referenceId: 'dsp-1' });
 
       // Act
-      const count = await service.resolve(1, 99, {
+      const count = await service.resolve(1, mockActor, {
         resolution: DisputeResolution.NO_REFUND,
         resolutionNotes: 'improcedente',
       });
@@ -189,7 +272,7 @@ describe('PaymentDisputesDbService', () => {
       mockExecuteRefund.mockResolvedValue({});
 
       // Act
-      const count = await service.resolve(1, 99, {
+      const count = await service.resolve(1, mockActor, {
         resolution: DisputeResolution.FULL_REFUND,
         resolutionNotes: 'procede el reembolso total',
         refundAmount: 100,
@@ -215,7 +298,7 @@ describe('PaymentDisputesDbService', () => {
       );
 
       // Act
-      const count = await service.resolve(1, 99, {
+      const count = await service.resolve(1, mockActor, {
         resolution: DisputeResolution.FULL_REFUND,
         resolutionNotes: 'tarde',
         refundAmount: 50,

@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { getClientIp } from '@common/helpers/client-ip.helper';
 import { Module } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
@@ -12,21 +13,19 @@ import { Request } from 'express';
 import { format } from 'date-fns';
 import { SentryReporterService } from './services/sentry-reporter.service';
 import { AllExceptionsFilter } from '@core/filters/http-exception.filter';
+import {
+  redactHeaders,
+  redactMfaBody,
+  redactSensitive,
+  redactString,
+  redactUrl,
+} from '@common/helpers/log-redaction.helper';
 
 const MAX_PAYLOAD_SIZE_BYTES = 1024 * 1024; // 1MB
 
-const sanitizePayload = (payload: any): any => {
-  if (!payload) return null;
-  if (typeof payload === 'object') {
-    const sanitized = { ...payload };
-    // Sanitización exhaustiva de credenciales y campos sensibles
-    if (sanitized.password) sanitized.password = '***SANITIZED***';
-    if (sanitized.token) sanitized.token = '***SANITIZED***';
-    if (sanitized.secretKey) sanitized.secretKey = '***SANITIZED***';
-    return sanitized;
-  }
-  return payload;
-};
+// Sanitización profunda y centralizada: ver `@common/helpers/log-redaction.helper` (OBS-W4-04).
+const sanitizePayload = (payload: unknown): unknown =>
+  payload ? redactSensitive(payload) : null;
 
 export function formatPayload(payload: unknown): unknown {
   if (!payload) return null;
@@ -96,12 +95,24 @@ export function formatPayload(payload: unknown): unknown {
               targets,
             },
 
+            // Respaldo de los serializers: nunca llega al log una cabecera de credenciales ni una
+            // cookie, aunque alguien agregue headers al serializer de `req` más adelante.
+            redact: {
+              paths: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                'res.headers["set-cookie"]',
+              ],
+              censor: '***REDACTED***',
+            },
+
+            // Las URLs pasan siempre por `redactUrl`: una query string puede traer tokens.
             customReceivedMessage: (req) =>
-              `🚀 Start | ${req.method} ${req.url} | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
+              `🚀 Start | ${req.method} ${redactUrl(req.url)} | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
             customSuccessMessage: (req, res) =>
-              `✅ End | ${req.method} ${req.url} - (${res.statusCode}) | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
+              `✅ End | ${req.method} ${redactUrl(req.url)} - (${res.statusCode}) | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
             customErrorMessage: (req, res) =>
-              `❌ Error | ${req.method} ${req.url} - (${res.statusCode}) | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
+              `❌ Error | ${req.method} ${redactUrl(req.url)} - (${res.statusCode}) | Trace ID: ${req[TRACE_ID_HEADER] || 'N/A'}`,
 
             customProps: (req: Request, res) => {
               const startTime = (req as any)._startTime || Date.now();
@@ -119,7 +130,7 @@ export function formatPayload(payload: unknown): unknown {
                   req.headers[TRACE_ID_HEADER.toLowerCase()],
                 correlationId: req.headers['x-correlation-id'] ?? undefined,
                 latencyMs,
-                sourceIp: req.ip || req.headers['x-forwarded-for'],
+                sourceIp: getClientIp(req),
                 userAgent: req.headers['user-agent'],
               };
             },
@@ -127,22 +138,35 @@ export function formatPayload(payload: unknown): unknown {
             serializers: {
               req: (req: any) => ({
                 method: req.method,
-                url: req.url,
-                headers: {
+                url: redactUrl(req.url as string),
+                headers: redactHeaders({
                   host: req.headers.host,
                   'user-agent': req.headers['user-agent'],
                   accept: req.headers.accept,
-                },
-                request: req?.body ? formatPayload(req.body) : undefined,
+                }),
+                request: req?.body
+                  ? formatPayload(
+                      redactMfaBody(
+                        (req.originalUrl ?? req.url) as string,
+                        req.body,
+                      ),
+                    )
+                  : undefined,
               }),
               res: (res: any) => ({
                 statusCode: res.statusCode,
                 response: res?.body ? formatPayload(res.body) : undefined,
               }),
               err: (err: any) => ({
-                errorMessage: err.message,
+                errorMessage:
+                  typeof err.message === 'string'
+                    ? redactString(err.message as string)
+                    : err.message,
                 level: 'error',
-                stack: configService.env === 'local' ? err.stack : undefined,
+                stack:
+                  configService.env === 'local' && typeof err.stack === 'string'
+                    ? redactString(err.stack as string)
+                    : undefined,
               }),
             },
           },

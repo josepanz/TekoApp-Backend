@@ -1,5 +1,16 @@
 import { ConfigService } from '@nestjs/config';
-import { MiddlewareConsumer, RequestMethod } from '@nestjs/common';
+import {
+  INestApplication,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+  VersioningType,
+} from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { RequestHandler } from 'express';
+import { Server } from 'http';
+import request from 'supertest';
 import { AppModule } from './app.module';
 import { TraceIdMiddleware } from '@/core/middlewares/trace-id.middleware';
 import { RateLimitConfig } from '@core/config/rate-limit.config';
@@ -13,6 +24,7 @@ const mockUploadLimiter = jest.fn();
 const mockPaymentLimiter = jest.fn();
 const mockSearchLimiter = jest.fn();
 const mockGeneralLimiter = jest.fn();
+const mockListingLimiter = jest.fn();
 
 jest.mock('@core/config/rate-limit.config', () => ({
   RateLimitConfig: { createLimiter: jest.fn() },
@@ -56,6 +68,7 @@ describe('AppModule', () => {
       upload: mockUploadLimiter,
       payment: mockPaymentLimiter,
       search: mockSearchLimiter,
+      listing: mockListingLimiter,
     });
     appModule = new AppModule(mockConfigService);
   });
@@ -116,10 +129,18 @@ describe('AppModule', () => {
       expect(paymentCall).toBeDefined();
       expect(paymentCall?.routes).toEqual(
         expect.arrayContaining([
-          { path: 'payments', method: RequestMethod.POST },
-          { path: 'payments/:id', method: RequestMethod.PUT },
-          { path: 'payments/:id/cancel', method: RequestMethod.POST },
-          { path: 'payments/:id/refund', method: RequestMethod.POST },
+          { path: 'payments', method: RequestMethod.POST, version: '1' },
+          { path: 'payments/:id', method: RequestMethod.PUT, version: '1' },
+          {
+            path: 'payments/:id/cancel',
+            method: RequestMethod.POST,
+            version: '1',
+          },
+          {
+            path: 'admin/payments/:id/refund',
+            method: RequestMethod.POST,
+            version: '1',
+          },
         ]),
       );
       expect(paymentCall?.routes).not.toEqual(
@@ -141,17 +162,22 @@ describe('AppModule', () => {
       expect(uploadCall).toBeDefined();
       expect(uploadCall?.routes).toEqual(
         expect.arrayContaining([
-          { path: 'uploads/image', method: RequestMethod.POST },
+          { path: 'uploads/image', method: RequestMethod.POST, version: '1' },
           {
             path: 'professionals/me/documents',
             method: RequestMethod.POST,
+            version: '1',
           },
-          { path: 'professionals/me/portfolio', method: RequestMethod.POST },
+          {
+            path: 'professionals/me/portfolio',
+            method: RequestMethod.POST,
+            version: '1',
+          },
         ]),
       );
     });
 
-    it('debe aplicar el limitador search a locations/nearby', () => {
+    it('debe aplicar el limitador search a las búsquedas, sin rutas de admin', () => {
       // Arrange
       const { consumer, calls } = buildFakeConsumer();
 
@@ -161,9 +187,26 @@ describe('AppModule', () => {
       // Assert
       const searchCall = calls.find((c) => c.middleware === mockSearchLimiter);
       expect(searchCall).toBeDefined();
-      expect(searchCall?.routes).toEqual([
-        { path: 'locations/nearby', method: RequestMethod.GET },
+      expect(
+        (searchCall?.routes as { path: string }[]).map((r) => r.path),
+      ).toEqual([
+        'locations/nearby',
+        'locations/area',
+        'professionals',
+        'professionals/nearby',
+        'professionals/search/skills',
+        'services',
+        'services/nearby',
+        'categories/search',
       ]);
+      const listingCall = calls.find(
+        (c) => c.middleware === mockListingLimiter,
+      );
+      expect(
+        (listingCall?.routes as { path: string }[]).filter((r) =>
+          r.path.startsWith('admin'),
+        ),
+      ).toEqual([]);
     });
 
     it('no debe aplicar el limitador general a ninguna ruta específica (queda global en middleware.config.ts)', () => {
@@ -179,5 +222,93 @@ describe('AppModule', () => {
       );
       expect(generalCall).toBeUndefined();
     });
+  });
+
+  // El enrutado real de Nest: sin `version` el limitador queda montado en una URL sin `/v1`.
+  describe('enrutado de los limitadores', () => {
+    const hits: string[] = [];
+    let app: INestApplication;
+
+    const marker =
+      (name: string): RequestHandler =>
+      (_req, res) => {
+        hits.push(name);
+        res.status(429).end();
+      };
+    const pass: RequestHandler = (_req, _res, next) => next();
+
+    beforeAll(async () => {
+      (RateLimitConfig.createLimiter as jest.Mock).mockReturnValue({
+        auth: pass,
+        emailRecipient: pass,
+        gatewayCallbackIp: pass,
+        gatewayCallbackRef: pass,
+        payment: marker('payment'),
+        upload: marker('upload'),
+        search: marker('search'),
+        listing: marker('listing'),
+      });
+
+      @Module({})
+      class Probe implements NestModule {
+        configure(consumer: MiddlewareConsumer) {
+          new AppModule(mockConfigService).configure(consumer);
+        }
+      }
+      const moduleRef = await Test.createTestingModule({
+        imports: [Probe],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+      app.setGlobalPrefix('/tekoapp-backend/api');
+      await app.init();
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    beforeEach(() => hits.splice(0));
+
+    it.each<['get' | 'post', string, string]>([
+      ['post', 'admin/payments/abc/refund', 'payment'],
+      ['post', 'payments', 'payment'],
+      ['post', 'payments/abc/checkout-session', 'payment'],
+      ['post', 'uploads/image', 'upload'],
+      ['post', 'professionals/me/portfolio', 'upload'],
+      ['get', 'locations/nearby', 'search'],
+      ['get', 'professionals', 'search'],
+      ['get', 'services/nearby', 'search'],
+      ['get', 'categories', 'listing'],
+      ['get', 'professionals/abc/reviews', 'listing'],
+    ])('%s %s pasa por el limitador %s', async (verb, path, limiter) => {
+      await request(app.getHttpServer() as Server)
+        [verb](`/tekoapp-backend/api/v1/${path}`)
+        .expect(429);
+
+      expect(hits).toEqual([limiter]);
+    });
+
+    it.each(['admin/categories/all', 'services/abc', 'professionals/me'])(
+      'la lectura %s no pasa por los limitadores de búsqueda',
+      async (path) => {
+        await request(app.getHttpServer() as Server).get(
+          `/tekoapp-backend/api/v1/${path}`,
+        );
+
+        expect(hits).toEqual([]);
+      },
+    );
+
+    it.each(['uploads/presigned-url', 'uploads/info/foto.png'])(
+      'la lectura %s no consume el cupo de subidas',
+      async (path) => {
+        await request(app.getHttpServer() as Server).get(
+          `/tekoapp-backend/api/v1/${path}`,
+        );
+
+        expect(hits).toEqual([]);
+      },
+    );
   });
 });

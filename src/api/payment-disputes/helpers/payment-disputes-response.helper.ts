@@ -23,7 +23,13 @@ export function mapDisputeToResponse(
     evidenceKeys: dispute.evidenceKeys,
     status: dispute.status,
     openedBy: mapParty(dispute.openedBy),
-    adjudicatedBy: mapParty(dispute.adjudicatedBy),
+    adjudicatedBy: dispute.adjudicatedByStaff
+      ? {
+          referenceId: dispute.adjudicatedByStaff.referenceId,
+          firstName: dispute.adjudicatedByStaff.displayName ?? '',
+          lastName: '',
+        }
+      : mapParty(dispute.adjudicatedBy),
     resolution: dispute.resolution,
     resolutionNotes: dispute.resolutionNotes,
     refundAmount:

@@ -150,37 +150,49 @@ export class BudgetsDbService {
     serviceId: number,
     professionalId: number,
   ): Promise<number> {
-    return this.prisma.extended.$transaction(async (tx) => {
-      const serviceUpdateResult = await tx.services.updateMany({
-        where: { id: serviceId, status: ServiceStatus.PENDING },
-        data: { status: ServiceStatus.ACCEPTED, professionalId },
-      });
-      if (serviceUpdateResult.count === 0) {
-        return 0;
-      }
+    // DEF-BE-032: la oferta también se transiciona de forma condicional (PENDING -> ACCEPTED) para
+    // que un rechazo concurrente no deje al servicio asignado con una oferta REJECTED; si ya no
+    // está PENDING se aborta la transacción completa (rollback del cambio del servicio).
+    class RequestNoLongerPending extends Error {}
+    try {
+      return await this.prisma.extended.$transaction(async (tx) => {
+        const serviceUpdateResult = await tx.services.updateMany({
+          where: { id: serviceId, status: ServiceStatus.PENDING },
+          data: { status: ServiceStatus.ACCEPTED, professionalId },
+        });
+        if (serviceUpdateResult.count === 0) {
+          return 0;
+        }
 
-      await tx.serviceRequests.update({
-        where: { id: serviceRequestId },
-        data: { status: RequestStatus.ACCEPTED },
-      });
-      await tx.serviceRequests.updateMany({
-        where: {
-          serviceId,
-          status: RequestStatus.PENDING,
-          id: { not: serviceRequestId },
-        },
-        data: { status: RequestStatus.REJECTED },
-      });
-      await tx.budgetOptions.updateMany({
-        where: { serviceRequestId, id: { not: optionId } },
-        data: { isSelected: false },
-      });
-      await tx.budgetOptions.update({
-        where: { id: optionId },
-        data: { isSelected: true },
-      });
+        const requestUpdateResult = await tx.serviceRequests.updateMany({
+          where: { id: serviceRequestId, status: RequestStatus.PENDING },
+          data: { status: RequestStatus.ACCEPTED },
+        });
+        if (requestUpdateResult.count === 0) {
+          throw new RequestNoLongerPending();
+        }
+        await tx.serviceRequests.updateMany({
+          where: {
+            serviceId,
+            status: RequestStatus.PENDING,
+            id: { not: serviceRequestId },
+          },
+          data: { status: RequestStatus.REJECTED },
+        });
+        await tx.budgetOptions.updateMany({
+          where: { serviceRequestId, id: { not: optionId } },
+          data: { isSelected: false },
+        });
+        await tx.budgetOptions.update({
+          where: { id: optionId },
+          data: { isSelected: true },
+        });
 
-      return serviceUpdateResult.count;
-    });
+        return serviceUpdateResult.count;
+      });
+    } catch (error) {
+      if (error instanceof RequestNoLongerPending) return 0;
+      throw error;
+    }
   }
 }

@@ -23,15 +23,15 @@ reales, tier por tier, sin saltarse dependencias.
 
 Bloquea todo lo demás si está roto.
 
-- [ ] `POST /onboarding` (registro): éxito, email duplicado (`USER_ALREADY_EXISTS`), password/
+- [ ] `POST /onboarding` (registro): éxito, email duplicado (misma respuesta 202 que uno nuevo), password/
       confirmPassword que no matchean tras desencriptar.
 - [ ] `POST /auth/nonce` + `POST /auth/login`: éxito, credenciales inválidas, usuario sin
       verificar (si aplica el estado).
 - [ ] `GET /auth/scope`: refleja permisos/roles reales tras login.
 - [ ] Refresh token: expira access token → refresh automático funciona → refresh inválido/expirado
       → 401 limpio, no loop.
-- [ ] Basic Auth de cliente en endpoints pre-login (`/auth/nonce`, `/auth/login`, `/onboarding`):
-      credencial de cliente inválida → 401, nunca deja pasar sin ella.
+- [ ] Aplicación cliente identificada en endpoints pre-login (`/auth/nonce`, `/auth/login`, `/onboarding`):
+      token de máquina inválido o `X-Client-Id` desconocido → 401, nunca deja pasar sin ella.
 - [ ] Guards de permiso: un endpoint admin-only rechaza a un usuario sin el permiso (mismo
       criterio que el fix de la Fase 0 de `0012-professional-onboarding-and-portfolio.md` —
       agregar el caso de `verify`/`suspend` acá una vez implementado).

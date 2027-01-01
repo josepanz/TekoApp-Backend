@@ -3,13 +3,18 @@ import {
   Controller,
   Get,
   OnModuleDestroy,
+  ServiceUnavailableException,
+  UseGuards,
   Version,
   VERSION_NEUTRAL,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import {
   HealthCheck,
   HealthCheckService,
+  HealthCheckResult,
+  HealthIndicatorFunction,
+  HealthIndicatorResult,
   MemoryHealthIndicator,
   PrismaHealthIndicator,
   MongooseHealthIndicator,
@@ -22,6 +27,10 @@ import { Connection } from 'mongoose';
 import Redis from 'ioredis';
 import * as path from 'path';
 import * as fs from 'fs';
+import { Permissions } from '@common/decorators/permissions.decorator';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 
 interface PackageJson {
   version: string;
@@ -33,7 +42,7 @@ const packageJson = JSON.parse(
 ) as PackageJson;
 
 @ApiTags('Healthcheck')
-@Controller('healthcheck')
+@Controller()
 export class HealthController implements OnModuleDestroy {
   private readonly redisClient: Redis;
 
@@ -65,7 +74,7 @@ export class HealthController implements OnModuleDestroy {
     this.redisClient.disconnect();
   }
 
-  @Get()
+  @Get('healthcheck')
   // Version-neutral a propósito: los manifiestos de K8s (ci/{develop,qa,master}/1_deployment.yml,
   // probes de startup/readiness/liveness) y el health check de Render (configurado fuera del
   // repo, en el dashboard) apuntan a /tekoapp-backend/api/healthcheck SIN /v1. Si este endpoint
@@ -78,8 +87,48 @@ export class HealthController implements OnModuleDestroy {
     summary:
       'Verifica el estado de salud global de la infraestructura de TekoApp',
   })
-  async check() {
-    const result = await this.health.check([
+  async check(): Promise<{ status: HealthCheckResult['status'] }> {
+    const { status } = await this.runChecks();
+    // Público: solo el estado agregado. El detalle por dependencia está en `details`.
+    if (status !== 'ok') throw new ServiceUnavailableException({ status });
+    return { status };
+  }
+
+  // Detalle para staff: bajo `/api/v1/admin/*`, como el resto de las rutas de staff.
+  @Get('admin/healthcheck/details')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(PERMISSIONS.ADMIN.ALL)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Detalle del estado por dependencia y versión' })
+  async details() {
+    const result = await this.runChecks();
+
+    return {
+      // Offset fijo UTC-3 (Ley 7127), no la zona IANA America/Asuncion (reglas de DST que
+      // Paraguay no tiene, depende del tzdata del host) - ver .agents/rules/datetime.md.
+      date: toZonedTime(new Date(), 'Etc/GMT+3'),
+      status: result.status,
+      info: result.info,
+      error: result.error,
+      details: result.details,
+      version: packageJson.version,
+    };
+  }
+
+  /** Terminus lanza 503 con el detalle cuando algo falla: acá se devuelve como resultado. */
+  private async runChecks(): Promise<HealthCheckResult> {
+    try {
+      return await this.health.check(this.indicators());
+    } catch (error: unknown) {
+      if (error instanceof ServiceUnavailableException) {
+        return error.getResponse() as HealthCheckResult;
+      }
+      throw error;
+    }
+  }
+
+  private indicators(): HealthIndicatorFunction[] {
+    return [
       // 1. Base de datos Relacional (PostgreSQL via Prisma)
       () =>
         this.prismaIndicator.pingCheck(
@@ -94,7 +143,7 @@ export class HealthController implements OnModuleDestroy {
         }),
 
       // 3. Cache y colas (Redis Server)
-      async () => {
+      async (): Promise<HealthIndicatorResult> => {
         try {
           const pong = await this.redisClient.ping();
           return { redis: { status: pong === 'PONG' ? 'up' : 'down' } };
@@ -114,16 +163,6 @@ export class HealthController implements OnModuleDestroy {
           thresholdPercent: 0.9,
           path: process.platform === 'win32' ? 'c:' : '/',
         }),
-    ]);
-
-    return {
-      // Offset fijo UTC-3 (Ley 7127), no la zona IANA America/Asuncion (reglas de DST que
-      // Paraguay no tiene, depende del tzdata del host) - ver .claude/rules/datetime.md.
-      date: toZonedTime(new Date(), 'Etc/GMT+3'),
-      status: result.status,
-      info: result.info,
-      error: result.error,
-      version: packageJson.version,
-    };
+    ];
   }
 }

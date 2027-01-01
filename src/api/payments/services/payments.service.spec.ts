@@ -6,12 +6,18 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { PaymentStatus, PaymentProvider, PaymentMethod } from '@prisma/client';
+import {
+  PaymentStatus,
+  PaymentProvider,
+  PaymentMethod,
+  ServiceStatus,
+} from '@prisma/client';
 
 import { PaymentApiService } from './payments.service';
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { FeeCalculatorService } from '@modules/payments-db/services/fee-calculator.service';
 import { TaxService } from '@api/tax/services/tax.service';
+import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -19,6 +25,7 @@ import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { RefundReason } from '../dtos/request/refund-payment.dto';
+import { t } from '@common/i18n/i18n.helper';
 import type { CreatePaymentDto } from '../dtos/request/create-payment.dto';
 import type { RefundPaymentDto } from '../dtos/request/refund-payment.dto';
 import type { CreatePaymentMethodRequestDTO } from '../dtos/request/create-payment-method.request.dto';
@@ -33,12 +40,27 @@ import type { PaymentListQueryDTO } from '../dtos/request/payment-list.query.dto
 const mockFindServiceByReferenceId = jest.fn();
 const mockFindProfessionalByReferenceId = jest.fn();
 const mockFindExistingPayment = jest.fn();
+const mockFindAcceptedOfferPrice = jest.fn();
+const mockFindPromotionUsageForService = jest.fn();
 const mockCreatePaymentWithTransaction = jest.fn();
 const mockFindAllPayments = jest.fn();
 const mockFindPaymentByReferenceId = jest.fn();
+const mockFindPaymentDetailForStaff = jest.fn();
 const mockUpdatePayment = jest.fn();
 const mockUpdatePaymentConditional = jest.fn();
-const mockExecuteRefund = jest.fn();
+const mockReserveRefund = jest.fn();
+const mockConfirmManualRefund = jest.fn();
+const mockCompleteRefundTx = jest.fn();
+const mockRollbackRefund = jest.fn();
+const mockFindProfessionalIdByUserId = jest.fn();
+const mockFindReceivedPayments = jest.fn();
+const mockFindReceivedPayment = jest.fn();
+const mockRegistryByName = jest.fn();
+const manualReservation = (payment: unknown) => ({
+  payment,
+  transaction: { id: 9, referenceId: 'tx-ref-1' },
+  plan: { method: 'MANUAL', reason: 'NOT_PROCESSED_BY_GATEWAY' },
+});
 const mockFindTransactionByExternalId = jest.fn();
 const mockUpdateTransactionAndPaymentStatus = jest.fn();
 const mockCreatePaymentMethod = jest.fn();
@@ -81,6 +103,19 @@ const BASE_SERVICE_REF = 'svc-uuid-0001';
 const BASE_SERVICE_PK = 30;
 const BASE_PM_REF = 'pm-uuid-0001';
 const BASE_PM_PK = 5;
+
+function buildService(overrides: Record<string, unknown> = {}) {
+  return {
+    id: BASE_SERVICE_PK,
+    userId: BASE_USER_ID,
+    status: ServiceStatus.COMPLETED,
+    professionalId: BASE_PROFESSIONAL_PK,
+    finalAmount: 100,
+    fixedPrice: null,
+    totalAmount: null,
+    ...overrides,
+  };
+}
 
 function buildPayment(overrides: Record<string, unknown> = {}) {
   return {
@@ -133,6 +168,8 @@ function buildRefundDto(
 // Suite principal
 // ============================================================
 
+const STAFF = { referenceId: 'staff-ref', staffId: 4 };
+
 describe('PaymentApiService', () => {
   let service: PaymentApiService;
 
@@ -146,12 +183,21 @@ describe('PaymentApiService', () => {
             findServiceByReferenceId: mockFindServiceByReferenceId,
             findProfessionalByReferenceId: mockFindProfessionalByReferenceId,
             findExistingPayment: mockFindExistingPayment,
+            findAcceptedOfferPrice: mockFindAcceptedOfferPrice,
+            findPromotionUsageForService: mockFindPromotionUsageForService,
             createPaymentWithTransaction: mockCreatePaymentWithTransaction,
             findAllPayments: mockFindAllPayments,
             findPaymentByReferenceId: mockFindPaymentByReferenceId,
+            findPaymentDetailForStaff: mockFindPaymentDetailForStaff,
             updatePayment: mockUpdatePayment,
             updatePaymentConditional: mockUpdatePaymentConditional,
-            executeRefund: mockExecuteRefund,
+            reserveRefund: mockReserveRefund,
+            confirmManualRefund: mockConfirmManualRefund,
+            completeRefundTransaction: mockCompleteRefundTx,
+            rollbackRefund: mockRollbackRefund,
+            findProfessionalIdByUserId: mockFindProfessionalIdByUserId,
+            findReceivedPayments: mockFindReceivedPayments,
+            findReceivedPayment: mockFindReceivedPayment,
             findTransactionByExternalId: mockFindTransactionByExternalId,
             updateTransactionAndPaymentStatus:
               mockUpdateTransactionAndPaymentStatus,
@@ -165,6 +211,10 @@ describe('PaymentApiService', () => {
             getPaymentSummary: mockGetPaymentSummary,
             getPaymentTrends: mockGetPaymentTrends,
           },
+        },
+        {
+          provide: PaymentGatewayRegistry,
+          useValue: { byName: mockRegistryByName },
         },
         {
           provide: FeeCalculatorService,
@@ -208,10 +258,56 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('createPayment', () => {
+    it('DEF-BE-036: debe lanzar ForbiddenException si quien paga no es el dueño del servicio', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService({ userId: BASE_USER_ID + 1 }),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-036: debe lanzar BadRequestException si el profesional no es el asignado al servicio', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK + 1,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-034: debe lanzar ConflictException si el servicio no está COMPLETED y no crear nada', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService({ status: ServiceStatus.PENDING }),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(ConflictException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
     it('debe resolver el servicio por su UUID y calcular el fee del proveedor', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -237,7 +333,7 @@ describe('PaymentApiService', () => {
     it('debe llamar a feeCalculator.calculatePlatformFee con amount + providerFee', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -257,7 +353,7 @@ describe('PaymentApiService', () => {
     it('debe llamar a taxService.calculateTax con la comisión de plataforma calculada', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -288,7 +384,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar NotFoundException si el profesional (UUID) no existe', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
@@ -300,7 +396,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar BadRequestException si ya existe un pago para el mismo servicio', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -317,7 +413,7 @@ describe('PaymentApiService', () => {
     it('debe rechazar con errorCode PAYMENT_METHOD_EXPIRED cuando el método guardado ya venció', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ref-1' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -345,7 +441,7 @@ describe('PaymentApiService', () => {
     it('debe lanzar NotFoundException cuando paymentMethodId no resuelve a un método del usuario', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ajeno' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -361,7 +457,7 @@ describe('PaymentApiService', () => {
     it('debe permitir el pago cuando el método guardado no está vencido', async () => {
       // Arrange
       const dto = buildCreatePaymentDto({ paymentMethodId: 'pm-ref-1' });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -388,7 +484,7 @@ describe('PaymentApiService', () => {
       const dto = buildCreatePaymentDto({
         paymentDetails: { cardExpMonth: 1, cardExpYear: 2020 },
       });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -408,7 +504,7 @@ describe('PaymentApiService', () => {
       const dto = buildCreatePaymentDto({
         paymentMethod: PaymentMethod.TRANSFER,
       });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -439,7 +535,7 @@ describe('PaymentApiService', () => {
         totalAmount: expectedTotal,
       });
 
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -475,7 +571,7 @@ describe('PaymentApiService', () => {
     it('debe usar PaymentStatus.PENDING como estado inicial al crear el pago', async () => {
       // Arrange
       const dto = buildCreatePaymentDto();
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -500,7 +596,7 @@ describe('PaymentApiService', () => {
       // siendo `amount + fee + platformFee`, sin cambio de comportamiento respecto a antes de la
       // Fase 0011 (ver openspec/decisions.md).
       const dto = buildCreatePaymentDto({ amount: 100 });
-      mockFindServiceByReferenceId.mockResolvedValue({ id: BASE_SERVICE_PK });
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
       mockFindProfessionalByReferenceId.mockResolvedValue({
         id: BASE_PROFESSIONAL_PK,
       });
@@ -518,6 +614,283 @@ describe('PaymentApiService', () => {
         expect.objectContaining({ totalAmount: 113.3, tax: 0 }), // 100 + 3 + 10.3 + 0
         expect.any(String),
       );
+    });
+  });
+
+  // ============================================================
+  // createPayment — monto calculado por el servidor (DEF-BE-058)
+  // ============================================================
+
+  describe('createPayment (monto del servidor, DEF-BE-058)', () => {
+    function arrange(serviceOverrides: Record<string, unknown> = {}) {
+      mockFindServiceByReferenceId.mockResolvedValue(
+        buildService(serviceOverrides),
+      );
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(null);
+      mockFindAcceptedOfferPrice.mockResolvedValue(null);
+      mockCalculateProviderFee.mockResolvedValue(0);
+      mockCalculatePlatformFee.mockResolvedValue(0);
+      mockCalculateTax.mockResolvedValue(0);
+      mockCreatePaymentWithTransaction.mockResolvedValue(buildPayment());
+    }
+
+    it('debe rechazar con 409 PAYMENT_AMOUNT_MISMATCH un amount del cliente distinto al del servidor', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      const call = service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 1000 }),
+      );
+
+      // Assert
+      await expect(call).rejects.toThrow(ConflictException);
+      await expect(call).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+          details: { expectedAmount: 270000, receivedAmount: 1000 },
+        },
+      });
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe cobrar el finalAmount del servicio cuando el cliente no manda amount', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCalculateProviderFee).toHaveBeenCalledWith(
+        270000,
+        PaymentProvider.STRIPE,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 270000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe aceptar un amount del cliente que coincide con el del servidor', async () => {
+      // Arrange
+      arrange({ finalAmount: 270000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 270000 }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe usar el precio de la oferta aceptada cuando el servicio no tiene finalAmount', async () => {
+      // Arrange
+      arrange({ finalAmount: null });
+      mockFindAcceptedOfferPrice.mockResolvedValue(150000);
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 150000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe caer al fixedPrice y luego al totalAmount del servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: null, fixedPrice: 80000, totalAmount: 90000 });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: undefined }),
+      );
+
+      // Assert
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 80000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe rechazar con 409 SERVICE_AMOUNT_UNKNOWN si el servicio no tiene ningún monto acordado', async () => {
+      // Arrange
+      arrange({ finalAmount: null });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'SERVICE_AMOUNT_UNKNOWN' },
+      });
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe descontar lo que registró la promoción aplicada antes de calcular fee y total', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 10000,
+      });
+
+      // Act
+      await service.createPayment(
+        BASE_USER_ID,
+        buildCreatePaymentDto({ amount: 90000, promotionCode: 'PROMO10' }),
+      );
+
+      // Assert
+      expect(mockFindPromotionUsageForService).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        BASE_SERVICE_REF,
+        'PROMO10',
+      );
+      expect(mockCalculateProviderFee).toHaveBeenCalledWith(
+        90000,
+        PaymentProvider.STRIPE,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 90000 }),
+        expect.any(String),
+      );
+    });
+
+    it('debe rechazar con PAYMENT_AMOUNT_MISMATCH un amount sin descuento cuando la promo sí aplica', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 10000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: 100000, promotionCode: 'PROMO10' }),
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+          details: { expectedAmount: 90000 },
+        },
+      });
+    });
+
+    it('debe rechazar con 409 PAYMENT_PROMOTION_NOT_APPLICABLE si la promo no fue aplicada al servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'NOPE' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE' },
+      });
+    });
+
+    it('debe rechazar la promo aplicada sobre un precio distinto al vigente del servicio', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 50000,
+        discountAmount: 25000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'OLD' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE' },
+      });
+    });
+
+    it('debe rechazar con 409 PAYMENT_AMOUNT_NOT_PAYABLE si el descuento deja el monto en cero', async () => {
+      // Arrange
+      arrange({ finalAmount: 100000 });
+      mockFindPromotionUsageForService.mockResolvedValue({
+        originalAmount: 100000,
+        discountAmount: 100000,
+      });
+
+      // Act & Assert
+      await expect(
+        service.createPayment(
+          BASE_USER_ID,
+          buildCreatePaymentDto({ amount: undefined, promotionCode: 'FREE' }),
+        ),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'PAYMENT_AMOUNT_NOT_PAYABLE' },
+      });
+    });
+  });
+
+  // ============================================================
+  // createPayment — reintento tras un pago terminal sin cobro (DEF-BE-055)
+  // ============================================================
+
+  describe('createPayment (reintento, DEF-BE-055)', () => {
+    it('debe pedir solo pagos bloqueantes y crear uno nuevo si el previo FAILED/CANCELLED no aparece', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(null); // el db service ya excluye FAILED/CANCELLED
+      mockCalculateProviderFee.mockResolvedValue(0);
+      mockCalculatePlatformFee.mockResolvedValue(0);
+      mockCalculateTax.mockResolvedValue(0);
+      mockCreatePaymentWithTransaction.mockResolvedValue(buildPayment());
+
+      // Act
+      await service.createPayment(BASE_USER_ID, buildCreatePaymentDto());
+
+      // Assert
+      expect(mockFindExistingPayment).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        BASE_SERVICE_PK,
+      );
+      expect(mockCreatePaymentWithTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('debe seguir rechazando con 400 si hay un pago bloqueante (PENDING/PROCESSING/COMPLETED)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(buildService());
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindExistingPayment.mockResolvedValue(
+        buildPayment({ status: PaymentStatus.PROCESSING }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.createPayment(BASE_USER_ID, buildCreatePaymentDto()),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreatePaymentWithTransaction).not.toHaveBeenCalled();
     });
   });
 
@@ -637,6 +1010,76 @@ describe('PaymentApiService', () => {
   // cancelPayment
   // ============================================================
 
+  describe('getPaymentDetailForStaff', () => {
+    it('lanza NotFoundException si el pago no existe', async () => {
+      // Arrange
+      mockFindPaymentDetailForStaff.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getPaymentDetailForStaff(BASE_PAYMENT_REF),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindPaymentDetailForStaff).toHaveBeenCalledWith(
+        BASE_PAYMENT_REF,
+      );
+    });
+  });
+
+  describe('updatePayment', () => {
+    it('DEF-BE-037: debe lanzar ForbiddenException si quien edita no es el dueño del pago y no escribir', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(
+        buildPayment({ userId: 99, status: PaymentStatus.PENDING }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.updatePayment(BASE_PAYMENT_REF, { amount: 1 }, BASE_USER_ID),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockUpdatePayment).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-050: editar amount/fee/total/moneda -> 409 PAYMENT_AMOUNT_IMMUTABLE y no escribe', async () => {
+      mockFindPaymentByReferenceId.mockResolvedValue(
+        buildPayment({ userId: BASE_USER_ID, status: PaymentStatus.PENDING }),
+      );
+
+      const attempt = service.updatePayment(
+        BASE_PAYMENT_REF,
+        { amount: 1, totalAmount: 5 },
+        BASE_USER_ID,
+      );
+
+      await expect(attempt).rejects.toThrow(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_AMOUNT_IMMUTABLE',
+          details: { fields: ['amount', 'totalAmount'] },
+        },
+      });
+      expect(mockUpdatePayment).not.toHaveBeenCalled();
+    });
+
+    it('DEF-BE-050: editar solo campos no monetarios (description) sigue permitido', async () => {
+      const payment = buildPayment({
+        userId: BASE_USER_ID,
+        status: PaymentStatus.PENDING,
+      });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockUpdatePayment.mockResolvedValue(payment);
+
+      await service.updatePayment(
+        BASE_PAYMENT_REF,
+        { description: 'nuevo' },
+        BASE_USER_ID,
+      );
+
+      expect(mockUpdatePayment).toHaveBeenCalledWith(payment.id, {
+        description: 'nuevo',
+      });
+    });
+  });
+
   describe('cancelPayment', () => {
     it('debe lanzar ForbiddenException si el userId no coincide con el dueño del pago', async () => {
       // Arrange
@@ -713,6 +1156,75 @@ describe('PaymentApiService', () => {
   });
 
   // ============================================================
+  // confirmManualRefund
+  // ============================================================
+
+  describe('confirmManualRefund', () => {
+    it.each([
+      ['staff externo', { referenceId: 'staff-ref', staffId: 4 }],
+      ['usuario', { referenceId: 'user-ref', userId: 9 }],
+    ])('registra como autor al %s', async (_caso, actor) => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1 });
+
+      // Act
+      await service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', actor);
+
+      // Assert
+      expect(mockConfirmManualRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        'r',
+        { actor, note: 'ok' },
+      );
+    });
+
+    it('avisa al pagador que el reembolso se completó', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1, amount: 50 });
+
+      // Act
+      await service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF);
+
+      // Assert
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
+          message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', { amount: 50 }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: BASE_PAYMENT_REF },
+        }),
+        BASE_USER_ID,
+      );
+    });
+
+    it('conserva la confirmación aunque falle el aviso', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue({ id: 1, amount: 50 });
+      mockNotificationsCreate.mockRejectedValueOnce(new Error('sin cola'));
+
+      // Act & Assert
+      await expect(
+        service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF),
+      ).resolves.toBeDefined();
+    });
+
+    it('no avisa si el reembolso ya estaba confirmado', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+      mockConfirmManualRefund.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.confirmManualRefund(BASE_PAYMENT_REF, 'r', 'ok', STAFF),
+      ).rejects.toThrow(ConflictException);
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================================
   // refundPayment
   // ============================================================
 
@@ -728,28 +1240,34 @@ describe('PaymentApiService', () => {
 
       // Act & Assert
       await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
+        service.refundPayment(BASE_PAYMENT_REF, dto, STAFF),
       ).rejects.toThrow(NotFoundException);
-      expect(mockExecuteRefund).not.toHaveBeenCalled();
+      expect(mockReserveRefund).not.toHaveBeenCalled();
     });
 
-    it('debe lanzar ForbiddenException si el userId no coincide con el dueño del pago', async () => {
+    it('DEF-BE-038: el staff puede reembolsar el pago de otro usuario (la autorización la da el permiso, no ser el pagador)', async () => {
       // Arrange
       const payment = buildPayment({
         userId: 99,
         status: PaymentStatus.COMPLETED,
       });
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(manualReservation(payment));
       const dto = buildRefundDto({ amount: 50 });
 
-      // Act & Assert
-      await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID), // BASE_USER_ID = 42, owner = 99
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockExecuteRefund).not.toHaveBeenCalled();
+      // Act
+      await service.refundPayment(BASE_PAYMENT_REF, dto, STAFF); // staff = 42, pagador = 99
+
+      // Assert
+      expect(mockReserveRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        50,
+        dto.reason,
+        { decide: expect.any(Function) as unknown },
+      );
     });
 
-    it('debe delegar el reembolso a executeRefund con la PK interna, monto y motivo', async () => {
+    it('debe delegar el reembolso a reserveRefund con la PK interna, monto y motivo', async () => {
       // Arrange
       const completed = buildPayment({
         userId: BASE_USER_ID,
@@ -762,28 +1280,58 @@ describe('PaymentApiService', () => {
       mockFindPaymentByReferenceId
         .mockResolvedValueOnce(completed) // 404 + ownership check
         .mockResolvedValueOnce(partial); // re-fetch tras el reembolso
-      mockExecuteRefund.mockResolvedValue(partial);
+      mockReserveRefund.mockResolvedValue(manualReservation(partial));
       const dto = buildRefundDto({ amount: 50 });
+
+      // Act
+      const result = await service.refundPayment(BASE_PAYMENT_REF, dto, STAFF);
+
+      // Assert
+      expect(mockReserveRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        50,
+        dto.reason,
+        { decide: expect.any(Function) as unknown },
+      );
+      expect(result.status).toBe(PaymentStatus.PARTIAL_REFUNDED);
+      // Pago sin pasarela -> reembolso MANUAL pendiente, con method y reason en la respuesta
+      expect(result.refund).toEqual({
+        transactionId: 'tx-ref-1',
+        amount: 50,
+        method: 'MANUAL',
+        reason: 'NOT_PROCESSED_BY_GATEWAY',
+        status: 'PENDING_MANUAL',
+      });
+      // I-05 (#16, IMPRESCINDIBLE): el cliente necesita confirmación del reembolso.
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUND_PENDING_TITLE'),
+          message: t('payments.NOTIFICATION_REFUND_PENDING_MESSAGE', {
+            amount: 50,
+          }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: BASE_PAYMENT_REF },
+        }),
+        BASE_USER_ID,
+      );
+    });
+
+    it('debe conservar el reembolso aunque falle el aviso', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(manualReservation(payment));
+      mockNotificationsCreate.mockRejectedValue(new Error('sin cola'));
 
       // Act
       const result = await service.refundPayment(
         BASE_PAYMENT_REF,
-        dto,
-        BASE_USER_ID,
+        buildRefundDto({ amount: 50 }),
+        STAFF,
       );
 
       // Assert
-      expect(mockExecuteRefund).toHaveBeenCalledWith(
-        BASE_PAYMENT_PK,
-        50,
-        dto.reason,
-      );
-      expect(result.status).toBe(PaymentStatus.PARTIAL_REFUNDED);
-      // I-05 (#16, IMPRESCINDIBLE): el cliente necesita confirmación del reembolso.
-      expect(mockNotificationsCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.PAYMENT_REFUNDED }),
-        BASE_USER_ID,
-      );
+      expect(result.refund?.status).toBe('PENDING_MANUAL');
     });
 
     it('debe propagar el BadRequestException que lance executeRefund (ej. monto excede disponible)', async () => {
@@ -793,7 +1341,7 @@ describe('PaymentApiService', () => {
         status: PaymentStatus.COMPLETED,
       });
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
-      mockExecuteRefund.mockRejectedValue(
+      mockReserveRefund.mockRejectedValue(
         new BadRequestException(
           'El monto del reembolso excede el monto disponible',
         ),
@@ -802,8 +1350,216 @@ describe('PaymentApiService', () => {
 
       // Act & Assert
       await expect(
-        service.refundPayment(BASE_PAYMENT_REF, dto, BASE_USER_ID),
+        service.refundPayment(BASE_PAYMENT_REF, dto, STAFF),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('refundPayment con pasarela', () => {
+    const gatewayReservation = (payment: unknown) => ({
+      payment: {
+        ...(payment as object),
+        gatewayProvider: 'dinelco',
+        gatewayOperationNumber: 'OP-1',
+      },
+      transaction: { id: 9, referenceId: 'tx-ref-1' },
+      plan: { method: 'GATEWAY' },
+    });
+
+    it('plan GATEWAY: ejecuta gateway.refund con el operationNumber, completa la transacción y responde COMPLETED', async () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      const gwRefund = jest.fn().mockResolvedValue({ reference: 'OP-1' });
+      mockRegistryByName.mockReturnValue({ refund: gwRefund });
+
+      const result = await service.refundPayment(
+        BASE_PAYMENT_REF,
+        buildRefundDto({ amount: 50 }),
+        STAFF,
+      );
+
+      expect(gwRefund).toHaveBeenCalledWith({
+        operationNumber: 'OP-1',
+        clientReferenceId: BASE_PAYMENT_REF,
+        amount: 50,
+      });
+      expect(mockCompleteRefundTx).toHaveBeenCalledWith(9, 'OP-1');
+      expect(result.refund).toMatchObject({
+        method: 'GATEWAY',
+        status: 'COMPLETED',
+      });
+      expect(result.refund).not.toHaveProperty('reason');
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
+        }),
+        BASE_USER_ID,
+      );
+    });
+
+    it('plan GATEWAY con la transacción ya cerrada: 409 y no avisa éxito', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockResolvedValue({ reference: 'OP-1' }),
+      });
+      mockCompleteRefundTx.mockResolvedValueOnce(false);
+
+      // Act & Assert
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          STAFF,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(mockRollbackRefund).not.toHaveBeenCalled();
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
+
+    it('plan GATEWAY con la pasarela caída: revierte la reserva (rollback) y propaga el error', async () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      const boom = new Error('gateway down');
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockRejectedValue(boom),
+      });
+
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          STAFF,
+        ),
+      ).rejects.toBe(boom);
+
+      expect(mockRollbackRefund).toHaveBeenCalledWith(
+        BASE_PAYMENT_PK,
+        9,
+        50,
+        'gateway down',
+      );
+      expect(mockCompleteRefundTx).not.toHaveBeenCalled();
+      expect(mockNotificationsCreate).not.toHaveBeenCalled();
+    });
+
+    it('si falla completar tras un reembolso ya hecho por la pasarela no revierte la reserva', async () => {
+      // Arrange
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockReserveRefund.mockResolvedValue(gatewayReservation(payment));
+      mockRegistryByName.mockReturnValue({
+        refund: jest.fn().mockResolvedValue({ reference: 'OP-1' }),
+      });
+      const boom = new Error('base caída');
+      mockCompleteRefundTx.mockRejectedValue(boom);
+
+      // Act & Assert
+      await expect(
+        service.refundPayment(
+          BASE_PAYMENT_REF,
+          buildRefundDto({ amount: 50 }),
+          STAFF,
+        ),
+      ).rejects.toBe(boom);
+      expect(mockRollbackRefund).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cobros recibidos', () => {
+    const received = buildPayment({
+      status: PaymentStatus.COMPLETED,
+      userId: 99,
+      platformFee: 10,
+      tax: 0,
+      paidAt: new Date('2026-12-29T10:00:00Z'),
+      refundDetails: null,
+      tip: null,
+      users: { email: 'pagador@x.py' },
+    });
+
+    beforeEach(() => mockFindProfessionalIdByUserId.mockResolvedValue(99));
+
+    it('debe listar los cobros sin ningún dato del pagador', async () => {
+      // Arrange
+      mockFindReceivedPayments.mockResolvedValue({
+        data: [received],
+        pagination: { total: 1 },
+      });
+
+      // Act
+      const result = await service.listReceivedPayments(BASE_USER_ID, {});
+
+      // Assert
+      expect(mockFindReceivedPayments).toHaveBeenCalledWith(99, {});
+      expect(Object.keys(result.data[0]).sort()).toEqual(
+        [
+          'amount',
+          'createdAt',
+          'currencyCode',
+          'paidAt',
+          'platformFee',
+          'professionalNetAmount',
+          'referenceId',
+          'refundedAmount',
+          'serviceId',
+          'status',
+          'tax',
+          'tip',
+          'totalAmount',
+        ].sort(),
+      );
+      expect(result.data[0]).toMatchObject({
+        serviceId: BASE_SERVICE_REF,
+        professionalNetAmount: 90,
+        refundedAmount: 0,
+      });
+    });
+
+    it('debe devolver el detalle de un cobro propio', async () => {
+      // Arrange
+      mockFindReceivedPayment.mockResolvedValue({
+        ...received,
+        refundDetails: { refundedAmount: 20 },
+      });
+
+      // Act
+      const result = await service.getReceivedPayment(
+        BASE_USER_ID,
+        BASE_PAYMENT_REF,
+      );
+
+      // Assert
+      expect(mockFindReceivedPayment).toHaveBeenCalledWith(
+        99,
+        BASE_PAYMENT_REF,
+      );
+      expect(result.refundedAmount).toBe(20);
+    });
+
+    it('debe responder 404 sobre un cobro de otro profesional', async () => {
+      // Arrange
+      mockFindReceivedPayment.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getReceivedPayment(BASE_USER_ID, BASE_PAYMENT_REF),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('debe responder 403 si el usuario no es profesional', async () => {
+      // Arrange
+      mockFindProfessionalIdByUserId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.listReceivedPayments(BASE_USER_ID, {}),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockFindReceivedPayments).not.toHaveBeenCalled();
     });
   });
 

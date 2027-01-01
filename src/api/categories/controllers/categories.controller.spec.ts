@@ -1,24 +1,21 @@
+import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { CategoriesController } from './categories.controller';
 import { CategoriesService } from '@api/categories/services/categories.service';
-import { CategoryStatus } from '@prisma/client';
+import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 
 // ── mocks de nivel de módulo ─────────────────────────────────────────────────
-const mockCreate = jest.fn();
 const mockFindAll = jest.fn();
-const mockFindAllWithRelations = jest.fn();
 const mockFindMainCategories = jest.fn();
 const mockFindSubcategories = jest.fn();
 const mockSearchCategories = jest.fn();
-const mockFindOne = jest.fn();
+const mockFindOneForViewer = jest.fn();
 const mockFindBySlug = jest.fn();
 const mockGetCategoryStats = jest.fn();
-const mockUpdate = jest.fn();
-const mockChangeStatus = jest.fn();
-const mockToggleVisibility = jest.fn();
-const mockRemove = jest.fn();
 
 describe('CategoriesController', () => {
   let controller: CategoriesController;
@@ -30,23 +27,19 @@ describe('CategoriesController', () => {
         {
           provide: CategoriesService,
           useValue: {
-            create: mockCreate,
             findAll: mockFindAll,
-            findAllWithRelations: mockFindAllWithRelations,
             findMainCategories: mockFindMainCategories,
             findSubcategories: mockFindSubcategories,
             searchCategories: mockSearchCategories,
-            findOne: mockFindOne,
+            findOneForViewer: mockFindOneForViewer,
             findBySlug: mockFindBySlug,
             getCategoryStats: mockGetCategoryStats,
-            update: mockUpdate,
-            changeStatus: mockChangeStatus,
-            toggleVisibility: mockToggleVisibility,
-            remove: mockRemove,
           },
         },
       ],
     })
+      .overrideGuard(PermissionsGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
@@ -56,20 +49,23 @@ describe('CategoriesController', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  // ── create ────────────────────────────────────────────────────────────────
-  describe('create', () => {
-    it('debe retornar la categoría creada cuando los datos son válidos', async () => {
-      // Arrange
-      const dto = { name: 'Plomería', slug: 'plomeria' } as never;
-      const expected = { id: 1, name: 'Plomería' };
-      mockCreate.mockResolvedValue(expected);
+  describe('permisos', () => {
+    it('las lecturas públicas no exigen permisos', () => {
+      for (const name of [
+        'findAll',
+        'findMainCategories',
+        'findOne',
+      ] as const) {
+        // Act
+        const required = new Reflector().get<string[]>(
+          'permissions',
+          // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee la metadata del handler, no se invoca
+          CategoriesController.prototype[name],
+        );
 
-      // Act
-      const result = await controller.create(dto);
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockCreate).toHaveBeenCalledWith(dto);
+        // Assert
+        expect(required).toBeUndefined();
+      }
     });
   });
 
@@ -97,22 +93,6 @@ describe('CategoriesController', () => {
 
       // Assert
       expect(result).toEqual([]);
-    });
-  });
-
-  // ── findAllWithRelations ──────────────────────────────────────────────────
-  describe('findAllWithRelations', () => {
-    it('debe retornar todas las categorías con sus relaciones', async () => {
-      // Arrange
-      const expected = [{ id: 1, name: 'Plomería', subcategories: [] }];
-      mockFindAllWithRelations.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.findAllWithRelations();
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockFindAllWithRelations).toHaveBeenCalled();
     });
   });
 
@@ -180,29 +160,51 @@ describe('CategoriesController', () => {
 
   // ── findOne ───────────────────────────────────────────────────────────────
   describe('findOne', () => {
+    const param = { id: 1 } as never;
+    const userWith = (...permissions: string[]) =>
+      ({ permissions }) as unknown as IUserDataOnJwt;
+
     it('debe retornar la categoría correspondiente al id proporcionado', async () => {
       // Arrange
-      const param = { id: 1 } as never;
       const expected = { id: 1, name: 'Plomería' };
-      mockFindOne.mockResolvedValue(expected);
+      mockFindOneForViewer.mockResolvedValue(expected);
 
       // Act
       const result = await controller.findOne(param);
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockFindOne).toHaveBeenCalledWith(1);
+      expect(mockFindOneForViewer).toHaveBeenCalledWith(1, false);
     });
+
+    it('anónimo o sin permiso de categorías no puede ver ocultas (canSeeHidden=false)', async () => {
+      mockFindOneForViewer.mockResolvedValue({ id: 1 });
+
+      await controller.findOne(param, userWith('dashboard:read'));
+      await controller.findOne(param, undefined);
+
+      expect(mockFindOneForViewer).toHaveBeenNthCalledWith(1, 1, false);
+      expect(mockFindOneForViewer).toHaveBeenNthCalledWith(2, 1, false);
+    });
+
+    it.each([PERMISSIONS.ADMIN.ALL, PERMISSIONS.CATEGORIES.MANAGE])(
+      'con el permiso %s puede ver ocultas (canSeeHidden=true)',
+      async (permission) => {
+        mockFindOneForViewer.mockResolvedValue({ id: 1 });
+
+        await controller.findOne(param, userWith(permission));
+
+        expect(mockFindOneForViewer).toHaveBeenCalledWith(1, true);
+      },
+    );
 
     it('debe propagar NotFoundException cuando la categoría no existe', async () => {
       // Arrange
-      const param = { id: 999 } as never;
-      mockFindOne.mockRejectedValue(new NotFoundException());
+      const p = { id: 999 } as never;
+      mockFindOneForViewer.mockRejectedValue(new NotFoundException());
 
       // Act & Assert
-      await expect(controller.findOne(param)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(controller.findOne(p)).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -251,96 +253,6 @@ describe('CategoriesController', () => {
       // Assert
       expect(result).toEqual(expected);
       expect(mockGetCategoryStats).toHaveBeenCalledWith(1);
-    });
-  });
-
-  // ── update ────────────────────────────────────────────────────────────────
-  describe('update', () => {
-    it('debe retornar la categoría actualizada con los nuevos datos', async () => {
-      // Arrange
-      const param = { id: 1 } as never;
-      const dto = { name: 'Plomería Avanzada' } as never;
-      const expected = { id: 1, name: 'Plomería Avanzada' };
-      mockUpdate.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.update(param, dto);
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockUpdate).toHaveBeenCalledWith(1, dto);
-    });
-
-    it('debe propagar NotFoundException cuando se intenta actualizar una categoría inexistente', async () => {
-      // Arrange
-      const param = { id: 999 } as never;
-      const dto = { name: 'X' } as never;
-      mockUpdate.mockRejectedValue(new NotFoundException());
-
-      // Act & Assert
-      await expect(controller.update(param, dto)).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-  });
-
-  // ── changeStatus ──────────────────────────────────────────────────────────
-  describe('changeStatus', () => {
-    it('debe retornar la categoría con el nuevo estado aplicado', async () => {
-      // Arrange
-      const param = { id: 1 } as never;
-      const query = { status: CategoryStatus.INACTIVE } as never;
-      const expected = { id: 1, status: CategoryStatus.INACTIVE };
-      mockChangeStatus.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.changeStatus(param, query);
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockChangeStatus).toHaveBeenCalledWith(1, CategoryStatus.INACTIVE);
-    });
-  });
-
-  // ── toggleVisibility ──────────────────────────────────────────────────────
-  describe('toggleVisibility', () => {
-    it('debe invertir la visibilidad de la categoría y retornar el resultado', async () => {
-      // Arrange
-      const param = { id: 1 } as never;
-      const expected = { id: 1, isVisible: false };
-      mockToggleVisibility.mockResolvedValue(expected);
-
-      // Act
-      const result = await controller.toggleVisibility(param);
-
-      // Assert
-      expect(result).toEqual(expected);
-      expect(mockToggleVisibility).toHaveBeenCalledWith(1);
-    });
-  });
-
-  // ── remove ────────────────────────────────────────────────────────────────
-  describe('remove', () => {
-    it('debe eliminar la categoría y retornar undefined (204)', async () => {
-      // Arrange
-      const param = { id: 1 } as never;
-      mockRemove.mockResolvedValue(undefined);
-
-      // Act
-      const result = await controller.remove(param);
-
-      // Assert
-      expect(result).toBeUndefined();
-      expect(mockRemove).toHaveBeenCalledWith(1);
-    });
-
-    it('debe propagar NotFoundException cuando la categoría a eliminar no existe', async () => {
-      // Arrange
-      const param = { id: 999 } as never;
-      mockRemove.mockRejectedValue(new NotFoundException());
-
-      // Act & Assert
-      await expect(controller.remove(param)).rejects.toThrow(NotFoundException);
     });
   });
 });

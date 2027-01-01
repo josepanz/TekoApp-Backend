@@ -132,7 +132,7 @@
 - UploadMerchantDocsRequestDTO
 - .findSubcategories
 - PaymentTrendsQueryDTO
-- tekoapp-backend Project Overview (CLAUDE.md)
+- tekoapp-backend Project Overview (AGENTS.md)
 - Session 8 — Migration to -db modules (ratings, services, promotions)
 - Sesión 11 — Lint limpio: 0 errors, 0 warnings
 - analytics.service.spec.ts
@@ -385,7 +385,7 @@
 - report.module.ts
 - @aws-sdk/client-s3
 - bull
-- CLAUDE.md
+- AGENTS.md
 - compression
 - @eslint/js
 - jest-mock-extended
@@ -416,7 +416,7 @@
 - `ug()` --indirect_call--> `ft()`  [INFERRED]
   docs/js/libs/vis-network.min.js → docs/js/libs/d3.v3.min.js
 - `Session 8 — Migration to -db modules (ratings, services, promotions)` --semantically_similar_to--> `tdd-refactor agent`  [INFERRED] [semantically similar]
-  .claude/memory/sessions/archive/session_8_migration_db_modules.md → .claude/agents/tdd-refactor.md
+  .agents/memory/sessions/archive/session_8_migration_db_modules.md → .agents/agents/tdd-refactor.md
 - `Semantic Release Step (npx semantic-release)` --references--> `TekoApp-Backend CHANGELOG`  [EXTRACTED]
   .github/workflows/pipeline.yml → CHANGELOG.md
 - `Semantic Release Step (npx semantic-release)` --references--> `Deployment deploy-tekoapp-backend (develop)`  [INFERRED]
@@ -426,12 +426,12 @@
 - None detected.
 
 ## Hyperedges (group relationships)
-- **TDD/testing governance system (manual + agents + project rules)** — claude_documentation_manual_tdd_sdd, claude_agents_testing_agent, claude_agents_tdd_refactor, claude_claude [INFERRED 0.80]
-- **Sessions archived per memory.md's >5-session protocol** — claude_memory_memory, claude_memory_sessions_archive_session_1_fix_build_startup, claude_memory_sessions_archive_session_2_eslint_any_cleanup, claude_memory_sessions_archive_session_3_dtos_payments_refactor, claude_memory_sessions_archive_session_4_professionals_db_response_dtos, claude_memory_sessions_archive_session_5_dto_restructure_fee_calculator_tests, claude_memory_sessions_archive_session_6_tests_forceexit_users_cleanup, claude_memory_sessions_archive_session_7_controller_tests, claude_memory_sessions_archive_session_8_migration_db_modules [EXTRACTED 1.00]
-- **api/* → *-db module migration pattern (golden architecture rule)** — claude_memory_sessions_archive_session_4_professionals_db_response_dtos, claude_memory_sessions_archive_session_8_migration_db_modules, claude_claude [INFERRED 0.85]
-- **Zero-warnings lint cleanup effort** — claude_memory_sessions_session_11_lint_clean_zero_warnings, claude_rules_test, claude_rules_typescript, claude_memory_sessions_session_11_lint_clean_zero_warnings_zero_warnings_rule [EXTRACTED 1.00]
-- **CI/CD reconstruction and git history rewrite saga** — claude_memory_sessions_session_12_cicd_pipeline_reconstruido, claude_memory_sessions_session_13_git_history_cleanup_ci_notes_fix, claude_memory_sessions_session_13_git_history_cleanup_ci_notes_fix_semantic_release_notes_bug [EXTRACTED 1.00]
-- **Graphify skill reference documentation set** — claude_skills_graphify_skill, claude_skills_graphify_references_extraction_spec, claude_skills_graphify_references_query, claude_skills_graphify_references_exports, claude_skills_graphify_references_github_and_merge, claude_skills_graphify_references_hooks, claude_skills_graphify_references_add_watch [EXTRACTED 1.00]
+- **TDD/testing governance system (manual + agents + project rules)** — agents_documentation_manual_tdd_sdd, agents_agents_testing_agent, agents_agents_tdd_refactor, agents_agents [INFERRED 0.80]
+- **Sessions archived per memory.md's >5-session protocol** — agents_memory_memory, agents_memory_sessions_archive_session_1_fix_build_startup, agents_memory_sessions_archive_session_2_eslint_any_cleanup, agents_memory_sessions_archive_session_3_dtos_payments_refactor, agents_memory_sessions_archive_session_4_professionals_db_response_dtos, agents_memory_sessions_archive_session_5_dto_restructure_fee_calculator_tests, agents_memory_sessions_archive_session_6_tests_forceexit_users_cleanup, agents_memory_sessions_archive_session_7_controller_tests, agents_memory_sessions_archive_session_8_migration_db_modules [EXTRACTED 1.00]
+- **api/* → *-db module migration pattern (golden architecture rule)** — agents_memory_sessions_archive_session_4_professionals_db_response_dtos, agents_memory_sessions_archive_session_8_migration_db_modules, agents_agents [INFERRED 0.85]
+- **Zero-warnings lint cleanup effort** — agents_memory_sessions_session_11_lint_clean_zero_warnings, agents_rules_test, agents_rules_typescript, agents_memory_sessions_session_11_lint_clean_zero_warnings_zero_warnings_rule [EXTRACTED 1.00]
+- **CI/CD reconstruction and git history rewrite saga** — agents_memory_sessions_session_12_cicd_pipeline_reconstruido, agents_memory_sessions_session_13_git_history_cleanup_ci_notes_fix, agents_memory_sessions_session_13_git_history_cleanup_ci_notes_fix_semantic_release_notes_bug [EXTRACTED 1.00]
+- **Graphify skill reference documentation set** — agents_skills_graphify_skill, agents_skills_graphify_references_extraction_spec, agents_skills_graphify_references_query, agents_skills_graphify_references_exports, agents_skills_graphify_references_github_and_merge, agents_skills_graphify_references_hooks, agents_skills_graphify_references_add_watch [EXTRACTED 1.00]
 - **CI/CD Pipeline Flow: lint -> test -> docker-validate -> release -> deploy** — github_workflows_pipeline_lint, github_workflows_pipeline_test, github_workflows_pipeline_dockervalidate, github_workflows_pipeline_release, github_workflows_pipeline_deploy [EXTRACTED 0.95]
 - **Develop Environment Kubernetes Stack (Deployment+Service+Ingress+HPA)** — ci_develop_1_deployment_deploy_tekoapp_backend, ci_develop_2_service_service_tekoapp_backend, ci_develop_3_ingress_ingress_tekoapp_backend, ci_develop_4_hpa_autoscale_tekoapp_backend [EXTRACTED 0.90]
 - **Semantic-release Versioning: release PR checklist -> pipeline release job -> CHANGELOG** — github_pull_request_template_release, github_workflows_pipeline_semanticrelease, changelog [EXTRACTED 0.85]
@@ -906,9 +906,9 @@ Nodes (6): ApiGetSubcategories(), GetSubcategoriesParamDTO, ApiProperty, IsInt, 
 Cohesion: 0.13
 Nodes (9): Get, Query, PaymentTrendsQueryDTO, ApiPropertyOptional, IsInt, IsOptional, Max, Min (+1 more)
 
-### Community 117 - "tekoapp-backend Project Overview (CLAUDE.md)"
+### Community 117 - "tekoapp-backend Project Overview (AGENTS.md)"
 Cohesion: 0.18
-Nodes (12): tekoapp-backend Project Overview (CLAUDE.md), api/ HTTP Layer, AWS S3, Firebase, Google Maps API, modules/ Business Logic Layer, MongoDB, Redis (+4 more)
+Nodes (12): tekoapp-backend Project Overview (AGENTS.md), api/ HTTP Layer, AWS S3, Firebase, Google Maps API, modules/ Business Logic Layer, MongoDB, Redis (+4 more)
 
 ### Community 118 - "Session 8 — Migration to -db modules (ratings, services, promotions)"
 Cohesion: 0.24
@@ -1088,7 +1088,7 @@ Nodes (7): Sesión 12 — CI/CD pipeline y arquitectura inicial (reconstruido), 
 
 ### Community 168 - "/graphify skill"
 Cohesion: 0.29
-Nodes (7): graphify reference: add-watch, graphify reference: exports and benchmark, graphify reference: extraction subagent prompt, graphify reference: GitHub clone and cross-repo merge, graphify reference: commit hook and CLAUDE.md integration, graphify reference: query, path, explain, /graphify skill
+Nodes (7): graphify reference: add-watch, graphify reference: exports and benchmark, graphify reference: extraction subagent prompt, graphify reference: GitHub clone and cross-repo merge, graphify reference: commit hook and AGENTS.md integration, graphify reference: query, path, explain, /graphify skill
 
 ### Community 169 - "payments.controller.ts"
 Cohesion: 0.16

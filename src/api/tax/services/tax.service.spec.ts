@@ -26,12 +26,12 @@ describe('TaxService', () => {
   describe('getConfig', () => {
     it('debe retornar la config activa mapeada', async () => {
       // Arrange — los campos Decimal de Prisma ya llegan normalizados a `number` por el
-      // `$extends` de PrismaDatasource (ver .claude/rules/typescript.md), nunca se mockea acá.
+      // `$extends` de PrismaDatasource (ver .agents/rules/typescript.md), nunca se mockea acá.
       mockFindActiveConfig.mockResolvedValue({
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: true,
         isActive: true,
       });
@@ -43,7 +43,7 @@ describe('TaxService', () => {
       expect(result).toEqual({
         isEnabled: true,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
       });
       expect(mockFindActiveConfig).toHaveBeenCalledWith(null);
     });
@@ -82,7 +82,7 @@ describe('TaxService', () => {
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: false,
         isActive: true,
       });
@@ -100,7 +100,7 @@ describe('TaxService', () => {
         id: 1,
         countryId: null,
         name: 'IVA Paraguay',
-        rate: 0.1,
+        rate: 10,
         isEnabled: true,
         isActive: true,
       });

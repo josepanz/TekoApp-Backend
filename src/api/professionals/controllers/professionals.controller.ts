@@ -17,8 +17,6 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
-import { Permissions } from '@common/decorators/permissions.decorator';
-import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { ProfessionalsService } from '../services/professionals.service';
 import {
@@ -34,8 +32,6 @@ import {
   UpdateProfessionalRequestDTO,
   UpdateAvailabilityRequestDTO,
   UpdateProfessionalLocationRequestDTO,
-  VerifyProfessionalRequestDTO,
-  SuspendProfessionalRequestDTO,
 } from '../dtos/request';
 import {
   ProfessionalDetailResponseDTO,
@@ -67,8 +63,9 @@ export class ProfessionalsController {
   @ApiResponse({ status: 200, type: ProfessionalsListResponseDTO })
   async getProfessionals(
     @Query() query: GetProfessionalsListQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalsListResponseDTO> {
-    return this.professionalsService.getProfessionals(query);
+    return this.professionalsService.getProfessionals(query, req.user);
   }
 
   @Get('nearby')
@@ -76,8 +73,9 @@ export class ProfessionalsController {
   @ApiResponse({ status: 200, type: [ProfessionalDetailResponseDTO] })
   async getNearbyProfessionals(
     @Query() query: GetNearbyProfessionalsQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO[]> {
-    return this.professionalsService.getNearbyProfessionals(query);
+    return this.professionalsService.getNearbyProfessionals(query, req.user);
   }
 
   @Get('search/skills')
@@ -85,8 +83,9 @@ export class ProfessionalsController {
   @ApiResponse({ status: 200, type: ProfessionalsListResponseDTO })
   async searchBySkills(
     @Query() query: SearchBySkillsQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalsListResponseDTO> {
-    return this.professionalsService.searchBySkills(query);
+    return this.professionalsService.searchBySkills(query, req.user);
   }
 
   @Get('top-rated')
@@ -94,8 +93,9 @@ export class ProfessionalsController {
   @ApiResponse({ status: 200, type: [ProfessionalDetailResponseDTO] })
   async getTopRatedProfessionals(
     @Query() query: GetTopRatedQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO[]> {
-    return this.professionalsService.getTopRatedProfessionals(query);
+    return this.professionalsService.getTopRatedProfessionals(query, req.user);
   }
 
   @Get('me')
@@ -119,9 +119,11 @@ export class ProfessionalsController {
   @ApiResponse({ status: 404, description: 'Profesional no encontrado' })
   async getProfessionalByReference(
     @Param() param: ProfessionalReferenceIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO> {
     return this.professionalsService.getProfessionalByReference(
       param.referenceId,
+      req.user,
     );
   }
 
@@ -146,8 +148,9 @@ export class ProfessionalsController {
   @ApiResponse({ status: 404, description: 'Profesional no encontrado' })
   async getProfessionalById(
     @Param() param: ProfessionalIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.getProfessionalById(param.id);
+    return this.professionalsService.getProfessionalById(param.id, req.user);
   }
 
   @Put(':id')
@@ -197,8 +200,13 @@ export class ProfessionalsController {
   async getProfessionalServices(
     @Param() param: ProfessionalIdParamDTO,
     @Query() query: GetProfessionalServicesQueryDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalServicesListResponseDTO> {
-    return this.professionalsService.getProfessionalServices(param.id, query);
+    return this.professionalsService.getProfessionalServices(
+      param.id,
+      query,
+      req.user,
+    );
   }
 
   @Get(':id/reviews')
@@ -221,39 +229,8 @@ export class ProfessionalsController {
   @ApiResponse({ status: 200, type: ProfessionalStatsResponseDTO })
   async getProfessionalStats(
     @Param() param: ProfessionalIdParamDTO,
+    @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalStatsResponseDTO> {
-    return this.professionalsService.getProfessionalStats(param.id);
-  }
-
-  @Post(':id/verify')
-  @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
-  @ApiOperation({ summary: 'Verificar identidad del profesional (solo admin)' })
-  @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
-  async verifyProfessional(
-    @Param() param: ProfessionalIdParamDTO,
-    @Body() dto: VerifyProfessionalRequestDTO,
-    @Request() req: { user: IUserDataOnJwt },
-  ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.verifyProfessional(
-      param.id,
-      dto,
-      req.user.id,
-    );
-  }
-
-  @Post(':id/suspend')
-  @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
-  @ApiOperation({ summary: 'Suspender profesional (solo admin)' })
-  @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
-  async suspendProfessional(
-    @Param() param: ProfessionalIdParamDTO,
-    @Body() dto: SuspendProfessionalRequestDTO,
-    @Request() req: { user: IUserDataOnJwt },
-  ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.suspendProfessional(
-      param.id,
-      dto.reason,
-      req.user.id,
-    );
+    return this.professionalsService.getProfessionalStats(param.id, req.user);
   }
 }

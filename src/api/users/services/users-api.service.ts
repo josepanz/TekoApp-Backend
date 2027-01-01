@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import { UpdateUserRequestDTO } from '@api/users/dtos/request/update-user.request.dto';
 import { ListUsersRequestDTO } from '@api/users/dtos/request/list-users.request.dto';
@@ -17,6 +17,7 @@ import {
 } from '@api/users/dtos/response/edit-context.response.dto';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { UserRolesDBService } from '@modules/users-db/services/user-roles-db.service';
+import { EmailRulesService } from '@modules/email-rules/services/email-rules.service';
 import { UploadsService } from '@api/uploads/services/uploads.service';
 import { UserHelper } from '../helpers/user.helper';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -28,7 +29,23 @@ export class UsersApiService {
     private readonly usersService: UsersDBService,
     private readonly userRolesDBService: UserRolesDBService,
     private readonly uploadsService: UploadsService,
+    private readonly emailRules: EmailRulesService,
   ) {}
+
+  /** Las reglas solo aplican cuando la dirección cambia. */
+  private async assertNewEmailAllowed(
+    currentEmail: string,
+    newEmail: string | undefined,
+  ): Promise<void> {
+    if (!newEmail || newEmail.toLowerCase() === currentEmail.toLowerCase()) {
+      return;
+    }
+    if (await this.emailRules.isAllowed(newEmail, 'email-change')) return;
+    throw new UnprocessableEntityException({
+      message: t('users.EMAIL_NOT_ALLOWED'),
+      errorCode: 'EMAIL_NOT_ALLOWED',
+    });
+  }
 
   /**
    * `UserHelper.mapUserToResponse()` deja en `avatarUrl` la key cruda de S3 (no puede resolver la
@@ -155,15 +172,16 @@ export class UsersApiService {
   async updateEditContext(
     referenceId: string,
     dto: UpdateEditContextRequestDTO,
-    operatorUser: { email: string },
+    operatorUser: { referenceId: string },
   ): Promise<UpdateEditContextResponseDTO> {
     const user =
       await this.usersService.findUserByReferenceIdWithDetail(referenceId);
 
+    await this.assertNewEmailAllowed(user.email, dto.user?.email);
     await this.usersService.updateUserWithContext(
       user,
       dto,
-      operatorUser.email,
+      operatorUser.referenceId,
     );
     return { message: t('users.UPDATED') };
   }
@@ -173,6 +191,10 @@ export class UsersApiService {
     dto: UpdateUserRequestDTO,
     updatedBy: string,
   ): Promise<UserResponseDTO> {
+    if (dto.email) {
+      const current = await this.usersService.findUserById(id);
+      await this.assertNewEmailAllowed(current.email, dto.email);
+    }
     const user = await this.usersService.updateUser(
       id,
       {
@@ -199,6 +221,8 @@ export class UsersApiService {
     updatedBy: string,
   ): Promise<UserResponseDTO> {
     const user = await this.usersService.findUserByReferenceId(referenceId);
+
+    await this.assertNewEmailAllowed(user.email, dto.email);
 
     const updated = await this.usersService.updateUser(
       user.id,

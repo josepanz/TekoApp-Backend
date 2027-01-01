@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  PayloadTooLargeException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -99,25 +100,20 @@ describe('ProfessionalPortfolioService', () => {
     it('debe rechazar con 400 si no llega archivo', async () => {
       // Act & Assert
       await expect(
-        service.uploadItem(
-          5,
-          {},
-          undefined as unknown as Express.Multer.File,
-          'user-ref',
-        ),
+        service.uploadItem(5, {}, undefined, 'user-ref'),
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('debe rechazar con 400 si el archivo supera el tamaño máximo', async () => {
+    it('debe rechazar con 413 si el archivo supera el tamaño máximo', async () => {
       // Act & Assert
       await expect(
         service.uploadItem(
           5,
           {},
-          multerFile({ size: 6 * 1024 * 1024 }),
+          multerFile({ size: 9 * 1024 * 1024 }),
           'user-ref',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(PayloadTooLargeException);
     });
 
     it('debe rechazar con 400 si el tipo MIME no es una imagen permitida', async () => {

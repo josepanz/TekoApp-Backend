@@ -11,7 +11,7 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { LimitedFileInterceptor } from '@common/uploads/limited-upload.interceptor';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { User } from '@common/decorators/user.decorator';
@@ -21,6 +21,7 @@ import {
   UploadedFilesValidated,
 } from '@common/decorators/file-uploader.decorator';
 import { UploadsService } from '../services/uploads.service';
+import { UploadsAccessService } from '../services/uploads-access.service';
 import { FileInfoResponseDTO } from '../dtos/response';
 import {
   UploadFileParamDTO,
@@ -45,10 +46,13 @@ import { t } from '@common/i18n/i18n.helper';
 @Controller('uploads')
 @UseGuards(JwtAuthGuard)
 export class UploadsController {
-  constructor(private readonly uploadsService: UploadsService) {}
+  constructor(
+    private readonly uploadsService: UploadsService,
+    private readonly uploadsAccessService: UploadsAccessService,
+  ) {}
 
   @Post('image')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('image'))
   @UploadImageDocs()
   async uploadImage(
     @UploadedFile() file: Express.Multer.File,
@@ -58,7 +62,7 @@ export class UploadsController {
   }
 
   @Post('document')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('document'))
   @UploadDocumentDocs()
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
@@ -68,19 +72,21 @@ export class UploadsController {
   }
 
   @Post('avatar')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(LimitedFileInterceptor('avatar'))
   @UploadAvatarDocs()
   async uploadAvatar(
     @UploadedFile() file: Express.Multer.File,
+    @User() user: IUserDataOnJwt,
   ): Promise<FileInfoResponseDTO> {
     if (!file) throw new BadRequestException(t('uploads.NO_FILE_UPLOADED'));
-    return this.uploadsService.uploadAvatar(file);
+    return this.uploadsService.uploadAvatar(file, user.referenceId);
   }
 
   @Post('merchant-docs')
   @FileUploader({
     fields: MERCHANT_DOC_FIELDS,
     allowedTypes: MERCHANT_DOC_ALLOWED_MIME_TYPES,
+    context: 'identityDocument',
   })
   @UploadMerchantDocsDocs()
   async uploadMerchantDocs(
@@ -104,8 +110,12 @@ export class UploadsController {
     required: true,
     description: 'Clave S3 del archivo',
   })
-  async getPresignedUrl(@Query('key') key: string): Promise<{ url: string }> {
+  async getPresignedUrl(
+    @Query('key') key: string,
+    @User() user: IUserDataOnJwt,
+  ): Promise<{ url: string }> {
     if (!key) throw new BadRequestException(t('uploads.KEY_PARAM_REQUIRED'));
+    await this.uploadsAccessService.assertCanRead(key, user);
     const url = await this.uploadsService.getPresignedUrl(key);
     return { url };
   }
@@ -113,7 +123,9 @@ export class UploadsController {
   @Get('info/:filename')
   async getFileInfo(
     @Param() param: UploadFileParamDTO,
+    @User() user: IUserDataOnJwt,
   ): Promise<{ url: string; key: string }> {
+    await this.uploadsAccessService.assertCanRead(param.filename, user);
     const url = await this.uploadsService.getPresignedUrl(param.filename);
     return { key: param.filename, url };
   }
@@ -122,7 +134,9 @@ export class UploadsController {
   @DeleteFileDocs()
   async deleteFile(
     @Param() param: UploadFileParamDTO,
+    @User() user: IUserDataOnJwt,
   ): Promise<{ message: string }> {
+    await this.uploadsAccessService.assertCanDelete(param.filename, user);
     await this.uploadsService.deleteFile(param.filename);
     return { message: t('uploads.FILE_DELETED') };
   }

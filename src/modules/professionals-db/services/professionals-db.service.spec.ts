@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { ProfessionalStatus, ServiceStatus, RatingType } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { PrismaPaginationUtil } from '@common/utils/prisma-pagination.util';
@@ -19,6 +23,10 @@ const mockPaginate = PrismaPaginationUtil.paginate as jest.MockedFunction<
 
 // ─── Mocks de users ───────────────────────────────────────────────────────────
 const mockUsersFindUnique = jest.fn();
+const mockUsersFindMany = jest.fn();
+const mockStaffFindMany = jest.fn();
+const mockAuditFindMany = jest.fn();
+const mockAuditCount = jest.fn();
 
 // ─── Mocks de professionals ───────────────────────────────────────────────────
 const mockProfessionalsFindUnique = jest.fn();
@@ -37,17 +45,23 @@ const mockServicesAggregate = jest.fn();
 // ─── Mocks de rating ─────────────────────────────────────────────────────────
 const mockRatingDelegate = {};
 
+const mockProfessionalsCount = jest.fn();
+
 const mockPrisma = {
   extended: {
+    staffMembers: { findMany: mockStaffFindMany },
     users: {
       findUnique: mockUsersFindUnique,
+      findMany: mockUsersFindMany,
     },
+    auditLogs: { findMany: mockAuditFindMany, count: mockAuditCount },
     professionals: {
       findUnique: mockProfessionalsFindUnique,
       findMany: mockProfessionalsFindMany,
       create: mockProfessionalsCreate,
       update: mockProfessionalsUpdate,
       updateMany: mockProfessionalsUpdateMany,
+      count: mockProfessionalsCount,
     },
     category: {
       findUnique: mockCategoryFindUnique,
@@ -57,6 +71,7 @@ const mockPrisma = {
       aggregate: mockServicesAggregate,
     },
     rating: mockRatingDelegate,
+    $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
   },
 };
 
@@ -114,13 +129,13 @@ describe('ProfessionalsDbService', () => {
       await expect(service.create(dto, 999)).rejects.toThrow(NotFoundException);
     });
 
-    it('debe lanzar BadRequestException cuando el usuario ya tiene perfil profesional', async () => {
+    it('debe lanzar ConflictException cuando el usuario ya tiene perfil profesional', async () => {
       // Arrange
       mockUsersFindUnique.mockResolvedValue({ id: 5 });
       mockProfessionalsFindUnique.mockResolvedValue({ id: 1, userId: 5 });
 
       // Act & Assert
-      await expect(service.create(dto, 5)).rejects.toThrow(BadRequestException);
+      await expect(service.create(dto, 5)).rejects.toThrow(ConflictException);
     });
 
     it('debe lanzar BadRequestException cuando la categoría no existe', async () => {
@@ -131,6 +146,56 @@ describe('ProfessionalsDbService', () => {
 
       // Act & Assert
       await expect(service.create(dto, 5)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── findManyForAdmin (CP-BE-ADM-060..061) ──────────────────────────────
+  describe('findManyForAdmin', () => {
+    it('debe buscar cada palabra en nombre, apellido, correo y documento, sin ocultar inactivos', async () => {
+      // Arrange
+      mockProfessionalsFindMany.mockResolvedValue([]);
+      mockProfessionalsCount.mockResolvedValue(21);
+      const anyField = (term: string) => ({
+        user: {
+          OR: ['firstName', 'lastName', 'email', 'documentNumber'].map(
+            (field) => ({
+              [field]: { contains: term, mode: 'insensitive' },
+            }),
+          ),
+        },
+      });
+
+      // Act
+      const result = await service.findManyForAdmin({
+        page: 3,
+        pageSize: 10,
+        search: 'ana 4123',
+        status: ProfessionalStatus.SUSPENDED,
+      });
+
+      // Assert
+      expect(result).toEqual({ data: [], total: 21 });
+      expect(mockProfessionalsFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: ProfessionalStatus.SUSPENDED,
+            AND: [anyField('ana'), anyField('4123')],
+          },
+          skip: 20,
+          take: 10,
+        }),
+      );
+    });
+
+    it('no debe filtrar por texto ni estado cuando no se piden', async () => {
+      mockProfessionalsFindMany.mockResolvedValue([]);
+      mockProfessionalsCount.mockResolvedValue(0);
+
+      await service.findManyForAdmin({ page: 1, pageSize: 10 });
+
+      expect(mockProfessionalsCount).toHaveBeenCalledWith({
+        where: { status: undefined, AND: [] },
+      });
     });
   });
 
@@ -575,6 +640,81 @@ describe('ProfessionalsDbService', () => {
 
       // Assert
       expect(result).toBe(0);
+    });
+  });
+
+  // ─── findStatusHistory ───────────────────────────────────────────────────
+  describe('findStatusHistory', () => {
+    it('debe filtrar solo UPDATE de professionals con cambio de status (12 pares from/to), paginar y resolver actores', async () => {
+      // Arrange
+      mockAuditFindMany.mockResolvedValue([
+        { id: BigInt(2), changedBy: 'ref-admin' },
+        { id: BigInt(1), changedBy: '7' },
+      ]);
+      mockAuditCount.mockResolvedValue(25);
+      mockUsersFindMany.mockResolvedValue([{ id: 7, referenceId: 'ref-x' }]);
+      mockStaffFindMany.mockResolvedValue([{ referenceId: 'ref-admin' }]);
+
+      // Act
+      const result = await service.findStatusHistory(5, 3, 10);
+
+      // Assert
+      const args = (mockAuditFindMany.mock.calls as unknown[][])[0][0] as {
+        where: { OR: unknown[]; tableName: string; recordId: string };
+        skip: number;
+        take: number;
+        orderBy: unknown;
+      };
+      expect(args.where).toEqual(
+        expect.objectContaining({
+          tableName: 'professionals',
+          recordId: '5',
+          operationType: 'UPDATE',
+        }),
+      );
+      expect(args.where.OR).toHaveLength(12);
+      expect(args.where.OR).toContainEqual({
+        AND: [
+          { oldData: { path: ['status'], equals: 'SUSPENDED' } },
+          { newData: { path: ['status'], equals: 'APPROVED' } },
+        ],
+      });
+      expect(args.skip).toBe(20);
+      expect(args.take).toBe(10);
+      expect(args.orderBy).toEqual([{ changedAt: 'desc' }, { id: 'desc' }]);
+      expect(mockUsersFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { referenceId: { in: ['ref-admin', '7'] } },
+              { id: { in: [7] } },
+            ],
+          },
+        }),
+      );
+      expect(result.total).toBe(25);
+      expect(result.actors).toEqual([{ id: 7, referenceId: 'ref-x' }]);
+      expect(mockStaffFindMany).toHaveBeenCalledWith({
+        where: { referenceId: { in: ['ref-admin', '7'] } },
+        select: { referenceId: true, email: true, displayName: true },
+      });
+      expect(result.staffActors).toEqual([{ referenceId: 'ref-admin' }]);
+    });
+
+    it('no consulta usuarios cuando no hay transiciones', async () => {
+      mockAuditFindMany.mockResolvedValue([]);
+      mockAuditCount.mockResolvedValue(0);
+
+      const result = await service.findStatusHistory(5, 1, 10);
+
+      expect(mockUsersFindMany).not.toHaveBeenCalled();
+      expect(mockStaffFindMany).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        rows: [],
+        total: 0,
+        actors: [],
+        staffActors: [],
+      });
     });
   });
 

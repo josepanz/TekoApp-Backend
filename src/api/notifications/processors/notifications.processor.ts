@@ -50,8 +50,13 @@ export class NotificationsProcessor {
         `Procesando envío de la notificación: ${notificationId} para el usuario: ${userId}`,
       );
 
+      // `push` llega a web y a mobile; el Set evita duplicar FCM si ya venía en la lista.
+      const targets = new Set(
+        channels.flatMap((c) => (c === 'push' ? ['push', 'fcm'] : [c])),
+      );
+
       await Promise.all(
-        channels.map((channel) =>
+        [...targets].map((channel) =>
           this.sendNotificationByChannel(channel, job.data),
         ),
       );

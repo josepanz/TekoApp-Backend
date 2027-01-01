@@ -10,6 +10,12 @@ export class MyContractSummaryResponseDTO {
   @ApiProperty({ enum: ContractStatus })
   status!: ContractStatus;
 
+  @ApiProperty({
+    description:
+      'referenceId (UUID público) del servicio al que pertenece el contrato (DEF-BE-056)',
+  })
+  serviceReferenceId!: string;
+
   @ApiProperty()
   serviceTitle!: string;
 

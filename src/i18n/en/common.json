@@ -17,6 +17,7 @@
   "INVALID_CREDENTIALS": "Invalid credentials.",
   "MALFORMED_REQUEST": "Malformed request, please check the data and/or parameters sent.",
   "NO_DATA_FOR_PARAMETERS": "No data was found for the provided parameters.",
+  "RATE_LIMITED": "Too many requests. The limit resets every {minutes} minutes.",
   "RETRY_ATTEMPTS_INVALID": "retryAttempts must be 0 or greater",
   "RETRY_DELAY_INVALID": "retryDelayMs must be 0 or greater",
   "STORAGE_UNAVAILABLE": "Storage service is temporarily unavailable",

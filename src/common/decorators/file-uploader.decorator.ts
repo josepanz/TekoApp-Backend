@@ -1,40 +1,24 @@
 import {
   applyDecorators,
   UseInterceptors,
-  UnsupportedMediaTypeException,
   UploadedFiles,
 } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
-import { memoryStorage } from 'multer';
 import { FileUploaderOptions } from '../interfaces/file-uploader-options.interface';
 import { ParseFilesPipe } from '../pipes/parse-files.pipe';
+import { LimitedFieldsInterceptor } from '../uploads/limited-upload.interceptor';
 
 export function FileUploader(options: FileUploaderOptions) {
   const {
     fields,
     allowedTypes = ['image/jpeg', 'image/png', 'application/pdf', 'image/webp'],
-    maxSize = 10 * 1024 * 1024,
+    context = 'identityDocument',
     required = true,
   } = options;
 
-  // 1. Configuración de Multer
-  const interceptor = FileFieldsInterceptor(fields, {
-    storage: memoryStorage(),
-    limits: { fileSize: maxSize },
-    fileFilter: (_req, file, callback) => {
-      if (!allowedTypes.includes(file.mimetype)) {
-        return callback(
-          new UnsupportedMediaTypeException(
-            `Tipo ${file.mimetype} no permitido`,
-          ),
-          false,
-        );
-      }
-      callback(null, true);
-    },
-  });
+  // 1. Configuración de Multer (tope según el contexto, leído en la primera request)
+  const interceptor = LimitedFieldsInterceptor(fields, context, allowedTypes);
 
   const decorators: Array<
     ClassDecorator | MethodDecorator | PropertyDecorator

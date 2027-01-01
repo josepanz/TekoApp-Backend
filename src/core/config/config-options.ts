@@ -1,10 +1,9 @@
 import { ConfigModuleOptions } from '@nestjs/config';
 import { APP_CONFIG } from './config-loader';
-import { configSchema } from './config-schema';
+import { ENV_VALIDATION } from './env-validation';
 
-export const configOptions = {
-  envFilePath: '.env',
-  load: [APP_CONFIG],
+export const configOptions: ConfigModuleOptions = {
   isGlobal: true,
-  validationSchema: configSchema,
-} as ConfigModuleOptions;
+  envFilePath: ['.env.local', '.env'],
+  load: [ENV_VALIDATION, APP_CONFIG],
+};

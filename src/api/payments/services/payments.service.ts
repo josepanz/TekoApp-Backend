@@ -10,6 +10,17 @@ import {
 import { PaymentDbService } from '@modules/payments-db/services/payment-db.service';
 import { FeeCalculatorService } from '@modules/payments-db/services/fee-calculator.service';
 import { TaxService } from '@api/tax/services/tax.service';
+import { PaymentGatewayCapabilities } from '@modules/payment-gateway/interfaces/payment-gateway-provider.interface';
+import { PaymentGatewayRegistry } from '@modules/payment-gateway/services/payment-gateway.registry';
+import {
+  decideRefundPlan,
+  RefundDecisionContext,
+  RefundPlan,
+} from '@modules/payments-db/helpers/refund-plan.helper';
+import {
+  RefundOutcome,
+  RefundSteps,
+} from '../interfaces/refund-steps.interface';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
@@ -19,17 +30,22 @@ import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { IDownloadResponse } from '@core/interceptors/file-download.interceptor';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
-import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
+import { StaffActor } from '@modules/auth/staff/staff-principal';
+import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
+import { mapAdminPaymentDetail } from '../helpers/admin-payment-detail.helper';
 import {
+  AdminPaymentDetailResponseDTO,
   PaymentDetailResponseDTO,
   PaymentMethodDetailResponseDTO,
+  PendingManualRefundResponseDTO,
 } from '../dtos/response';
 import { v4 as uuidv4 } from 'uuid';
 import {
   CreatePaymentDto,
   UpdatePaymentDto,
+  PAYMENT_IMMUTABLE_FIELDS,
   RefundPaymentDto,
   UpdatePaymentMethodDto,
   CreatePaymentMethodRequestDTO,
@@ -46,6 +62,12 @@ import {
 } from '../helpers/payments-export.helper';
 
 import { t } from '@common/i18n/i18n.helper';
+import { mapReceivedPayment } from '../helpers/received-payments-response.helper';
+import { ReceivedPaymentsQueryDTO } from '../dtos/request/received-payments-query.dto';
+import {
+  ReceivedPaymentResponseDTO,
+  ReceivedPaymentsListResponseDTO,
+} from '../dtos/response/received-payment.response.dto';
 
 // Tarea 7 (platform-hardening-2026-09): tipos de PaymentMethod que efectivamente vencen — el
 // resto (CASH, QR, LINK, TRANSFER, WALLET, MOBILE_WALLET, CRYPTO) no tiene mes/año de expiración.
@@ -67,6 +89,7 @@ export class PaymentApiService {
     private readonly notificationsService: NotificationsService,
     private readonly usersDb: UsersDBService,
     private readonly emailService: EmailService,
+    private readonly gatewayRegistry: PaymentGatewayRegistry,
   ) {}
 
   // ==================== PAGOS ====================
@@ -139,6 +162,68 @@ export class PaymentApiService {
     }
   }
 
+  /**
+   * DEF-BE-058: monto (sin comisiones ni impuestos) calculado por el servidor.
+   *  base = service.finalAmount (tarifa por horas reales u opción de presupuesto elegida)
+   *         ?? precio de la oferta aceptada ?? service.fixedPrice ?? service.totalAmount
+   *  amount = base - descuento de la promoción (la que registró POST /promotions/apply)
+   * Un `dto.amount` que no coincide se rechaza con 409 PAYMENT_AMOUNT_MISMATCH.
+   */
+  private async resolvePaymentAmount(
+    userId: number,
+    service: NonNullable<
+      Awaited<ReturnType<PaymentDbService['findServiceByReferenceId']>>
+    >,
+    dto: CreatePaymentDto,
+  ): Promise<number> {
+    const toNumber = (v: unknown) => (v == null ? null : Number(v));
+    const base =
+      toNumber(service.finalAmount) ??
+      (await this.dbService.findAcceptedOfferPrice(service.id)) ??
+      toNumber(service.fixedPrice) ??
+      toNumber(service.totalAmount);
+    if (base === null || !(base > 0)) {
+      throw new ConflictException({
+        message: t('payments.SERVICE_AMOUNT_UNKNOWN'),
+        errorCode: 'SERVICE_AMOUNT_UNKNOWN',
+      });
+    }
+
+    let discount = 0;
+    if (dto.promotionCode) {
+      const usage = await this.dbService.findPromotionUsageForService(
+        userId,
+        dto.serviceId,
+        dto.promotionCode,
+      );
+      if (!usage || Math.abs(usage.originalAmount - base) > 0.005) {
+        throw new ConflictException({
+          message: t('payments.PROMOTION_NOT_APPLICABLE'),
+          errorCode: 'PAYMENT_PROMOTION_NOT_APPLICABLE',
+          details: { promotionCode: dto.promotionCode },
+        });
+      }
+      discount = Math.min(usage.discountAmount, base);
+    }
+
+    const amount = Math.round((base - discount) * 100) / 100;
+    if (!(amount > 0)) {
+      throw new ConflictException({
+        message: t('payments.AMOUNT_NOT_PAYABLE'),
+        errorCode: 'PAYMENT_AMOUNT_NOT_PAYABLE',
+        details: { expectedAmount: amount },
+      });
+    }
+    if (dto.amount !== undefined && Math.abs(dto.amount - amount) > 0.005) {
+      throw new ConflictException({
+        message: t('payments.AMOUNT_MISMATCH'),
+        errorCode: 'PAYMENT_AMOUNT_MISMATCH',
+        details: { expectedAmount: amount, receivedAmount: dto.amount },
+      });
+    }
+    return amount;
+  }
+
   async createPayment(
     userId: number,
     dto: CreatePaymentDto,
@@ -147,12 +232,27 @@ export class PaymentApiService {
       dto.serviceId,
     );
     if (!service) throw new NotFoundException(t('payments.SERVICE_NOT_FOUND'));
+    // DEF-BE-034: solo se paga un servicio ya completado (antes se aceptaba un pago sobre un
+    // servicio PENDING/ACCEPTED/CANCELLED, con un monto que ni siquiera existía todavía).
+    if (service.status !== ServiceStatus.COMPLETED) {
+      throw new ConflictException(t('payments.SERVICE_NOT_COMPLETED'));
+    }
 
     const professional = await this.dbService.findProfessionalByReferenceId(
       dto.professionalId,
     );
     if (!professional) {
       throw new NotFoundException(t('payments.PROFESSIONAL_NOT_FOUND'));
+    }
+
+    // DEF-BE-036: el pagador tiene que ser el dueño del servicio y el profesional, el asignado
+    // (antes cualquier usuario autenticado podía registrar un pago sobre el servicio de otro, o
+    // con un profesional que nunca lo prestó).
+    if (service.userId !== userId) {
+      throw new ForbiddenException(t('payments.NOT_SERVICE_OWNER'));
+    }
+    if (service.professionalId !== professional.id) {
+      throw new BadRequestException(t('payments.PROFESSIONAL_MISMATCH'));
     }
 
     const existingPayment = await this.dbService.findExistingPayment(
@@ -166,18 +266,21 @@ export class PaymentApiService {
     // Tarea 7: rechazo temprano, antes de calcular fees/impuestos o tocar la DB de escritura.
     await this.assertPaymentMethodNotExpired(userId, dto);
 
+    // DEF-BE-058: el monto sale del servidor, nunca del cliente.
+    const amount = await this.resolvePaymentAmount(userId, service, dto);
+
     const fee = await this.feeCalculator.calculateProviderFee(
-      dto.amount,
+      amount,
       dto.paymentProvider,
     );
     // `platformFee` es la comisión de la plataforma (antes se guardaba, mal nombrada, en el campo
     // `tax`) — `tax` ahora es el IVA real (`TaxService`), deshabilitado por default hasta contar
     // con una tasa real de asesoría fiscal (ver openspec/decisions.md, Fase 0011).
     const platformFee = await this.feeCalculator.calculatePlatformFee(
-      dto.amount + fee,
+      amount + fee,
     );
     const tax = await this.taxService.calculateTax(platformFee);
-    const totalAmount = dto.amount + fee + platformFee + tax;
+    const totalAmount = amount + fee + platformFee + tax;
 
     const transactionId = uuidv4();
 
@@ -187,7 +290,7 @@ export class PaymentApiService {
         professionalId: professional.id,
         serviceId: service.id,
         currencyCode: dto.currencyCode,
-        amount: dto.amount,
+        amount,
         paymentMethod: dto.paymentMethod,
         paymentProvider: dto.paymentProvider,
         fee,
@@ -265,11 +368,73 @@ export class PaymentApiService {
     return mapPaymentToResponse(payment);
   }
 
+  /** Detalle para staff, con saldo reembolsable y reembolsos. */
+  async getPaymentDetailForStaff(
+    referenceId: string,
+  ): Promise<AdminPaymentDetailResponseDTO> {
+    const payment = await this.dbService.findPaymentDetailForStaff(referenceId);
+    if (!payment) throw new NotFoundException(t('payments.NOT_FOUND'));
+    return mapAdminPaymentDetail(payment);
+  }
+
+  /** Cobros del profesional autenticado. Nunca incluye datos del pagador. */
+  async listReceivedPayments(
+    userId: number,
+    query: ReceivedPaymentsQueryDTO,
+  ): Promise<ReceivedPaymentsListResponseDTO> {
+    const professionalId = await this.requireProfessionalId(userId);
+    const { data, pagination } = await this.dbService.findReceivedPayments(
+      professionalId,
+      query as ReceivedPaymentsQueryDTO & Record<string, unknown>,
+    );
+    return { data: data.map(mapReceivedPayment), pagination };
+  }
+
+  async getReceivedPayment(
+    userId: number,
+    referenceId: string,
+  ): Promise<ReceivedPaymentResponseDTO> {
+    const professionalId = await this.requireProfessionalId(userId);
+    const payment = await this.dbService.findReceivedPayment(
+      professionalId,
+      referenceId,
+    );
+    // Un cobro ajeno responde igual que uno inexistente.
+    if (!payment) throw new NotFoundException(t('payments.NOT_FOUND'));
+    return mapReceivedPayment(payment);
+  }
+
+  private async requireProfessionalId(userId: number): Promise<number> {
+    const id = await this.dbService.findProfessionalIdByUserId(userId);
+    if (id === null) {
+      throw new ForbiddenException(t('services.USER_NOT_PROFESSIONAL'));
+    }
+    return id;
+  }
+
   async updatePayment(
     id: string,
     dto: UpdatePaymentDto,
+    userId: number,
   ): Promise<PaymentDetailResponseDTO> {
     const payment = await this.getPaymentEntityByRef(id);
+    // DEF-BE-037: cualquier usuario autenticado podía modificar el pago PENDING de otro con solo
+    // conocer su referenceId; ahora solo el pagador (mismo criterio que cancelPayment).
+    if (payment.userId !== userId) {
+      throw new ForbiddenException(t('payments.UNAUTHORIZED_UPDATE'));
+    }
+    // DEF-BE-050: el dinero de un pago creado es inmutable (amount, fee, platformFee, tax, total y
+    // moneda). Editarlo dejaba el total desfasado; se corrige con reembolso + pago nuevo.
+    const attempted = PAYMENT_IMMUTABLE_FIELDS.filter(
+      (f) => (dto as Record<string, unknown>)[f] !== undefined,
+    );
+    if (attempted.length > 0) {
+      throw new ConflictException({
+        message: t('payments.PAYMENT_AMOUNT_IMMUTABLE'),
+        errorCode: 'PAYMENT_AMOUNT_IMMUTABLE',
+        details: { fields: attempted },
+      });
+    }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException(t('payments.ONLY_PENDING_CAN_BE_UPDATED'));
     }
@@ -294,7 +459,7 @@ export class PaymentApiService {
 
     // updateMany + count en vez de update() incondicional: evita que dos escrituras
     // concurrentes (ej. esta cancelación y el webhook de confirmación) pisen el estado sin
-    // detectar el conflicto — ver .claude/rules/typescript.md.
+    // detectar el conflicto — ver .agents/rules/typescript.md.
     const updatedCount = await this.dbService.updatePaymentConditional(
       payment.id,
       [PaymentStatus.PENDING],
@@ -309,33 +474,206 @@ export class PaymentApiService {
   async refundPayment(
     id: string,
     dto: RefundPaymentDto,
-    userId: number,
+    actor: StaffActor,
   ): Promise<PaymentDetailResponseDTO> {
     // 404 rápido si el pago no existe. La validación real de estado/monto disponible se hace
     // de forma atómica dentro de executeRefund (bajo lock de fila), no acá — un chequeo previo
     // sin lock sería una condición de carrera si dos reembolsos llegan al mismo tiempo.
     const payment = await this.getPaymentEntityByRef(id);
-    if (payment.userId !== userId) {
-      throw new ForbiddenException(t('payments.UNAUTHORIZED_REFUND'));
-    }
-    await this.dbService.executeRefund(payment.id, dto.amount, dto.reason);
-
-    // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita confirmación de
-    // que el reembolso se ejecutó y por cuánto. Después de que executeRefund ya resolvió (lock
-    // de fila liberado, ver comentario de ese método).
-    await this.notificationsService.create(
-      {
-        title: t('payments.NOTIFICATION_REFUNDED_TITLE'),
-        message: t('payments.NOTIFICATION_REFUNDED_MESSAGE', {
-          amount: dto.amount,
+    // DEF-BE-038: el endpoint ya exige `payments.refund:manage`/`admin:all` (guard del controller), o
+    // sea que quien llega acá es staff reembolsando el pago de un cliente. Exigir además
+    // `payment.userId === userId` (que el staff fuera el pagador) lo volvía inutilizable: nunca
+    // se podía reembolsar el pago de un cliente.
+    this.logger.log(
+      `Reembolso de ${dto.amount} sobre el pago ${id} solicitado por staff ${actor.referenceId}`,
+    );
+    const refund = await this.runRefund(payment.referenceId, dto.amount, {
+      reserve: (decide) =>
+        this.dbService.reserveRefund(payment.id, dto.amount, dto.reason, {
+          decide,
         }),
-        type: NotificationType.PAYMENT_REFUNDED,
-        channels: ['in_app', 'push'],
-      },
-      payment.userId,
+      complete: (transactionId, gatewayReference) =>
+        this.dbService.completeRefundTransaction(
+          transactionId,
+          gatewayReference,
+        ),
+      rollback: (transactionId, failureReason) =>
+        this.dbService.rollbackRefund(
+          payment.id,
+          transactionId,
+          dto.amount,
+          failureReason,
+        ),
+    });
+
+    // I-05 (#16, IMPRESCINDIBLE): movimiento de dinero — el cliente necesita saber del reembolso y
+    // por cuánto. Después de que executeRefund ya resolvió (lock de fila liberado, ver comentario
+    // de ese método).
+    await this.notifyRefund(
+      payment,
+      dto.amount,
+      refund.status === 'PENDING_MANUAL',
     );
 
-    return this.getPaymentById(id);
+    const detail = await this.getPaymentById(id);
+    return {
+      ...detail,
+      refund: {
+        transactionId: refund.transactionId,
+        amount: dto.amount,
+        method: refund.method,
+        ...(refund.reason ? { reason: refund.reason } : {}),
+        status: refund.status,
+      },
+    };
+  }
+
+  /** Aviso al pagador. El dinero ya se movió o quedó reservado: un fallo acá solo se loguea. */
+  private async notifyRefund(
+    payment: { referenceId: string; userId: number },
+    amount: number,
+    pending: boolean,
+  ): Promise<void> {
+    const key = pending ? 'REFUND_PENDING' : 'REFUNDED';
+    try {
+      await this.notificationsService.create(
+        {
+          title: t(`payments.NOTIFICATION_${key}_TITLE`),
+          message: t(`payments.NOTIFICATION_${key}_MESSAGE`, { amount }),
+          type: NotificationType.PAYMENT_REFUNDED,
+          data: { referenceId: payment.referenceId },
+          channels: ['in_app', 'push'],
+        },
+        payment.userId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Notificación de reembolso falló payment=${payment.referenceId}: ${String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * Ejecuta un reembolso: reserva el monto bajo lock de fila (que decide GATEWAY/MANUAL con los
+   * datos reales del pago) y, si va por pasarela, lo completa o lo revierte. La persistencia la
+   * aportan los `steps`, para que otro dominio (solicitudes de reembolso) pueda escribir lo suyo
+   * en las mismas transacciones.
+   */
+  async runRefund(
+    paymentReferenceId: string,
+    amount: number,
+    steps: RefundSteps,
+  ): Promise<RefundOutcome> {
+    const reserved = await steps.reserve((ctx) => this.decideRefund(ctx));
+    let status: RefundOutcome['status'] = 'PENDING_MANUAL';
+    if (reserved.plan.method === 'GATEWAY') {
+      let gatewayReference: string;
+      try {
+        const provider = this.gatewayRegistry.byName(
+          reserved.payment.gatewayProvider ?? '',
+        );
+        const res = await provider.refund({
+          operationNumber: reserved.payment.gatewayOperationNumber ?? '',
+          clientReferenceId: paymentReferenceId,
+          amount,
+        });
+        gatewayReference = res.reference;
+      } catch (error) {
+        // La pasarela falló después de reservar: se devuelve el saldo reembolsable (no queda un
+        // reembolso fantasma) y el error ya mapeado (502/504 + errorCode) llega al cliente.
+        await steps.rollback(
+          reserved.transaction.id,
+          error instanceof Error ? error.message : 'gateway refund failed',
+        );
+        throw error;
+      }
+      // El dinero ya se movió: un fallo al registrarlo NO se revierte.
+      let closed: boolean;
+      try {
+        closed = await steps.complete(
+          reserved.transaction.id,
+          gatewayReference,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Reembolso ejecutado en la pasarela sin cerrar: payment=${paymentReferenceId} transaction=${reserved.transaction.referenceId} gatewayReference=${gatewayReference}`,
+        );
+        throw error;
+      }
+      if (closed === false) {
+        this.logger.error(
+          `Reembolso ejecutado en la pasarela sobre una transacción ya cerrada: payment=${paymentReferenceId} transaction=${reserved.transaction.referenceId} gatewayReference=${gatewayReference}`,
+        );
+        throw new ConflictException({
+          message: t('payments.REFUND_TRANSACTION_ALREADY_CLOSED'),
+          errorCode: 'REFUND_TRANSACTION_ALREADY_CLOSED',
+        });
+      }
+      status = 'COMPLETED';
+    }
+
+    return {
+      transactionId: reserved.transaction.referenceId,
+      method: reserved.plan.method,
+      ...(reserved.plan.reason ? { reason: reserved.plan.reason } : {}),
+      status,
+    };
+  }
+
+  /** Capacidades del provider que cobró el pago (o null si no pasó por una pasarela). */
+  private decideRefund(ctx: RefundDecisionContext): RefundPlan {
+    let capabilities: PaymentGatewayCapabilities | null = null;
+    if (ctx.gatewayProvider) {
+      try {
+        capabilities = this.gatewayRegistry.byName(
+          ctx.gatewayProvider,
+        ).capabilities;
+      } catch {
+        capabilities = null;
+      }
+    }
+    return decideRefundPlan(capabilities, ctx);
+  }
+
+  /** Staff confirma un reembolso MANUAL (PENDING_MANUAL -> COMPLETED) con nota y autor. */
+  async confirmManualRefund(
+    paymentRef: string,
+    refundRef: string,
+    note: string,
+    actor: StaffActor,
+  ): Promise<PaymentDetailResponseDTO> {
+    const payment = await this.getPaymentEntityByRef(paymentRef);
+    const confirmed = await this.dbService.confirmManualRefund(
+      payment.id,
+      refundRef,
+      { actor, note },
+    );
+    if (!confirmed) {
+      throw new ConflictException({
+        message: t('payments.REFUND_ALREADY_CONFIRMED'),
+        errorCode: 'REFUND_ALREADY_CONFIRMED',
+      });
+    }
+    this.logger.log(
+      `Reembolso manual ${refundRef} del pago ${paymentRef} confirmado por staff ${actor.referenceId}`,
+    );
+    await this.notifyRefund(payment, Number(confirmed.amount), false);
+    return this.getPaymentById(paymentRef);
+  }
+
+  /** Reembolsos manuales pendientes de confirmación (cola de staff). */
+  async listPendingManualRefunds(): Promise<PendingManualRefundResponseDTO[]> {
+    const rows = await this.dbService.findPendingManualRefunds();
+    return rows.map((r) => ({
+      transactionId: r.referenceId,
+      paymentId: r.payment.referenceId,
+      amount: Number(r.amount),
+      reason: (r.transactionDetails as Record<string, unknown> | null)
+        ?.reason as string | undefined,
+      refundReason: (r.transactionDetails as Record<string, unknown> | null)
+        ?.refundReason as string | undefined,
+      createdAt: r.createdAt,
+    }));
   }
 
   // ==================== MÉTODOS DE PAGO ====================
@@ -367,10 +705,10 @@ export class PaymentApiService {
       type: dto.type,
       provider: dto.provider,
       isDefault: dto.isDefault ?? false,
-      details: dto.details ?? {},
+      details: { ...(dto.details ?? {}) },
       externalId: dto.externalId,
       expiresAt,
-    } as unknown as Prisma.PaymentMethodEntityUncheckedCreateInput);
+    });
 
     // Tarea 6 (platform-hardening-2026-09): alta exitosa de medio de pago — fire-and-forget,
     // un fallo de SMTP (o del lookup de usuario) nunca debe tumbar la respuesta de creación.

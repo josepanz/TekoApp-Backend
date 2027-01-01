@@ -1,3 +1,4 @@
+import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -13,7 +14,7 @@ import {
 export class GetRoleListQueryDTO extends PaginatedRequest<GetRoleListQueryDTO> {
   @ApiPropertyOptional({ description: 'Estado del rol', example: true })
   @IsBoolean()
-  @Type(() => Boolean)
+  @BooleanQuery()
   @IsOptional()
   isActive?: boolean;
 

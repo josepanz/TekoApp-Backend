@@ -20,6 +20,8 @@ import { RoleDTO, PermissionDTO } from '../interfaces/users-db.interface';
 import { UserWithDetail, userDetailInclude } from '../types/users-db.type';
 
 import { t } from '@common/i18n/i18n.helper';
+import { SESSION_USER_STATUSES } from '@modules/auth/constants/session.constants';
+
 @Injectable()
 export class UsersDBService {
   private readonly logger = new Logger(UsersDBService.name);
@@ -135,6 +137,7 @@ export class UsersDBService {
             OR: [
               { firstName: { contains: term, mode: ilike } },
               { lastName: { contains: term, mode: ilike } },
+              { email: { contains: term, mode: ilike } },
             ],
           }))
       : undefined;
@@ -254,10 +257,34 @@ export class UsersDBService {
   async findActiveUserByEmail(
     email: string,
   ): Promise<UserWithSecurities | null> {
+    // Defensa en profundidad (DEF-BE-011): Prisma ignora `email: undefined` y devolvería
+    // cualquier usuario activo.
+    if (typeof email !== 'string' || email.trim() === '') {
+      return null;
+    }
     return await this.prisma.extended.users.findFirst({
       where: {
         email,
         status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
+      },
+      include: {
+        roles: true,
+        permissions: true,
+        credentials: true,
+      },
+    });
+  }
+
+  async findActiveUserByReferenceId(
+    referenceId: string,
+  ): Promise<UserWithSecurities | null> {
+    if (typeof referenceId !== 'string' || referenceId.trim() === '') {
+      return null;
+    }
+    return await this.prisma.extended.users.findFirst({
+      where: {
+        referenceId,
+        status: { in: SESSION_USER_STATUSES },
       },
       include: {
         roles: true,
@@ -292,10 +319,14 @@ export class UsersDBService {
   async findActiveUserByEmailWithPermissions(
     email: string,
   ): Promise<UserWithSecuritiesExtended | null> {
+    // Defensa en profundidad (misma que findActiveUserByEmail): Prisma ignora `email: undefined`.
+    if (typeof email !== 'string' || email.trim() === '') {
+      return null;
+    }
     return await this.prisma.extended.users.findFirst({
       where: {
         email,
-        status: { in: [UserStatus.ACTIVE, UserStatus.PENDING_VERIFICATION] },
+        status: { in: SESSION_USER_STATUSES },
       },
       include: userWithSecuritiesExtended.include,
     });
@@ -429,13 +460,11 @@ export class UsersDBService {
       },
     });
 
-    return userRoles.map(
-      (ur): RoleDTO => ({
-        id: ur.role.id,
-        name: ur.role.name,
-        description: ur.role.description,
-      }),
-    );
+    return userRoles.map((ur): RoleDTO => ({
+      id: ur.role.id,
+      name: ur.role.name,
+      description: ur.role.description,
+    }));
   }
 
   async getUserPermissions(userId: number): Promise<PermissionDTO[]> {
@@ -446,9 +475,9 @@ export class UsersDBService {
       },
     );
 
-    return userPermissions.map(
-      (up): PermissionDTO => ({ name: up.permission.name }),
-    );
+    return userPermissions.map((up): PermissionDTO => ({
+      name: up.permission.name,
+    }));
   }
 
   async getRolePermissions(roleIds: number[]): Promise<PermissionDTO[]> {
@@ -476,7 +505,7 @@ export class UsersDBService {
   async updateUserWithContext(
     user: Users,
     dto: UpdateEditContextRequestDTO,
-    operatorUserEmail: string,
+    operatorReferenceId: string,
   ): Promise<void> {
     await this.prisma.extended.$transaction(async (tx) => {
       if (dto.user) {
@@ -491,7 +520,7 @@ export class UsersDBService {
             isLdap: dto.user.isLdap,
             status: dto.user.status,
             changedReason: dto.user.changedReason ?? null,
-            lastChangedBy: operatorUserEmail,
+            lastChangedBy: operatorReferenceId,
             lastChangedAt: new Date(),
           },
         });
@@ -501,7 +530,7 @@ export class UsersDBService {
         await this.userRolesDBService.replaceUserRoles(
           user.id,
           dto.roleIds,
-          operatorUserEmail,
+          operatorReferenceId,
           tx as unknown as Prisma.TransactionClient,
         );
       }

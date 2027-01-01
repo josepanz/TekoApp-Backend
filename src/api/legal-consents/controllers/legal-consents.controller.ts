@@ -1,3 +1,4 @@
+import { getClientIp } from '@common/helpers/client-ip.helper';
 import {
   Controller,
   Get,
@@ -56,7 +57,7 @@ export class LegalConsentsController {
     @Param() param: AcceptConsentParamDTO,
     @Request() req: RequestWithUser,
   ): Promise<UserConsentResponseDTO> {
-    const ipAddress = req.ip ?? 'unknown';
+    const ipAddress = getClientIp(req) ?? 'unknown';
     const userAgentRaw = req.headers['user-agent'] ?? 'unknown';
     const userAgent = Array.isArray(userAgentRaw)
       ? (userAgentRaw[0] ?? 'unknown')

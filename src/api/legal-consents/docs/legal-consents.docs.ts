@@ -5,9 +5,24 @@ import {
   DataConsentsHistoryResponseDTO,
   LegalConsentsAuditListResponseDTO,
   LegalDocumentVersionResponseDTO,
+  PublicLegalDocumentResponseDTO,
   RetentionPolicyResponseDTO,
   UserConsentResponseDTO,
 } from '../dtos/response';
+
+export function ApiGetCurrentLegalDocument() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Versión vigente de un documento legal (sin sesión)',
+      description:
+        'Versión activa ya publicada más reciente. Con `country` se prefiere la del país; si no hay, la internacional (sin país).',
+    }),
+    ApiResponse({ status: 200, type: PublicLegalDocumentResponseDTO }),
+    ApiResponse({ status: 400, description: 'Tipo o país inválido.' }),
+    ApiResponse({ status: 401, description: 'Cliente no identificado.' }),
+    ApiResponse({ status: 404, description: 'No hay versión vigente.' }),
+  );
+}
 
 export function ApiGetPendingConsents() {
   return applyDecorators(
