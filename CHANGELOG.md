@@ -1,3 +1,7 @@
+## 2.1.0-develop.37 (2027-01-01)
+
+* fix(audit): registrar actor e IP en las escrituras de categorías (#108) ([e444529](https://github.com/tekoapp/TekoApp-Backend/commit/e444529)), closes [#108](https://github.com/tekoapp/TekoApp-Backend/issues/108)
+
 ## 2.1.0-develop.36 (2027-01-01)
 
 * fix(deps): actualizar transitivas con alertas de Dependabot (#107) ([a59ba73](https://github.com/tekoapp/TekoApp-Backend/commit/a59ba73)), closes [#107](https://github.com/tekoapp/TekoApp-Backend/issues/107)
