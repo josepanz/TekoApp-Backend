@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, ServiceStatus, RequestStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 // Include que trae el `referenceId` (UUID público) del servicio padre para poder exponerlo
 // en las respuestas de solicitudes sin filtrar el `id` interno (Int).
@@ -118,6 +119,7 @@ export class ServicesDbService {
         category: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: MAX_UNPAGED_LIST_ROWS,
     });
   }
 

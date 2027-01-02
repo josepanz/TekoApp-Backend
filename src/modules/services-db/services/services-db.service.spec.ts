@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ServiceStatus, RequestStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { ServicesDbService } from './services-db.service';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 const serviceRefInclude = { service: { select: { referenceId: true } } };
 
@@ -294,6 +295,7 @@ describe('ServicesDbService', () => {
           category: true,
         },
         orderBy: { createdAt: 'desc' },
+        take: MAX_UNPAGED_LIST_ROWS,
       });
     });
   });

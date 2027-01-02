@@ -31,6 +31,7 @@ import type { RefundPaymentDto } from '../dtos/request/refund-payment.dto';
 import type { CreatePaymentMethodRequestDTO } from '../dtos/request/create-payment-method.request.dto';
 import type { UpdatePaymentMethodDto } from '../dtos/request/update-payment-method.dto';
 import type { PaymentListQueryDTO } from '../dtos/request/payment-list.query.dto';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 // ============================================================
 // Mocks a nivel de módulo — nunca inline en useValue
@@ -1618,6 +1619,24 @@ describe('PaymentApiService', () => {
         service.listReceivedPayments(BASE_USER_ID, {}),
       ).rejects.toThrow(ForbiddenException);
       expect(mockFindReceivedPayments).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================================
+  // getPayments
+  // ============================================================
+  describe('getPayments', () => {
+    it('acota el listado sin paginar a los pagos más recientes (MAX_UNPAGED_LIST_ROWS)', async () => {
+      mockFindAllPayments.mockResolvedValue([buildPayment()]);
+
+      await service.getPayments(1);
+
+      expect(mockFindAllPayments).toHaveBeenCalledWith(
+        1,
+        undefined,
+        undefined,
+        MAX_UNPAGED_LIST_ROWS,
+      );
     });
   });
 
