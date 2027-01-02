@@ -167,6 +167,21 @@ Casos de la matriz endpoint × rol × dueño de la Fase S (S2, A01 / API1 / API5
 | Resultado esperado | 409 `SERVICE_PRICE_LOCKED` en los tres intentos; el reenvío del mismo monto 200; el servicio termina con `fixedPrice` 150000. |
 | Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `ni el profesional asignado ni el cliente modifican los montos acordados después de aceptar (409 SERVICE_PRICE_LOCKED)` |
 
+### CP-BE-IDOR-012 — el filtro por zona responde igual para bordes dentro de la misma celda de la grilla
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-IDOR-012 |
+| Título | el filtro por zona responde igual para bordes dentro de la misma celda de la grilla |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2, S2-API3 (filtros por distancia sobre la coordenada exacta) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`). Usuarios y datos se crean por API en cada corrida. |
+| Pasos | 1. Profesional B se marca disponible y registra la posición -25.2875, -57.6123 (a 0.0005° del borde de su celda de 0.002°).<br>2. Un cliente lista `/professionals` y `/professionals/nearby` con radio 1 km y el borde inferior del rectángulo 0.0003° por encima y por debajo de la posición.<br>3. Repite con el borde 0.003° por encima (fuera de la celda). |
+| Datos de prueba | Radio 1 km; desplazamientos ±0.0003° y 0.003° |
+| Resultado esperado | Con ambos bordes dentro de la celda el profesional aparece igual; con el borde fuera de la celda no aparece. |
+| Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `el filtro por zona responde igual para bordes dentro de la misma celda de la grilla` |
+
 ### Pendientes (`it.todo`)
 
 - Ninguno (H-06 pasó a CP-BE-IDOR-011).

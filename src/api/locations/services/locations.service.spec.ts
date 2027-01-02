@@ -403,8 +403,9 @@ describe('LocationsService', () => {
       );
       expect(mockFindMany).toHaveBeenCalledWith({
         where: expect.objectContaining({
-          currentLatitude: { gte: dto.minLat, lte: dto.maxLat },
-          currentLongitude: { gte: dto.minLng, lte: dto.maxLng },
+          // Bordes alineados a la grilla de ofuscación: el borde superior pasa a exclusivo.
+          currentLatitude: { gte: -25.35, lt: -25.248 },
+          currentLongitude: { gte: -57.7, lt: -57.598 },
           isAvailable: true,
           isOnline: true,
         }) as unknown,

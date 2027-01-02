@@ -11,6 +11,7 @@ import {
   ServiceStatus,
   RequestStatus,
 } from '@prisma/client';
+import { gridAlignedRadiusBox } from '@api/locations/helpers/location-obfuscation.helper';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
 import { ServiceProgressDbService } from '@modules/service-progress-db/services/service-progress-db.service';
 import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.service';
@@ -219,17 +220,13 @@ export class ServicesService {
     if (filters.categoryId) where.categoryId = filters.categoryId;
 
     if (filters.latitude && filters.longitude && filters.radius) {
-      const latRange = filters.radius / 111;
-      const lngRange =
-        filters.radius / (111 * Math.cos((filters.latitude * Math.PI) / 180));
-      where.latitude = {
-        gte: filters.latitude - latRange,
-        lte: filters.latitude + latRange,
-      };
-      where.longitude = {
-        gte: filters.longitude - lngRange,
-        lte: filters.longitude + lngRange,
-      };
+      const box = gridAlignedRadiusBox(
+        filters.latitude,
+        filters.longitude,
+        filters.radius,
+      );
+      where.latitude = box.latitude;
+      where.longitude = box.longitude;
     }
 
     const page = filters.page ?? 1;
@@ -260,13 +257,12 @@ export class ServicesService {
     viewer?: ServiceViewer,
   ): Promise<ServiceDetailResponseDTO[]> {
     if (viewer) await this.assertCanBrowseMarketplace(viewer);
-    const latRange = radius / 111;
-    const lngRange = radius / (111 * Math.cos((latitude * Math.PI) / 180));
+    const box = gridAlignedRadiusBox(latitude, longitude, radius);
 
     const where: Prisma.ServicesWhereInput = {
       status: ServiceStatus.PENDING,
-      latitude: { gte: latitude - latRange, lte: latitude + latRange },
-      longitude: { gte: longitude - lngRange, lte: longitude + lngRange },
+      latitude: box.latitude,
+      longitude: box.longitude,
     };
     if (categoryId) where.categoryId = categoryId;
 
