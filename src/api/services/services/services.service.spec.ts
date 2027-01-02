@@ -11,6 +11,7 @@ import {
   ProfessionalStatus,
   ServiceStatus,
   RequestStatus,
+  Prisma,
 } from '@prisma/client';
 import { ServicesService } from './services.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
@@ -41,6 +42,8 @@ const mockUpdateServiceRequest = jest.fn();
 const mockAcceptRequestTransaction = jest.fn();
 const mockCountActiveByServiceId = jest.fn();
 const mockFindSelectedOptionForService = jest.fn();
+const mockSumAcceptedAdditional = jest.fn().mockResolvedValue(0);
+const mockFindAcceptedOfferPrice = jest.fn().mockResolvedValue(null);
 const mockNotificationsCreate = jest.fn();
 
 // PK interna (Int) = 100; UUID público (referenceId) = 'svc-001' (el valor que viaja en la URL).
@@ -116,6 +119,8 @@ describe('ServicesService', () => {
           provide: BudgetsDbService,
           useValue: {
             findSelectedOptionForService: mockFindSelectedOptionForService,
+            sumAcceptedAdditionalForService: mockSumAcceptedAdditional,
+            findAcceptedOfferPrice: mockFindAcceptedOfferPrice,
           },
         },
         {
@@ -495,6 +500,80 @@ describe('ServicesService', () => {
   });
 
   describe('updateService', () => {
+    describe('H-06: precio bloqueado después de aceptar', () => {
+      const svcAccepted = {
+        ...mockService,
+        status: ServiceStatus.ACCEPTED,
+        userId: 1,
+        professionalId: 5,
+        hourlyRate: new Prisma.Decimal(50000),
+        fixedPrice: null,
+      };
+
+      it('el cliente no puede bajar la tarifa con el servicio ACCEPTED (409 SERVICE_PRICE_LOCKED)', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+
+        // Act & Assert
+        await expect(
+          service.updateService(SERVICE_REF, { hourlyRate: 1000 }, 1),
+        ).rejects.toMatchObject({
+          response: { errorCode: 'SERVICE_PRICE_LOCKED' },
+        });
+        expect(mockUpdateServiceConditional).not.toHaveBeenCalled();
+      });
+
+      it('el profesional asignado no puede subir el precio fijo con el servicio ACCEPTED', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+        mockFindProfessionalById.mockResolvedValue(mockProfessional);
+
+        // Act & Assert
+        await expect(
+          service.updateService(SERVICE_REF, { fixedPrice: 9999999 }, 10),
+        ).rejects.toMatchObject({
+          response: { errorCode: 'SERVICE_PRICE_LOCKED' },
+        });
+        expect(mockUpdateServiceConditional).not.toHaveBeenCalled();
+      });
+
+      it('reenviar el mismo monto junto a otros cambios no cuenta como cambio de precio', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+        mockUpdateServiceConditional.mockResolvedValue(1);
+
+        // Act
+        await service.updateService(
+          SERVICE_REF,
+          {
+            hourlyRate: 50000,
+            fixedPrice: null,
+            title: 'Otro título',
+          },
+          1,
+        );
+
+        // Assert
+        expect(mockUpdateServiceConditional).toHaveBeenCalled();
+      });
+
+      it('con el servicio PENDING el dueño sí puede cambiar el precio', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue({
+          ...svcAccepted,
+          status: ServiceStatus.PENDING,
+          professionalId: null,
+        });
+        mockUpdateServiceConditional.mockResolvedValue(1);
+
+        // Act
+        await service.updateService(SERVICE_REF, { hourlyRate: 1000 }, 1);
+
+        // Assert
+        expect(mockUpdateServiceConditional).toHaveBeenCalled();
+      });
+    });
+
     it('debe actualizar el servicio (usando la PK interna) cuando el userId es el dueño y el estado es modificable', async () => {
       // Arrange
       const svcPending = {
@@ -860,6 +939,56 @@ describe('ServicesService', () => {
   });
 
   describe('completeService', () => {
+    it('H-06: suma los presupuestos adicionales aceptados al total de la opción elegida', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.IN_PROGRESS,
+        professionalId: 5,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockFindSelectedOptionForService.mockResolvedValue({
+        id: 1,
+        totalPrice: 150000,
+      });
+      mockSumAcceptedAdditional.mockResolvedValueOnce(30000);
+      mockUpdateServiceConditional.mockResolvedValue(1);
+
+      // Act
+      await service.completeService(SERVICE_REF, 10);
+
+      // Assert
+      expect(mockUpdateServiceConditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        [ServiceStatus.IN_PROGRESS],
+        expect.objectContaining({ finalAmount: 180000 }),
+      );
+    });
+
+    it('H-06: sin presupuesto ni tarifa, el adicional se suma al precio de la oferta aceptada', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.IN_PROGRESS,
+        professionalId: 5,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockFindSelectedOptionForService.mockResolvedValue(null);
+      mockSumAcceptedAdditional.mockResolvedValueOnce(20000);
+      mockFindAcceptedOfferPrice.mockResolvedValueOnce(100000);
+      mockUpdateServiceConditional.mockResolvedValue(1);
+
+      // Act
+      await service.completeService(SERVICE_REF, 10);
+
+      // Assert
+      expect(mockUpdateServiceConditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        [ServiceStatus.IN_PROGRESS],
+        expect.objectContaining({ finalAmount: 120000 }),
+      );
+    });
+
     it('debe completar el servicio cuando el profesional asignado lo solicita', async () => {
       // Arrange
       const svcInProgress = {
