@@ -41,14 +41,14 @@ después de aplicar — no confiar solo en `prisma migrate status` (portal-comer
 un caso real de drift: el squash de migraciones asumía un `ALTER COLUMN ... SET DEFAULT` ya
 aplicado que en realidad nunca corrió físicamente, causando `P2011` en producción).
 
-## Fuera de alcance de esta convención
+## Fuera de alcance de esta convención (histórico, ver "Decisión vigente")
 
 Reemplazar `id` numérico por `referenceId` en parámetros de ruta (`GET /:id` → `GET /:referenceId`)
 y en los DTOs de respuesta que hoy exponen el id numérico es un entregable separado — no se
 modifica el contrato público de la API al aplicar esta convención a una tabla nueva, solo el
 modelo de datos.
 
-## Decisión final (2026-08-08): exponer `id` + `referenceId` por separado en TODOS los dominios
+## Decisión de 2026-08-08 (reemplazada el 2027-01-02): exponer `id` + `referenceId` por separado
 
 Ya no es una excepción pendiente de confirmar — José decidió ejecutarlo. Contrato estándar para
 TODA entidad de negocio, en detalle Y en listado:
@@ -64,6 +64,25 @@ Resultó ser un breaking change real para los clientes (no "aditivo sin breaking
 preveía esta nota) — `id` cambia de tipo (de UUID string a Int), así que Mobile/Web deben migrar
 toda navegación que leía `entity.id` a `entity.referenceId`. Sin shim de compatibilidad, decisión
 explícita dado que el proyecto no tiene usuarios reales todavía.
+
+## Decisión vigente (2027-01-02): la API expone solo `referenceId`
+
+Reemplaza a la de 2026-08-08 ("exponer `id` + `referenceId`"). Ningún endpoint recibe ni devuelve ids
+internos secuenciales:
+
+- Rutas, query y body reciben `referenceId` (UUID v4, `@IsUUID('4')` o `ParseUUIDPipe`) y se
+  resuelven a la PK dentro del servicio. Las FK viajan como `<entidad>ReferenceId`
+  (`categoryReferenceId`, `userReferenceId`, `professionalReferenceId`...) o como objeto anidado con
+  `referenceId`.
+- Las respuestas se arman con los mappers `*-response.helper` (lista cerrada de campos): ni `id` ni
+  FK numéricas.
+- Excepciones, por ser catálogos estáticos sembrados sin datos personales y sin `referenceId`:
+  `countryId` (país por `iso2`, `/countries/:iso2`), `languageId`/`id` de idiomas (`/languages/:code`),
+  `serviceTypeId` y `accessLevelId`. Los permisos se identifican por su `name` único. Las
+  instantáneas `oldData`/`newData` de `GET /admin/audit-logs` copian la fila tal cual (solo staff de
+  auditoría).
+- Lo vigilan `src/core/config/openapi-contract.spec.ts` (schemas y parámetros del OpenAPI) y
+  `test/e2e-real/respuestas-sin-ids-internos.e2e-real-spec.ts` (cuerpos reales de cada GET).
 
 ## Conexión a Postgres detrás de un pooler (Supabase) — dos URLs, no una
 
