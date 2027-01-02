@@ -455,6 +455,20 @@ describe('PaymentDbService', () => {
     });
   });
 
+  it('findAllPayments acota con take solo cuando se pide (el export no lo usa)', async () => {
+    mockPaymentsFindMany.mockResolvedValue([]);
+
+    await service.findAllPayments(undefined, undefined, undefined, 500);
+    expect(mockPaymentsFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 500 }),
+    );
+
+    await service.findAllPayments();
+    expect(mockPaymentsFindMany.mock.calls.at(-1)?.[0]).not.toHaveProperty(
+      'take',
+    );
+  });
+
   // ── countPayments ─────────────────────────────────────────────────────────────
   describe('countPayments', () => {
     it('debe contar con el where recibido tal cual', async () => {

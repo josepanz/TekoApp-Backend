@@ -15,6 +15,7 @@ import { NotificationsSseService } from '@api/notifications/services/notificatio
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
 import { EmailService } from '@modules/email/services/email.service';
 import { EmailHelper } from '@modules/email/helpers/email.helper';
+import { maskEmail } from '@common/helpers/log-redaction.helper';
 
 export interface NotificationJobPayload {
   notificationId: string;
@@ -175,7 +176,7 @@ export class NotificationsProcessor {
       const errorMessage =
         error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(
-        `[Canal Email] Fallo al enviar a ${user.email}: ${errorMessage}`,
+        `[Canal Email] Fallo al enviar a ${maskEmail(user.email)}: ${errorMessage}`,
       );
     }
   }

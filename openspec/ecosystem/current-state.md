@@ -142,7 +142,6 @@ Plan completo: [`e2e-master-plan.md`](e2e-master-plan.md).
 | Tema | Detalle | Quién lo destraba |
 |---|---|---|
 | Dinelco real | API key propia, dominio autorizado para el iframe, callback público | José con el equipo de Dinelco |
-| Auditoría | `AuditInterceptor` existe pero no está registrado: muchas acciones no guardan el actor | W5 |
 | Cobertura backend | Funciones 75 % (umbral 80) y ramas 67 % (umbral 70) | Refuerzo de tests |
 | Mobile | Ejecutar los flujos Maestro en un emulador liviano | Al final del plan |
 | Mobile | Aplicar el cupón con el mismo precio que usa el servidor | W5 |

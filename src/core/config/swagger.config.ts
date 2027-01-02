@@ -16,13 +16,19 @@ import {
 export class SwaggerConfig {
   private static readonly logger = new Logger(SwaggerConfig.name);
 
-  /** Swagger y Compodoc: apagados en production salvo `SWAGGER_ENABLED=true`. */
+  /** Ambientes donde Swagger y Compodoc se prenden sin `SWAGGER_ENABLED`. */
+  private static readonly DEFAULT_ON_ENVS = new Set(['local', 'test']);
+
+  /**
+   * Swagger y Compodoc: `SWAGGER_ENABLED` manda; vacío, solo se prenden con NODE_ENV local o test.
+   * Los ambientes desplegados (develop, qa, production) quedan apagados salvo que lo pidan.
+   */
   static isEnabled(
     nodeEnv: string | undefined,
     flag: string | boolean | undefined,
   ): boolean {
     if (flag !== undefined && flag !== '') return String(flag) === 'true';
-    return nodeEnv !== 'production';
+    return SwaggerConfig.DEFAULT_ON_ENVS.has(nodeEnv ?? '');
   }
 
   static setup(app: INestApplication): void {

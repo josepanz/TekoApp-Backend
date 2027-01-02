@@ -5,5 +5,6 @@
   "ALREADY_TIPPED": "You already left a tip for this payment",
   "TIPS_DISABLED": "Tips aren't enabled",
   "FREE_AMOUNT_NOT_ALLOWED": "A free tip amount isn't allowed",
-  "UNAUTHORIZED_VIEW": "You are not allowed to view the tip of this payment"
+  "UNAUTHORIZED_VIEW": "You are not allowed to view the tip of this payment",
+  "AMOUNT_TOO_HIGH": "The tip can't exceed the service amount"
 }

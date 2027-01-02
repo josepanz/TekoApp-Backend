@@ -41,6 +41,9 @@ import {
 } from '../docs/uploads.docs';
 
 import { t } from '@common/i18n/i18n.helper';
+
+/** Largo máximo de una clave de objeto en la query. */
+const MAX_KEY_LENGTH = 512;
 @ApiTags('Uploads')
 @ApiBearerAuth()
 @Controller('uploads')
@@ -114,7 +117,10 @@ export class UploadsController {
     @Query('key') key: string,
     @User() user: IUserDataOnJwt,
   ): Promise<{ url: string }> {
-    if (!key) throw new BadRequestException(t('uploads.KEY_PARAM_REQUIRED'));
+    // `?key=a&key=b` llega como arreglo: solo se acepta una clave de texto acotada.
+    if (typeof key !== 'string' || !key || key.length > MAX_KEY_LENGTH) {
+      throw new BadRequestException(t('uploads.KEY_PARAM_REQUIRED'));
+    }
     await this.uploadsAccessService.assertCanRead(key, user);
     const url = await this.uploadsService.getPresignedUrl(key);
     return { url };

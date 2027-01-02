@@ -188,6 +188,22 @@ describe('TipsService', () => {
       );
     });
 
+    it('rechaza una propina FIXED/FREE mayor al monto del servicio sin crearla', async () => {
+      // Arrange: pago de 100 000
+      mockFindPaymentByReferenceId.mockResolvedValue(buildPayment());
+
+      // Act & Assert
+      for (const mode of [TipMode.FIXED, TipMode.FREE]) {
+        await expect(
+          service.createTip(PAYMENT_REF, CLIENT_USER_ID, {
+            mode,
+            amount: 100001,
+          }),
+        ).rejects.toThrow(BadRequestException);
+      }
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
     it('debe lanzar NotFoundException cuando el pago no existe', async () => {
       // Arrange
       mockFindPaymentByReferenceId.mockResolvedValue(null);

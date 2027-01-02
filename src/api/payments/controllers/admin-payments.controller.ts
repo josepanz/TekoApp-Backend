@@ -51,6 +51,8 @@ import {
   ApiGetPaymentTrends,
   ApiRefundPayment,
 } from '../docs/payments.docs';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
+import { UserRateLimit } from '@common/decorators/user-rate-limit.decorator';
 
 @ApiTags('Pagos (staff)')
 @Controller('admin/payments')
@@ -117,6 +119,8 @@ export class AdminPaymentsController {
 
   @Get('export')
   @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('admin-export')
   @UseInterceptors(FileDownloadInterceptor)
   @DownloadFile()
   @ApiExportPayments()

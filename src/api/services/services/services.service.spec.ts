@@ -38,7 +38,7 @@ const mockCreateServiceRequest = jest.fn();
 const mockFindServiceRequests = jest.fn();
 const mockFindServiceRequestByReferenceId = jest.fn();
 const mockFindServiceRequestById = jest.fn();
-const mockUpdateServiceRequest = jest.fn();
+const mockRejectPendingServiceRequest = jest.fn();
 const mockAcceptRequestTransaction = jest.fn();
 const mockCountActiveByServiceId = jest.fn();
 const mockFindSelectedOptionForService = jest.fn();
@@ -107,7 +107,7 @@ describe('ServicesService', () => {
             findServiceRequestByReferenceId:
               mockFindServiceRequestByReferenceId,
             findServiceRequestById: mockFindServiceRequestById,
-            updateServiceRequest: mockUpdateServiceRequest,
+            rejectPendingServiceRequest: mockRejectPendingServiceRequest,
             acceptRequestTransaction: mockAcceptRequestTransaction,
           },
         },
@@ -1371,7 +1371,7 @@ describe('ServicesService', () => {
         await expect(
           service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1),
         ).rejects.toThrow(ConflictException);
-        expect(mockUpdateServiceRequest).not.toHaveBeenCalled();
+        expect(mockRejectPendingServiceRequest).not.toHaveBeenCalled();
         expect(mockAcceptRequestTransaction).not.toHaveBeenCalled();
       },
     );
@@ -1390,12 +1390,13 @@ describe('ServicesService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('debe rechazar la solicitud directamente (sin transacción)', async () => {
+    it('debe rechazar la solicitud con una escritura condicionada a PENDING', async () => {
       // Arrange
       const svc = { ...mockService, userId: 1 };
       mockFindServiceByReferenceId.mockResolvedValue(svc);
       mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
-      mockUpdateServiceRequest.mockResolvedValue({
+      mockRejectPendingServiceRequest.mockResolvedValue(1);
+      mockFindServiceRequestById.mockResolvedValue({
         ...mockRequest,
         status: RequestStatus.REJECTED,
       });
@@ -1405,10 +1406,21 @@ describe('ServicesService', () => {
       await service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1);
 
       // Assert
-      expect(mockUpdateServiceRequest).toHaveBeenCalledWith(
-        200,
-        expect.objectContaining({ status: RequestStatus.REJECTED }),
-      );
+      expect(mockRejectPendingServiceRequest).toHaveBeenCalledWith(200);
+    });
+
+    it('si la oferta dejó de estar PENDING entre la lectura y el rechazo -> 409', async () => {
+      // Arrange: otra respuesta concurrente (aceptar) ganó la carrera
+      const svc = { ...mockService, userId: 1 };
+      mockFindServiceByReferenceId.mockResolvedValue(svc);
+      mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
+      mockRejectPendingServiceRequest.mockResolvedValue(0);
+      const dto = { status: RequestStatus.REJECTED } as never;
+
+      // Act & Assert
+      await expect(
+        service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('debe lanzar ForbiddenException cuando quien responde no es el dueño del servicio', async () => {

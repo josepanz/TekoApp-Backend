@@ -33,6 +33,15 @@ const SENSITIVE_KEY_FRAGMENTS = [
   'address',
   'documentnumber',
   'birth',
+  'email',
+  'firstname',
+  'lastname',
+  'fullname',
+  'username',
+  'cardholder',
+  // Ubicación exacta
+  'latitude',
+  'longitude',
 ];
 
 /**
@@ -56,8 +65,18 @@ const SENSITIVE_KEY_EXACT = new Set([
   'nationalid',
   'mobile',
   'msisdn',
+  // Coordenadas abreviadas e IP dentro de un body
+  'lat',
+  'lng',
+  'lon',
+  'ip',
+  'ipaddress',
+  'clientip',
+  'remoteip',
 ]);
 
+const EMAIL_PATTERN =
+  /\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
 const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g;
 const BEARER_PATTERN = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 
@@ -71,11 +90,23 @@ export function isSensitiveKey(key: string): boolean {
   );
 }
 
-/** Tapa JWTs y `Bearer/Basic xxx` embebidos en un texto libre (mensajes de error, URLs…). */
+/** Tapa JWTs, `Bearer/Basic xxx` y correos embebidos en un texto libre (mensajes de error, URLs…). */
 export function redactString(text: string): string {
   return text
     .replace(JWT_PATTERN, REDACTED)
-    .replace(BEARER_PATTERN, `$1 ${REDACTED}`);
+    .replace(BEARER_PATTERN, `$1 ${REDACTED}`)
+    .replace(EMAIL_PATTERN, '$1***@$2');
+}
+
+/**
+ * Correo para un mensaje de log: primera letra y dominio (`j***@dominio.com`). Alcanza para
+ * diagnosticar entregas sin registrar la dirección.
+ */
+export function maskEmail(email: string | undefined | null): string {
+  if (!email) return '-';
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return REDACTED;
+  return `${email[0]}***@${email.slice(at + 1)}`;
 }
 
 /** Copia profunda (no muta el original) con los valores sensibles reemplazados. */

@@ -16,7 +16,7 @@ import { NotificationsService } from '@api/notifications/services/notifications.
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { ALLOWED_MIME_TYPES } from '@api/uploads/const/uploads.const';
 import { t } from '@common/i18n/i18n.helper';
-import { extname } from 'path';
+import { buildObjectName } from '@common/uploads/object-key';
 import { getUploadLimitBytes, toMb } from '@common/uploads/upload-limits';
 import {
   CreateProfessionalDocumentRequestDTO,
@@ -270,10 +270,6 @@ export class ProfessionalDocumentsService {
   }
 
   private buildKey(originalname: string): string {
-    const uuid = Array(16)
-      .fill(null)
-      .map(() => Math.floor(Math.random() * 16).toString(16))
-      .join('');
-    return `${uuid}${extname(originalname)}`;
+    return buildObjectName(originalname);
   }
 }

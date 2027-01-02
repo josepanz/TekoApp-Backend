@@ -74,6 +74,7 @@ import {
   ReceivedPaymentResponseDTO,
   ReceivedPaymentsListResponseDTO,
 } from '../dtos/response/received-payment.response.dto';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 // Tarea 7 (platform-hardening-2026-09): tipos de PaymentMethod que efectivamente vencen — el
 // resto (CASH, QR, LINK, TRANSFER, WALLET, MOBILE_WALLET, CRYPTO) no tiene mes/año de expiración.
@@ -320,6 +321,7 @@ export class PaymentApiService {
       userId,
       professionalId,
       status,
+      MAX_UNPAGED_LIST_ROWS,
     );
     return mapPaymentsToResponse(payments);
   }

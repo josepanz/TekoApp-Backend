@@ -67,6 +67,18 @@ export const USER_RATE_LIMITS = {
     max: 20,
     windowMinutes: 60,
   },
+  // Exportaciones CSV del staff: recorren tablas enteras.
+  'admin-export': {
+    envPrefix: 'ADMIN_EXPORT_RATE_LIMIT',
+    max: 10,
+    windowMinutes: 60,
+  },
+  // Cupo global por usuario autenticado, sume las IP que sume (ver UserGlobalRateLimitInterceptor).
+  'user-global': {
+    envPrefix: 'USER_GLOBAL_RATE_LIMIT',
+    max: 300,
+    windowMinutes: 15,
+  },
 } as const;
 
 export type UserRateLimitName = keyof typeof USER_RATE_LIMITS;

@@ -23,6 +23,7 @@ import {
 } from '@common/helpers/client-ip.helper';
 import { ClientTokenVerifier } from '@modules/auth/client/client-token.verifier';
 import { AllExceptionsFilter } from '@/core/filters/http-exception.filter';
+import { permissionsPolicyMiddleware } from '@/core/middlewares/permissions-policy.middleware';
 
 export class MiddlewareConfig {
   static setup(app: INestApplication, configService: ConfigService): void {
@@ -54,6 +55,8 @@ export class MiddlewareConfig {
         },
       }),
     );
+    // Helmet no envía Permissions-Policy.
+    app.use(permissionsPolicyMiddleware);
 
     // 2. Compresión gzip/deflate para respuestas de la API
     app.use(compression());
