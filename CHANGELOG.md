@@ -1,3 +1,16 @@
+## 2.1.0-develop.46 (2027-01-02)
+
+* chore(promocion): promover develop a qa ([d922565](https://github.com/tekoapp/TekoApp-Backend/commit/d922565))
+* chore(release): 2.0.1 [skip ci] ([4941789](https://github.com/tekoapp/TekoApp-Backend/commit/4941789))
+* chore(release): 2.1.0-qa.1 [skip ci] ([d862844](https://github.com/tekoapp/TekoApp-Backend/commit/d862844))
+* chore(release): 2.1.0-qa.2 [skip ci] ([f581b22](https://github.com/tekoapp/TekoApp-Backend/commit/f581b22))
+* chore(sync): incorporar master en qa antes de la promoción ([031e958](https://github.com/tekoapp/TekoApp-Backend/commit/031e958))
+* chore(sync): incorporar master en qa antes de la promoción ([aee6f5e](https://github.com/tekoapp/TekoApp-Backend/commit/aee6f5e))
+* chore(sync): incorporar qa en develop antes de la promoción ([2f37e70](https://github.com/tekoapp/TekoApp-Backend/commit/2f37e70))
+* chore(sync): incorporar qa en develop antes de la promoción (#120) ([2d16c3e](https://github.com/tekoapp/TekoApp-Backend/commit/2d16c3e)), closes [#120](https://github.com/tekoapp/TekoApp-Backend/issues/120)
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general ([852474e](https://github.com/tekoapp/TekoApp-Backend/commit/852474e))
+* fix(rate-limit): no contar el healthcheck de las sondas en el límite general (#85) ([46e2c09](https://github.com/tekoapp/TekoApp-Backend/commit/46e2c09)), closes [#85](https://github.com/tekoapp/TekoApp-Backend/issues/85) [#84](https://github.com/tekoapp/TekoApp-Backend/issues/84)
+
 ## 2.1.0-develop.45 (2027-01-02)
 
 * fix(security): cierre de los puntos restantes de S2 en el backend (#118) ([8fbc025](https://github.com/tekoapp/TekoApp-Backend/commit/8fbc025)), closes [#118](https://github.com/tekoapp/TekoApp-Backend/issues/118)
