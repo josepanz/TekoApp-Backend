@@ -1,3 +1,10 @@
+/**
+ * Suite: mapper de calificaciones: anonimato, lista cerrada de campos y motivo de reporte
+ * Casos: CP-BE-RAT-026 (ver test/qa/casos/CP-RAT.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: mocks de Prisma y de configuración
+ * Trazabilidad: matriz S2 (S2-API3, H-11, H-12)
+ */
 import { RatingType } from '@prisma/client';
 import {
   mapRatingToResponse,
@@ -165,9 +172,70 @@ describe('mapRatingToResponse', () => {
 
     // Assert
     expect(result.createdBy).toBeNull();
-    expect(
-      (result as unknown as Record<string, unknown>).lastChangedBy,
-    ).toBeNull();
+    expect(result).not.toHaveProperty('lastChangedBy');
+  });
+
+  it('devuelve solo los campos declarados, sin auditoría interna', () => {
+    // Arrange
+    const rating = buildRating({
+      checksum: 'abc',
+      changeSignature: 'sig',
+      changedReason: 'motivo',
+      lastChangedAt: new Date(),
+    });
+
+    // Act
+    const result = mapRatingToResponse(rating, strangerViewer);
+
+    // Assert
+    for (const key of [
+      'checksum',
+      'changeSignature',
+      'changedReason',
+      'lastChangedAt',
+      'lastChangedBy',
+    ]) {
+      expect(result).not.toHaveProperty(key);
+    }
+  });
+
+  it('devuelve el motivo del reporte solo a un usuario privilegiado', () => {
+    // Arrange
+    const rating = buildRating({
+      isReported: true,
+      reportReason: 'lenguaje ofensivo',
+    });
+
+    // Act
+    const forStranger = mapRatingToResponse(rating, strangerViewer);
+    const forStaff = mapRatingToResponse(rating, {
+      ...strangerViewer,
+      isPrivileged: true,
+    });
+
+    // Assert
+    expect(forStranger.isReported).toBe(true);
+    expect(forStranger.reportReason).toBeNull();
+    expect(forStaff.reportReason).toBe('lenguaje ofensivo');
+  });
+
+  it('en una reseña anónima vista por un tercero no devuelve el servicio asociado', () => {
+    // Arrange
+    const rating = buildRating({
+      isAnonymous: true,
+      service: { referenceId: 'svc-ref-1' },
+    });
+
+    // Act
+    const forStranger = mapRatingToResponse(rating, strangerViewer);
+    const forStaff = mapRatingToResponse(rating, {
+      ...strangerViewer,
+      isPrivileged: true,
+    });
+
+    // Assert
+    expect(forStranger.serviceId).toBeNull();
+    expect(forStaff.serviceId).toBe('svc-ref-1');
   });
 
   it('DEF-BE-063: el propio autor y el staff conservan createdBy en una calificación anónima', () => {

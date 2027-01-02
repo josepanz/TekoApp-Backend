@@ -198,11 +198,27 @@ export class RatingsDbService {
     });
   }
 
-  async report(id: number, reason: string) {
-    return this.prisma.extended.rating.update({
-      where: { id },
-      data: { isReported: true, reportReason: reason },
-      include: ratingWithNamesInclude,
+  /**
+   * Registra el reporte de `reporterId` y marca la calificación como reportada, en una transacción.
+   * Un segundo reporte del mismo usuario sobre la misma calificación falla por la clave única
+   * (`P2002`), que el servicio traduce a 409.
+   */
+  async report(id: number, reporterId: number, reason: string) {
+    return this.prisma.extended.$transaction(async (tx) => {
+      await tx.ratingReport.create({
+        data: { ratingId: id, reporterId, reason },
+      });
+      return tx.rating.update({
+        where: { id },
+        data: { isReported: true, reportReason: reason },
+        include: ratingWithNamesInclude,
+      });
+    });
+  }
+
+  async countReportsBySince(reporterId: number, since: Date): Promise<number> {
+    return this.prisma.extended.ratingReport.count({
+      where: { reporterId, createdAt: { gte: since } },
     });
   }
 

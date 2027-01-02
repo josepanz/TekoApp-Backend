@@ -32,6 +32,28 @@ function fullName(user: RawNamedUser | null | undefined): string | null {
   return user ? `${user.firstName} ${user.lastName}` : null;
 }
 
+interface RawRating {
+  id: number;
+  referenceId: string;
+  type: RatingType;
+  userId: number;
+  professionalId: number;
+  isAnonymous: boolean;
+  serviceId: number | null;
+  rating?: unknown;
+  review?: string | null;
+  criteria?: unknown;
+  isReported?: boolean;
+  reportReason?: string | null;
+  isActive?: boolean;
+  createdAt?: Date;
+  createdBy?: string | null;
+  service?: { referenceId: string } | null;
+  user?: RawNamedUser | null;
+  professional?: { user?: RawNamedUser | null } | null;
+  [key: string]: unknown;
+}
+
 /**
  * Mapea una calificación cruda de Prisma a su DTO de respuesta: `id`/`referenceId` de la propia
  * calificación se exponen ambos tal cual. `serviceId` sigue siendo el referenceId (UUID) del
@@ -55,60 +77,47 @@ function fullName(user: RawNamedUser | null | undefined): string | null {
  * `openspec/decisions.md`).
  */
 export function mapRatingToResponse(
-  rating: {
-    id: number;
-    referenceId: string;
-    type: RatingType;
-    userId: number;
-    professionalId: number;
-    isAnonymous: boolean;
-    serviceId: number | null;
-    service?: { referenceId: string } | null;
-    user?: RawNamedUser | null;
-    professional?: { user?: RawNamedUser | null } | null;
-    [key: string]: unknown;
-  },
+  rating: RawRating,
   viewer: RatingViewerContext,
 ): RatingDetailResponseDTO {
-  const rest: Record<string, unknown> = { ...rating };
-  delete rest.service;
-  delete rest.user;
-  delete rest.professional;
-  rest.serviceId = rating.service ? rating.service.referenceId : null;
+  const hideAuthor =
+    rating.isAnonymous && !viewer.isPrivileged && !isAuthor(rating, viewer);
+  const hideUser =
+    hideAuthor && rating.type === RatingType.CLIENT_TO_PROFESSIONAL;
+  const hideProfessional =
+    hideAuthor && rating.type !== RatingType.CLIENT_TO_PROFESSIONAL;
 
-  if (rating.isAnonymous && !viewer.isPrivileged && !isAuthor(rating, viewer)) {
-    if (rating.type === RatingType.CLIENT_TO_PROFESSIONAL) {
-      rest.userId = null;
-    } else {
-      rest.professionalId = null;
-    }
-    // `createdBy`/`lastChangedBy` guardan el id del AUTOR: ocultar solo `userId` los dejaba como
-    // puerta trasera de la identidad (DEF-BE-063).
-    rest.createdBy = null;
-    rest.lastChangedBy = null;
-  }
-
-  rest.userName = rest.userId === null ? null : fullName(rating.user);
-  rest.professionalName =
-    rest.professionalId === null ? null : fullName(rating.professional?.user);
-
-  return rest as unknown as RatingDetailResponseDTO;
+  // Lista cerrada de campos (S2-API3): auditoría interna (`checksum`, `changeSignature`,
+  // `changedReason`, `lastChanged*`) nunca sale. `createdBy` guarda el id del AUTOR: con la
+  // reseña anónima se oculta igual que `userId`/`professionalId` (DEF-BE-063). El motivo del
+  // reporte es de moderación: solo lo ve un usuario privilegiado (H-11).
+  return {
+    id: rating.id,
+    referenceId: rating.referenceId,
+    userId: hideUser ? null : rating.userId,
+    userName: hideUser ? null : fullName(rating.user),
+    professionalId: hideProfessional ? null : rating.professionalId,
+    professionalName: hideProfessional
+      ? null
+      : fullName(rating.professional?.user),
+    // El servicio identifica a sus dos partes: en una reseña anónima delataría al autor (H-12).
+    serviceId:
+      !hideAuthor && rating.service ? rating.service.referenceId : null,
+    type: rating.type,
+    rating: rating.rating as RatingDetailResponseDTO['rating'],
+    review: rating.review ?? null,
+    criteria: (rating.criteria ?? null) as RatingDetailResponseDTO['criteria'],
+    isAnonymous: rating.isAnonymous,
+    isReported: rating.isReported ?? false,
+    reportReason: viewer.isPrivileged ? (rating.reportReason ?? null) : null,
+    isActive: rating.isActive ?? true,
+    createdAt: rating.createdAt,
+    createdBy: hideAuthor ? null : (rating.createdBy ?? null),
+  };
 }
 
 export function mapRatingsToResponse(
-  ratings: {
-    id: number;
-    referenceId: string;
-    type: RatingType;
-    userId: number;
-    professionalId: number;
-    isAnonymous: boolean;
-    serviceId: number | null;
-    service?: { referenceId: string } | null;
-    user?: RawNamedUser | null;
-    professional?: { user?: RawNamedUser | null } | null;
-    [key: string]: unknown;
-  }[],
+  ratings: RawRating[],
   viewer: RatingViewerContext,
 ): RatingDetailResponseDTO[] {
   return ratings.map((r) => mapRatingToResponse(r, viewer));

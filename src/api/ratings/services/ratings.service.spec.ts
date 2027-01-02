@@ -1,10 +1,20 @@
+/**
+ * Suite: RatingsService (alta, lectura, edición, borrado y reporte de calificaciones)
+ * Casos: CP-BE-RAT-026 (ver test/qa/casos/CP-RAT.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: mocks de Prisma y de configuración
+ * Trazabilidad: matriz S2 (S2-API3, H-11, H-12)
+ */
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { RatingsService } from './ratings.service';
 import { RatingsDbService } from '@modules/ratings-db/services/ratings-db.service';
@@ -17,6 +27,8 @@ const mockFindServiceByReferenceId = jest.fn();
 const mockFindServiceForRating = jest.fn();
 const mockFindDuplicate = jest.fn();
 const mockCreate = jest.fn();
+const mockCountReportsBySince = jest.fn();
+const mockConfigGet = jest.fn();
 const mockFindAll = jest.fn();
 const mockFindRecent = jest.fn();
 const mockFindByUser = jest.fn();
@@ -98,15 +110,21 @@ describe('RatingsService', () => {
             update: mockUpdate,
             deactivate: mockDeactivate,
             report: mockReport,
+            countReportsBySince: mockCountReportsBySince,
             aggregateUserStats: mockAggregateUserStats,
             getAggregateAndRatings: mockGetAggregateAndRatings,
             groupTopRated: mockGroupTopRated,
           },
         },
+        { provide: ConfigService, useValue: { get: mockConfigGet } },
       ],
     }).compile();
 
     service = module.get<RatingsService>(RatingsService);
+    mockCountReportsBySince.mockResolvedValue(0);
+    mockConfigGet.mockImplementation(
+      (_key: string, fallback?: unknown) => fallback,
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -869,7 +887,7 @@ describe('RatingsService', () => {
   });
 
   describe('reportRating', () => {
-    it('debe reportar la calificación de otro usuario (por PK interna)', async () => {
+    it('debe registrar el reporte a nombre de quien reporta (por PK interna)', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({ ...mockRating, userId: 99 });
       mockReport.mockResolvedValue({ ...mockRating, isReported: true });
@@ -884,9 +902,67 @@ describe('RatingsService', () => {
       // Assert
       expect(mockReport).toHaveBeenCalledWith(
         RATING_PK,
+        1,
         'Contenido inapropiado',
       );
       expect(result).toBeDefined();
+    });
+
+    it('debe devolver el motivo del reporte en null a quien no modera', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({ ...mockRating, userId: 99 });
+      mockReport.mockResolvedValue({
+        ...mockRating,
+        userId: 99,
+        isReported: true,
+        reportReason: 'Contenido inapropiado',
+      });
+
+      // Act
+      const result = await service.reportRating(
+        RATING_REF,
+        fakeUser(),
+        'Contenido inapropiado',
+      );
+
+      // Assert
+      expect(result.isReported).toBe(true);
+      expect(result.reportReason).toBeNull();
+    });
+
+    it('debe responder 409 cuando el usuario ya reportó esa calificación', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({ ...mockRating, userId: 99 });
+      mockReport.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('duplicado', {
+          code: PrismaErrorCodes.UniqueConstraintFailed,
+          clientVersion: 'test',
+        }),
+      );
+
+      // Act & Assert
+      await expect(
+        service.reportRating(RATING_REF, fakeUser(), 'razón'),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('debe responder 429 cuando el usuario alcanzó el límite diario de reportes', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({ ...mockRating, userId: 99 });
+      mockConfigGet.mockReturnValue(3);
+      mockCountReportsBySince.mockResolvedValue(3);
+
+      // Act
+      const error = await service
+        .reportRating(RATING_REF, fakeUser(), 'razón')
+        .catch((e: unknown) => e);
+
+      // Assert
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+      expect(mockReport).not.toHaveBeenCalled();
     });
 
     it('debe lanzar BadRequestException cuando el usuario intenta reportar su propia calificación', async () => {

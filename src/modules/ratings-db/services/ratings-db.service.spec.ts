@@ -1,3 +1,10 @@
+/**
+ * Suite: RatingsDbService (acceso a datos de calificaciones y reportes)
+ * Casos: CP-BE-RAT-026 (ver test/qa/casos/CP-RAT.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: mocks de Prisma y de configuración
+ * Trazabilidad: matriz S2 (S2-API3, H-11, H-12)
+ */
 import { Test, TestingModule } from '@nestjs/testing';
 import { RatingType } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
@@ -17,6 +24,8 @@ const mockRatingCreate = jest.fn();
 const mockRatingUpdate = jest.fn();
 const mockRatingAggregate = jest.fn();
 const mockRatingGroupBy = jest.fn();
+const mockRatingReportCreate = jest.fn();
+const mockRatingReportCount = jest.fn();
 
 const mockPrisma = {
   extended: {
@@ -38,6 +47,10 @@ const mockPrisma = {
       update: mockRatingUpdate,
       aggregate: mockRatingAggregate,
       groupBy: mockRatingGroupBy,
+    },
+    ratingReport: {
+      create: mockRatingReportCreate,
+      count: mockRatingReportCount,
     },
   },
 };
@@ -476,20 +489,45 @@ describe('RatingsDbService', () => {
 
   // ─── report ──────────────────────────────────────────────────────────────
   describe('report', () => {
-    it('debe marcar la calificación como reportada con la razón indicada', async () => {
+    it('debe registrar el reporte de quien reporta y marcar la calificación en la misma transacción', async () => {
       // Arrange
       const reported = { id: 1, isReported: true, reportReason: 'ofensivo' };
       mockRatingUpdate.mockResolvedValue(reported);
+      (
+        mockPrisma.extended as unknown as { $transaction: jest.Mock }
+      ).$transaction = jest.fn((fn: (tx: unknown) => unknown) =>
+        fn(mockPrisma.extended),
+      );
 
       // Act
-      const result = await service.report(1, 'ofensivo');
+      const result = await service.report(1, 7, 'ofensivo');
 
       // Assert
       expect(result).toEqual(reported);
+      expect(mockRatingReportCreate).toHaveBeenCalledWith({
+        data: { ratingId: 1, reporterId: 7, reason: 'ofensivo' },
+      });
       expect(mockRatingUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isReported: true, reportReason: 'ofensivo' },
         include: ratingWithNames,
+      });
+    });
+  });
+
+  describe('countReportsBySince', () => {
+    it('debe contar los reportes del usuario desde la fecha indicada', async () => {
+      // Arrange
+      const since = new Date('2027-01-01T00:00:00Z');
+      mockRatingReportCount.mockResolvedValue(4);
+
+      // Act
+      const result = await service.countReportsBySince(7, since);
+
+      // Assert
+      expect(result).toBe(4);
+      expect(mockRatingReportCount).toHaveBeenCalledWith({
+        where: { reporterId: 7, createdAt: { gte: since } },
       });
     });
   });

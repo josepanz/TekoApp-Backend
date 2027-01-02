@@ -178,6 +178,8 @@ export const configSchema = Joi.object({
     .integer()
     .min(1)
     .default(60),
+  // Reportes de calificaciones por usuario en 24 h.
+  RATING_REPORT_DAILY_LIMIT: Joi.number().integer().min(1).default(10),
   GATEWAY_CALLBACK_IP_LIMIT: Joi.number().integer().min(1).default(60),
   GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
   // Swagger y Compodoc. Sin valor: apagados en production, prendidos en el resto.

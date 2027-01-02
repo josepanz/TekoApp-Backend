@@ -4,7 +4,10 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma, RatingType, ServiceStatus } from '@prisma/client';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
@@ -28,10 +31,15 @@ import {
 
 import { t } from '@common/i18n/i18n.helper';
 const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_REPORT_DAILY_LIMIT = 10;
 
 @Injectable()
 export class RatingsService {
-  constructor(private readonly db: RatingsDbService) {}
+  constructor(
+    private readonly db: RatingsDbService,
+    private readonly config: ConfigService,
+  ) {}
 
   /**
    * Resuelve la identidad de quien consulta para decidir si hay que ocultar al autor de una
@@ -402,7 +410,38 @@ export class RatingsService {
     if (isAuthor(rating, viewer)) {
       throw new BadRequestException(t('ratings.CANNOT_REPORT_OWN'));
     }
-    return mapRatingToResponse(await this.db.report(rating.id, reason), viewer);
+    const limit = this.config.get<number>(
+      'RATING_REPORT_DAILY_LIMIT',
+      DEFAULT_REPORT_DAILY_LIMIT,
+    );
+    const recent = await this.db.countReportsBySince(
+      viewer.userId,
+      new Date(Date.now() - REPORT_WINDOW_MS),
+    );
+    if (recent >= limit) {
+      throw new HttpException(
+        {
+          message: t('ratings.REPORT_LIMIT_REACHED'),
+          errorCode: 'RATING_REPORT_LIMIT_REACHED',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    try {
+      const reported = await this.db.report(rating.id, viewer.userId, reason);
+      return mapRatingToResponse(reported, viewer);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === (PrismaErrorCodes.UniqueConstraintFailed as string)
+      ) {
+        throw new ConflictException({
+          message: t('ratings.ALREADY_REPORTED'),
+          errorCode: 'RATING_ALREADY_REPORTED',
+        });
+      }
+      throw error;
+    }
   }
 
   async getAverageRating(
