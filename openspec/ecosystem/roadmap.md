@@ -78,16 +78,18 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
 - [x] Modelo de amenazas STRIDE por flujo crítico: auth, pagos y pasarela, uploads y documentos
   de identidad, ubicación en vivo, admin y backoffice. Se guarda fuera de los repos (son públicos)
   mientras tenga brechas abiertas.
-- [ ] Inventario de superficie de ataque:
-  - [ ] endpoints públicos (cliente identificado y sin auth), WebSockets, webhooks y callbacks de la pasarela;
-  - [ ] rutas del BFF de Web;
-  - [ ] deep links de Mobile.
-- [ ] Clasificar los datos sensibles (identidad, ubicación exacta, antecedentes, pagos) y dónde vive
+- [x] Inventario de superficie de ataque:
+  - [x] endpoints públicos (cliente identificado y sin auth), WebSockets, webhooks y callbacks de la pasarela;
+  - [x] rutas del BFF de Web;
+  - [x] deep links de Mobile.
+- [x] Clasificar los datos sensibles (identidad, ubicación exacta, antecedentes, pagos) y dónde vive
   cada uno: Postgres, Mongo, S3/MinIO, logs.
-- [ ] Estándar objetivo:
-  - [ ] **OWASP ASVS 4.0 nivel 2** para Backend y Web.
-  - [ ] **OWASP MASVS L1 + R** para Mobile.
-  - [ ] **OWASP API Security Top 10 (2023)** y **OWASP Top 10 (2021)** como lista de control.
+- [x] Estándar objetivo:
+  - [x] **OWASP ASVS 4.0 nivel 2** para Backend y Web.
+  - [x] **OWASP MASVS L1 + R** para Mobile.
+  - [x] **OWASP API Security Top 10 (2023)** y **OWASP Top 10 (2021)** como lista de control.
+
+Inventario y clasificación guardados fuera de los repos (son públicos).
 
 ### S1. Herramientas automáticas en CI
 
