@@ -43,7 +43,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - image: ghcr.io/tekoapp/tekoapp-backend:2.0.1
+        - image: ghcr.io/tekoapp/tekoapp-backend:3.0.0
           resources:
             limits:
               cpu: 1000m
