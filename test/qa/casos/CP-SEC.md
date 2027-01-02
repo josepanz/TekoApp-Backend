@@ -168,19 +168,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | Resuelve la IP del cliente solo con un token de cliente con `tekoapp:ip.forward` |
 | Automatizado en | `src/common/helpers/client-ip.helper.spec.ts` |
 
-### CP-BE-SEC-DOCS-001 — Apaga la documentación en production salvo flag
+### CP-BE-SEC-DOCS-001 — Documentación solo en local y test salvo flag
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-DOCS-001 |
-| Título | Apaga la documentación en production salvo flag |
+| Título | Documentación solo en local y test salvo flag |
 | Tipo / Nivel | unitaria |
 | Prioridad | P1 |
 | Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
 | Precondiciones | ninguna (dependencias simuladas) |
 | Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
-| Resultado esperado | Apaga la documentación en production salvo flag |
+| Resultado esperado | Sin `SWAGGER_ENABLED`, Swagger y Compodoc solo se prenden con NODE_ENV local o test; develop, qa y production quedan apagados. `SWAGGER_ENABLED` explícito manda en cualquier ambiente. |
 | Automatizado en | `src/core/config/swagger.config.spec.ts` |
 
 ### CP-BE-SEC-UPL-001 — Aplica el tope de tamaño por contexto y tipo

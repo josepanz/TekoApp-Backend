@@ -775,7 +775,7 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | Variable | Default | Uso |
 |---|---|---|
 | `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
-| `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
+| `SWAGGER_ENABLED` | prendido solo con NODE_ENV local o test | Swagger y Compodoc (`true` en el `.env` local para generar tipos) |
 | `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
 | `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
 | `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |

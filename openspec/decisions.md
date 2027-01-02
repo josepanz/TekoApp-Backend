@@ -1347,7 +1347,7 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 - **Límites:** `express-rate-limit` v8 (IPv6 agrupado por /64). Onboarding, verificación y envíos de
   correo usan el limitador de autenticación; además hay un tope por correo de destino (hash) y uno
   propio del callback de pasarela (por IP y por `clientReferenceId`), que no consume el general.
-- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`).
+- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`). Desde 2027-01-02 (S2-A05) también en develop y qa: sin la variable solo se prenden con NODE_ENV local o test.
   `GET /healthcheck` responde solo `{status}`; el detalle está en `GET /healthcheck/details`
   (administradores). Las probes usan el código HTTP, no cambian.
 - **Subidas:** tope por contexto (`UPLOAD_MAX_MB_*`, máximo 9 MB por el ingress de 10 MB), 413.

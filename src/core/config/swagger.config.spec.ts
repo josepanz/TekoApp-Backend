@@ -11,8 +11,14 @@ describe('SwaggerConfig.isEnabled', () => {
     ['production', '', false],
     ['production', 'true', true],
     ['local', undefined, true],
+    ['test', '', true],
+    ['develop', undefined, false],
+    ['develop', '', false],
+    ['qa', undefined, false],
+    ['develop', 'true', true],
     ['develop', 'false', false],
     ['local', false, false],
+    [undefined, undefined, false],
   ])('NODE_ENV=%s y flag=%p -> %p', (env, flag, expected) => {
     expect(SwaggerConfig.isEnabled(env, flag)).toBe(expected);
   });
