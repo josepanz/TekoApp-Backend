@@ -31,7 +31,12 @@ import { IDownloadResponse } from '@core/interceptors/file-download.interceptor'
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { StaffActor } from '@modules/auth/staff/staff-principal';
-import { PaymentMethod, PaymentStatus, ServiceStatus } from '@prisma/client';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  ServiceStatus,
+} from '@prisma/client';
 import { PaymentSummaryResponseDTO } from '../dtos/response/payment-summary.response.dto';
 import { PaymentTrendsResponseDTO } from '../dtos/response/payment-trends.response.dto';
 import { mapAdminPaymentDetail } from '../helpers/admin-payment-detail.helper';
@@ -46,6 +51,7 @@ import {
   CreatePaymentDto,
   UpdatePaymentDto,
   PAYMENT_IMMUTABLE_FIELDS,
+  PAYMENT_CHARGE_FIELDS,
   RefundPaymentDto,
   UpdatePaymentMethodDto,
   CreatePaymentMethodRequestDTO,
@@ -435,13 +441,33 @@ export class PaymentApiService {
         details: { fields: attempted },
       });
     }
+    const chargeFields = PAYMENT_CHARGE_FIELDS.filter(
+      (f) => (dto as Record<string, unknown>)[f] !== undefined,
+    );
+    if (chargeFields.length > 0) {
+      throw new ConflictException({
+        message: t('payments.PAYMENT_FIELD_IMMUTABLE'),
+        errorCode: 'PAYMENT_FIELD_IMMUTABLE',
+        details: { fields: chargeFields },
+      });
+    }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException(t('payments.ONLY_PENDING_CAN_BE_UPDATED'));
     }
-    const updated = await this.dbService.updatePayment(
-      payment.id,
-      dto as unknown,
-    );
+    // Lista cerrada de campos editables: el DTO nunca llega crudo a la base.
+    const data: Prisma.PaymentsUpdateInput = {};
+    if (dto.description !== undefined) data.description = dto.description;
+    if (dto.metadata !== undefined) {
+      data.metadata = dto.metadata as Prisma.InputJsonValue;
+    }
+    if (dto.paymentDetails !== undefined) {
+      data.paymentDetails = { ...dto.paymentDetails };
+    }
+    if (dto.isRecurring !== undefined) data.isRecurring = dto.isRecurring;
+    if (dto.recurringInterval !== undefined) {
+      data.recurringInterval = dto.recurringInterval;
+    }
+    const updated = await this.dbService.updatePayment(payment.id, data);
     return mapPaymentToResponse(updated);
   }
 

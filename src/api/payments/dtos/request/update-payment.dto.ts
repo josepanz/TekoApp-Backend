@@ -17,6 +17,18 @@ export const PAYMENT_IMMUTABLE_FIELDS = [
   'currencyCode',
 ] as const;
 
+/**
+ * Campos que definen cómo y por qué canal se cobra: cambiarlos exigiría recalcular comisiones del
+ * proveedor (`fee`), así que en un pago ya creado no se editan (se cancela y se crea otro). Se
+ * rechazan con 409 `PAYMENT_FIELD_IMMUTABLE` en lugar de llegar a la base.
+ */
+export const PAYMENT_CHARGE_FIELDS = [
+  'paymentMethod',
+  'paymentProvider',
+  'paymentMethodId',
+  'promotionCode',
+] as const;
+
 export class UpdatePaymentDto extends PartialType(
   OmitType(CreatePaymentDto, ['professionalId', 'serviceId'] as const),
 ) {

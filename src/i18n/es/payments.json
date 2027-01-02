@@ -28,6 +28,7 @@
   "NOT_SERVICE_OWNER": "Solo el cliente dueño del servicio puede pagarlo",
   "PROFESSIONAL_MISMATCH": "El profesional indicado no es quien prestó este servicio",
   "PAYMENT_AMOUNT_IMMUTABLE": "El monto, las comisiones, el total y la moneda de un pago no se pueden modificar: reembolsá y creá un pago nuevo",
+  "PAYMENT_FIELD_IMMUTABLE": "El medio de pago, el proveedor, el método guardado y el cupón de un pago no se pueden modificar: cancelá el pago y creá uno nuevo",
   "REFUND_NOT_FOUND": "Reembolso no encontrado",
   "REFUND_NOT_MANUAL": "Solo se pueden confirmar reembolsos manuales",
   "REFUND_ALREADY_CONFIRMED": "El reembolso ya estaba confirmado",
