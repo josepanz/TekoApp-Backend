@@ -152,11 +152,11 @@ describe('NotificationsService', () => {
       expect(result).toEqual(
         expect.objectContaining({
           id: savedDoc._id.toString(),
-          userId: String(userId),
           type: dto.type,
           status: NotificationStatus.PENDING,
         }),
       );
+      expect(result).not.toHaveProperty('userId');
     });
 
     it('debe encolar con canal in_app por defecto cuando la notificación no tiene canales definidos', async () => {

@@ -34,7 +34,7 @@ import {
   createService,
   firstServiceTypeId,
   NewUser,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   tinyPdf,
 } from './helpers/w2';
@@ -48,7 +48,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro;
 
@@ -58,9 +58,9 @@ describe('M9 Cumplimiento (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -102,7 +102,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
   const service = async (token: string) =>
     unwrap(
       (
-        await createService(http, token, categoryId, serviceTypeId, {
+        await createService(http, token, categoryRef, serviceTypeId, {
           fixedPrice: 50000,
         }).expect(201)
       ).body,
@@ -151,7 +151,16 @@ describe('M9 Cumplimiento (e2e real)', () => {
         .post(`${PREFIX}/legal/consents/${version.referenceId}/accept`)
         .set(bearer(u.token))
         .expect(201);
-      expect(unwrap(res.body)).toBeDefined();
+      const accepted = unwrap(res.body);
+      expect(accepted.referenceId).toEqual(expect.any(String));
+      // la aceptación sale mapeada: sin PK ni ids internos de usuario o versión
+      for (const key of ['id', 'userId', 'legalDocumentVersionId']) {
+        expect(accepted).not.toHaveProperty(key);
+      }
+      expect(accepted.legalDocumentVersion).not.toHaveProperty('id');
+      expect(accepted.legalDocumentVersion.referenceId).toBe(
+        version.referenceId,
+      );
       const after = await pending(u.token);
       expect(after.map((v) => v.documentType)).not.toContain(
         'IMAGE_USAGE_CONSENT',
@@ -181,7 +190,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
     it('el consentimiento pendiente bloquea la operación protegida (403 CONSENT_REQUIRED) y aceptarlo la habilita; el de otro usuario no cuenta', async () => {
       const a = await registerUser(http, 'cmp', 'Pro');
       const b = await registerUser(http, 'cmp', 'Pro');
-      const cat = await plomeriaCategoryId(http);
+      const cat = await plomeriaCategoryRef(http);
       await applyAsProfessional(http, a.token, cat).expect(201);
       await applyAsProfessional(http, b.token, cat).expect(201);
       const types = unwrap(
@@ -376,7 +385,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       const blocked = await createService(
         http,
         u.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         { fixedPrice: 50000 },
       );
@@ -391,9 +400,15 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
       await acceptConsent(http, u.token, 'USER_CONTENT_LIABILITY_DISCLAIMER');
 
-      const ok = await createService(http, u.token, categoryId, serviceTypeId, {
-        fixedPrice: 50000,
-      });
+      const ok = await createService(
+        http,
+        u.token,
+        categoryRef,
+        serviceTypeId,
+        {
+          fixedPrice: 50000,
+        },
+      );
       expect(ok.status).toBe(201);
     });
   });
@@ -475,7 +490,8 @@ describe('M9 Cumplimiento (e2e real)', () => {
       const row = audit.data.find(
         (x: any) => x.entityReferenceId === svc.referenceId,
       );
-      expect(typeof row.declaredByUserId).toBe('number');
+      expect(row.declaredByUserReferenceId).toBe(owner.referenceId);
+      expect(row).not.toHaveProperty('declaredByUserId');
       expect(row).not.toHaveProperty('createdBy');
       expect(row).not.toHaveProperty('id');
     });
@@ -558,7 +574,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-013
     it('el profesional declara la descripción de su perfil (PROFESSIONAL_DESCRIPTION) y otro profesional no puede', async () => {
-      const other = await createApprovedPro(http, admin, categoryId);
+      const other = await createApprovedPro(http, admin, categoryRef);
       const body = {
         entityType: 'PROFESSIONAL_DESCRIPTION',
         entityReferenceId: pro.proReferenceId,
@@ -667,7 +683,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         http,
         u,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const d = unwrap(
@@ -774,7 +790,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-022
     it('anonimización de un profesional: queda SUSPENDED e inactivo, sus documentos pierden la key de archivo y sale de las búsquedas', async () => {
-      const p = await createApprovedPro(http, admin, categoryId);
+      const p = await createApprovedPro(http, admin, categoryRef);
       await activate(p);
       await acceptConsent(http, p.token, 'DATA_PROCESSING_CONSENT');
       const types = unwrap(
@@ -820,10 +836,10 @@ describe('M9 Cumplimiento (e2e real)', () => {
 
     // CP-BE-CMP-023
     it('DEF-BE-078: tras la anonimización el profesional queda fuera de nearby, offline y sin su última ubicación guardada', async () => {
-      const p = await createApprovedPro(http, admin, categoryId);
+      const p = await createApprovedPro(http, admin, categoryRef);
       await activate(p);
       await http
-        .post(`${PREFIX}/professionals/${p.proId}/availability`)
+        .post(`${PREFIX}/professionals/${p.proReferenceId}/availability`)
         .set(bearer(p.token))
         .send({ isAvailable: true })
         .expect(201);
@@ -876,7 +892,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
         http,
         u.token,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       await http
@@ -900,7 +916,7 @@ describe('M9 Cumplimiento (e2e real)', () => {
       const reviews = unwrap(
         (
           await get(
-            `/professionals/${pro.proId}/reviews?pageSize=100`,
+            `/professionals/${pro.proReferenceId}/reviews?pageSize=100`,
             admin,
           ).expect(200)
         ).body,

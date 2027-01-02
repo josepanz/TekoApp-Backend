@@ -27,7 +27,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   NewUser,
 } from './helpers/w2';
@@ -48,7 +48,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
   let db: PrismaDatasource;
   let admin: string;
   let adminUserId: number;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro;
   let proOther: ApprovedPro;
@@ -64,10 +64,10 @@ describe('M6 Pagos y promos (e2e real)', () => {
       select: { id: true },
     });
     adminUserId = me!.id;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    proOther = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
+    proOther = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -78,7 +78,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
   const newClient = (): Promise<NewUser> =>
     registerUser(http, 'cli', 'Cliente');
   const done = (token: string, price?: number) =>
-    completedService(http, token, pro, categoryId, serviceTypeId, price);
+    completedService(http, token, pro, categoryRef, serviceTypeId, price);
   const pay = (token: string, body: Record<string, unknown>) =>
     http.post(`${PREFIX}/payments`).set(bearer(token)).send(body);
   const getPayment = (ref: string, token: string) =>
@@ -163,6 +163,8 @@ describe('M6 Pagos y promos (e2e real)', () => {
       );
       const m = unwrap(res.body);
       expect(m.referenceId).toBeTruthy();
+      expect(m).not.toHaveProperty('id');
+      expect(m).not.toHaveProperty('userId');
       expect((await methods(a.token)).map((x) => x.referenceId)).toContain(
         m.referenceId,
       );
@@ -315,6 +317,17 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const p = unwrap(res.body);
       expect(p.status).toBe('PENDING');
       expect(p.serviceId).toBe(svc.referenceId);
+      // las partes viajan por referenceId: ni la PK del pago ni FKs numéricas
+      for (const key of ['id', 'userId', 'professionalId']) {
+        expect(p).not.toHaveProperty(key);
+      }
+      expect(p.userReferenceId).toBe(c.referenceId);
+      expect(p.professionalReferenceId).toBe(pro.proReferenceId);
+      expect(
+        Object.entries(p).filter(
+          ([k, v]) => k.endsWith('Id') && typeof v === 'number',
+        ),
+      ).toEqual([]);
       expect(Number(p.amount)).toBe(150000);
       expect(Number(p.totalAmount)).toBeCloseTo(
         Number(p.amount) +
@@ -359,7 +372,7 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         c.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const res = await pay(c.token, paymentBody(svc.referenceId, pro));
@@ -568,6 +581,46 @@ describe('M6 Pagos y promos (e2e real)', () => {
         ).body,
       ) as any[];
       expect(all.map((p) => p.referenceId)).toContain(payment.referenceId);
+      // filtros de gestión por referenceId del usuario / profesional
+      const byUser = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/admin/payments`)
+            .query({ userReferenceId: c.referenceId })
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      ) as any[];
+      expect(byUser.map((p) => p.referenceId)).toEqual([payment.referenceId]);
+      expect(byUser[0].userReferenceId).toBe(c.referenceId);
+      const byPro = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/admin/payments`)
+            .query({ professionalReferenceId: pro.proReferenceId })
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      ) as any[];
+      expect(byPro.map((p) => p.referenceId)).toContain(payment.referenceId);
+      expect(
+        byPro.every((p) => p.professionalReferenceId === pro.proReferenceId),
+      ).toBe(true);
+      for (const q of [
+        { userReferenceId: UNKNOWN_UUID },
+        { professionalReferenceId: UNKNOWN_UUID },
+      ]) {
+        await http
+          .get(`${PREFIX}/admin/payments`)
+          .query(q)
+          .set(bearer(admin))
+          .expect(404);
+      }
+      await http
+        .get(`${PREFIX}/admin/payments`)
+        .query({ userId: 1 })
+        .set(bearer(admin))
+        .expect(400);
       await http
         .get(`${PREFIX}/admin/payments/summary`)
         .set(bearer(admin))
@@ -1084,6 +1137,9 @@ describe('M6 Pagos y promos (e2e real)', () => {
       const created = unwrap(res.body);
       expect(created.applicableCategories).toEqual(['plomeria']);
       expect(created.isClientOnly).toBe(true);
+      // sin ids internos de usuarios en la respuesta
+      expect(created).not.toHaveProperty('specificUserIds');
+      expect(created).not.toHaveProperty('createdById');
       const got = unwrap(
         (
           await http

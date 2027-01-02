@@ -20,7 +20,7 @@ import {
 import {
   ApprovedPro,
   createApprovedPro,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
 } from './helpers/w2';
 import { sleep } from './helpers/w3';
 
@@ -42,7 +42,7 @@ describe('Realtime: ticket y contrato del socket (e2e real)', () => {
     const admin = (
       await login(http, FIXTURE.admin.email, FIXTURE.admin.password)
     ).accessToken;
-    pro = await createApprovedPro(http, admin, await plomeriaCategoryId(http));
+    pro = await createApprovedPro(http, admin, await plomeriaCategoryRef(http));
   });
 
   afterAll(async () => {

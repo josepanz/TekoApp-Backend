@@ -16,6 +16,7 @@ const stranger: RatingViewerContext = {
   professionalId: null,
   isPrivileged: false,
 };
+const AUTHOR_REFERENCE_ID = '3f6c2a1e-8b4d-4c7a-9e2f-1a5b6c7d8e9f';
 const author: RatingViewerContext = { ...stranger, userId: 7 };
 const staff: RatingViewerContext = { ...stranger, isPrivileged: true };
 
@@ -31,6 +32,7 @@ function buildReview(isAnonymous: boolean): ProfessionalReviewWithRelations {
     createdAt: new Date('2026-01-01'),
     user: {
       id: 7,
+      referenceId: AUTHOR_REFERENCE_ID,
       email: 'autor@e2e.local',
       firstName: 'Autor',
       lastName: 'Secreto',
@@ -40,13 +42,13 @@ function buildReview(isAnonymous: boolean): ProfessionalReviewWithRelations {
 }
 
 describe('mapReviewToSummary', () => {
-  it('DEF-BE-071: debe ocultar user y userId de una reseña anónima a un tercero', () => {
+  it('DEF-BE-071: debe ocultar user y userReferenceId de una reseña anónima a un tercero', () => {
     // Act
     const result = mapReviewToSummary(buildReview(true), stranger);
 
     // Assert
     expect(result.user).toBeNull();
-    expect(result.userId).toBeNull();
+    expect(result.userReferenceId).toBeNull();
     expect(JSON.stringify(result)).not.toContain('autor@e2e.local');
   });
 
@@ -58,7 +60,7 @@ describe('mapReviewToSummary', () => {
     const result = mapReviewToSummary(buildReview(true), viewer);
 
     // Assert
-    expect(result.userId).toBe(7);
+    expect(result.userReferenceId).toBe(AUTHOR_REFERENCE_ID);
     expect(result.user?.firstName).toBe('Autor');
   });
 
@@ -67,11 +69,19 @@ describe('mapReviewToSummary', () => {
     const result = mapReviewToSummary(buildReview(false), stranger);
 
     // Assert
-    expect(result.userId).toBe(7);
+    expect(result.userReferenceId).toBe(AUTHOR_REFERENCE_ID);
     expect(result.user).toEqual({
       firstName: 'Autor',
       lastName: 'Secreto',
     });
+  });
+
+  it('no debe exponer el id numérico del autor en la reseña', () => {
+    // Act
+    const result = mapReviewToSummary(buildReview(false), stranger);
+
+    // Assert
+    expect(result).not.toHaveProperty('userId');
   });
 
   // CP-BE-RAT-003c

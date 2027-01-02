@@ -26,7 +26,7 @@ import {
   createService,
   firstServiceTypeId,
   NewUser,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   tinyPng,
 } from './helpers/w2';
@@ -38,7 +38,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let clienteA: NewUser;
   let clienteB: NewUser;
@@ -70,12 +70,12 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
     clienteA = await registerUser(http, 'idor_cli_a');
     clienteB = await registerUser(http, 'idor_cli_b');
-    proA = await createApprovedPro(http, admin, categoryId);
-    proB = await createApprovedPro(http, admin, categoryId);
+    proA = await createApprovedPro(http, admin, categoryRef);
+    proB = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -88,7 +88,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       await createService(
         http,
         clienteA.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       ).expect(201);
       for (const status of [undefined, 'PENDING']) {
@@ -110,7 +110,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const svc = await newBudgetService(
         http,
         clienteA.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const offerA = await makeOffer(http, svc.referenceId, proA.token, 80000);
@@ -142,12 +142,12 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
     // CP-BE-IDOR-003
     it('una solicitud no acepta como foto un archivo de otro usuario ni una key con carpetas; la subida propia sí', async () => {
       const own = await uploadImage(clienteA.token);
-      await createService(http, clienteA.token, categoryId, serviceTypeId, {
+      await createService(http, clienteA.token, categoryRef, serviceTypeId, {
         images: [own],
       }).expect(201);
 
       // La misma key ya adjunta a la solicitud de cliente A
-      await createService(http, clienteB.token, categoryId, serviceTypeId, {
+      await createService(http, clienteB.token, categoryRef, serviceTypeId, {
         images: [own],
       }).expect(400);
       // Una key con la forma de otro tipo de archivo (documentos de identidad, contratos)
@@ -155,14 +155,14 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         `onboarding/merchants/${clienteA.referenceId}/1/doc.jpg`,
         `contracts/${clienteA.referenceId}.pdf`,
       ]) {
-        await createService(http, clienteB.token, categoryId, serviceTypeId, {
+        await createService(http, clienteB.token, categoryRef, serviceTypeId, {
           images: [key],
         }).expect(400);
       }
       expect((await presigned(clienteB.token, own)).status).toBe(403);
 
       const mine = await uploadImage(clienteB.token);
-      await createService(http, clienteB.token, categoryId, serviceTypeId, {
+      await createService(http, clienteB.token, categoryRef, serviceTypeId, {
         images: [mine],
       }).expect(201);
     });
@@ -171,13 +171,13 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
     it('la bitácora no acepta fotos de la solicitud de otro cliente ni keys con carpetas; la subida propia sí', async () => {
       await acceptConsent(http, proB.token, 'IMAGE_USAGE_CONSENT');
       const foreignImage = await uploadImage(clienteA.token);
-      await createService(http, clienteA.token, categoryId, serviceTypeId, {
+      await createService(http, clienteA.token, categoryRef, serviceTypeId, {
         images: [foreignImage],
       }).expect(201);
       const svc = await newBudgetService(
         http,
         clienteB.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         { fixedPrice: 50000 },
       );
@@ -214,10 +214,16 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const address = 'Av. Mcal. López 3456, Villa Morra, Asunción';
       const svc = unwrap(
         (
-          await createService(http, clienteA.token, categoryId, serviceTypeId, {
-            ...exact,
-            address,
-          }).expect(201)
+          await createService(
+            http,
+            clienteA.token,
+            categoryRef,
+            serviceTypeId,
+            {
+              ...exact,
+              address,
+            },
+          ).expect(201)
         ).body,
       );
       const ref = svc.referenceId as string;
@@ -228,8 +234,12 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         expect(item.latitude).not.toBe(exact.latitude);
         expect(item.longitude).not.toBe(exact.longitude);
         expect(Math.abs(item.latitude - exact.latitude)).toBeLessThan(0.0031);
+        expect(item).not.toHaveProperty('id');
+        expect(item).not.toHaveProperty('userId');
+        expect(item).not.toHaveProperty('categoryId');
+        expect(item.categoryReferenceId).toBe(categoryRef);
         expect(Object.keys(item.users).sort()).toEqual(
-          ['firstName', 'id', 'lastName', 'referenceId'].sort(),
+          ['firstName', 'lastName', 'referenceId'].sort(),
         );
         const json = JSON.stringify(item);
         expect(json).not.toContain(clienteA.email);
@@ -315,7 +325,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const svc = await newBudgetService(
         http,
         clienteA.token,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         { fixedPrice: 150000 },
       );
@@ -371,12 +381,12 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         http,
         clienteA.token,
         proA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         120000,
       );
       for (const path of ['services', 'stats']) {
-        const url = `${PREFIX}/professionals/${proA.proId}/${path}`;
+        const url = `${PREFIX}/professionals/${proA.proReferenceId}/${path}`;
         for (const token of [proA.token, admin]) {
           await http.get(url).set(bearer(token)).expect(200);
         }
@@ -386,10 +396,15 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
           expect(JSON.stringify(res.body)).not.toContain('totalEarnings');
         }
         await http.get(url).expect(401);
+        // Un id interno numérico ya no es un identificador válido en la ruta.
+        await http
+          .get(`${PREFIX}/professionals/${proA.proId}/${path}`)
+          .set(bearer(proA.token))
+          .expect(400);
       }
       // El perfil del profesional aprobado sigue visible para los clientes.
       await http
-        .get(`${PREFIX}/professionals/${proA.proId}/reviews`)
+        .get(`${PREFIX}/professionals/${proA.proReferenceId}/reviews`)
         .set(bearer(clienteB.token))
         .expect(200);
     });
@@ -401,17 +416,17 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       // Cliente sin ningún servicio con proB (clienteB ya tiene uno en curso con él, por la bitácora).
       const viewer = await registerUser(http, 'idor_cli_c');
       await http
-        .put(`${PREFIX}/professionals/${proB.proId}`)
+        .put(`${PREFIX}/professionals/reference/${proB.proReferenceId}`)
         .set(bearer(proB.token))
         .send({ skills: [skill] })
         .expect(200);
       await http
-        .post(`${PREFIX}/professionals/${proB.proId}/availability`)
+        .post(`${PREFIX}/professionals/${proB.proReferenceId}/availability`)
         .set(bearer(proB.token))
         .send({ isAvailable: true })
         .expect(201);
       await http
-        .post(`${PREFIX}/professionals/${proB.proId}/location`)
+        .post(`${PREFIX}/professionals/${proB.proReferenceId}/location`)
         .set(bearer(proB.token))
         .send(exact)
         .expect(201);
@@ -427,6 +442,11 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const assertPublic = (item: any) => {
         expect(item).toBeDefined();
         expect(item).not.toHaveProperty('userId');
+        expect(item).not.toHaveProperty('id');
+        expect(item).not.toHaveProperty('categoryId');
+        expect(item.referenceId).toBe(proB.proReferenceId);
+        expect(item.category.referenceId).toBe(categoryRef);
+        expect(item.category).not.toHaveProperty('id');
         expect(Object.keys(item.user).sort()).toEqual(
           ['avatarUrl', 'firstName', 'lastName', 'referenceId'].sort(),
         );
@@ -459,14 +479,16 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const findB = (items: any[]) =>
         items.find((p) => p.referenceId === proB.proReferenceId);
 
-      assertPublic(await get(`/${proB.proId}`, viewer.token));
+      assertPublic(
+        await get(`/reference/${proB.proReferenceId}`, viewer.token),
+      );
       assertPublic(await get(`/reference/${proB.proReferenceId}`, proA.token));
       assertPublic(
         findB(
           (
             await get('', viewer.token, {
               pageSize: 100,
-              categoryId,
+              categoryReferenceId: categoryRef,
               ...exact,
               radius: 1,
             })
@@ -488,7 +510,10 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       );
 
       // clienteB tiene un servicio en curso con proB: ve su contacto y la ubicación exacta.
-      const linked = await get(`/${proB.proId}`, clienteB.token);
+      const linked = await get(
+        `/reference/${proB.proReferenceId}`,
+        clienteB.token,
+      );
       expect(linked.user.email).toBe(proB.email);
       expect(linked.isLocationApproximate).toBe(false);
 
@@ -496,12 +521,25 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       expect(own.user.email).toBe(proB.email);
       expect(own.isLocationApproximate).toBe(false);
       expect(own.currentLatitude).toBeCloseTo(exact.latitude, 6);
-      const asAdmin = await get(`/${proB.proId}`, admin);
+      const asAdmin = await get(`/reference/${proB.proReferenceId}`, admin);
       expect(asAdmin.user.email).toBe(proB.email);
       expect(asAdmin.isLocationApproximate).toBe(false);
       expect(JSON.stringify(asAdmin)).not.toContain('documentNumber');
 
-      await http.get(`${PREFIX}/professionals/${proB.proId}`).expect(401);
+      await http
+        .get(`${PREFIX}/professionals/reference/${proB.proReferenceId}`)
+        .expect(401);
+      // La ruta vieja por id interno ya no existe como detalle: el id numérico no es un referenceId.
+      await http
+        .get(`${PREFIX}/professionals/reference/${proB.proId}`)
+        .set(bearer(admin))
+        .expect(400);
+      // Otro profesional no edita el perfil ajeno por su referenceId.
+      await http
+        .put(`${PREFIX}/professionals/reference/${proB.proReferenceId}`)
+        .set(bearer(proA.token))
+        .send({ skills: ['intruso'] })
+        .expect((r) => expect([403, 404]).toContain(r.status));
     });
 
     // CP-BE-IDOR-012
@@ -510,12 +548,12 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       const exact = { latitude: -25.2875, longitude: -57.6123 };
       const viewer = await registerUser(http, 'idor_cli_geo');
       await http
-        .post(`${PREFIX}/professionals/${proB.proId}/availability`)
+        .post(`${PREFIX}/professionals/${proB.proReferenceId}/availability`)
         .set(bearer(proB.token))
         .send({ isAvailable: true })
         .expect(201);
       await http
-        .post(`${PREFIX}/professionals/${proB.proId}/location`)
+        .post(`${PREFIX}/professionals/${proB.proReferenceId}/location`)
         .set(bearer(proB.token))
         .send(exact)
         .expect(201);
@@ -528,7 +566,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
           .get(`${PREFIX}/professionals${path}`)
           .query({
             ...(path ? {} : { pageSize: 100 }),
-            categoryId,
+            categoryReferenceId: categoryRef,
             latitude: exact.latitude + latRange + offset,
             longitude: exact.longitude,
             radius,
@@ -568,7 +606,7 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
           await createService(
             http,
             clienteA.token,
-            categoryId,
+            categoryRef,
             serviceTypeId,
           ).expect(201)
         ).body,

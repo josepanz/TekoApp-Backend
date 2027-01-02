@@ -5,7 +5,7 @@ import { CountriesService } from './countries.service';
 import { GetCountriesListQueryDTO } from '../dtos/request';
 
 const mockFindPaginated = jest.fn();
-const mockFindById = jest.fn();
+const mockFindByIso2 = jest.fn();
 
 const paraguay = {
   id: 1,
@@ -30,7 +30,7 @@ describe('CountriesService', () => {
           provide: CountriesDbService,
           useValue: {
             findPaginated: mockFindPaginated,
-            findById: mockFindById,
+            findByIso2: mockFindByIso2,
           },
         },
       ],
@@ -61,21 +61,22 @@ describe('CountriesService', () => {
   describe('findOne', () => {
     it('debe retornar el país cuando existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(paraguay);
+      mockFindByIso2.mockResolvedValue(paraguay);
 
       // Act
-      const result = await service.findOne(1);
+      const result = await service.findOne('PY');
 
       // Assert
       expect(result).toEqual(paraguay);
+      expect(mockFindByIso2).toHaveBeenCalledWith('PY');
     });
 
     it('debe lanzar NotFoundException cuando el país no existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByIso2.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('ZZ')).rejects.toThrow(NotFoundException);
     });
   });
 });

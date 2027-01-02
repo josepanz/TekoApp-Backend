@@ -24,7 +24,8 @@ const AUDIT_ARGS = [
   { userId: 1, referenceId: 'admin-ref' },
   { ip: '10.0.0.7', userAgent: 'jest-agent' },
 ];
-const mockParam = { id: 10 };
+const PROFESSIONAL_REFERENCE_ID = '9b2d4f61-3c8e-4a7b-b5d2-6e1f0a9c8d73';
+const mockParam = { referenceId: PROFESSIONAL_REFERENCE_ID };
 
 describe('AdminProfessionalsController', () => {
   let controller: AdminProfessionalsController;
@@ -79,7 +80,10 @@ describe('AdminProfessionalsController', () => {
       const dto = {
         documentUrl: 'https://s3.example.com/doc.pdf',
       } as unknown as VerifyProfessionalRequestDTO;
-      const expected = { id: 10, isVerified: true };
+      const expected = {
+        referenceId: PROFESSIONAL_REFERENCE_ID,
+        isVerified: true,
+      };
       mockVerifyProfessional.mockResolvedValue(expected);
 
       // Act
@@ -92,7 +96,7 @@ describe('AdminProfessionalsController', () => {
       // Assert
       expect(result).toEqual(expected);
       expect(mockVerifyProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         dto,
         ...AUDIT_ARGS,
       );
@@ -120,7 +124,10 @@ describe('AdminProfessionalsController', () => {
       const dto = {
         reason: 'Comportamiento inapropiado',
       };
-      const expected = { id: 10, isSuspended: true };
+      const expected = {
+        referenceId: PROFESSIONAL_REFERENCE_ID,
+        isSuspended: true,
+      };
       mockSuspendProfessional.mockResolvedValue(expected);
 
       // Act
@@ -133,7 +140,7 @@ describe('AdminProfessionalsController', () => {
       // Assert
       expect(result).toEqual(expected);
       expect(mockSuspendProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         'Comportamiento inapropiado',
         ...AUDIT_ARGS,
       );
@@ -162,7 +169,10 @@ describe('AdminProfessionalsController', () => {
     });
 
     it('debe reactivar el profesional extrayendo la razón del DTO', async () => {
-      const expected = { id: 10, status: 'APPROVED' };
+      const expected = {
+        referenceId: PROFESSIONAL_REFERENCE_ID,
+        status: 'APPROVED',
+      };
       mockReactivateProfessional.mockResolvedValue(expected);
 
       const result = await controller.reactivateProfessional(
@@ -173,7 +183,7 @@ describe('AdminProfessionalsController', () => {
 
       expect(result).toEqual(expected);
       expect(mockReactivateProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         'Apelación aceptada',
         ...AUDIT_ARGS,
       );
@@ -202,17 +212,17 @@ describe('AdminProfessionalsController', () => {
       await controller.reactivateProfessional(mockParam, { reason: 'y' }, req);
 
       expect(mockVerifyProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         dto,
         ...staffArgs,
       );
       expect(mockSuspendProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         'x',
         ...staffArgs,
       );
       expect(mockReactivateProfessional).toHaveBeenCalledWith(
-        10,
+        PROFESSIONAL_REFERENCE_ID,
         'y',
         ...staffArgs,
       );
@@ -233,7 +243,7 @@ describe('AdminProfessionalsController', () => {
       ]);
     });
 
-    it('debe delegar en el servicio con el id y la paginación', async () => {
+    it('debe delegar en el servicio con el referenceId y la paginación', async () => {
       const expected = { data: [], pagination: { total: 0 } };
       mockGetStatusHistory.mockResolvedValue(expected);
       const query = { page: 2, pageSize: 5 } as never;
@@ -241,7 +251,10 @@ describe('AdminProfessionalsController', () => {
       const result = await controller.getStatusHistory(mockParam, query);
 
       expect(result).toEqual(expected);
-      expect(mockGetStatusHistory).toHaveBeenCalledWith(10, query);
+      expect(mockGetStatusHistory).toHaveBeenCalledWith(
+        PROFESSIONAL_REFERENCE_ID,
+        query,
+      );
     });
   });
 

@@ -124,7 +124,7 @@ describe('LegalConsentsService', () => {
       documentType: LegalDocumentType.TERMS_OF_SERVICE,
     };
 
-    it('debe crear el consentimiento cuando la versión existe y no fue aceptada antes', async () => {
+    it('debe crear el consentimiento y devolverlo con la versión aceptada cuando existe y no fue aceptada antes', async () => {
       // Arrange
       mockFindVersionByReferenceId.mockResolvedValue(version);
       mockFindConsentByUserAndVersion.mockResolvedValue(null);
@@ -140,7 +140,7 @@ describe('LegalConsentsService', () => {
       );
 
       // Assert
-      expect(result).toEqual(created);
+      expect(result).toEqual({ ...created, legalDocumentVersion: version });
       expect(mockCreateConsent).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 5,

@@ -27,7 +27,7 @@ import {
   createApprovedPro,
   createService,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   tinyPdf,
   tinyPng,
@@ -39,7 +39,7 @@ describe('Autorización de archivos S3 (e2e real)', () => {
   let admin: string;
   let clienteA: string;
   let clienteB: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro; // dueño de documentos y portafolio
   let otherPro: ApprovedPro;
@@ -142,10 +142,10 @@ describe('Autorización de archivos S3 (e2e real)', () => {
     clienteB = (
       await login(http, FIXTURE.clienteB.email, FIXTURE.clienteB.password)
     ).accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    otherPro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
+    otherPro = await createApprovedPro(http, admin, categoryRef);
     await acceptConsent(http, pro.token, 'DATA_PROCESSING_CONSENT');
     await acceptConsent(http, pro.token, 'IMAGE_USAGE_CONSENT');
 
@@ -342,12 +342,12 @@ describe('Autorización de archivos S3 (e2e real)', () => {
 
     beforeAll(async () => {
       client = (await registerUser(http, 'cli')).token;
-      assigned = await createApprovedPro(http, admin, categoryId);
+      assigned = await createApprovedPro(http, admin, categoryRef);
       await acceptConsent(http, assigned.token, 'IMAGE_USAGE_CONSENT');
       serviceImage = await uploadImage(client);
       const svc = unwrap(
         (
-          await createService(http, client, categoryId, serviceTypeId, {
+          await createService(http, client, categoryRef, serviceTypeId, {
             images: [serviceImage],
           }).expect(201)
         ).body,
@@ -392,9 +392,12 @@ describe('Autorización de archivos S3 (e2e real)', () => {
     it('DEF-BE-024: adjuntar la key de un documento ajeno a una entrada de bitácora no da acceso a ese documento', async () => {
       const svc = unwrap(
         (
-          await createService(http, clienteA, categoryId, serviceTypeId).expect(
-            201,
-          )
+          await createService(
+            http,
+            clienteA,
+            categoryRef,
+            serviceTypeId,
+          ).expect(201)
         ).body,
       );
       await http
@@ -453,11 +456,11 @@ describe('Autorización de archivos S3 (e2e real)', () => {
 
     beforeAll(async () => {
       owner = (await registerUser(http, 'own')).token;
-      assigned = await createApprovedPro(http, admin, categoryId);
-      offerPro = await createApprovedPro(http, admin, categoryId);
+      assigned = await createApprovedPro(http, admin, categoryRef);
+      offerPro = await createApprovedPro(http, admin, categoryRef);
       const svc = unwrap(
         (
-          await createService(http, owner, categoryId, serviceTypeId).expect(
+          await createService(http, owner, categoryRef, serviceTypeId).expect(
             201,
           )
         ).body,
@@ -532,7 +535,7 @@ describe('Autorización de archivos S3 (e2e real)', () => {
       // el servicio ya está asignado: usar una oferta PENDING de otro servicio
       const svc2 = unwrap(
         (
-          await createService(http, owner, categoryId, serviceTypeId).expect(
+          await createService(http, owner, categoryRef, serviceTypeId).expect(
             201,
           )
         ).body,

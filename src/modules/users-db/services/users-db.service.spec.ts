@@ -46,6 +46,8 @@ const mockEmailService = { sendEmailByType: mockSendEmailByType };
 const mockReplaceUserRoles = jest.fn();
 const mockUserRolesDBService = { replaceUserRoles: mockReplaceUserRoles };
 
+const ROLE_REF = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 const fakeUser = {
   id: 1,
@@ -924,7 +926,7 @@ describe('UsersDBService', () => {
       );
     });
 
-    it('debe llamar a replaceUserRoles cuando se envían roleIds en el DTO', async () => {
+    it('debe llamar a replaceUserRoles con los referenceId de roles enviados en el DTO', async () => {
       // Arrange
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<void>) => {
@@ -936,7 +938,7 @@ describe('UsersDBService', () => {
       );
       mockReplaceUserRoles.mockResolvedValue(undefined);
 
-      const dto = { roleIds: [2] } as unknown as Parameters<
+      const dto = { roleReferenceIds: [ROLE_REF] } as unknown as Parameters<
         typeof service.updateUserWithContext
       >[1];
 
@@ -952,7 +954,7 @@ describe('UsersDBService', () => {
       // Assert
       expect(mockReplaceUserRoles).toHaveBeenCalledWith(
         fakeUser.id,
-        [2],
+        [ROLE_REF],
         'admin@example.com',
         expect.anything(),
       );

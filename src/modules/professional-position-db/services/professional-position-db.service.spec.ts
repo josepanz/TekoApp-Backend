@@ -4,7 +4,10 @@ import { PrismaDatasource } from '@/core/database/services/prisma.service';
 import { ProfessionalPositionDbService } from './professional-position-db.service';
 import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-query.dto';
 
+const CATEGORY_REFERENCE_ID = '3f1c9a2e-7b4d-4e8a-9c6f-2d1b5a7e9c30';
+
 // ── Mocks a nivel de módulo ────────────────────────────────────────────────
+
 const mockFindUnique = jest.fn();
 const mockFindFirst = jest.fn();
 const mockCount = jest.fn();
@@ -141,7 +144,7 @@ describe('ProfessionalPositionDbService', () => {
 
   // ── findMany ───────────────────────────────────────────────────────────
   describe('findMany', () => {
-    it('debe retornar la lista de profesionales con los args aplicados', async () => {
+    it('debe retornar la lista de profesionales con los args aplicados e incluir el referenceId de la categoría', async () => {
       // Arrange
       const professionals = [baseProfessional];
       mockFindMany.mockResolvedValue(professionals);
@@ -152,7 +155,10 @@ describe('ProfessionalPositionDbService', () => {
 
       // Assert
       expect(result).toEqual(professionals);
-      expect(mockFindMany).toHaveBeenCalledWith(args);
+      expect(mockFindMany).toHaveBeenCalledWith({
+        ...args,
+        include: { category: { select: { referenceId: true } } },
+      });
     });
 
     it('debe retornar lista vacía cuando no hay resultados', async () => {
@@ -201,17 +207,18 @@ describe('ProfessionalPositionDbService', () => {
 
       // Act
       await service.findPublishableByIds([1, 2], {
-        categoryId: 3,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         onlineOnly: true,
       });
 
       // Assert
       expect(mockFindMany).toHaveBeenCalledWith({
+        include: { category: { select: { referenceId: true } } },
         where: {
           id: { in: [1, 2] },
           status: ProfessionalStatus.APPROVED,
           verificationStatus: 'VERIFIED',
-          categoryId: 3,
+          category: { referenceId: CATEGORY_REFERENCE_ID },
           isOnline: true,
         },
       });
@@ -244,8 +251,9 @@ describe('ProfessionalPositionDbService', () => {
   // nombres de columna crudos (snake_case) y los NUMERIC como string, no camelCase/number.
   const rawNearbyRow = {
     id: 1,
-    reference_id: 'prof-ref-1',
+    reference_id: '9d2e4f6a-1b3c-4d5e-8f7a-6b5c4d3e2f10',
     category_id: 3,
+    category_reference_id: CATEGORY_REFERENCE_ID,
     description: 'Plomero',
     hourly_rate: '50000.00',
     current_latitude: '-25.2867000',
@@ -289,7 +297,7 @@ describe('ProfessionalPositionDbService', () => {
       );
     });
 
-    it('debe incluir filtro de categoryId en la query cuando se provee', async () => {
+    it('debe filtrar por el referenceId de la categoría mediante subselect cuando se provee', async () => {
       // Arrange
       mockQueryRaw.mockResolvedValue([]);
 
@@ -298,7 +306,7 @@ describe('ProfessionalPositionDbService', () => {
         longitude: -57.647,
         radius: 5,
         limit: 10,
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         availableOnly: false,
         onlineOnly: false,
       };
@@ -308,7 +316,13 @@ describe('ProfessionalPositionDbService', () => {
 
       // Assert
       const fragments = sqlFragmentsOf(mockQueryRaw.mock.calls[0] as unknown[]);
-      expect(fragments.some((f) => f.text.includes('category_id'))).toBe(true);
+      const categoryFragment = fragments.find((f) =>
+        f.text.includes('FROM categories WHERE reference_id'),
+      );
+      expect(categoryFragment).toBeDefined();
+      expect(
+        (categoryFragment as unknown as { values: unknown[] }).values,
+      ).toEqual([CATEGORY_REFERENCE_ID]);
     });
 
     it('debe incluir filtro de disponibilidad cuando availableOnly es true', async () => {

@@ -21,7 +21,7 @@ import { NotificationsService } from '@api/notifications/services/notifications.
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 
 const mockFindNonAttachable = jest.fn().mockResolvedValue([]);
-const mockFindCategoryById = jest.fn();
+const mockFindCategoryByReferenceId = jest.fn();
 const mockCreateService = jest.fn();
 const mockFindManyWithCount = jest.fn();
 const mockFindNearby = jest.fn();
@@ -46,9 +46,12 @@ const mockSumAcceptedAdditional = jest.fn().mockResolvedValue(0);
 const mockFindAcceptedOfferPrice = jest.fn().mockResolvedValue(null);
 const mockNotificationsCreate = jest.fn();
 
-// PK interna (Int) = 100; UUID público (referenceId) = 'svc-001' (el valor que viaja en la URL).
-const SERVICE_REF = 'svc-001';
+// PK interna (Int) = 100; UUID público (referenceId) = SERVICE_REF (el valor que viaja en la URL).
+const SERVICE_REF = '3f1c2b4a-8d6e-4f7a-9b2c-1e5d7a9c0b3f';
 const SERVICE_PK = 100;
+const CATEGORY_REF = '6a2e9d41-3b7c-4e8f-a1d5-9c0b2f4e7a63';
+const PROFESSIONAL_REF = '9b7d3e12-5c4a-4f6b-b8e9-0a1c2d3e4f5a';
+const UNKNOWN_CATEGORY_REF = 'c4d8e2f1-7a3b-4c9d-8e1f-2b5a6d9c0e47';
 
 const mockService = {
   id: SERVICE_PK,
@@ -77,7 +80,7 @@ const mockProfessional = {
   status: ProfessionalStatus.APPROVED,
   isActive: true,
 };
-const mockCategory = { id: 2, name: 'Plomería' };
+const mockCategory = { id: 2, referenceId: CATEGORY_REF, name: 'Plomería' };
 
 describe('ServicesService', () => {
   let service: ServicesService;
@@ -89,7 +92,7 @@ describe('ServicesService', () => {
         {
           provide: ServicesDbService,
           useValue: {
-            findCategoryById: mockFindCategoryById,
+            findCategoryByReferenceId: mockFindCategoryByReferenceId,
             createService: mockCreateService,
             findManyWithCount: mockFindManyWithCount,
             findNearby: mockFindNearby,
@@ -144,35 +147,37 @@ describe('ServicesService', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('createService', () => {
-    it('debe crear el servicio y exponer id (PK) y referenceId (UUID) por separado cuando la categoría existe', async () => {
+    it('debe crear el servicio resolviendo la categoría por referenceId y exponer solo el referenceId, nunca la PK', async () => {
       // Arrange
       const dto = {
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REF,
         title: 'Reparación',
         description: 'desc',
         images: [],
       } as never;
-      mockFindCategoryById.mockResolvedValue(mockCategory);
+      mockFindCategoryByReferenceId.mockResolvedValue(mockCategory);
       mockCreateService.mockResolvedValue(mockService);
 
       // Act
       const result = await service.createService(dto, 1);
 
       // Assert
-      expect(mockFindCategoryById).toHaveBeenCalledWith(2);
-      expect(mockCreateService).toHaveBeenCalled();
-      expect(result.id).toBe(SERVICE_PK);
+      expect(mockFindCategoryByReferenceId).toHaveBeenCalledWith(CATEGORY_REF);
+      expect(mockCreateService).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 1, categoryId: mockCategory.id }),
+      );
+      expect(result).not.toHaveProperty('id');
       expect(result.referenceId).toBe(SERVICE_REF);
     });
 
     it('debe lanzar BadRequestException y no crear cuando una foto no es una subida adjuntable', async () => {
       // Arrange
       const dto = {
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REF,
         title: 'Reparación',
         images: ['onboarding/merchants/otro/1/doc.jpg'],
       } as never;
-      mockFindCategoryById.mockResolvedValue(mockCategory);
+      mockFindCategoryByReferenceId.mockResolvedValue(mockCategory);
       mockFindNonAttachable.mockResolvedValueOnce([
         'onboarding/merchants/otro/1/doc.jpg',
       ]);
@@ -186,8 +191,8 @@ describe('ServicesService', () => {
 
     it('debe lanzar NotFoundException cuando la categoría no existe', async () => {
       // Arrange
-      const dto = { categoryId: 999 } as never;
-      mockFindCategoryById.mockResolvedValue(null);
+      const dto = { categoryReferenceId: UNKNOWN_CATEGORY_REF } as never;
+      mockFindCategoryByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
       await expect(service.createService(dto, 1)).rejects.toThrow(
@@ -207,7 +212,7 @@ describe('ServicesService', () => {
 
       // Assert
       expect(result.data).toHaveLength(1);
-      expect(result.data[0].id).toBe(SERVICE_PK);
+      expect(result.data[0]).not.toHaveProperty('id');
       expect(result.data[0].referenceId).toBe(SERVICE_REF);
       expect(result.pagination.total).toBe(1);
       expect(result.pagination.page).toBe(1);
@@ -218,7 +223,7 @@ describe('ServicesService', () => {
       // Arrange
       const filters = {
         status: ServiceStatus.PENDING,
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REF,
         page: 2,
         pageSize: 5,
       } as never;
@@ -231,7 +236,7 @@ describe('ServicesService', () => {
       expect(mockFindManyWithCount).toHaveBeenCalledWith(
         expect.objectContaining({
           status: ServiceStatus.PENDING,
-          categoryId: 2,
+          category: { referenceId: CATEGORY_REF },
         }),
         2,
         5,
@@ -272,6 +277,19 @@ describe('ServicesService', () => {
   });
 
   describe('getNearbyServices', () => {
+    it('debe filtrar los cercanos por el referenceId de la categoría cuando se provee', async () => {
+      // Arrange
+      mockFindNearby.mockResolvedValue([]);
+
+      // Act
+      await service.getNearbyServices(-25.2867, -57.647, 10, CATEGORY_REF);
+
+      // Assert
+      expect(mockFindNearby).toHaveBeenCalledWith(
+        expect.objectContaining({ category: { referenceId: CATEGORY_REF } }),
+      );
+    });
+
     it('debe retornar servicios cercanos en estado PENDING', async () => {
       // Arrange
       mockFindNearby.mockResolvedValue([mockService]);
@@ -319,7 +337,7 @@ describe('ServicesService', () => {
   });
 
   describe('getServiceById', () => {
-    it('debe resolver el servicio por su referenceId y exponer id (PK) y referenceId (UUID) por separado', async () => {
+    it('debe resolver el servicio por su referenceId y exponer solo el referenceId, nunca la PK', async () => {
       // Arrange
       mockFindServiceByReferenceId.mockResolvedValue(mockService);
 
@@ -327,7 +345,7 @@ describe('ServicesService', () => {
       const result = await service.getServiceById(SERVICE_REF, OWNER);
 
       // Assert
-      expect(result.id).toBe(SERVICE_PK);
+      expect(result).not.toHaveProperty('id');
       expect(result.referenceId).toBe(SERVICE_REF);
       expect(mockFindServiceByReferenceId).toHaveBeenCalledWith(SERVICE_REF);
     });
@@ -436,7 +454,6 @@ describe('ServicesService', () => {
         0.0031,
       );
       expect(asPro.users).toEqual({
-        id: 1,
         referenceId: 'cli-ref',
         firstName: 'Juan',
         lastName: 'Pérez',
@@ -595,6 +612,49 @@ describe('ServicesService', () => {
         dto,
       );
       expect(result).toBeDefined();
+    });
+
+    it('debe resolver la nueva categoría por referenceId y guardar su PK interna al actualizar', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.PENDING,
+        userId: 1,
+      });
+      mockFindCategoryByReferenceId.mockResolvedValue(mockCategory);
+      mockUpdateServiceConditional.mockResolvedValue(1);
+      const dto = {
+        title: 'Nuevo título',
+        categoryReferenceId: CATEGORY_REF,
+      } as never;
+
+      // Act
+      await service.updateService(SERVICE_REF, dto, 1);
+
+      // Assert
+      expect(mockFindCategoryByReferenceId).toHaveBeenCalledWith(CATEGORY_REF);
+      expect(mockUpdateServiceConditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        [ServiceStatus.PENDING, ServiceStatus.ACCEPTED],
+        { title: 'Nuevo título', categoryId: mockCategory.id },
+      );
+    });
+
+    it('debe lanzar NotFoundException y no actualizar cuando la nueva categoría no existe', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.PENDING,
+        userId: 1,
+      });
+      mockFindCategoryByReferenceId.mockResolvedValue(null);
+      const dto = { categoryReferenceId: UNKNOWN_CATEGORY_REF } as never;
+
+      // Act & Assert
+      await expect(service.updateService(SERVICE_REF, dto, 1)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockUpdateServiceConditional).not.toHaveBeenCalled();
     });
 
     it('debe lanzar ForbiddenException cuando el userId no es el dueño', async () => {
@@ -1187,6 +1247,7 @@ describe('ServicesService', () => {
         serviceId: SERVICE_PK,
         professionalId: 5,
         service: { referenceId: SERVICE_REF },
+        professional: { referenceId: PROFESSIONAL_REF },
       });
       const dto = { proposedPrice: 50000, message: 'Puedo hacerlo' } as never;
 
@@ -1197,9 +1258,11 @@ describe('ServicesService', () => {
       expect(mockCreateServiceRequest).toHaveBeenCalledWith(
         expect.objectContaining({ serviceId: SERVICE_PK, professionalId: 5 }),
       );
-      expect(result.id).toBe(200);
+      expect(result).not.toHaveProperty('id');
+      expect(result).not.toHaveProperty('professionalId');
       expect(result.referenceId).toBe('req-001');
       expect(result.serviceId).toBe(SERVICE_REF);
+      expect(result.professionalReferenceId).toBe(PROFESSIONAL_REF);
     });
 
     it('debe lanzar ConflictException cuando el servicio no está en estado PENDING', async () => {
@@ -1248,6 +1311,7 @@ describe('ServicesService', () => {
         serviceId: SERVICE_PK,
         professionalId: 5,
         service: { referenceId: SERVICE_REF },
+        professional: { referenceId: PROFESSIONAL_REF },
       };
       mockFindServiceByReferenceId.mockResolvedValue(mockService);
       mockFindServiceRequests.mockResolvedValue([mockRequest]);
@@ -1257,9 +1321,10 @@ describe('ServicesService', () => {
 
       // Assert
       expect(result.data).toHaveLength(1);
-      expect(result.data[0].id).toBe(200);
+      expect(result.data[0]).not.toHaveProperty('id');
       expect(result.data[0].referenceId).toBe('req-001');
       expect(result.data[0].serviceId).toBe(SERVICE_REF);
+      expect(result.data[0].professionalReferenceId).toBe(PROFESSIONAL_REF);
       expect(mockFindServiceRequests).toHaveBeenCalledWith(SERVICE_PK);
     });
   });
@@ -1345,7 +1410,7 @@ describe('ServicesService', () => {
         SERVICE_PK,
         5,
       );
-      expect(result.id).toBe(200);
+      expect(result).not.toHaveProperty('id');
       expect(result.referenceId).toBe('req-001');
       // I-05 (#2, IMPRESCINDIBLE): el profesional se entera de que su solicitud fue aceptada.
       expect(mockFindProfessionalById).toHaveBeenCalledWith(5);

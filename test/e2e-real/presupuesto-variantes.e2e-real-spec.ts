@@ -21,7 +21,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
 } from './helpers/w2';
 import {
   budgetUrl,
@@ -64,7 +64,7 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
   let http: E2eApp['http'];
   let clienteA: string;
   let clienteB: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let proX: ApprovedPro;
   let proY: ApprovedPro;
@@ -81,10 +81,10 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
     clienteB = (
       await login(http, FIXTURE.clienteB.email, FIXTURE.clienteB.password)
     ).accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    proX = await createApprovedPro(http, admin, categoryId);
-    proY = await createApprovedPro(http, admin, categoryId);
+    proX = await createApprovedPro(http, admin, categoryRef);
+    proY = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -100,7 +100,7 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
     const svc = await newBudgetService(
       http,
       clienteA,
-      categoryId,
+      categoryRef,
       serviceTypeId,
     );
     const offer = await makeOffer(http, svc.referenceId, proX.token);
@@ -160,7 +160,7 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
     const svc = await newBudgetService(
       http,
       clienteA,
-      categoryId,
+      categoryRef,
       serviceTypeId,
     );
     const offer = await makeOffer(http, svc.referenceId, proX.token);
@@ -285,9 +285,14 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
     ).toEqual(['Mano de obra base', 'Repuesto original', 'Limpieza de tanque']);
 
     await startAndComplete(svc.referenceId);
-    expect(Number((await getService(svc.referenceId)).finalAmount)).toBe(
-      180000,
-    );
+    const done = await getService(svc.referenceId);
+    expect(Number(done.finalAmount)).toBe(180000);
+    // el servicio referencia profesional y categoría por referenceId, sin ids internos
+    expect(done.professionalReferenceId).toBe(proX.proReferenceId);
+    expect(done.categoryReferenceId).toBe(categoryRef);
+    for (const key of ['id', 'userId', 'professionalId', 'categoryId']) {
+      expect(done).not.toHaveProperty(key);
+    }
   });
 
   describe('Presupuesto adicional después de aceptar', () => {
@@ -299,7 +304,7 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         { fixedPrice: 100000 },
       );
@@ -315,7 +320,7 @@ describe('H-06 Presupuesto con ítems a elección (e2e real)', () => {
       const pending = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       await http

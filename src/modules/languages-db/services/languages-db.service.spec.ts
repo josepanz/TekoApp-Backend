@@ -49,17 +49,19 @@ describe('LanguagesDbService', () => {
     });
   });
 
-  describe('findById', () => {
+  describe('findByCode', () => {
     it('debe retornar el idioma cuando existe', async () => {
       // Arrange
       mockLanguageFindUnique.mockResolvedValue(spanish);
 
       // Act
-      const result = await service.findById(1);
+      const result = await service.findByCode('es');
 
       // Assert
       expect(result).toEqual(spanish);
-      expect(mockLanguageFindUnique).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(mockLanguageFindUnique).toHaveBeenCalledWith({
+        where: { code: 'es' },
+      });
     });
 
     it('debe retornar null cuando el idioma no existe', async () => {
@@ -67,7 +69,7 @@ describe('LanguagesDbService', () => {
       mockLanguageFindUnique.mockResolvedValue(null);
 
       // Act
-      const result = await service.findById(999);
+      const result = await service.findByCode('xx');
 
       // Assert
       expect(result).toBeNull();

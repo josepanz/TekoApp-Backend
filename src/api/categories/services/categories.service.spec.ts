@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoryStatus } from '@prisma/client';
-import type { Category } from '@prisma/client';
-import { CategoriesDbService } from '@modules/categories-db/services/categories-db.service';
+import {
+  CategoriesDbService,
+  CategoryWithParent,
+} from '@modules/categories-db/services/categories-db.service';
 import { CategoriesService } from './categories.service';
 import type { CreateCategoryDto } from '../dtos/request/create-category.dto';
 
@@ -21,9 +23,13 @@ const mockCountSubcategories = jest.fn();
 const mockSearch = jest.fn();
 
 // ── Fixture base de categoría ────────────────────────────────────────────────
-const categoriaBase: Category = {
+const CATEGORY_REF = '11111111-1111-4111-8111-111111111111';
+const PARENT_REF = '22222222-2222-4222-8222-222222222222';
+const MISSING_REF = '99999999-9999-4999-8999-999999999999';
+
+const categoriaBase: CategoryWithParent = {
   id: 1,
-  referenceId: '11111111-1111-4111-8111-111111111111',
+  referenceId: CATEGORY_REF,
   name: 'Tecnología',
   slug: 'tecnologia',
   description: 'Categoría de tecnología',
@@ -34,6 +40,7 @@ const categoriaBase: Category = {
   isVisible: true,
   requiresVerification: false,
   requiresProgressLog: false,
+  maxBudgetOptionsPerRequest: 3,
   metadata: null,
   parentCategoryId: null,
   createdAt: new Date('2024-01-01'),
@@ -43,6 +50,7 @@ const categoriaBase: Category = {
   changedReason: null,
   checksum: null,
   changeSignature: null,
+  parentCategory: null,
 };
 
 // ── Suite principal ──────────────────────────────────────────────────────────
@@ -83,11 +91,13 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(categoriaBase);
 
       // Act
-      const resultado = await service.findOne(1);
+      const resultado = await service.findOne(CATEGORY_REF);
 
       // Assert
       expect(resultado).toEqual(categoriaBase);
-      expect(mockFindUnique).toHaveBeenCalledWith({ id: 1 });
+      expect(mockFindUnique).toHaveBeenCalledWith({
+        referenceId: CATEGORY_REF,
+      });
     });
 
     it('debe lanzar NotFoundException si la categoría no existe', async () => {
@@ -95,7 +105,9 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne(MISSING_REF)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -104,9 +116,9 @@ describe('CategoriesService', () => {
     it('devuelve una categoría activa y visible a cualquiera', async () => {
       mockFindUnique.mockResolvedValue(categoriaBase);
 
-      await expect(service.findOneForViewer(1, false)).resolves.toEqual(
-        categoriaBase,
-      );
+      await expect(
+        service.findOneForViewer(CATEGORY_REF, false),
+      ).resolves.toEqual(categoriaBase);
     });
 
     it.each([
@@ -117,9 +129,9 @@ describe('CategoriesService', () => {
       async (_n, patch) => {
         mockFindUnique.mockResolvedValue({ ...categoriaBase, ...patch });
 
-        await expect(service.findOneForViewer(1, false)).rejects.toThrow(
-          NotFoundException,
-        );
+        await expect(
+          service.findOneForViewer(CATEGORY_REF, false),
+        ).rejects.toThrow(NotFoundException);
       },
     );
 
@@ -131,13 +143,15 @@ describe('CategoriesService', () => {
       };
       mockFindUnique.mockResolvedValue(oculta);
 
-      await expect(service.findOneForViewer(1, true)).resolves.toEqual(oculta);
+      await expect(
+        service.findOneForViewer(CATEGORY_REF, true),
+      ).resolves.toEqual(oculta);
     });
 
     it('lanza NotFoundException si no existe, aun para un admin', async () => {
       mockFindUnique.mockResolvedValue(null);
 
-      await expect(service.findOneForViewer(9, true)).rejects.toThrow(
+      await expect(service.findOneForViewer(MISSING_REF, true)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -156,12 +170,12 @@ describe('CategoriesService', () => {
       requiresVerification: false,
       metadata: null,
       slug: undefined,
-      parentCategoryId: undefined,
+      parentCategoryReferenceId: undefined,
     };
 
     it('debe crear la categoría correctamente y retornarla', async () => {
       // Arrange
-      const categoriaCreada: Category = {
+      const categoriaCreada: CategoryWithParent = {
         ...categoriaBase,
         id: 2,
         name: 'Salud',
@@ -189,9 +203,46 @@ describe('CategoriesService', () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
+    it('debe conectar la subcategoría al id interno del padre resuelto por su referenceId', async () => {
+      // Arrange
+      const padre: CategoryWithParent = {
+        ...categoriaBase,
+        id: 7,
+        referenceId: PARENT_REF,
+      };
+      const dtoConPadre: CreateCategoryDto = {
+        ...dto,
+        parentCategoryReferenceId: PARENT_REF,
+      };
+      mockFindUnique
+        .mockResolvedValueOnce(null) // búsqueda por nombre → no hay conflicto
+        .mockResolvedValueOnce(padre);
+      mockCreate.mockResolvedValue({
+        ...categoriaBase,
+        parentCategoryId: 7,
+        parentCategory: { referenceId: PARENT_REF },
+      });
+
+      // Act
+      await service.create(dtoConPadre);
+
+      // Assert
+      expect(mockFindUnique).toHaveBeenNthCalledWith(2, {
+        referenceId: PARENT_REF,
+      });
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          parentCategory: { connect: { id: 7 } },
+        }),
+      );
+    });
+
     it('debe lanzar NotFoundException si la categoría padre no existe', async () => {
       // Arrange
-      const dtoConPadre: CreateCategoryDto = { ...dto, parentCategoryId: 99 };
+      const dtoConPadre: CreateCategoryDto = {
+        ...dto,
+        parentCategoryReferenceId: MISSING_REF,
+      };
       mockFindUnique
         .mockResolvedValueOnce(null) // búsqueda por nombre → no hay conflicto
         .mockResolvedValueOnce(null); // búsqueda de padre → no existe
@@ -205,12 +256,17 @@ describe('CategoriesService', () => {
 
     it('debe lanzar BadRequestException si la categoría padre ya es subcategoría (tercer nivel)', async () => {
       // Arrange
-      const padreQueEsSubcategoria: Category = {
+      const padreQueEsSubcategoria: CategoryWithParent = {
         ...categoriaBase,
         id: 50,
+        referenceId: PARENT_REF,
         parentCategoryId: 1, // ya tiene padre → tercer nivel prohibido
+        parentCategory: { referenceId: CATEGORY_REF },
       };
-      const dtoConPadre: CreateCategoryDto = { ...dto, parentCategoryId: 50 };
+      const dtoConPadre: CreateCategoryDto = {
+        ...dto,
+        parentCategoryReferenceId: PARENT_REF,
+      };
 
       mockFindUnique
         .mockResolvedValueOnce(null) // sin conflicto de nombre
@@ -228,7 +284,7 @@ describe('CategoriesService', () => {
   describe('changeStatus', () => {
     it('debe actualizar el status de la categoría existente', async () => {
       // Arrange
-      const categoriaActualizada: Category = {
+      const categoriaActualizada: CategoryWithParent = {
         ...categoriaBase,
         status: CategoryStatus.INACTIVE,
       };
@@ -236,7 +292,10 @@ describe('CategoriesService', () => {
       mockUpdate.mockResolvedValue(categoriaActualizada);
 
       // Act
-      const resultado = await service.changeStatus(1, CategoryStatus.INACTIVE);
+      const resultado = await service.changeStatus(
+        CATEGORY_REF,
+        CategoryStatus.INACTIVE,
+      );
 
       // Assert
       expect(resultado.status).toBe(CategoryStatus.INACTIVE);
@@ -251,7 +310,7 @@ describe('CategoriesService', () => {
 
       // Act & Assert
       await expect(
-        service.changeStatus(999, CategoryStatus.INACTIVE),
+        service.changeStatus(MISSING_REF, CategoryStatus.INACTIVE),
       ).rejects.toThrow(NotFoundException);
       expect(mockUpdate).not.toHaveBeenCalled();
     });
@@ -273,7 +332,7 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(categoriaConRelaciones);
 
       // Act
-      const stats = await service.getCategoryStats(1);
+      const stats = await service.getCategoryStats(CATEGORY_REF);
 
       // Assert
       expect(stats.professionalCount).toBe(3);
@@ -292,7 +351,7 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(categoriaVacia);
 
       // Act
-      const stats = await service.getCategoryStats(1);
+      const stats = await service.getCategoryStats(CATEGORY_REF);
 
       // Assert
       expect(stats.averageRating).toBe(0);
@@ -305,7 +364,7 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.getCategoryStats(999)).rejects.toThrow(
+      await expect(service.getCategoryStats(MISSING_REF)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -315,21 +374,26 @@ describe('CategoriesService', () => {
   describe('findSubcategories', () => {
     it('debe retornar las subcategorías del padre especificado', async () => {
       // Arrange
-      const subcategorias: Category[] = [
-        { ...categoriaBase, id: 10, name: 'Sub A', parentCategoryId: 1 },
-        { ...categoriaBase, id: 11, name: 'Sub B', parentCategoryId: 1 },
+      const parentCategory = { referenceId: PARENT_REF };
+      const subcategorias: CategoryWithParent[] = [
+        { ...categoriaBase, id: 10, name: 'Sub A', parentCategory },
+        { ...categoriaBase, id: 11, name: 'Sub B', parentCategory },
       ];
       mockFindMany.mockResolvedValue(subcategorias);
 
       // Act
-      const resultado = await service.findSubcategories(1);
+      const resultado = await service.findSubcategories(PARENT_REF);
 
       // Assert
       expect(resultado).toHaveLength(2);
-      expect(resultado.every((c) => c.parentCategoryId === 1)).toBe(true);
+      expect(
+        resultado.every((c) => c.parentCategory?.referenceId === PARENT_REF),
+      ).toBe(true);
       expect(mockFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ parentCategoryId: 1 }) as unknown,
+          where: expect.objectContaining({
+            parentCategory: { referenceId: PARENT_REF },
+          }) as unknown,
         }),
       );
     });
@@ -339,7 +403,7 @@ describe('CategoriesService', () => {
       mockFindMany.mockResolvedValue([]);
 
       // Act
-      const resultado = await service.findSubcategories(42);
+      const resultado = await service.findSubcategories(MISSING_REF);
 
       // Assert
       expect(resultado).toEqual([]);
@@ -396,12 +460,15 @@ describe('CategoriesService', () => {
   describe('toggleVisibility', () => {
     it('debe invertir la visibilidad de una categoría visible a oculta', async () => {
       // Arrange
-      const categoriaOculta: Category = { ...categoriaBase, isVisible: false };
+      const categoriaOculta: CategoryWithParent = {
+        ...categoriaBase,
+        isVisible: false,
+      };
       mockFindUnique.mockResolvedValue(categoriaBase); // isVisible: true
       mockUpdate.mockResolvedValue(categoriaOculta);
 
       // Act
-      const resultado = await service.toggleVisibility(1);
+      const resultado = await service.toggleVisibility(CATEGORY_REF);
 
       // Assert
       expect(resultado.isVisible).toBe(false);
@@ -413,7 +480,7 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.toggleVisibility(999)).rejects.toThrow(
+      await expect(service.toggleVisibility(MISSING_REF)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -443,6 +510,54 @@ describe('CategoriesService', () => {
     });
   });
 
+  // ── update ────────────────────────────────────────────────────────────────
+  describe('update', () => {
+    it('debe actualizar por el id interno y conectar el nuevo padre resuelto por referenceId', async () => {
+      // Arrange
+      const padre: CategoryWithParent = {
+        ...categoriaBase,
+        id: 7,
+        referenceId: PARENT_REF,
+      };
+      mockFindUnique
+        .mockResolvedValueOnce(categoriaBase)
+        .mockResolvedValueOnce(padre);
+      mockUpdate.mockResolvedValue({
+        ...categoriaBase,
+        parentCategoryId: 7,
+        parentCategory: { referenceId: PARENT_REF },
+      });
+
+      // Act
+      await service.update(CATEGORY_REF, {
+        parentCategoryReferenceId: PARENT_REF,
+      });
+
+      // Assert
+      expect(mockUpdate).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ parentCategory: { connect: { id: 7 } } }),
+      );
+      expect(mockUpdate).not.toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ parentCategoryReferenceId: PARENT_REF }),
+      );
+    });
+
+    it('debe lanzar BadRequestException si la categoría se asigna a sí misma como padre', async () => {
+      // Arrange
+      mockFindUnique.mockResolvedValue(categoriaBase);
+
+      // Act & Assert
+      await expect(
+        service.update(CATEGORY_REF, {
+          parentCategoryReferenceId: CATEGORY_REF,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+  });
+
   // ── remove ────────────────────────────────────────────────────────────────
   describe('remove', () => {
     it('debe eliminar la categoría si no tiene dependencias', async () => {
@@ -457,9 +572,12 @@ describe('CategoriesService', () => {
       mockDelete.mockResolvedValue(categoriaLimpia);
 
       // Act
-      await service.remove(1);
+      await service.remove(CATEGORY_REF);
 
       // Assert
+      expect(mockFindUnique).toHaveBeenCalledWith({
+        referenceId: CATEGORY_REF,
+      });
       expect(mockDelete).toHaveBeenCalledWith(1);
     });
 
@@ -468,7 +586,9 @@ describe('CategoriesService', () => {
       mockFindUnique.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.remove(999)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(MISSING_REF)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(mockDelete).not.toHaveBeenCalled();
     });
 
@@ -483,7 +603,9 @@ describe('CategoriesService', () => {
       mockCountSubcategories.mockResolvedValue(3);
 
       // Act & Assert
-      await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      await expect(service.remove(CATEGORY_REF)).rejects.toThrow(
+        BadRequestException,
+      );
       expect(mockDelete).not.toHaveBeenCalled();
     });
   });

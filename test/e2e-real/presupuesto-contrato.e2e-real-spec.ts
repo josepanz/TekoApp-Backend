@@ -25,7 +25,7 @@ import {
   createApprovedPro,
   createService,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
 } from './helpers/w2';
 import {
   budgetBody,
@@ -49,7 +49,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
   let admin: string;
   let clienteA: string;
   let clienteB: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let proX: ApprovedPro;
   let proY: ApprovedPro;
@@ -65,10 +65,10 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     clienteB = (
       await login(http, FIXTURE.clienteB.email, FIXTURE.clienteB.password)
     ).accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    proX = await createApprovedPro(http, admin, categoryId);
-    proY = await createApprovedPro(http, admin, categoryId);
+    proX = await createApprovedPro(http, admin, categoryRef);
+    proY = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -76,7 +76,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
   });
 
   const withBudget = (client = clienteA, pro = proX) =>
-    serviceWithBudget(http, client, pro, categoryId, serviceTypeId);
+    serviceWithBudget(http, client, pro, categoryRef, serviceTypeId);
   const getService = (ref: string, token = clienteA) =>
     http.get(`${PREFIX}/services/${ref}`).set(bearer(token));
   const sign = (
@@ -129,7 +129,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     it('admin da de alta un ítem de catálogo, un cliente común no puede (403) y el ítem aparece en el listado', async () => {
       const name = `Cañería E2E ${uniqueSuffix()}`;
       const body = {
-        categoryId,
+        categoryReferenceId: categoryRef,
         name,
         unit: 'metro',
         qualityTier: 'STANDARD',
@@ -151,7 +151,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         (
           await http
             .get(`${PREFIX}/material-catalog`)
-            .query({ categoryId })
+            .query({ categoryReferenceId: categoryRef })
             .set(bearer(clienteA))
             .expect(200)
         ).body,
@@ -167,7 +167,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         .post(`${PREFIX}/admin/material-catalog`)
         .set(bearer(admin))
         .send({
-          categoryId,
+          categoryReferenceId: categoryRef,
           name,
           unit: 'unidad',
           qualityTier: 'BASIC',
@@ -178,7 +178,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         (
           await http
             .get(`${PREFIX}/material-catalog`)
-            .query({ categoryId, pageSize: 100 })
+            .query({ categoryReferenceId: categoryRef, pageSize: 100 })
             .set(bearer(clienteA))
             .expect(200)
         ).body,
@@ -187,7 +187,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       const item = items.find((i) => i.name === name);
       expect(Object.keys(item).sort()).toEqual(
         [
-          'categoryId',
+          'categoryReferenceId',
           'countryId',
           'defaultPrice',
           'isActive',
@@ -198,6 +198,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         ].sort(),
       );
       expect(item.defaultPrice).toBe(8000);
+      expect(item.categoryReferenceId).toBe(categoryRef);
     });
   });
 
@@ -231,7 +232,9 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
         (await getService(svc.referenceId).expect(200)).body,
       );
       expect(after.status).toBe('ACCEPTED');
-      expect(after.professionalId).toBe(proX.proId);
+      expect(after.professionalReferenceId).toBe(proX.proReferenceId);
+      expect(after).not.toHaveProperty('professionalId');
+      expect(after).not.toHaveProperty('id');
       const opts = await listOptions(
         http,
         svc.referenceId,
@@ -315,7 +318,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
             .post(`${PREFIX}/admin/material-catalog`)
             .set(bearer(admin))
             .send({
-              categoryId,
+              categoryReferenceId: categoryRef,
               name,
               unit: 'u',
               qualityTier: 'STANDARD',
@@ -326,7 +329,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const offer = await makeOffer(http, svc.referenceId, proX.token);
@@ -362,7 +365,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const offer = await makeOffer(http, svc.referenceId, proX.token);
@@ -428,7 +431,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
     it('con tarifa por hora, finalAmount sale de horas reales x tarifa (no del presupuesto)', async () => {
       const svc = unwrap(
         (
-          await createService(http, clienteA, categoryId, serviceTypeId, {
+          await createService(http, clienteA, categoryRef, serviceTypeId, {
             hourlyRate: 40000,
             estimatedHours: 2,
           }).expect(201)
@@ -939,7 +942,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const offerX = await makeOffer(http, svc.referenceId, proX.token, 50000);
@@ -973,7 +976,7 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       const svc = await newBudgetService(
         http,
         clienteA,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       await makeOffer(http, svc.referenceId, proX.token);
@@ -985,7 +988,13 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
             .expect(200)
         ).body,
       ).data as any[];
+      // la oferta identifica al profesional por referenceId, sin ids internos
+      expect(offers[0].professionalReferenceId).toBe(proX.proReferenceId);
+      expect(offers[0]).not.toHaveProperty('id');
+      expect(offers[0]).not.toHaveProperty('professionalId');
+      expect(offers[0].professional).not.toHaveProperty('id');
       const user = offers[0].professional.user;
+      expect(user).not.toHaveProperty('id');
       expect(user.firstName).toBeTruthy();
       expect(user.lastName).toBeTruthy();
       expect(user.email).toBeUndefined();

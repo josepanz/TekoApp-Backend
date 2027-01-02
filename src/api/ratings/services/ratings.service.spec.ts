@@ -23,6 +23,7 @@ import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 const mockFindProfessionalByUserRef = jest.fn();
 const mockFindProfessionalByUserId = jest.fn();
 const mockFindUserByReferenceId = jest.fn();
+const mockFindProfessionalByReferenceId = jest.fn();
 const mockFindServiceByReferenceId = jest.fn();
 const mockFindServiceForRating = jest.fn();
 const mockFindDuplicate = jest.fn();
@@ -49,6 +50,9 @@ const RATING_REF = 'rating-001';
 const RATING_PK = 1;
 const SERVICE_REF = 'svc-001';
 const SERVICE_PK = 30;
+// referenceId (UUID v4 ficticio) del usuario (PK 1) y del profesional (PK 5) de la calificación.
+const USER_REF = '3f1c2b7e-8a4d-4c6e-9b2a-1d5e7f9a0b3c';
+const PROFESSIONAL_REF = '7b9e4d2a-1c3f-4a5b-8d6e-2f4a6c8e0d1b';
 
 const mockRating = {
   id: RATING_PK,
@@ -57,6 +61,11 @@ const mockRating = {
   professionalId: 5,
   serviceId: SERVICE_PK,
   service: { referenceId: SERVICE_REF },
+  user: { referenceId: USER_REF, firstName: 'Juan', lastName: 'Pérez' },
+  professional: {
+    referenceId: PROFESSIONAL_REF,
+    user: { firstName: 'Ana', lastName: 'Gómez' },
+  },
   type: RatingType.CLIENT_TO_PROFESSIONAL,
   rating: 4.5,
   review: 'Excelente trabajo',
@@ -95,6 +104,7 @@ describe('RatingsService', () => {
             findProfessionalByUserRef: mockFindProfessionalByUserRef,
             findProfessionalByUserId: mockFindProfessionalByUserId,
             findUserByReferenceId: mockFindUserByReferenceId,
+            findProfessionalByReferenceId: mockFindProfessionalByReferenceId,
             findServiceByReferenceId: mockFindServiceByReferenceId,
             findServiceForRating: mockFindServiceForRating,
             findDuplicate: mockFindDuplicate,
@@ -406,8 +416,8 @@ describe('RatingsService', () => {
 
       // Assert
       expect(result).toHaveLength(1);
-      expect(result[0].id).toBe(RATING_PK);
       expect(result[0].referenceId).toBe(RATING_REF);
+      expect(result[0]).not.toHaveProperty('id');
       expect(mockFindAll).toHaveBeenCalled();
     });
 
@@ -417,8 +427,15 @@ describe('RatingsService', () => {
       mockFindAll.mockResolvedValue([
         {
           ...mockRating,
-          user: { firstName: 'Juan', lastName: 'Pérez' },
-          professional: { user: { firstName: 'Ana', lastName: 'Gómez' } },
+          user: {
+            referenceId: USER_REF,
+            firstName: 'Juan',
+            lastName: 'Pérez',
+          },
+          professional: {
+            referenceId: PROFESSIONAL_REF,
+            user: { firstName: 'Ana', lastName: 'Gómez' },
+          },
         },
       ]);
 
@@ -428,11 +445,13 @@ describe('RatingsService', () => {
       // Assert
       expect(result[0].userName).toBe('Juan Pérez');
       expect(result[0].professionalName).toBe('Ana Gómez');
+      expect(result[0].userReferenceId).toBe(USER_REF);
+      expect(result[0].professionalReferenceId).toBe(PROFESSIONAL_REF);
     });
   });
 
   describe('findOne', () => {
-    it('debe resolver la calificación por su referenceId y exponer id (PK) y referenceId (UUID) por separado', async () => {
+    it('debe resolver la calificación por su referenceId y exponer solo el referenceId (UUID), sin la PK interna', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue(mockRating);
 
@@ -440,7 +459,7 @@ describe('RatingsService', () => {
       const result = await service.findOne(RATING_REF, fakeUser());
 
       // Assert
-      expect(result.id).toBe(RATING_PK);
+      expect(result).not.toHaveProperty('id');
       expect(result.referenceId).toBe(RATING_REF);
       expect(mockFindByReferenceId).toHaveBeenCalledWith(RATING_REF);
     });
@@ -486,7 +505,7 @@ describe('RatingsService', () => {
       );
     });
 
-    it('debe ocultar el userId (autor) cuando isAnonymous=true y quien consulta no es el autor ni tiene permiso de auditoría', async () => {
+    it('debe ocultar el userReferenceId (autor) cuando isAnonymous=true y quien consulta no es el autor ni tiene permiso de auditoría', async () => {
       // Arrange — CLIENT_TO_PROFESSIONAL: userId=1 es el autor (cliente), professionalId=5 es el
       // calificado — el profesional (viewer distinto de 1, sin permiso) no debe ver quién lo calificó.
       mockFindByReferenceId.mockResolvedValue({
@@ -498,11 +517,11 @@ describe('RatingsService', () => {
       const result = await service.findOne(RATING_REF, fakeUser({ id: 99 }));
 
       // Assert
-      expect(result.userId).toBeNull();
-      expect(result.professionalId).toBe(5);
+      expect(result.userReferenceId).toBeNull();
+      expect(result.professionalReferenceId).toBe(PROFESSIONAL_REF);
     });
 
-    it('NO debe ocultar el userId cuando quien consulta es el propio autor de la calificación anónima', async () => {
+    it('NO debe ocultar el userReferenceId cuando quien consulta es el propio autor de la calificación anónima', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({
         ...mockRating,
@@ -513,10 +532,10 @@ describe('RatingsService', () => {
       const result = await service.findOne(RATING_REF, fakeUser({ id: 1 }));
 
       // Assert
-      expect(result.userId).toBe(1);
+      expect(result.userReferenceId).toBe(USER_REF);
     });
 
-    it('NO debe ocultar el userId cuando quien consulta tiene permiso de auditoría de ratings', async () => {
+    it('NO debe ocultar el userReferenceId cuando quien consulta tiene permiso de auditoría de ratings', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({
         ...mockRating,
@@ -530,10 +549,10 @@ describe('RatingsService', () => {
       );
 
       // Assert
-      expect(result.userId).toBe(1);
+      expect(result.userReferenceId).toBe(USER_REF);
     });
 
-    it('debe ocultar el professionalId (autor) cuando isAnonymous=true y type=PROFESSIONAL_TO_CLIENT, y quien consulta es el cliente calificado', async () => {
+    it('debe ocultar el professionalReferenceId (autor) cuando isAnonymous=true y type=PROFESSIONAL_TO_CLIENT, y quien consulta es el cliente calificado', async () => {
       // Arrange — PROFESSIONAL_TO_CLIENT: professionalId=5 es el autor, userId=1 es el cliente
       // calificado — el cliente (viewer id=1, que además NO tiene perfil profesional) no debe ver
       // qué profesional lo calificó.
@@ -548,11 +567,11 @@ describe('RatingsService', () => {
       const result = await service.findOne(RATING_REF, fakeUser({ id: 1 }));
 
       // Assert
-      expect(result.professionalId).toBeNull();
-      expect(result.userId).toBe(1);
+      expect(result.professionalReferenceId).toBeNull();
+      expect(result.userReferenceId).toBe(USER_REF);
     });
 
-    it('NO debe ocultar el professionalId cuando quien consulta es el propio profesional autor', async () => {
+    it('NO debe ocultar el professionalReferenceId cuando quien consulta es el propio profesional autor', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({
         ...mockRating,
@@ -565,21 +584,34 @@ describe('RatingsService', () => {
       const result = await service.findOne(RATING_REF, fakeUser({ id: 10 }));
 
       // Assert
-      expect(result.professionalId).toBe(5);
+      expect(result.professionalReferenceId).toBe(PROFESSIONAL_REF);
     });
   });
 
   describe('findByUser', () => {
-    it('debe retornar las calificaciones del usuario', async () => {
+    it('debe resolver el usuario por su referenceId y retornar sus calificaciones', async () => {
       // Arrange
+      mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
       mockFindByUser.mockResolvedValue([mockRating]);
 
       // Act
-      const result = await service.findByUser(1, fakeUser());
+      const result = await service.findByUser(USER_REF, fakeUser());
 
       // Assert
       expect(result).toHaveLength(1);
+      expect(mockFindUserByReferenceId).toHaveBeenCalledWith(USER_REF);
       expect(mockFindByUser).toHaveBeenCalledWith(1);
+    });
+
+    it('debe lanzar NotFoundException cuando el usuario no existe', async () => {
+      // Arrange
+      mockFindUserByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.findByUser(USER_REF, fakeUser())).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockFindByUser).not.toHaveBeenCalled();
     });
 
     it('DEF-BE-066: un tercero no ve las calificaciones anónimas que escribió el usuario consultado', async () => {
@@ -595,10 +627,11 @@ describe('RatingsService', () => {
         type: RatingType.PROFESSIONAL_TO_CLIENT,
         isAnonymous: true,
       };
+      mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
       mockFindByUser.mockResolvedValue([mockRating, anonymous, received]);
 
       // Act
-      const result = await service.findByUser(1, fakeUser({ id: 42 }));
+      const result = await service.findByUser(USER_REF, fakeUser({ id: 42 }));
 
       // Assert
       expect(result.map((r) => r.referenceId)).toEqual([
@@ -620,11 +653,12 @@ describe('RatingsService', () => {
         referenceId: 'anon',
         isAnonymous: true,
       };
+      mockFindUserByReferenceId.mockResolvedValue({ id: 1 });
       mockFindByUser.mockResolvedValue([anonymous]);
       mockFindProfessionalByUserId.mockResolvedValue(null);
 
       // Act
-      const result = await service.findByUser(1, fakeUser(who));
+      const result = await service.findByUser(USER_REF, fakeUser(who));
 
       // Assert
       expect(result.map((r) => r.referenceId)).toEqual(['anon']);
@@ -632,26 +666,48 @@ describe('RatingsService', () => {
   });
 
   describe('findByProfessional', () => {
-    it('debe retornar las calificaciones activas del profesional', async () => {
+    it('debe resolver el profesional por su referenceId y retornar sus calificaciones activas', async () => {
       // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue({ id: 5 });
       mockFindByProfessional.mockResolvedValue([mockRating]);
 
       // Act
-      const result = await service.findByProfessional(5, fakeUser());
+      const result = await service.findByProfessional(
+        PROFESSIONAL_REF,
+        fakeUser(),
+      );
 
       // Assert
       expect(result).toHaveLength(1);
+      expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
+        PROFESSIONAL_REF,
+      );
       expect(mockFindByProfessional).toHaveBeenCalledWith(5);
+    });
+
+    it('debe lanzar NotFoundException cuando el profesional no existe', async () => {
+      // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.findByProfessional(PROFESSIONAL_REF, fakeUser()),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindByProfessional).not.toHaveBeenCalled();
     });
   });
 
   describe('findClientRatings', () => {
     it('debe retornar solo calificaciones de clientes hacia el profesional', async () => {
       // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue({ id: 5 });
       mockFindClientRatings.mockResolvedValue([mockRating]);
 
       // Act
-      const result = await service.findClientRatings(5, fakeUser());
+      const result = await service.findClientRatings(
+        PROFESSIONAL_REF,
+        fakeUser(),
+      );
 
       // Assert
       expect(result).toBeDefined();
@@ -737,6 +793,7 @@ describe('RatingsService', () => {
 
   describe('getUserRatingStatsAsViewer', () => {
     beforeEach(() => {
+      mockFindUserByReferenceId.mockResolvedValue({ id: 7 });
       mockFindProfessionalByUserId.mockResolvedValue(null);
       mockAggregateUserStats.mockResolvedValue([
         { _count: { id: 1 }, _avg: { rating: 4 } },
@@ -749,18 +806,33 @@ describe('RatingsService', () => {
       ['staff de auditoría', { id: 1, permissions: ['ratings.audit:read'] }],
       ['un administrador', { id: 1, permissions: ['admin:all'] }],
     ])('debe entregar las estadísticas a %s', async (_who, viewer) => {
+      // Act
       const result = await service.getUserRatingStatsAsViewer(
-        7,
+        USER_REF,
         fakeUser(viewer),
       );
+
+      // Assert
 
       expect(result.receivedRatings).toBe(2);
     });
 
     it('debe responder 403 al consultar las de otro usuario', async () => {
+      // Act & Assert
       await expect(
-        service.getUserRatingStatsAsViewer(7, fakeUser({ id: 8 })),
+        service.getUserRatingStatsAsViewer(USER_REF, fakeUser({ id: 8 })),
       ).rejects.toThrow(ForbiddenException);
+      expect(mockAggregateUserStats).not.toHaveBeenCalled();
+    });
+
+    it('debe responder 404 cuando el usuario consultado no existe', async () => {
+      // Arrange
+      mockFindUserByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getUserRatingStatsAsViewer(USER_REF, fakeUser({ id: 7 })),
+      ).rejects.toThrow(NotFoundException);
       expect(mockAggregateUserStats).not.toHaveBeenCalled();
     });
   });
@@ -978,6 +1050,10 @@ describe('RatingsService', () => {
   });
 
   describe('getAverageRating', () => {
+    beforeEach(() => {
+      mockFindProfessionalByReferenceId.mockResolvedValue({ id: 5 });
+    });
+
     it('debe retornar el rating promedio cuando hay calificaciones', async () => {
       // Arrange
       mockGetAggregateAndRatings.mockResolvedValue([
@@ -989,11 +1065,23 @@ describe('RatingsService', () => {
       ]);
 
       // Act
-      const result = await service.getAverageRating(5);
+      const result = await service.getAverageRating(PROFESSIONAL_REF);
 
       // Assert
       expect(result.totalRatings).toBe(10);
       expect(result.averageRating).toBe(4.5);
+      expect(mockGetAggregateAndRatings).toHaveBeenCalledWith(5);
+    });
+
+    it('debe lanzar NotFoundException cuando el profesional no existe', async () => {
+      // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.getAverageRating(PROFESSIONAL_REF)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockGetAggregateAndRatings).not.toHaveBeenCalled();
     });
 
     it('debe retornar valores en cero cuando no hay calificaciones', async () => {
@@ -1004,7 +1092,7 @@ describe('RatingsService', () => {
       ]);
 
       // Act
-      const result = await service.getAverageRating(5);
+      const result = await service.getAverageRating(PROFESSIONAL_REF);
 
       // Assert
       expect(result.averageRating).toBe(0);

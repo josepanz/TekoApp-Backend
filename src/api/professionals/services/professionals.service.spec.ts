@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { auditStorage } from '@core/database/services/prisma.service';
 import {
+  BadRequestException,
   ForbiddenException,
   ConflictException,
   NotFoundException,
@@ -39,11 +40,18 @@ const mockHasActiveServiceWith = jest.fn();
 const mockNotificationsCreate = jest.fn();
 
 const mockGetPresignedUrl = jest.fn();
+const mockFindIdByReferenceId = jest.fn();
+const mockFindCategoryIdByReferenceId = jest.fn();
 const SECRET = 'secreto-de-prueba';
+
+// Identificadores públicos ficticios (UUID v4).
+const PROFESSIONAL_REFERENCE_ID = 'c56a4180-65aa-42ec-a945-5fd21dec0538';
+const CATEGORY_REFERENCE_ID = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
+const CLIENT_REFERENCE_ID = '6fa459ea-ee8a-4ca4-894e-db77e160355e';
 
 const mockProfessional = {
   id: 1,
-  referenceId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  referenceId: PROFESSIONAL_REFERENCE_ID,
   userId: 10,
   categoryId: 2,
   description: 'Plomero',
@@ -82,6 +90,7 @@ const mockProfessional = {
   },
   category: {
     id: 2,
+    referenceId: CATEGORY_REFERENCE_ID,
     name: 'Plomería',
     slug: 'plomeria',
     icon: null,
@@ -159,6 +168,8 @@ describe('ProfessionalsService', () => {
             findByUserId: mockFindByUserId,
             findProfessionalIdByUserId: mockFindProfessionalIdByUserId,
             findProfessionalByReferenceId: mockFindProfessionalByReferenceId,
+            findIdByReferenceId: mockFindIdByReferenceId,
+            findCategoryIdByReferenceId: mockFindCategoryIdByReferenceId,
             update: mockUpdate,
             updateConditional: mockUpdateConditional,
             findStatusHistory: mockFindStatusHistory,
@@ -212,7 +223,10 @@ describe('ProfessionalsService', () => {
   describe('registerProfessional', () => {
     it('debe retornar el profesional creado desde la base de datos', async () => {
       // Arrange
-      const dto = { categoryId: 2, bio: 'Plomero experto' } as never;
+      const dto = {
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
+        bio: 'Plomero experto',
+      } as never;
       mockCreate.mockResolvedValue(mockProfessional);
 
       // Act
@@ -228,7 +242,7 @@ describe('ProfessionalsService', () => {
     it('debe retornar lista de profesionales con filtros aplicados', async () => {
       // Arrange
       const query = {
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         minRating: 4,
         isAvailable: true,
         page: 1,
@@ -243,7 +257,7 @@ describe('ProfessionalsService', () => {
       // Assert
       expect(mockFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          categoryId: 2,
+          categoryReferenceId: CATEGORY_REFERENCE_ID,
           minRating: 4,
           isAvailable: true,
         }),
@@ -276,7 +290,7 @@ describe('ProfessionalsService', () => {
     it('debe pedir los profesionales con los mismos filtros que getProfessionals, sin paginar', async () => {
       // Arrange
       const query = {
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         minRating: 4,
         isAvailable: true,
       } as never;
@@ -306,7 +320,7 @@ describe('ProfessionalsService', () => {
       // Assert
       expect(mockFindAllForExport).toHaveBeenCalledWith(
         expect.objectContaining({
-          categoryId: 2,
+          categoryReferenceId: CATEGORY_REFERENCE_ID,
           minRating: 4,
           isAvailable: true,
         }),
@@ -336,7 +350,7 @@ describe('ProfessionalsService', () => {
         latitude: -25.2867,
         longitude: -57.647,
         radius: 10,
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
       };
       mockFindNearby.mockResolvedValue([mockProfessional]);
 
@@ -348,31 +362,17 @@ describe('ProfessionalsService', () => {
         query.latitude,
         query.longitude,
         query.radius,
-        query.categoryId,
+        query.categoryReferenceId,
         true,
       );
       expect(result).toEqual([publicView()]);
     });
   });
 
-  describe('getProfessionalById', () => {
-    it('debe retornar el profesional cuando el ID existe', async () => {
-      // Arrange
-      mockFindById.mockResolvedValue(mockProfessional);
-
-      // Act
-      const result = await service.getProfessionalById(1, fakeUser());
-
-      // Assert
-      expect(mockFindById).toHaveBeenCalledWith(1);
-      expect(result).toEqual(publicView());
-    });
-  });
-
   describe('campos de respuesta (S2-API3, H-02)', () => {
     it('a un tercero no le devuelve contacto, documento, ids internos ni la ubicación exacta', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({
+      mockFindProfessionalByReferenceId.mockResolvedValue({
         ...mockProfessional,
         user: {
           ...mockProfessional.user,
@@ -383,7 +383,10 @@ describe('ProfessionalsService', () => {
       mockGetPresignedUrl.mockResolvedValue('https://s3/firmada');
 
       // Act
-      const result = await service.getProfessionalById(1, fakeUser({ id: 2 }));
+      const result = await service.getProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
+        fakeUser({ id: 2 }),
+      );
       const json = JSON.stringify(result);
 
       // Assert
@@ -391,7 +394,12 @@ describe('ProfessionalsService', () => {
         ['avatarUrl', 'firstName', 'lastName', 'referenceId'].sort(),
       );
       expect(result.user.avatarUrl).toBe('https://s3/firmada');
+      expect(result).not.toHaveProperty('id');
       expect(result).not.toHaveProperty('userId');
+      expect(result).not.toHaveProperty('categoryId');
+      expect(result.category).not.toHaveProperty('id');
+      expect(result.category.referenceId).toBe(CATEGORY_REFERENCE_ID);
+      expect(result.referenceId).toBe(PROFESSIONAL_REFERENCE_ID);
       expect(result).not.toHaveProperty('isActive');
       expect(result).not.toHaveProperty('changedReason');
       expect(result.isLocationApproximate).toBe(true);
@@ -410,15 +418,15 @@ describe('ProfessionalsService', () => {
 
     it('a un cliente con servicio en curso le da la ubicación exacta, pero sin contacto si el profesional no lo comparte', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({
+      mockFindProfessionalByReferenceId.mockResolvedValue({
         ...mockProfessional,
         user: { ...mockProfessional.user, shareContactInfo: false },
       });
       mockHasActiveServiceWith.mockResolvedValue(true);
 
       // Act
-      const result = await service.getProfessionalById(
-        1,
+      const result = await service.getProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
         fakeUser({ id: 2, referenceId: 'cliente-vinculado' }),
       );
 
@@ -431,10 +439,13 @@ describe('ProfessionalsService', () => {
 
     it('el propio profesional ve su contacto y su ubicación exacta sin consultar vínculos', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act
-      const result = await service.getProfessionalById(1, fakeUser({ id: 10 }));
+      const result = await service.getProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
+        fakeUser({ id: 10 }),
+      );
 
       // Assert
       expect(result.user.email).toBe('ana@example.com');
@@ -469,14 +480,17 @@ describe('ProfessionalsService', () => {
 
     it('si firmar la URL del avatar falla, responde igual con avatarUrl null', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({
+      mockFindProfessionalByReferenceId.mockResolvedValue({
         ...mockProfessional,
         user: { ...mockProfessional.user, avatarKey: 'avatars/x.jpg' },
       });
       mockGetPresignedUrl.mockRejectedValue(new Error('S3 caído'));
 
       // Act
-      const result = await service.getProfessionalById(1, fakeUser({ id: 10 }));
+      const result = await service.getProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
+        fakeUser({ id: 10 }),
+      );
 
       // Assert
       expect(result.user.avatarUrl).toBeNull();
@@ -490,13 +504,13 @@ describe('ProfessionalsService', () => {
 
       // Act
       const result = await service.getProfessionalByReference(
-        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        PROFESSIONAL_REFERENCE_ID,
         fakeUser(),
       );
 
       // Assert
       expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
-        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        PROFESSIONAL_REFERENCE_ID,
       );
       expect(result).toEqual(publicView());
     });
@@ -512,14 +526,14 @@ describe('ProfessionalsService', () => {
 
       // Act
       const result = await service.updateProfessionalByReference(
-        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        PROFESSIONAL_REFERENCE_ID,
         dto,
         10,
       );
 
       // Assert
       expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
-        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        PROFESSIONAL_REFERENCE_ID,
       );
       expect(mockUpdate).toHaveBeenCalledWith(1, dto);
       expect(result).toEqual(fullView(updatedProfessional));
@@ -536,11 +550,79 @@ describe('ProfessionalsService', () => {
       // Act & Assert
       await expect(
         service.updateProfessionalByReference(
-          'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          PROFESSIONAL_REFERENCE_ID,
           dto,
           10,
         ),
       ).rejects.toThrow(ForbiddenException);
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateProfessionalByReference (categoría por referenceId)', () => {
+    it('debe resolver la categoría por su referenceId y conectarla por su id interno', async () => {
+      // Arrange
+      const dto = {
+        description: 'Nueva descripción',
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
+      } as never;
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
+      mockFindCategoryIdByReferenceId.mockResolvedValue(7);
+      mockUpdate.mockResolvedValue(mockProfessional);
+
+      // Act
+      await service.updateProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
+        dto,
+        10,
+      );
+
+      // Assert
+      expect(mockFindCategoryIdByReferenceId).toHaveBeenCalledWith(
+        CATEGORY_REFERENCE_ID,
+      );
+      expect(mockUpdate).toHaveBeenCalledWith(1, {
+        description: 'Nueva descripción',
+        category: { connect: { id: 7 } },
+      });
+    });
+
+    it('no debe resolver categoría cuando el body no trae categoryReferenceId', async () => {
+      // Arrange
+      const dto = { description: 'Solo descripción' } as never;
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
+      mockUpdate.mockResolvedValue(mockProfessional);
+
+      // Act
+      await service.updateProfessionalByReference(
+        PROFESSIONAL_REFERENCE_ID,
+        dto,
+        10,
+      );
+
+      // Assert
+      expect(mockFindCategoryIdByReferenceId).not.toHaveBeenCalled();
+      expect(mockUpdate).toHaveBeenCalledWith(1, {
+        description: 'Solo descripción',
+      });
+    });
+
+    it('debe propagar BadRequestException y no escribir cuando la categoría no existe', async () => {
+      // Arrange
+      const dto = { categoryReferenceId: CATEGORY_REFERENCE_ID } as never;
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
+      mockFindCategoryIdByReferenceId.mockRejectedValue(
+        new BadRequestException('La categoría no existe'),
+      );
+
+      // Act & Assert
+      await expect(
+        service.updateProfessionalByReference(
+          PROFESSIONAL_REFERENCE_ID,
+          dto,
+          10,
+        ),
+      ).rejects.toThrow(BadRequestException);
       expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
@@ -559,44 +641,18 @@ describe('ProfessionalsService', () => {
     });
   });
 
-  describe('updateProfessional', () => {
-    it('debe actualizar el profesional cuando el userId coincide', async () => {
-      // Arrange
-      const dto = { bio: 'Nueva bio' } as never;
-      const updatedProfessional = { ...mockProfessional, bio: 'Nueva bio' };
-      mockFindById.mockResolvedValue(mockProfessional);
-      mockUpdate.mockResolvedValue(updatedProfessional);
-
-      // Act
-      const result = await service.updateProfessional(1, dto, 10);
-
-      // Assert
-      expect(mockFindById).toHaveBeenCalledWith(1);
-      expect(mockUpdate).toHaveBeenCalledWith(1, dto);
-      expect(result).toEqual(fullView(updatedProfessional));
-    });
-
-    it('debe lanzar ForbiddenException cuando el userId no coincide con el dueño del perfil', async () => {
-      // Arrange
-      const dto = { bio: 'Bio intento' } as never;
-      mockFindById.mockResolvedValue({ ...mockProfessional, userId: 99 }); // dueño es userId=99
-
-      // Act & Assert
-      await expect(service.updateProfessional(1, dto, 10)).rejects.toThrow(
-        ForbiddenException,
-      );
-      expect(mockUpdate).not.toHaveBeenCalled();
-    });
-  });
-
   describe('updateAvailability', () => {
     it('debe actualizar la disponibilidad cuando el userId coincide', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
       mockUpdate.mockResolvedValue({ ...mockProfessional, isAvailable: false });
 
       // Act
-      const result = await service.updateAvailability(1, false, 10);
+      const result = await service.updateAvailability(
+        PROFESSIONAL_REFERENCE_ID,
+        false,
+        10,
+      );
 
       // Assert
       expect(mockUpdate).toHaveBeenCalledWith(1, { isAvailable: false });
@@ -605,12 +661,15 @@ describe('ProfessionalsService', () => {
 
     it('debe lanzar ForbiddenException cuando el userId no es el dueño', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({ ...mockProfessional, userId: 55 });
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        ...mockProfessional,
+        userId: 55,
+      });
 
       // Act & Assert
-      await expect(service.updateAvailability(1, true, 10)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.updateAvailability(PROFESSIONAL_REFERENCE_ID, true, 10),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
@@ -618,11 +677,11 @@ describe('ProfessionalsService', () => {
     it('debe actualizar la ubicación cuando el userId coincide', async () => {
       // Arrange
       const dto = { latitude: -25.3, longitude: -57.65 };
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
       mockUpdate.mockResolvedValue(mockProfessional);
 
       // Act
-      await service.updateLocation(1, dto, 10);
+      await service.updateLocation(PROFESSIONAL_REFERENCE_ID, dto, 10);
 
       // Assert
       expect(mockUpdate).toHaveBeenCalledWith(
@@ -646,33 +705,38 @@ describe('ProfessionalsService', () => {
 
     it('debe lanzar ForbiddenException cuando el userId no es el dueño', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({ ...mockProfessional, userId: 55 });
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        ...mockProfessional,
+        userId: 55,
+      });
       const dto = { latitude: -25.3, longitude: -57.65 };
 
       // Act & Assert
-      await expect(service.updateLocation(1, dto, 10)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.updateLocation(PROFESSIONAL_REFERENCE_ID, dto, 10),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
   describe('visibilidad de profesionales no aprobados (DEF-BE-023)', () => {
     const pending = { ...mockProfessional, status: 'PENDING' };
 
-    it('debe responder NotFoundException a un cliente por id y por referenceId si el profesional no está APPROVED', async () => {
+    it('debe responder NotFoundException a un cliente por referenceId si el profesional no está APPROVED', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(pending);
       mockFindProfessionalByReferenceId.mockResolvedValue(pending);
 
       // Act & Assert
       await expect(
-        service.getProfessionalById(1, fakeUser({ id: 99 })),
+        service.getProfessionalByReference(
+          PROFESSIONAL_REFERENCE_ID,
+          fakeUser({ id: 99 }),
+        ),
       ).rejects.toThrow(NotFoundException);
       await expect(
-        service.getProfessionalByReference('ref', fakeUser({ id: 99 })),
-      ).rejects.toThrow(NotFoundException);
-      await expect(
-        service.getProfessionalStats(1, fakeUser({ id: 99 })),
+        service.getProfessionalStats(
+          PROFESSIONAL_REFERENCE_ID,
+          fakeUser({ id: 99 }),
+        ),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -683,7 +747,6 @@ describe('ProfessionalsService', () => {
         status: 'SUSPENDED',
         isActive: false,
       };
-      mockFindById.mockResolvedValue(suspended);
       mockFindProfessionalByReferenceId.mockResolvedValue(suspended);
       mockHasActiveServiceWith.mockImplementation((ref: string) =>
         Promise.resolve(ref === 'cliente-con-servicio'),
@@ -693,15 +756,12 @@ describe('ProfessionalsService', () => {
 
       // Act & Assert
       // El cliente vinculado ve contacto (comparte) y la ubicación exacta.
-      await expect(service.getProfessionalById(1, linked)).resolves.toEqual(
-        linkedView(suspended),
-      );
       await expect(
-        service.getProfessionalByReference('ref', linked),
+        service.getProfessionalByReference(PROFESSIONAL_REFERENCE_ID, linked),
       ).resolves.toEqual(linkedView(suspended));
-      await expect(service.getProfessionalById(1, other)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.getProfessionalByReference(PROFESSIONAL_REFERENCE_ID, other),
+      ).rejects.toThrow(NotFoundException);
       expect(mockHasActiveServiceWith).toHaveBeenCalledWith(
         'cliente-con-servicio',
         suspended.id,
@@ -710,17 +770,23 @@ describe('ProfessionalsService', () => {
 
     it('debe tratar como no visible a un profesional APPROVED pero inactivo', async () => {
       // Arrange
-      mockFindById.mockResolvedValue({ ...mockProfessional, isActive: false });
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        ...mockProfessional,
+        isActive: false,
+      });
 
       // Act & Assert
       await expect(
-        service.getProfessionalById(1, fakeUser({ id: 99 })),
+        service.getProfessionalByReference(
+          PROFESSIONAL_REFERENCE_ID,
+          fakeUser({ id: 99 }),
+        ),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('debe permitirlo a admin, a un gestor de profesionales y al propio profesional', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(pending);
+      mockFindProfessionalByReferenceId.mockResolvedValue(pending);
 
       // Act & Assert
       for (const viewer of [
@@ -732,7 +798,7 @@ describe('ProfessionalsService', () => {
         fakeUser({ id: mockProfessional.userId }),
       ]) {
         await expect(
-          service.getProfessionalById(1, viewer),
+          service.getProfessionalByReference(PROFESSIONAL_REFERENCE_ID, viewer),
         ).resolves.toBeDefined();
       }
     });
@@ -778,11 +844,11 @@ describe('ProfessionalsService', () => {
       const query = { page: 1, pageSize: 10, status: 'COMPLETED' };
       const mockResult = { data: [], pagination: { total: 0 } };
       mockFindServices.mockResolvedValue(mockResult);
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act
       const result = await service.getProfessionalServices(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         query as never,
         fakeUser({ id: mockProfessional.userId }),
       );
@@ -795,12 +861,12 @@ describe('ProfessionalsService', () => {
     it('debe permitir el listado a quien gestiona profesionales', async () => {
       // Arrange
       mockFindServices.mockResolvedValue({ data: [], pagination: {} });
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act & Assert
       await expect(
         service.getProfessionalServices(
-          1,
+          PROFESSIONAL_REFERENCE_ID,
           {} as never,
           fakeUser({ id: 99, permissions: [PERMISSIONS.ADMIN.ALL] }),
         ),
@@ -809,11 +875,15 @@ describe('ProfessionalsService', () => {
 
     it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act & Assert
       await expect(
-        service.getProfessionalServices(1, {} as never, fakeUser({ id: 99 })),
+        service.getProfessionalServices(
+          PROFESSIONAL_REFERENCE_ID,
+          {} as never,
+          fakeUser({ id: 99 }),
+        ),
       ).rejects.toThrow(NotFoundException);
       expect(mockFindServices).not.toHaveBeenCalled();
     });
@@ -838,6 +908,7 @@ describe('ProfessionalsService', () => {
             createdAt: new Date('2026-01-01'),
             user: {
               id: 3,
+              referenceId: CLIENT_REFERENCE_ID,
               email: 'cliente@example.com',
               firstName: 'Juan',
               lastName: 'Pérez',
@@ -849,11 +920,11 @@ describe('ProfessionalsService', () => {
         pagination,
       });
       mockFindProfessionalIdByUserId.mockResolvedValue(null);
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act
       const result = await service.getProfessionalReviews(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         query,
         fakeUser({ id: 99 }),
       );
@@ -864,7 +935,7 @@ describe('ProfessionalsService', () => {
       expect(result.data).toHaveLength(1);
       expect(result.data[0]).toEqual({
         id: 'rating-uuid-1',
-        userId: 3,
+        userReferenceId: CLIENT_REFERENCE_ID,
         rating: 4.5,
         review: 'Excelente',
         type: 'CLIENT_TO_PROFESSIONAL',
@@ -889,6 +960,7 @@ describe('ProfessionalsService', () => {
             createdAt: new Date('2026-01-01'),
             user: {
               id: 3,
+              referenceId: CLIENT_REFERENCE_ID,
               email: 'cliente@example.com',
               firstName: 'Juan',
               lastName: 'Pérez',
@@ -899,17 +971,18 @@ describe('ProfessionalsService', () => {
         pagination,
       });
       mockFindProfessionalIdByUserId.mockResolvedValue(null);
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act — viewer id=99, sin permiso de auditoría, no es el autor (autor es userId=3)
       const result = await service.getProfessionalReviews(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         {} as never,
         fakeUser({ id: 99 }),
       );
 
       // Assert
       expect(result.data[0].user).toBeNull();
+      expect(result.data[0].userReferenceId).toBeNull();
     });
 
     it('NO debe ocultar el usuario cuando quien consulta tiene permiso de auditoría de ratings', async () => {
@@ -927,6 +1000,7 @@ describe('ProfessionalsService', () => {
             createdAt: new Date('2026-01-01'),
             user: {
               id: 3,
+              referenceId: CLIENT_REFERENCE_ID,
               email: 'cliente@example.com',
               firstName: 'Juan',
               lastName: 'Pérez',
@@ -937,11 +1011,11 @@ describe('ProfessionalsService', () => {
         pagination,
       });
       mockFindProfessionalIdByUserId.mockResolvedValue(null);
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act
       const result = await service.getProfessionalReviews(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         {} as never,
         fakeUser({ id: 99, permissions: ['ratings.audit:read'] }),
       );
@@ -960,11 +1034,11 @@ describe('ProfessionalsService', () => {
         averageRating: 4.8,
       };
       mockGetStats.mockResolvedValue(mockStats);
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act
       const result = await service.getProfessionalStats(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         fakeUser({ id: mockProfessional.userId }),
       );
 
@@ -975,11 +1049,14 @@ describe('ProfessionalsService', () => {
 
     it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
 
       // Act & Assert
       await expect(
-        service.getProfessionalStats(1, fakeUser({ id: 99 })),
+        service.getProfessionalStats(
+          PROFESSIONAL_REFERENCE_ID,
+          fakeUser({ id: 99 }),
+        ),
       ).rejects.toThrow(NotFoundException);
       expect(mockGetStats).not.toHaveBeenCalled();
     });
@@ -1032,7 +1109,7 @@ describe('ProfessionalsService', () => {
   describe('getTopRatedProfessionals', () => {
     it('debe retornar los profesionales mejor calificados con limit aplicado', async () => {
       // Arrange
-      const query = { categoryId: 2, limit: 5 };
+      const query = { categoryReferenceId: CATEGORY_REFERENCE_ID, limit: 5 };
       mockGetTopRated.mockResolvedValue([mockProfessional]);
 
       // Act
@@ -1040,7 +1117,7 @@ describe('ProfessionalsService', () => {
 
       // Assert
       expect(mockGetTopRated).toHaveBeenCalledWith(
-        query.categoryId,
+        query.categoryReferenceId,
         query.limit,
         true,
       );
@@ -1058,10 +1135,17 @@ describe('ProfessionalsService', () => {
     it.each(['APPROVED', 'SUSPENDED'])(
       'debe lanzar ConflictException (DEF-BE-028) y no escribir si el profesional está %s',
       async (status) => {
-        mockFindById.mockResolvedValue({ ...mockProfessional, status });
+        mockFindProfessionalByReferenceId.mockResolvedValue({
+          ...mockProfessional,
+          status,
+        });
 
         await expect(
-          service.verifyProfessional(1, { isVerified: true }, ADMIN),
+          service.verifyProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            { isVerified: true },
+            ADMIN,
+          ),
         ).rejects.toThrow(ConflictException);
         expect(mockUpdateConditional).not.toHaveBeenCalled();
         expect(mockNotificationsCreate).not.toHaveBeenCalled();
@@ -1069,12 +1153,18 @@ describe('ProfessionalsService', () => {
     );
 
     it('debe permitir revisar de nuevo un profesional REJECTED', async () => {
-      mockFindById
-        .mockResolvedValueOnce({ ...mockProfessional, status: 'REJECTED' })
-        .mockResolvedValueOnce(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        ...mockProfessional,
+        status: 'REJECTED',
+      });
+      mockFindById.mockResolvedValue(mockProfessional);
       mockUpdateConditional.mockResolvedValue(1);
 
-      await service.verifyProfessional(1, { isVerified: true }, ADMIN);
+      await service.verifyProfessional(
+        PROFESSIONAL_REFERENCE_ID,
+        { isVerified: true },
+        ADMIN,
+      );
 
       expect(mockUpdateConditional).toHaveBeenCalledWith(
         1,
@@ -1086,17 +1176,20 @@ describe('ProfessionalsService', () => {
     it('debe marcar el profesional como verificado cuando isVerified=true', async () => {
       // Arrange
       const dto = { isVerified: true, notes: 'Documentos válidos' } as never;
-      mockFindById
-        .mockResolvedValueOnce(pendingProfessional)
-        .mockResolvedValueOnce({
-          ...pendingProfessional,
-          verificationStatus: 'VERIFIED',
-          status: 'APPROVED',
-        });
+      mockFindProfessionalByReferenceId.mockResolvedValue(pendingProfessional);
+      mockFindById.mockResolvedValue({
+        ...pendingProfessional,
+        verificationStatus: 'VERIFIED',
+        status: 'APPROVED',
+      });
       mockUpdateConditional.mockResolvedValue(1);
 
       // Act
-      const result = await service.verifyProfessional(1, dto, ADMIN);
+      const result = await service.verifyProfessional(
+        PROFESSIONAL_REFERENCE_ID,
+        dto,
+        ADMIN,
+      );
 
       // Assert
       expect(mockUpdateConditional).toHaveBeenCalledWith(
@@ -1114,6 +1207,10 @@ describe('ProfessionalsService', () => {
           verificationStatus: 'VERIFIED',
         }),
       );
+      expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
+        PROFESSIONAL_REFERENCE_ID,
+      );
+      expect(mockFindById).toHaveBeenCalledWith(1);
       // I-05 (#33, IMPRESCINDIBLE): el profesional se entera de que ya puede operar.
       expect(mockNotificationsCreate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1126,11 +1223,12 @@ describe('ProfessionalsService', () => {
     it('debe marcar el profesional como rechazado cuando isVerified=false', async () => {
       // Arrange
       const dto = { isVerified: false, notes: 'Documentos inválidos' } as never;
+      mockFindProfessionalByReferenceId.mockResolvedValue(pendingProfessional);
       mockFindById.mockResolvedValue(pendingProfessional);
       mockUpdateConditional.mockResolvedValue(1);
 
       // Act
-      await service.verifyProfessional(1, dto, ADMIN);
+      await service.verifyProfessional(PROFESSIONAL_REFERENCE_ID, dto, ADMIN);
 
       // Assert
       expect(mockUpdateConditional).toHaveBeenCalledWith(
@@ -1153,13 +1251,13 @@ describe('ProfessionalsService', () => {
       // Arrange — dos admins resolviendo la misma verificación al mismo tiempo: el segundo
       // `updateMany` no encuentra ninguna fila con el estado leído, count() vuelve 0.
       const dto = { isVerified: true, notes: 'Documentos válidos' } as never;
-      mockFindById.mockResolvedValue(pendingProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(pendingProfessional);
       mockUpdateConditional.mockResolvedValue(0);
 
       // Act & Assert
-      await expect(service.verifyProfessional(1, dto, ADMIN)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.verifyProfessional(PROFESSIONAL_REFERENCE_ID, dto, ADMIN),
+      ).rejects.toThrow(ConflictException);
       expect(mockUpdateConditional).toHaveBeenCalledWith(
         1,
         [pendingProfessional.status],
@@ -1172,10 +1270,17 @@ describe('ProfessionalsService', () => {
     it.each(['SUSPENDED', 'PENDING', 'REJECTED'])(
       'debe lanzar ConflictException (DEF-BE-029) y no escribir si el profesional está %s',
       async (status) => {
-        mockFindById.mockResolvedValue({ ...mockProfessional, status });
+        mockFindProfessionalByReferenceId.mockResolvedValue({
+          ...mockProfessional,
+          status,
+        });
 
         await expect(
-          service.suspendProfessional(1, 'motivo', ADMIN),
+          service.suspendProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            'motivo',
+            ADMIN,
+          ),
         ).rejects.toThrow(ConflictException);
         expect(mockUpdateConditional).not.toHaveBeenCalled();
         expect(mockNotificationsCreate).not.toHaveBeenCalled();
@@ -1184,24 +1289,25 @@ describe('ProfessionalsService', () => {
 
     it('debe suspender el profesional con la razón indicada', async () => {
       // Arrange
-      mockFindById
-        .mockResolvedValueOnce(mockProfessional)
-        .mockResolvedValueOnce({
-          ...mockProfessional,
-          status: 'SUSPENDED',
-          isActive: false,
-        });
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
+      mockFindById.mockResolvedValue({
+        ...mockProfessional,
+        status: 'SUSPENDED',
+        isActive: false,
+      });
       mockUpdateConditional.mockResolvedValue(1);
 
       // Act
       const result = await service.suspendProfessional(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         'Comportamiento inadecuado',
         ADMIN,
       );
 
       // Assert
-      expect(mockFindById).toHaveBeenCalledWith(1);
+      expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
+        PROFESSIONAL_REFERENCE_ID,
+      );
       expect(mockUpdateConditional).toHaveBeenCalledWith(
         1,
         [mockProfessional.status],
@@ -1227,12 +1333,16 @@ describe('ProfessionalsService', () => {
     it('debe lanzar ConflictException si el estado cambió entre la lectura y la escritura (carrera)', async () => {
       // Arrange — ej. el profesional ya fue suspendido por otro admin, o se reactivó, entre
       // la lectura de validación y esta escritura: el `updateMany` condicional no afecta filas.
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
       mockUpdateConditional.mockResolvedValue(0);
 
       // Act & Assert
       await expect(
-        service.suspendProfessional(1, 'Comportamiento inadecuado', ADMIN),
+        service.suspendProfessional(
+          PROFESSIONAL_REFERENCE_ID,
+          'Comportamiento inadecuado',
+          ADMIN,
+        ),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -1247,10 +1357,17 @@ describe('ProfessionalsService', () => {
     it.each(['APPROVED', 'PENDING', 'REJECTED'])(
       'debe lanzar ConflictException y no escribir si el profesional está %s',
       async (status) => {
-        mockFindById.mockResolvedValue({ ...suspended, status });
+        mockFindProfessionalByReferenceId.mockResolvedValue({
+          ...suspended,
+          status,
+        });
 
         await expect(
-          service.reactivateProfessional(1, 'motivo', ADMIN),
+          service.reactivateProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            'motivo',
+            ADMIN,
+          ),
         ).rejects.toThrow(ConflictException);
         expect(mockUpdateConditional).not.toHaveBeenCalled();
         expect(mockNotificationsCreate).not.toHaveBeenCalled();
@@ -1260,26 +1377,29 @@ describe('ProfessionalsService', () => {
     it.each(['DELETED', 'BLOCKED', 'PENDING_DELETION'])(
       'debe lanzar ConflictException si la cuenta del usuario está %s (no reactiva)',
       async (userStatus) => {
-        mockFindById.mockResolvedValue({
+        mockFindProfessionalByReferenceId.mockResolvedValue({
           ...suspended,
           user: { status: userStatus },
         });
 
         await expect(
-          service.reactivateProfessional(1, 'motivo', ADMIN),
+          service.reactivateProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            'motivo',
+            ADMIN,
+          ),
         ).rejects.toThrow(ConflictException);
         expect(mockUpdateConditional).not.toHaveBeenCalled();
       },
     );
 
     it('debe pasar a APPROVED dejando al profesional como un APPROVED normal y notificarlo', async () => {
-      mockFindById
-        .mockResolvedValueOnce(suspended)
-        .mockResolvedValueOnce({ ...suspended, status: 'APPROVED' });
+      mockFindProfessionalByReferenceId.mockResolvedValue(suspended);
+      mockFindById.mockResolvedValue({ ...suspended, status: 'APPROVED' });
       mockUpdateConditional.mockResolvedValue(1);
 
       const result = await service.reactivateProfessional(
-        1,
+        PROFESSIONAL_REFERENCE_ID,
         'Apelación',
         ADMIN,
       );
@@ -1306,11 +1426,15 @@ describe('ProfessionalsService', () => {
     });
 
     it('debe lanzar ConflictException si el estado cambió entre la lectura y la escritura (carrera)', async () => {
-      mockFindById.mockResolvedValue(suspended);
+      mockFindProfessionalByReferenceId.mockResolvedValue(suspended);
       mockUpdateConditional.mockResolvedValue(0);
 
       await expect(
-        service.reactivateProfessional(1, 'Apelación', ADMIN),
+        service.reactivateProfessional(
+          PROFESSIONAL_REFERENCE_ID,
+          'Apelación',
+          ADMIN,
+        ),
       ).rejects.toThrow(ConflictException);
       expect(mockNotificationsCreate).not.toHaveBeenCalled();
     });
@@ -1322,14 +1446,20 @@ describe('ProfessionalsService', () => {
     it.each([
       [
         'verify',
-        () => service.verifyProfessional(1, { isVerified: true }, ADMIN, META),
+        () =>
+          service.verifyProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            { isVerified: true },
+            ADMIN,
+            META,
+          ),
         { ...mockProfessional, status: 'PENDING' },
       ],
       [
         'reject',
         () =>
           service.verifyProfessional(
-            1,
+            PROFESSIONAL_REFERENCE_ID,
             { isVerified: false, notes: 'Ilegible' },
             ADMIN,
             META,
@@ -1338,12 +1468,24 @@ describe('ProfessionalsService', () => {
       ],
       [
         'suspend',
-        () => service.suspendProfessional(1, 'Reportes', ADMIN, META),
+        () =>
+          service.suspendProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            'Reportes',
+            ADMIN,
+            META,
+          ),
         mockProfessional,
       ],
       [
         'reactivate',
-        () => service.reactivateProfessional(1, 'Apelación', ADMIN, META),
+        () =>
+          service.reactivateProfessional(
+            PROFESSIONAL_REFERENCE_ID,
+            'Apelación',
+            ADMIN,
+            META,
+          ),
         {
           ...mockProfessional,
           status: 'SUSPENDED',
@@ -1353,6 +1495,7 @@ describe('ProfessionalsService', () => {
     ])(
       '%s: escribe con actor (referenceId), IP y user-agent en el contexto de auditoría',
       async (_name, call, current) => {
+        mockFindProfessionalByReferenceId.mockResolvedValue(current);
         mockFindById.mockResolvedValue(current);
         let store: unknown;
         mockUpdateConditional.mockImplementation(() => {
@@ -1377,13 +1520,18 @@ describe('ProfessionalsService', () => {
     );
 
     it('verify sin nota escribe changedReason=null (no arrastra el motivo de una transición previa)', async () => {
-      mockFindById.mockResolvedValue({
+      mockFindProfessionalByReferenceId.mockResolvedValue({
         ...mockProfessional,
         status: 'PENDING',
       });
+      mockFindById.mockResolvedValue(mockProfessional);
       mockUpdateConditional.mockResolvedValue(1);
 
-      await service.verifyProfessional(1, { isVerified: true }, ADMIN);
+      await service.verifyProfessional(
+        PROFESSIONAL_REFERENCE_ID,
+        { isVerified: true },
+        ADMIN,
+      );
 
       expect(mockUpdateConditional).toHaveBeenCalledWith(
         1,
@@ -1393,6 +1541,7 @@ describe('ProfessionalsService', () => {
     });
 
     it('sin metadata de request usa "unknown" para IP y user-agent', async () => {
+      mockFindProfessionalByReferenceId.mockResolvedValue(mockProfessional);
       mockFindById.mockResolvedValue(mockProfessional);
       let store: { ip?: string; userAgent?: string } | undefined;
       mockUpdateConditional.mockImplementation(() => {
@@ -1400,7 +1549,11 @@ describe('ProfessionalsService', () => {
         return Promise.resolve(1);
       });
 
-      await service.suspendProfessional(1, 'Reportes', ADMIN);
+      await service.suspendProfessional(
+        PROFESSIONAL_REFERENCE_ID,
+        'Reportes',
+        ADMIN,
+      );
 
       expect(store).toEqual(
         expect.objectContaining({ ip: 'unknown', userAgent: 'unknown' }),
@@ -1410,16 +1563,16 @@ describe('ProfessionalsService', () => {
 
   describe('getStatusHistory', () => {
     it('debe devolver 404 (propaga NotFound) si el profesional no existe', async () => {
-      mockFindById.mockRejectedValue(new NotFoundException('nope'));
+      mockFindIdByReferenceId.mockRejectedValue(new NotFoundException('nope'));
 
-      await expect(service.getStatusHistory(1, {} as never)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.getStatusHistory(PROFESSIONAL_REFERENCE_ID, {} as never),
+      ).rejects.toThrow(NotFoundException);
       expect(mockFindStatusHistory).not.toHaveBeenCalled();
     });
 
     it('debe paginar con page=1/pageSize=10 por defecto y mapear las transiciones', async () => {
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindIdByReferenceId.mockResolvedValue(1);
       mockFindStatusHistory.mockResolvedValue({
         rows: [
           {
@@ -1444,8 +1597,14 @@ describe('ProfessionalsService', () => {
         ],
       });
 
-      const result = await service.getStatusHistory(1, {} as never);
+      const result = await service.getStatusHistory(
+        PROFESSIONAL_REFERENCE_ID,
+        {} as never,
+      );
 
+      expect(mockFindIdByReferenceId).toHaveBeenCalledWith(
+        PROFESSIONAL_REFERENCE_ID,
+      );
       expect(mockFindStatusHistory).toHaveBeenCalledWith(1, 1, 10);
       expect(result.pagination).toEqual({
         total: 11,
@@ -1469,14 +1628,17 @@ describe('ProfessionalsService', () => {
     });
 
     it('debe respetar page y pageSize recibidos', async () => {
-      mockFindById.mockResolvedValue(mockProfessional);
+      mockFindIdByReferenceId.mockResolvedValue(1);
       mockFindStatusHistory.mockResolvedValue({
         rows: [],
         total: 0,
         actors: [],
       });
 
-      await service.getStatusHistory(1, { page: 2, pageSize: 100 } as never);
+      await service.getStatusHistory(PROFESSIONAL_REFERENCE_ID, {
+        page: 2,
+        pageSize: 100,
+      } as never);
 
       expect(mockFindStatusHistory).toHaveBeenCalledWith(1, 2, 100);
     });
@@ -1520,7 +1682,6 @@ describe('ProfessionalsService', () => {
       expect(result).toEqual({
         data: [
           {
-            id: 10,
             referenceId: 'pro-ref',
             userReferenceId: 'user-ref',
             firstName: 'Ana',

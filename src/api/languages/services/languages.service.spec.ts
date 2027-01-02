@@ -4,7 +4,7 @@ import { LanguagesDbService } from '@modules/languages-db/services/languages-db.
 import { LanguagesService } from './languages.service';
 
 const mockFindAllActive = jest.fn();
-const mockFindById = jest.fn();
+const mockFindByCode = jest.fn();
 
 const spanish = { id: 1, code: 'es', name: 'Español', isActive: true };
 
@@ -19,7 +19,7 @@ describe('LanguagesService', () => {
           provide: LanguagesDbService,
           useValue: {
             findAllActive: mockFindAllActive,
-            findById: mockFindById,
+            findByCode: mockFindByCode,
           },
         },
       ],
@@ -46,21 +46,22 @@ describe('LanguagesService', () => {
   describe('findOne', () => {
     it('debe retornar el idioma cuando existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(spanish);
+      mockFindByCode.mockResolvedValue(spanish);
 
       // Act
-      const result = await service.findOne(1);
+      const result = await service.findOne('es');
 
       // Assert
       expect(result).toEqual(spanish);
+      expect(mockFindByCode).toHaveBeenCalledWith('es');
     });
 
     it('debe lanzar NotFoundException cuando el idioma no existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByCode.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('xx')).rejects.toThrow(NotFoundException);
     });
   });
 });

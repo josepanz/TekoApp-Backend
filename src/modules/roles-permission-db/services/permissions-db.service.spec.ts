@@ -513,4 +513,45 @@ describe('PermissionsDBService', () => {
       expect(result).toEqual(permissions);
     });
   });
+
+  // ─── validatePermissionsByName ──────────────────────────────────────────────
+
+  describe('validatePermissionsByName', () => {
+    it('debe retornar los permisos activos cuando todos los nombres existen', async () => {
+      // Arrange
+      const permissions = [
+        buildPermission({ id: 1, name: 'users:read' }),
+        buildPermission({ id: 2, name: 'users:write' }),
+      ];
+      mockFindMany.mockResolvedValue(permissions);
+
+      // Act
+      const result = await service.validatePermissionsByName([
+        'users:read',
+        'users:write',
+      ]);
+
+      // Assert
+      expect(result).toEqual(permissions);
+      expect(mockFindMany).toHaveBeenCalledWith({
+        where: { name: { in: ['users:read', 'users:write'] }, isActive: true },
+      });
+    });
+
+    it('debe lanzar NotFoundException indicando el nombre que no existe o está inactivo', async () => {
+      // Arrange
+      mockFindMany.mockResolvedValue([
+        buildPermission({ id: 1, name: 'users:read' }),
+      ]);
+
+      // Act & Assert
+      await expect(
+        service.validatePermissionsByName(['users:read', 'reports:export']),
+      ).rejects.toThrow(
+        new NotFoundException(
+          "Los siguientes id's de permisos no existen o están inactivos: reports:export",
+        ),
+      );
+    });
+  });
 });

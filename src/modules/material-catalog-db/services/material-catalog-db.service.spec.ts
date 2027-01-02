@@ -12,6 +12,7 @@ const mockFindUnique = jest.fn();
 const mockFindMany = jest.fn();
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
+const mockCategoryFindUnique = jest.fn();
 
 const mockPrisma = {
   extended: {
@@ -21,8 +22,16 @@ const mockPrisma = {
       create: mockCreate,
       update: mockUpdate,
     },
+    category: {
+      findUnique: mockCategoryFindUnique,
+    },
   },
 };
+
+const CATEGORY_REFERENCE_INCLUDE = {
+  category: { select: { referenceId: true } },
+};
+const CATEGORY_REF = '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 
 describe('MaterialCatalogDbService', () => {
   let service: MaterialCatalogDbService;
@@ -55,8 +64,66 @@ describe('MaterialCatalogDbService', () => {
       expect(mockPaginate).toHaveBeenCalledWith(
         mockPrisma.extended.materialCatalog,
         { page: 1, pageSize: 10 },
-        expect.objectContaining({ defaultOrderByField: 'name' }),
+        expect.objectContaining({
+          defaultOrderByField: 'name',
+          include: CATEGORY_REFERENCE_INCLUDE,
+          where: {},
+        }),
       );
+    });
+
+    it('debe filtrar por la relación de categoría cuando llega su referenceId', async () => {
+      // Arrange
+      mockPaginate.mockResolvedValue({
+        data: [],
+        pagination: { total: 0, page: 1, pageSize: 10, totalPages: 0 },
+      });
+      const query = {
+        page: 1,
+        pageSize: 10,
+        categoryReferenceId: CATEGORY_REF,
+      };
+
+      // Act
+      await service.findPaginated(query);
+
+      // Assert
+      expect(mockPaginate).toHaveBeenCalledWith(
+        mockPrisma.extended.materialCatalog,
+        query,
+        expect.objectContaining({
+          where: { category: { referenceId: CATEGORY_REF } },
+          fieldMapping: { categoryReferenceId: '' },
+        }),
+      );
+    });
+  });
+
+  describe('findCategoryIdByReferenceId', () => {
+    it('debe retornar el id interno de la categoría cuando existe', async () => {
+      // Arrange
+      mockCategoryFindUnique.mockResolvedValue({ id: 4 });
+
+      // Act
+      const result = await service.findCategoryIdByReferenceId(CATEGORY_REF);
+
+      // Assert
+      expect(result).toBe(4);
+      expect(mockCategoryFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: CATEGORY_REF },
+        select: { id: true },
+      });
+    });
+
+    it('debe retornar null cuando la categoría no existe', async () => {
+      // Arrange
+      mockCategoryFindUnique.mockResolvedValue(null);
+
+      // Act
+      const result = await service.findCategoryIdByReferenceId(CATEGORY_REF);
+
+      // Assert
+      expect(result).toBeNull();
     });
   });
 
@@ -109,7 +176,10 @@ describe('MaterialCatalogDbService', () => {
 
       // Assert
       expect(result).toEqual({ id: 1, ...data });
-      expect(mockCreate).toHaveBeenCalledWith({ data });
+      expect(mockCreate).toHaveBeenCalledWith({
+        data,
+        include: CATEGORY_REFERENCE_INCLUDE,
+      });
     });
   });
 
@@ -126,6 +196,7 @@ describe('MaterialCatalogDbService', () => {
       expect(mockUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isActive: false },
+        include: CATEGORY_REFERENCE_INCLUDE,
       });
     });
   });

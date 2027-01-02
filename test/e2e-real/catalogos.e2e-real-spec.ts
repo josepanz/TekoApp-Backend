@@ -22,6 +22,11 @@ import {
   unwrap,
 } from './helpers/e2e-app';
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** UUID v4 válido que no corresponde a ninguna categoría. */
+const MISSING_REF = '3d1f1b9a-6a54-4b6e-9c52-0b6e2f6a9f11';
+
 describe('M2 Catálogos (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
@@ -30,7 +35,7 @@ describe('M2 Catálogos (e2e real)', () => {
   const prisma = new PrismaClient({
     datasources: { db: { url: process.env.DATABASE_URL } },
   });
-  const createdCategoryIds: number[] = [];
+  const createdCategoryRefs: string[] = [];
 
   beforeAll(async () => {
     ctx = await bootApp();
@@ -43,8 +48,8 @@ describe('M2 Catálogos (e2e real)', () => {
   });
 
   afterAll(async () => {
-    for (const id of createdCategoryIds) {
-      await http.delete(`${PREFIX}/admin/categories/${id}`).set(bearer(admin));
+    for (const ref of createdCategoryRefs) {
+      await http.delete(`${PREFIX}/admin/categories/${ref}`).set(bearer(admin));
     }
     await prisma.$disconnect();
     await ctx?.close();
@@ -58,8 +63,11 @@ describe('M2 Catálogos (e2e real)', () => {
       .send({ name, ...extra })
       .expect(201);
     const cat = unwrap(res.body);
-    createdCategoryIds.push(cat.id);
-    return cat as { id: number; name: string; slug: string };
+    createdCategoryRefs.push(cat.referenceId);
+    // el contrato público ya no expone la PK numérica
+    expect(cat).not.toHaveProperty('id');
+    expect(cat.referenceId).toMatch(UUID_RE);
+    return cat as { referenceId: string; name: string; slug: string };
   };
   const publicNames = async (path = '/categories') =>
     (
@@ -97,12 +105,16 @@ describe('M2 Catálogos (e2e real)', () => {
     it('toggle-visibility oculta y vuelve a mostrar la categoría', async () => {
       const cat = await createCategory();
       await http
-        .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
+        .patch(
+          `${PREFIX}/admin/categories/${cat.referenceId}/toggle-visibility`,
+        )
         .set(bearer(admin))
         .expect(200);
       expect(await publicNames()).not.toContain(cat.name);
       await http
-        .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
+        .patch(
+          `${PREFIX}/admin/categories/${cat.referenceId}/toggle-visibility`,
+        )
         .set(bearer(admin))
         .expect(200);
       expect(await publicNames()).toContain(cat.name);
@@ -112,7 +124,7 @@ describe('M2 Catálogos (e2e real)', () => {
     it('una categoría INACTIVE no aparece en el listado público', async () => {
       const cat = await createCategory();
       await http
-        .patch(`${PREFIX}/admin/categories/${cat.id}/status`)
+        .patch(`${PREFIX}/admin/categories/${cat.referenceId}/status`)
         .query({ status: 'INACTIVE' })
         .set(bearer(admin))
         .expect(200);
@@ -123,12 +135,14 @@ describe('M2 Catálogos (e2e real)', () => {
     it('admin actualiza una categoría (PATCH) y el cambio se refleja', async () => {
       const cat = await createCategory();
       const res = await http
-        .patch(`${PREFIX}/admin/categories/${cat.id}`)
+        .patch(`${PREFIX}/admin/categories/${cat.referenceId}`)
         .set(bearer(admin))
         .send({ description: 'descripción e2e' })
         .expect(200);
       expect(unwrap(res.body).description).toBe('descripción e2e');
-      const got = await http.get(`${PREFIX}/categories/${cat.id}`).expect(200);
+      const got = await http
+        .get(`${PREFIX}/categories/${cat.referenceId}`)
+        .expect(200);
       expect(unwrap(got.body).description).toBe('descripción e2e');
     });
 
@@ -146,41 +160,51 @@ describe('M2 Catálogos (e2e real)', () => {
     it('admin elimina una categoría sin relaciones: 204 y luego 404', async () => {
       const cat = await createCategory();
       await http
-        .delete(`${PREFIX}/admin/categories/${cat.id}`)
+        .delete(`${PREFIX}/admin/categories/${cat.referenceId}`)
         .set(bearer(admin))
         .expect(204);
-      await http.get(`${PREFIX}/categories/${cat.id}`).expect(404);
+      await http.get(`${PREFIX}/categories/${cat.referenceId}`).expect(404);
       expect(await publicNames()).not.toContain(cat.name);
     });
 
     // CP-BE-CAT-008
-    it('subcategoría: se crea bajo un padre y aparece en /subcategories/:parentId; 3er nivel -> 400', async () => {
+    it('subcategoría: se crea bajo un padre y aparece en /subcategories/:parentReferenceId; 3er nivel -> 400', async () => {
       const parent = await createCategory();
-      const child = await createCategory({ parentCategoryId: parent.id });
+      const child = await createCategory({
+        parentCategoryReferenceId: parent.referenceId,
+      });
+      expect(
+        (child as unknown as { parentCategoryReferenceId: string })
+          .parentCategoryReferenceId,
+      ).toBe(parent.referenceId);
       const subs = unwrap(
         (
           await http
-            .get(`${PREFIX}/categories/subcategories/${parent.id}`)
+            .get(`${PREFIX}/categories/subcategories/${parent.referenceId}`)
             .expect(200)
         ).body,
       ) as any[];
       expect(subs.map((c) => c.name)).toContain(child.name);
+      expect(subs.every((c) => c.id === undefined)).toBe(true);
       await http
         .post(`${PREFIX}/admin/categories`)
         .set(bearer(admin))
-        .send({ name: `E2E Cat ${uniqueSuffix()}`, parentCategoryId: child.id })
+        .send({
+          name: `E2E Cat ${uniqueSuffix()}`,
+          parentCategoryReferenceId: child.referenceId,
+        })
         .expect(400);
     });
 
     // CP-BE-CAT-009
-    it('mutaciones sin token -> 401; id inexistente -> 404', async () => {
+    it('mutaciones sin token -> 401; referenceId inexistente -> 404', async () => {
       await http
         .post(`${PREFIX}/admin/categories`)
         .send({ name: 'x' })
         .expect(401);
-      await http.get(`${PREFIX}/categories/999999`).expect(404);
+      await http.get(`${PREFIX}/categories/${MISSING_REF}`).expect(404);
       await http
-        .patch(`${PREFIX}/admin/categories/999999`)
+        .patch(`${PREFIX}/admin/categories/${MISSING_REF}`)
         .set(bearer(admin))
         .send({ description: 'x' })
         .expect(404);
@@ -195,14 +219,15 @@ describe('M2 Catálogos (e2e real)', () => {
           .post(`${PREFIX}/admin/categories`)
           .set(bearer(cliente))
           .send({ name });
-        if (res.status === 201) createdCategoryIds.push(unwrap(res.body).id);
+        if (res.status === 201)
+          createdCategoryRefs.push(unwrap(res.body).referenceId);
         expect(res.status).toBe(403);
       });
       // CP-BE-CAT-011
       it('DEF-BE-002: cliente_a NO debe poder editar una categoría', async () => {
         const cat = await createCategory();
         const res = await http
-          .patch(`${PREFIX}/admin/categories/${cat.id}`)
+          .patch(`${PREFIX}/admin/categories/${cat.referenceId}`)
           .set(bearer(cliente))
           .send({ description: 'hack' });
         expect(res.status).toBe(403);
@@ -211,7 +236,9 @@ describe('M2 Catálogos (e2e real)', () => {
       it('DEF-BE-002: cliente_a NO debe poder ocultar una categoría', async () => {
         const cat = await createCategory();
         const res = await http
-          .patch(`${PREFIX}/admin/categories/${cat.id}/toggle-visibility`)
+          .patch(
+            `${PREFIX}/admin/categories/${cat.referenceId}/toggle-visibility`,
+          )
           .set(bearer(cliente));
         expect(res.status).toBe(403);
       });
@@ -219,7 +246,7 @@ describe('M2 Catálogos (e2e real)', () => {
       it('DEF-BE-002: cliente_a NO debe poder cambiar el estado de una categoría', async () => {
         const cat = await createCategory();
         const res = await http
-          .patch(`${PREFIX}/admin/categories/${cat.id}/status`)
+          .patch(`${PREFIX}/admin/categories/${cat.referenceId}/status`)
           .query({ status: 'INACTIVE' })
           .set(bearer(cliente));
         expect(res.status).toBe(403);
@@ -228,30 +255,33 @@ describe('M2 Catálogos (e2e real)', () => {
       it('DEF-BE-002: cliente_a NO debe poder borrar una categoría', async () => {
         const cat = await createCategory();
         const res = await http
-          .delete(`${PREFIX}/admin/categories/${cat.id}`)
+          .delete(`${PREFIX}/admin/categories/${cat.referenceId}`)
           .set(bearer(cliente));
         expect(res.status).toBe(403);
       });
     });
 
     // CP-BE-CAT-015
-    it('DEF-BE-001: GET /categories/abc debe dar 400/422', async () => {
+    it('DEF-BE-001: GET /categories/abc (o un id numérico viejo) debe dar 400/422', async () => {
       const res = await http.get(`${PREFIX}/categories/abc`);
       expect([400, 422]).toContain(res.status);
+      // el id interno numérico ya no es un identificador válido en la ruta
+      const legacy = await http.get(`${PREFIX}/categories/1`);
+      expect([400, 422]).toContain(legacy.status);
     });
 
     // CP-BE-CAT-016
-    it('DEF-BE-008: GET /categories/:id de una categoría oculta debe dar 404 como slug/listados', async () => {
+    it('DEF-BE-008: GET /categories/:referenceId de una categoría oculta debe dar 404 como slug/listados', async () => {
       const cat = await createCategory({ isVisible: false });
-      const res = await http.get(`${PREFIX}/categories/${cat.id}`);
+      const res = await http.get(`${PREFIX}/categories/${cat.referenceId}`);
       expect(res.status).toBe(404);
       // un token de cliente no cambia nada; un token inválido tampoco rompe la ruta pública
       await http
-        .get(`${PREFIX}/categories/${cat.id}`)
+        .get(`${PREFIX}/categories/${cat.referenceId}`)
         .set(bearer(cliente))
         .expect(404);
       await http
-        .get(`${PREFIX}/categories/${cat.id}`)
+        .get(`${PREFIX}/categories/${cat.referenceId}`)
         .set('Authorization', 'Bearer basura')
         .expect(404);
     });
@@ -261,18 +291,19 @@ describe('M2 Catálogos (e2e real)', () => {
       const oculta = await createCategory({ isVisible: false });
       const visible = await createCategory();
       const res = await http
-        .get(`${PREFIX}/categories/${oculta.id}`)
+        .get(`${PREFIX}/categories/${oculta.referenceId}`)
         .set(bearer(admin))
         .expect(200);
-      expect(unwrap(res.body).id).toBe(oculta.id);
+      expect(unwrap(res.body).referenceId).toBe(oculta.referenceId);
+      expect(unwrap(res.body)).not.toHaveProperty('id');
       await http
-        .patch(`${PREFIX}/admin/categories/${visible.id}/status`)
+        .patch(`${PREFIX}/admin/categories/${visible.referenceId}/status`)
         .query({ status: 'INACTIVE' })
         .set(bearer(admin))
         .expect(200);
-      await http.get(`${PREFIX}/categories/${visible.id}`).expect(404);
+      await http.get(`${PREFIX}/categories/${visible.referenceId}`).expect(404);
       await http
-        .get(`${PREFIX}/categories/${visible.id}`)
+        .get(`${PREFIX}/categories/${visible.referenceId}`)
         .set(bearer(admin))
         .expect(200);
     });
@@ -300,9 +331,12 @@ describe('M2 Catálogos (e2e real)', () => {
       );
     });
     // CP-BE-CAT-019
-    it('GET /countries/:id existente 200; inexistente 404', async () => {
-      await http.get(`${PREFIX}/countries/1`).expect(200);
-      await http.get(`${PREFIX}/countries/999999`).expect(404);
+    it('GET /countries/:iso2 existente 200; inexistente 404; formato inválido 400', async () => {
+      const py = await http.get(`${PREFIX}/countries/PY`).expect(200);
+      expect(unwrap(py.body).iso2).toBe('PY');
+      await http.get(`${PREFIX}/countries/ZZ`).expect(404);
+      // el id interno numérico ya no se acepta en la ruta
+      await http.get(`${PREFIX}/countries/1`).expect(400);
     });
     // CP-BE-CAT-020
     it('GET /currencies (sin token) incluye PYG sin decimales; /currencies/PYG 200; /ZZZ 404', async () => {
@@ -316,15 +350,18 @@ describe('M2 Catálogos (e2e real)', () => {
       await http.get(`${PREFIX}/currencies/ZZZ`).expect(404);
     });
     // CP-BE-CAT-021
-    it('GET /languages (sin token) incluye es y en; /languages/:id 200 y 404', async () => {
+    it('GET /languages (sin token) incluye es y en; /languages/:code 200 y 404', async () => {
       const list = unwrap(
         (await http.get(`${PREFIX}/languages`).expect(200)).body,
       );
       expect(list.map((l: any) => l.code)).toEqual(
         expect.arrayContaining(['es', 'en']),
       );
-      await http.get(`${PREFIX}/languages/${list[0].id}`).expect(200);
-      await http.get(`${PREFIX}/languages/999999`).expect(404);
+      const es = await http.get(`${PREFIX}/languages/es`).expect(200);
+      expect(unwrap(es.body).code).toBe('es');
+      await http.get(`${PREFIX}/languages/xx`).expect(404);
+      // el id interno numérico ya no se acepta en la ruta
+      await http.get(`${PREFIX}/languages/1`).expect(400);
     });
   });
 
@@ -574,7 +611,7 @@ describe('M2 Catálogos (e2e real)', () => {
       // el DTO de update hereda la validación
       const cat = await createCategory();
       await http
-        .patch(`${PREFIX}/admin/categories/${cat.id}`)
+        .patch(`${PREFIX}/admin/categories/${cat.referenceId}`)
         .set(bearer(admin))
         .send({ name: '  ' })
         .expect(400);

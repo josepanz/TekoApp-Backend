@@ -7,6 +7,7 @@ import { CategoryStatus } from '@prisma/client';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { CategoryWithParent } from '@modules/categories-db/services/categories-db.service';
 
 const PERMISSIONS_KEY = 'permissions';
 const GUARDS_KEY = '__guards__';
@@ -18,6 +19,61 @@ const mockUpdate = jest.fn();
 const mockChangeStatus = jest.fn();
 const mockToggleVisibility = jest.fn();
 const mockRemove = jest.fn();
+const mockFindOne = jest.fn();
+
+// ── Fixtures ─────────────────────────────────────────────────────────────────
+const CATEGORY_REF = '3c6e0b8a-5b1f-4d2a-9e7c-1a2b3c4d5e6f';
+const PARENT_REF = '7d9f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b';
+const MISSING_REF = '00000000-0000-4000-8000-000000000999';
+const FECHA = new Date('2024-01-01');
+
+const buildCategory = (
+  overrides: Partial<CategoryWithParent> = {},
+): CategoryWithParent => ({
+  id: 1,
+  referenceId: CATEGORY_REF,
+  name: 'Plomería',
+  slug: 'plomeria',
+  description: null,
+  icon: null,
+  color: null,
+  sortOrder: 0,
+  status: CategoryStatus.ACTIVE,
+  isVisible: true,
+  requiresVerification: false,
+  requiresProgressLog: false,
+  maxBudgetOptionsPerRequest: 3,
+  metadata: null,
+  parentCategoryId: null,
+  createdAt: FECHA,
+  createdBy: null,
+  lastChangedAt: FECHA,
+  lastChangedBy: null,
+  changedReason: null,
+  checksum: null,
+  changeSignature: null,
+  parentCategory: null,
+  ...overrides,
+});
+
+/** Lo que la API responde: sin id interno ni id del padre, con el referenceId del padre. */
+const toResponse = (category: CategoryWithParent) => ({
+  referenceId: category.referenceId,
+  name: category.name,
+  slug: category.slug,
+  description: category.description,
+  icon: category.icon,
+  color: category.color,
+  sortOrder: category.sortOrder,
+  status: category.status,
+  isVisible: category.isVisible,
+  requiresVerification: category.requiresVerification,
+  maxBudgetOptionsPerRequest: category.maxBudgetOptionsPerRequest,
+  metadata: category.metadata,
+  parentCategoryReferenceId: category.parentCategory?.referenceId ?? null,
+  createdAt: category.createdAt,
+  lastChangedAt: category.lastChangedAt,
+});
 
 describe('AdminCategoriesController', () => {
   let controller: AdminCategoriesController;
@@ -35,6 +91,7 @@ describe('AdminCategoriesController', () => {
             changeStatus: mockChangeStatus,
             toggleVisibility: mockToggleVisibility,
             remove: mockRemove,
+            findOne: mockFindOne,
           },
         },
       ],
@@ -86,15 +143,24 @@ describe('AdminCategoriesController', () => {
   describe('create', () => {
     it('debe retornar la categoría creada cuando los datos son válidos', async () => {
       // Arrange
-      const dto = { name: 'Plomería', slug: 'plomeria' } as never;
-      const expected = { id: 1, name: 'Plomería' };
-      mockCreate.mockResolvedValue(expected);
+      const dto = {
+        name: 'Desagüe',
+        parentCategoryReferenceId: PARENT_REF,
+      } as never;
+      const created = buildCategory({
+        name: 'Desagüe',
+        parentCategoryId: 5,
+        parentCategory: { referenceId: PARENT_REF },
+      });
+      mockCreate.mockResolvedValue(created);
 
       // Act
       const result = await controller.create(dto);
 
       // Assert
-      expect(result).toEqual(expected);
+      expect(result).toEqual(toResponse(created));
+      expect(result).not.toHaveProperty('id');
+      expect(result).not.toHaveProperty('parentCategoryId');
       expect(mockCreate).toHaveBeenCalledWith(dto);
     });
   });
@@ -103,11 +169,12 @@ describe('AdminCategoriesController', () => {
   describe('findAllWithRelations', () => {
     it('debe retornar todas las categorías con sus relaciones', async () => {
       // Arrange
-      const expected = {
-        data: [{ id: 1, name: 'Plomería', subcategories: [] }],
-        pagination: { total: 1, page: 2, pageSize: 5, totalPages: 1 },
-      };
-      mockFindAllWithRelations.mockResolvedValue(expected);
+      const category = buildCategory();
+      const pagination = { total: 1, page: 2, pageSize: 5, totalPages: 1 };
+      mockFindAllWithRelations.mockResolvedValue({
+        data: [category],
+        pagination,
+      });
 
       // Act
       const result = await controller.findAllWithRelations({
@@ -116,7 +183,7 @@ describe('AdminCategoriesController', () => {
       });
 
       // Assert
-      expect(result).toEqual(expected);
+      expect(result).toEqual({ data: [toResponse(category)], pagination });
       expect(mockFindAllWithRelations).toHaveBeenCalledWith(2, 5);
     });
   });
@@ -125,22 +192,22 @@ describe('AdminCategoriesController', () => {
   describe('update', () => {
     it('debe retornar la categoría actualizada con los nuevos datos', async () => {
       // Arrange
-      const param = { id: 1 } as never;
+      const param = { referenceId: CATEGORY_REF };
       const dto = { name: 'Plomería Avanzada' } as never;
-      const expected = { id: 1, name: 'Plomería Avanzada' };
-      mockUpdate.mockResolvedValue(expected);
+      const updated = buildCategory({ name: 'Plomería Avanzada' });
+      mockUpdate.mockResolvedValue(updated);
 
       // Act
       const result = await controller.update(param, dto);
 
       // Assert
-      expect(result).toEqual(expected);
-      expect(mockUpdate).toHaveBeenCalledWith(1, dto);
+      expect(result).toEqual(toResponse(updated));
+      expect(mockUpdate).toHaveBeenCalledWith(CATEGORY_REF, dto);
     });
 
     it('debe propagar NotFoundException cuando se intenta actualizar una categoría inexistente', async () => {
       // Arrange
-      const param = { id: 999 } as never;
+      const param = { referenceId: MISSING_REF };
       const dto = { name: 'X' } as never;
       mockUpdate.mockRejectedValue(new NotFoundException());
 
@@ -155,17 +222,20 @@ describe('AdminCategoriesController', () => {
   describe('changeStatus', () => {
     it('debe retornar la categoría con el nuevo estado aplicado', async () => {
       // Arrange
-      const param = { id: 1 } as never;
+      const param = { referenceId: CATEGORY_REF };
       const query = { status: CategoryStatus.INACTIVE } as never;
-      const expected = { id: 1, status: CategoryStatus.INACTIVE };
-      mockChangeStatus.mockResolvedValue(expected);
+      const updated = buildCategory({ status: CategoryStatus.INACTIVE });
+      mockChangeStatus.mockResolvedValue(updated);
 
       // Act
       const result = await controller.changeStatus(param, query);
 
       // Assert
-      expect(result).toEqual(expected);
-      expect(mockChangeStatus).toHaveBeenCalledWith(1, CategoryStatus.INACTIVE);
+      expect(result).toEqual(toResponse(updated));
+      expect(mockChangeStatus).toHaveBeenCalledWith(
+        CATEGORY_REF,
+        CategoryStatus.INACTIVE,
+      );
     });
   });
 
@@ -173,16 +243,16 @@ describe('AdminCategoriesController', () => {
   describe('toggleVisibility', () => {
     it('debe invertir la visibilidad de la categoría y retornar el resultado', async () => {
       // Arrange
-      const param = { id: 1 } as never;
-      const expected = { id: 1, isVisible: false };
-      mockToggleVisibility.mockResolvedValue(expected);
+      const param = { referenceId: CATEGORY_REF };
+      const updated = buildCategory({ isVisible: false });
+      mockToggleVisibility.mockResolvedValue(updated);
 
       // Act
       const result = await controller.toggleVisibility(param);
 
       // Assert
-      expect(result).toEqual(expected);
-      expect(mockToggleVisibility).toHaveBeenCalledWith(1);
+      expect(result).toEqual(toResponse(updated));
+      expect(mockToggleVisibility).toHaveBeenCalledWith(CATEGORY_REF);
     });
   });
 
@@ -190,7 +260,7 @@ describe('AdminCategoriesController', () => {
   describe('remove', () => {
     it('debe eliminar la categoría y retornar undefined (204)', async () => {
       // Arrange
-      const param = { id: 1 } as never;
+      const param = { referenceId: CATEGORY_REF };
       mockRemove.mockResolvedValue(undefined);
 
       // Act
@@ -198,12 +268,12 @@ describe('AdminCategoriesController', () => {
 
       // Assert
       expect(result).toBeUndefined();
-      expect(mockRemove).toHaveBeenCalledWith(1);
+      expect(mockRemove).toHaveBeenCalledWith(CATEGORY_REF);
     });
 
     it('debe propagar NotFoundException cuando la categoría a eliminar no existe', async () => {
       // Arrange
-      const param = { id: 999 } as never;
+      const param = { referenceId: MISSING_REF };
       mockRemove.mockRejectedValue(new NotFoundException());
 
       // Act & Assert
@@ -213,20 +283,25 @@ describe('AdminCategoriesController', () => {
 
   describe('findOne', () => {
     it('devuelve una categoría oculta sin sus relaciones ni campos internos', async () => {
-      const findOne = jest.fn().mockResolvedValue({
-        id: 5,
-        name: 'Oculta',
-        isVisible: false,
+      // Arrange
+      mockFindOne.mockResolvedValue({
+        ...buildCategory({ id: 5, name: 'Oculta', isVisible: false }),
         professionals: [{ id: 1 }],
         services: [{ id: 2 }],
         checksum: 'x',
       });
-      const target = new AdminCategoriesController({ findOne } as never);
 
-      const result = await target.findOne({ id: 5 });
+      // Act
+      const result = await controller.findOne({ referenceId: CATEGORY_REF });
 
-      expect(findOne).toHaveBeenCalledWith(5);
-      expect(result).toMatchObject({ id: 5, name: 'Oculta', isVisible: false });
+      // Assert
+      expect(mockFindOne).toHaveBeenCalledWith(CATEGORY_REF);
+      expect(result).toMatchObject({
+        referenceId: CATEGORY_REF,
+        name: 'Oculta',
+        isVisible: false,
+      });
+      expect(result).not.toHaveProperty('id');
       expect(result).not.toHaveProperty('professionals');
       expect(result).not.toHaveProperty('services');
       expect(result).not.toHaveProperty('checksum');

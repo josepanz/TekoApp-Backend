@@ -27,7 +27,7 @@ import {
 } from './helpers/e2e-app';
 import {
   createApprovedPro,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
 } from './helpers/w2';
 
@@ -399,18 +399,20 @@ describe('Dos emisores en /admin (e2e real)', () => {
       ).body,
     );
 
+    expect(created).not.toHaveProperty('id');
+
     await http
-      .put(`${PREFIX}/admin/roles/${created.id}`)
+      .put(`${PREFIX}/admin/roles/${created.referenceId}`)
       .set(bearer(token))
       .send({ description: 'Actualizado por e2e' })
       .expect(200);
 
     const staff = await staffOf(subject);
     const role = await db.extended.roles.findUniqueOrThrow({
-      where: { id: created.id },
+      where: { referenceId: created.referenceId },
     });
     expect(role.lastChangedBy).toBe(staff.referenceId);
-    expect((await lastAudit('roles', created.id))?.changedBy).toBe(
+    expect((await lastAudit('roles', role.id))?.changedBy).toBe(
       staff.referenceId,
     );
   });
@@ -435,20 +437,25 @@ describe('Dos emisores en /admin (e2e real)', () => {
     const permission = await db.extended.permissions.findFirstOrThrow();
 
     const roles = await http
-      .post(`${PREFIX}/admin/users/${userId}/roles`)
+      .post(`${PREFIX}/admin/users/${user.referenceId}/roles`)
       .set(bearer(token))
-      .send({ roles: [{ id: role.id }] })
+      .send({ roles: [{ referenceId: role.referenceId }] })
       .expect(200);
     await http
-      .post(`${PREFIX}/admin/users/${userId}/permissions`)
+      .post(`${PREFIX}/admin/users/${user.referenceId}/permissions`)
       .set(bearer(token))
-      .send({ permissions: [{ id: permission.id }] })
+      .send({ permissions: [{ name: permission.name }] })
       .expect(200);
 
     const { referenceId } = await staffOf(subject);
-    expect(unwrap(roles.body).assignedBy).toBe(referenceId);
+    const assigned = unwrap(roles.body);
+    expect(assigned.assignedBy).toBe(referenceId);
+    expect(assigned).not.toHaveProperty('userId');
+    const { id: roleId } = await db.extended.roles.findUniqueOrThrow({
+      where: { referenceId: role.referenceId },
+    });
     const userRole = await db.extended.userRoles.findFirstOrThrow({
-      where: { userId, roleId: role.id },
+      where: { userId, roleId },
     });
     const userPermission = await db.extended.userPermissions.findFirstOrThrow({
       where: { userId, permissionId: permission.id },
@@ -466,11 +473,11 @@ describe('Dos emisores en /admin (e2e real)', () => {
     const pro = await createApprovedPro(
       http,
       admin,
-      await plomeriaCategoryId(http),
+      await plomeriaCategoryRef(http),
     );
     for (const action of ['suspend', 'reactivate']) {
       await http
-        .post(`${PREFIX}/admin/professionals/${pro.proId}/${action}`)
+        .post(`${PREFIX}/admin/professionals/${pro.proReferenceId}/${action}`)
         .set(bearer(token))
         .send({ reason: 'Prueba de historial' })
         .expect(201);
@@ -479,7 +486,9 @@ describe('Dos emisores en /admin (e2e real)', () => {
     const history = unwrap(
       (
         await http
-          .get(`${PREFIX}/admin/professionals/${pro.proId}/status-history`)
+          .get(
+            `${PREFIX}/admin/professionals/${pro.proReferenceId}/status-history`,
+          )
           .set(bearer(token))
           .expect(200)
       ).body,

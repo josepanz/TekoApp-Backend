@@ -1,9 +1,17 @@
 import {
   approximateAddress,
+  mapServiceRequestToResponse,
   mapServiceToResponse,
   mapServicesToResponse,
   RawService,
 } from './services-response.helper';
+
+const USER_REF = '1d4b7e2a-9c3f-4a6b-8e5d-2f7c1a9b3e60';
+const PROFESSIONAL_USER_REF = '5e8a2c71-4b9d-4f3e-a6c2-7d1b9e0f3a58';
+const PROFESSIONAL_REF = 'a7c3e915-2d6b-4e8f-9a1c-3b5d7f9e1c24';
+const SERVICE_REF = 'f2b6d4a8-1e3c-4b7d-9f5a-6c8e0a2b4d71';
+const CATEGORY_REF = '8c1e5a3d-7f2b-4d9e-b6a4-0e3c5f7a9b12';
+const REQUEST_REF = '4f9a1c7e-3b5d-4e2a-8c6f-9d1b3e5a7c80';
 
 // Tarea 8 (platform-hardening-2026-09): el contacto del dueño de cada cuenta (cliente o
 // profesional) no debe exponerse en ServiceUserSummaryResponseDTO cuando desactivó
@@ -16,7 +24,7 @@ describe('mapServiceToResponse', () => {
     lastLogin: new Date('2026-12-01T00:00:00Z'),
     status: 'ACTIVE',
     checksum: 'abc',
-    referenceId: 'user-ref-1',
+    referenceId: USER_REF,
     email: 'cliente@example.com',
     firstName: 'Juan',
     lastName: 'Pérez',
@@ -26,7 +34,7 @@ describe('mapServiceToResponse', () => {
 
   const baseProfessionalUser = {
     id: 2,
-    referenceId: 'prof-user-ref-1',
+    referenceId: PROFESSIONAL_USER_REF,
     email: 'profesional@example.com',
     firstName: 'Ana',
     lastName: 'Gómez',
@@ -36,7 +44,7 @@ describe('mapServiceToResponse', () => {
 
   const baseService = {
     id: 100,
-    referenceId: 'svc-ref-1',
+    referenceId: SERVICE_REF,
     userId: 1,
     professionalId: 5,
     categoryId: 3,
@@ -55,10 +63,49 @@ describe('mapServiceToResponse', () => {
     users: baseUser,
     professional: {
       id: 5,
-      referenceId: 'prof-ref-1',
+      referenceId: PROFESSIONAL_REF,
       user: baseProfessionalUser,
     },
+    category: {
+      id: 3,
+      referenceId: CATEGORY_REF,
+      name: 'Plomería',
+      slug: 'plomeria',
+      icon: null,
+    },
   } as unknown as RawService;
+
+  it('debe exponer las partes y la categoría por referenceId, nunca por su id interno', () => {
+    // Act
+    const result = mapServiceToResponse(baseService);
+
+    // Assert
+    expect(result.referenceId).toBe(SERVICE_REF);
+    expect(result.userReferenceId).toBe(USER_REF);
+    expect(result.professionalReferenceId).toBe(PROFESSIONAL_REF);
+    expect(result.categoryReferenceId).toBe(CATEGORY_REF);
+    expect(result.category?.referenceId).toBe(CATEGORY_REF);
+    expect(result.professional?.referenceId).toBe(PROFESSIONAL_REF);
+    for (const key of ['id', 'userId', 'professionalId', 'categoryId']) {
+      expect(result).not.toHaveProperty(key);
+    }
+    expect(result.users).not.toHaveProperty('id');
+    expect(result.professional).not.toHaveProperty('id');
+    expect(result.professional?.user).not.toHaveProperty('id');
+    expect(result.category).not.toHaveProperty('id');
+  });
+
+  it('debe devolver professionalReferenceId null cuando el servicio no tiene profesional asignado', () => {
+    // Arrange
+    const service = { ...baseService, professional: null };
+
+    // Act
+    const result = mapServiceToResponse(service);
+
+    // Assert
+    expect(result.professionalReferenceId).toBeNull();
+    expect(result.professional).toBeNull();
+  });
 
   it('debe exponer email y phoneNumber del cliente cuando shareContactInfo es true', () => {
     // Act
@@ -138,14 +185,7 @@ describe('mapServiceToResponse', () => {
 
     // Assert
     expect(Object.keys(result.users).sort()).toEqual(
-      [
-        'email',
-        'firstName',
-        'id',
-        'lastName',
-        'phoneNumber',
-        'referenceId',
-      ].sort(),
+      ['email', 'firstName', 'lastName', 'phoneNumber', 'referenceId'].sort(),
     );
     expect(json).not.toContain('4567890');
     expect(json).not.toContain('lastLogin');
@@ -168,8 +208,7 @@ describe('mapServiceToResponse', () => {
 
     // Assert
     expect(result.users).toEqual({
-      id: 1,
-      referenceId: 'user-ref-1',
+      referenceId: USER_REF,
       firstName: 'Juan',
       lastName: 'Pérez',
     });
@@ -194,16 +233,17 @@ describe('mapServiceToResponse', () => {
     expect(result.isLocationApproximate).toBe(false);
   });
 
-  it('mapea las ofertas con el referenceId del servicio, sin la PK interna', () => {
+  it('debe mapear las ofertas con el referenceId del servicio y del profesional, sin PK internas', () => {
     // Act
     const result = mapServiceToResponse({
       ...baseService,
       requests: [
         {
           id: 7,
-          referenceId: 'req-1',
+          referenceId: REQUEST_REF,
           serviceId: 100,
           professionalId: 5,
+          professional: { referenceId: PROFESSIONAL_REF },
           status: 'PENDING',
           proposedPrice: 80000,
           createdAt: new Date('2026-12-02T00:00:00Z'),
@@ -214,9 +254,97 @@ describe('mapServiceToResponse', () => {
 
     // Assert
     expect(result.requests?.[0]).toEqual(
-      expect.objectContaining({ referenceId: 'req-1', serviceId: 'svc-ref-1' }),
+      expect.objectContaining({
+        referenceId: REQUEST_REF,
+        serviceId: SERVICE_REF,
+        professionalReferenceId: PROFESSIONAL_REF,
+      }),
     );
+    expect(result.requests?.[0]).not.toHaveProperty('id');
+    expect(result.requests?.[0]).not.toHaveProperty('professionalId');
     expect(JSON.stringify(result.requests)).not.toContain('checksum');
+  });
+});
+
+describe('mapServiceRequestToResponse', () => {
+  const baseRequest = {
+    id: 7,
+    referenceId: REQUEST_REF,
+    serviceId: 100,
+    professionalId: 5,
+    status: 'PENDING',
+    proposedPrice: 80000,
+    proposedHours: null,
+    message: 'Puedo ir mañana',
+    createdAt: new Date('2026-12-02T00:00:00Z'),
+    checksum: 'interno',
+    service: { referenceId: SERVICE_REF },
+    professional: { referenceId: PROFESSIONAL_REF },
+  } as unknown as Parameters<typeof mapServiceRequestToResponse>[0];
+
+  it('debe devolver solo la lista cerrada de campos, con referenceId en lugar de PK internas', () => {
+    // Act
+    const result = mapServiceRequestToResponse(baseRequest);
+
+    // Assert
+    expect(result).toEqual({
+      referenceId: REQUEST_REF,
+      serviceId: SERVICE_REF,
+      professionalReferenceId: PROFESSIONAL_REF,
+      status: 'PENDING',
+      proposedPrice: 80000,
+      proposedHours: null,
+      message: 'Puedo ir mañana',
+      createdAt: new Date('2026-12-02T00:00:00Z'),
+    });
+  });
+
+  it('debe incluir el resumen del profesional (sin ids internos) cuando viene su usuario', () => {
+    // Arrange
+    const request = {
+      ...baseRequest,
+      professional: {
+        id: 5,
+        referenceId: PROFESSIONAL_REF,
+        user: {
+          id: 2,
+          referenceId: PROFESSIONAL_USER_REF,
+          firstName: 'Ana',
+          lastName: 'Gómez',
+          email: 'profesional@example.com',
+        },
+      },
+    } as unknown as Parameters<typeof mapServiceRequestToResponse>[0];
+
+    // Act
+    const result = mapServiceRequestToResponse(request);
+
+    // Assert
+    expect(result.professional).toEqual({
+      referenceId: PROFESSIONAL_REF,
+      user: {
+        referenceId: PROFESSIONAL_USER_REF,
+        firstName: 'Ana',
+        lastName: 'Gómez',
+      },
+    });
+  });
+
+  it('debe devolver cadenas vacías cuando faltan el servicio o el profesional relacionados', () => {
+    // Arrange
+    const request = {
+      ...baseRequest,
+      service: null,
+      professional: null,
+    } as unknown as Parameters<typeof mapServiceRequestToResponse>[0];
+
+    // Act
+    const result = mapServiceRequestToResponse(request);
+
+    // Assert
+    expect(result.serviceId).toBe('');
+    expect(result.professionalReferenceId).toBe('');
+    expect(result).not.toHaveProperty('professional');
   });
 });
 

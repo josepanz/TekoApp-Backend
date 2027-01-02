@@ -10,6 +10,7 @@
  * Trazabilidad: M4 del plan maestro (openspec/ecosystem/e2e-master-plan.md §3); openspec/specs/e2e-test-plan.md Tier 4;
  *        DEF-BE-019..022.
  */
+import { randomUUID } from 'crypto';
 import {
   bearer,
   bootApp,
@@ -25,7 +26,7 @@ import {
   createApprovedPro,
   createService,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
 } from './helpers/w2';
 
@@ -37,7 +38,7 @@ describe('M4 Marketplace (e2e real)', () => {
   let admin: string;
   let clienteA: string;
   let clienteB: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let proX: ApprovedPro;
   let proY: ApprovedPro;
@@ -53,10 +54,10 @@ describe('M4 Marketplace (e2e real)', () => {
     clienteB = (
       await login(http, FIXTURE.clienteB.email, FIXTURE.clienteB.password)
     ).accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    proX = await createApprovedPro(http, admin, categoryId);
-    proY = await createApprovedPro(http, admin, categoryId);
+    proX = await createApprovedPro(http, admin, categoryRef);
+    proY = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -70,7 +71,7 @@ describe('M4 Marketplace (e2e real)', () => {
         await createService(
           http,
           token,
-          categoryId,
+          categoryRef,
           serviceTypeId,
           extra,
         ).expect(201)
@@ -136,7 +137,13 @@ describe('M4 Marketplace (e2e real)', () => {
     it('el cliente publica una solicitud: queda PENDING, sin profesional, con UUID público', async () => {
       const svc = await newService();
       expect(svc.status).toBe('PENDING');
-      expect(svc.professionalId).toBeNull();
+      expect(svc.professionalReferenceId).toBeNull();
+      expect(svc).not.toHaveProperty('id');
+      expect(svc).not.toHaveProperty('userId');
+      expect(svc).not.toHaveProperty('professionalId');
+      expect(svc).not.toHaveProperty('categoryId');
+      expect(svc.categoryReferenceId).toBe(categoryRef);
+      expect(svc.userReferenceId).toMatch(/^[0-9a-f-]{36}$/);
       expect(svc.referenceId).toMatch(/^[0-9a-f-]{36}$/);
       const mine = unwrap(
         (
@@ -158,7 +165,8 @@ describe('M4 Marketplace (e2e real)', () => {
         (await getService(svc.referenceId).expect(200)).body,
       );
       expect(after.status).toBe('ACCEPTED');
-      expect(after.professionalId).toBe(proX.proId);
+      expect(after.professionalReferenceId).toBe(proX.proReferenceId);
+      expect(after).not.toHaveProperty('professionalId');
       const reqs = unwrap(
         (
           await http
@@ -167,9 +175,11 @@ describe('M4 Marketplace (e2e real)', () => {
             .expect(200)
         ).body,
       ).data as any[];
-      expect(reqs.find((r) => r.referenceId === req.referenceId).status).toBe(
-        'ACCEPTED',
-      );
+      const accepted = reqs.find((r) => r.referenceId === req.referenceId);
+      expect(accepted.status).toBe('ACCEPTED');
+      expect(accepted.professionalReferenceId).toBe(proX.proReferenceId);
+      expect(accepted).not.toHaveProperty('id');
+      expect(accepted).not.toHaveProperty('professionalId');
     });
 
     // CP-BE-MKT-003
@@ -194,7 +204,9 @@ describe('M4 Marketplace (e2e real)', () => {
       const svc = await newService();
       const res = await accept(svc.referenceId, proX.token).expect(201);
       expect(unwrap(res.body).status).toBe('ACCEPTED');
-      expect(unwrap(res.body).professionalId).toBe(proX.proId);
+      expect(unwrap(res.body).professionalReferenceId).toBe(
+        proX.proReferenceId,
+      );
     });
 
     // CP-BE-MKT-005
@@ -236,7 +248,7 @@ describe('M4 Marketplace (e2e real)', () => {
         .send({ status: 'REJECTED', reason: '' })
         .expect(200);
       expect(unwrap(emptyReason.body).status).toBe('REJECTED');
-      const proZ = await createApprovedPro(http, admin, categoryId);
+      const proZ = await createApprovedPro(http, admin, categoryRef);
       const o3 = unwrap(
         (await offer(svc.referenceId, proZ.token).expect(201)).body,
       );
@@ -496,7 +508,7 @@ describe('M4 Marketplace (e2e real)', () => {
         .set(bearer(clienteA))
         .send({
           description: 'x',
-          categoryId,
+          categoryReferenceId: categoryRef,
           serviceTypeId,
           latitude: 200,
           longitude: 0,
@@ -505,8 +517,27 @@ describe('M4 Marketplace (e2e real)', () => {
       expect(bad.status).toBe(400);
       const fields = (bad.body.error.errors as any[]).map((e) => e.field);
       expect(fields).toEqual(expect.arrayContaining(['title', 'latitude']));
-      const noCat = await createService(http, clienteA, 999999, serviceTypeId);
+      const noCat = await createService(
+        http,
+        clienteA,
+        randomUUID(),
+        serviceTypeId,
+      );
       expect([400, 404]).toContain(noCat.status);
+      // Un id numérico de categoría ya no es aceptado: solo referenceId.
+      const numericCat = await http
+        .post(`${PREFIX}/services`)
+        .set(bearer(clienteA))
+        .send({
+          title: 'Categoría numérica',
+          description: 'Pérdida de agua en la cocina',
+          categoryId: 1,
+          serviceTypeId,
+          latitude: -25.3,
+          longitude: -57.6,
+          address: 'Asunción',
+        });
+      expect(numericCat.status).toBe(400);
       await http.post(`${PREFIX}/services`).send({}).expect(401);
     });
   });
@@ -532,7 +563,7 @@ describe('M4 Marketplace (e2e real)', () => {
         );
         expect(final.status).toBe('ACCEPTED');
         expect(winner).not.toBeNull();
-        expect(final.professionalId).toBe(winner!.proId);
+        expect(final.professionalReferenceId).toBe(winner!.proReferenceId);
       }
       expect(outcomes.filter((o) => o === '201/409')).toHaveLength(ITERATIONS);
     });
@@ -674,10 +705,12 @@ describe('M4 Marketplace (e2e real)', () => {
     // CP-BE-MKT-031
     it('DEF-BE-022: un profesional PENDING o SUSPENDIDO no puede aceptar ni ofertar (403)', async () => {
       const pending = await registerUser(http, 'pend');
-      await applyAsProfessional(http, pending.token, categoryId).expect(201);
-      const suspended = await createApprovedPro(http, admin, categoryId);
+      await applyAsProfessional(http, pending.token, categoryRef).expect(201);
+      const suspended = await createApprovedPro(http, admin, categoryRef);
       await http
-        .post(`${PREFIX}/admin/professionals/${suspended.proId}/suspend`)
+        .post(
+          `${PREFIX}/admin/professionals/${suspended.proReferenceId}/suspend`,
+        )
         .set(bearer(admin))
         .send({ reason: 'e2e' })
         .expect(201);
@@ -709,7 +742,11 @@ describe('M4 Marketplace (e2e real)', () => {
       const svc = await newService(clienteA);
       const asPro = await http
         .get(`${PREFIX}/services`)
-        .query({ status: 'PENDING', categoryId, pageSize: 100 })
+        .query({
+          status: 'PENDING',
+          categoryReferenceId: categoryRef,
+          pageSize: 100,
+        })
         .set(bearer(proX.token))
         .expect(200);
       expect(
@@ -751,7 +788,7 @@ describe('M4 Marketplace (e2e real)', () => {
     };
 
     beforeAll(async () => {
-      proL = await createApprovedPro(http, admin, categoryId);
+      proL = await createApprovedPro(http, admin, categoryRef);
       await http
         .post(`${PREFIX}/locations/update`)
         .set(bearer(proL.token))
@@ -817,8 +854,8 @@ describe('M4 Marketplace (e2e real)', () => {
     });
 
     // CP-BE-MKT-039
-    it('DEF-BE-030: un profesional suspendido a mitad de servicio sigue visible (id y referenceId) para su cliente con servicio ACCEPTED/IN_PROGRESS; terceros y quien perdio el vinculo reciben 404', async () => {
-      const proS = await createApprovedPro(http, admin, categoryId);
+    it('DEF-BE-030: un profesional suspendido a mitad de servicio sigue visible (por referenceId) para su cliente con servicio ACCEPTED/IN_PROGRESS; terceros y quien perdio el vinculo reciben 404', async () => {
+      const proS = await createApprovedPro(http, admin, categoryRef);
       const clientAccepted = await freshClient();
       const clientInProgress = await freshClient();
       const accepted = await newService(clientAccepted);
@@ -839,30 +876,29 @@ describe('M4 Marketplace (e2e real)', () => {
       }
       await start(inProgress.referenceId, proS.token).expect(201);
       await http
-        .post(`${PREFIX}/admin/professionals/${proS.proId}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${proS.proReferenceId}/suspend`)
         .set(bearer(admin))
         .send({ reason: 'e2e a mitad de servicio' })
         .expect(201);
-      const view = async (token: string) => [
-        (
-          await http
-            .get(`${PREFIX}/professionals/${proS.proId}`)
-            .set(bearer(token))
-        ).status,
+      const view = async (token: string) =>
         (
           await http
             .get(`${PREFIX}/professionals/reference/${proS.proReferenceId}`)
             .set(bearer(token))
-        ).status,
-      ];
-      expect(await view(clientAccepted)).toEqual([200, 200]); // ACCEPTED
-      expect(await view(clientInProgress)).toEqual([200, 200]); // IN_PROGRESS
-      expect(await view(clienteB)).toEqual([404, 404]); // sin vinculo
-      expect(await view(admin)).toEqual([200, 200]);
+        ).status;
+      expect(await view(clientAccepted)).toBe(200); // ACCEPTED
+      expect(await view(clientInProgress)).toBe(200); // IN_PROGRESS
+      expect(await view(clienteB)).toBe(404); // sin vinculo
+      expect(await view(admin)).toBe(200);
+      // La ruta por id interno numérico ya no existe.
+      await http
+        .get(`${PREFIX}/professionals/${proS.proId}`)
+        .set(bearer(admin))
+        .expect(404);
 
       await cancel(accepted.referenceId, clientAccepted).expect(200);
-      expect(await view(clientAccepted)).toEqual([404, 404]); // el vinculo se revoco
-      expect(await view(clientInProgress)).toEqual([200, 200]);
+      expect(await view(clientAccepted)).toBe(404); // el vinculo se revoco
+      expect(await view(clientInProgress)).toBe(200);
     });
   });
 });

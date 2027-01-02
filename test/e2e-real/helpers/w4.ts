@@ -83,7 +83,7 @@ export async function completedPaymentFor(
   http: Http,
   client: NewUser,
   pro: ApprovedPro,
-  categoryId: number,
+  categoryRef: string,
   serviceTypeId: number,
   amount = 100000,
 ) {
@@ -91,7 +91,7 @@ export async function completedPaymentFor(
     http,
     client.token,
     pro,
-    categoryId,
+    categoryRef,
     serviceTypeId,
     amount,
   );

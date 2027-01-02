@@ -47,6 +47,10 @@ const mockRatingDelegate = {};
 
 const mockProfessionalsCount = jest.fn();
 
+// ─── Identificadores públicos ficticios (UUID v4) ─────────────────────────────
+const CATEGORY_REFERENCE_ID = 'd3b07384-d9a0-4c9b-8a1e-5f2c6b7e8a91';
+const PROFESSIONAL_REFERENCE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
 const mockPrisma = {
   extended: {
     staffMembers: { findMany: mockStaffFindMany },
@@ -93,12 +97,15 @@ describe('ProfessionalsDbService', () => {
 
   // ─── create ──────────────────────────────────────────────────────────────
   describe('create', () => {
-    const dto = { categoryId: 1, bio: 'Electricista certificado' } as never;
+    const dto = {
+      categoryReferenceId: CATEGORY_REFERENCE_ID,
+      bio: 'Electricista certificado',
+    } as never;
 
     it('debe crear y retornar el nuevo perfil profesional cuando todos los datos son válidos', async () => {
       // Arrange
       const user = { id: 5 };
-      const category = { id: 1, name: 'Electricidad' };
+      const category = { id: 1 };
       const created = { id: 10, userId: 5, status: ProfessionalStatus.PENDING };
       mockUsersFindUnique.mockResolvedValue(user);
       mockProfessionalsFindUnique.mockResolvedValue(null);
@@ -110,8 +117,14 @@ describe('ProfessionalsDbService', () => {
 
       // Assert
       expect(result).toEqual(created);
+      expect(mockCategoryFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: CATEGORY_REFERENCE_ID },
+        select: { id: true },
+      });
       expect(mockProfessionalsCreate).toHaveBeenCalledWith({
         data: expect.objectContaining({
+          bio: 'Electricista certificado',
+          categoryId: 1,
           userId: 5,
           status: ProfessionalStatus.PENDING,
           isAvailable: false,
@@ -146,6 +159,84 @@ describe('ProfessionalsDbService', () => {
 
       // Act & Assert
       await expect(service.create(dto, 5)).rejects.toThrow(BadRequestException);
+      expect(mockProfessionalsCreate).not.toHaveBeenCalled();
+    });
+
+    it('no debe guardar el referenceId de la categoría como columna del profesional', async () => {
+      // Arrange
+      mockUsersFindUnique.mockResolvedValue({ id: 5 });
+      mockProfessionalsFindUnique.mockResolvedValue(null);
+      mockCategoryFindUnique.mockResolvedValue({ id: 1 });
+      mockProfessionalsCreate.mockResolvedValue({ id: 10 });
+
+      // Act
+      await service.create(dto, 5);
+
+      // Assert
+      const [createArgs] = mockProfessionalsCreate.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ];
+      expect(createArgs.data).not.toHaveProperty('categoryReferenceId');
+    });
+  });
+
+  // ─── findCategoryIdByReferenceId ─────────────────────────────────────────
+  describe('findCategoryIdByReferenceId', () => {
+    it('debe retornar el id interno de la categoría cuando el referenceId existe', async () => {
+      // Arrange
+      mockCategoryFindUnique.mockResolvedValue({ id: 4 });
+
+      // Act
+      const result = await service.findCategoryIdByReferenceId(
+        CATEGORY_REFERENCE_ID,
+      );
+
+      // Assert
+      expect(result).toBe(4);
+      expect(mockCategoryFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: CATEGORY_REFERENCE_ID },
+        select: { id: true },
+      });
+    });
+
+    it('debe lanzar BadRequestException cuando el referenceId de la categoría no existe', async () => {
+      // Arrange
+      mockCategoryFindUnique.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.findCategoryIdByReferenceId(CATEGORY_REFERENCE_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── findIdByReferenceId ─────────────────────────────────────────────────
+  describe('findIdByReferenceId', () => {
+    it('debe retornar el id interno del profesional cuando el referenceId existe', async () => {
+      // Arrange
+      mockProfessionalsFindUnique.mockResolvedValue({ id: 12 });
+
+      // Act
+      const result = await service.findIdByReferenceId(
+        PROFESSIONAL_REFERENCE_ID,
+      );
+
+      // Assert
+      expect(result).toBe(12);
+      expect(mockProfessionalsFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: PROFESSIONAL_REFERENCE_ID },
+        select: { id: true },
+      });
+    });
+
+    it('debe lanzar NotFoundException cuando el profesional no existe', async () => {
+      // Arrange
+      mockProfessionalsFindUnique.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.findIdByReferenceId(PROFESSIONAL_REFERENCE_ID),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -234,7 +325,7 @@ describe('ProfessionalsDbService', () => {
       };
       mockPaginate.mockResolvedValue(paginatedResult);
       const filters = {
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         isAvailable: true,
         minRating: 4.0,
         maxPrice: 500,
@@ -250,7 +341,7 @@ describe('ProfessionalsDbService', () => {
         query,
         expect.objectContaining({
           where: expect.objectContaining({
-            categoryId: 2,
+            category: { referenceId: CATEGORY_REFERENCE_ID },
             isAvailable: true,
             averageRating: { gte: 4.0 },
             hourlyRate: { lte: 500 },
@@ -349,7 +440,7 @@ describe('ProfessionalsDbService', () => {
 
       // Act
       const result = await service.findAllForExport({
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
         isAvailable: true,
       });
 
@@ -358,7 +449,7 @@ describe('ProfessionalsDbService', () => {
       expect(mockProfessionalsFindMany).toHaveBeenCalledWith({
         where: expect.objectContaining({
           isActive: true,
-          categoryId: 2,
+          category: { referenceId: CATEGORY_REFERENCE_ID },
           isAvailable: true,
         }) as unknown,
         include: professionalWithRelationsInclude,
@@ -397,12 +488,14 @@ describe('ProfessionalsDbService', () => {
       mockProfessionalsFindMany.mockResolvedValue([]);
 
       // Act
-      await service.findNearby(-25.28, -57.63, 10, 3);
+      await service.findNearby(-25.28, -57.63, 10, CATEGORY_REFERENCE_ID);
 
       // Assert
       expect(mockProfessionalsFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ categoryId: 3 }) as unknown,
+          where: expect.objectContaining({
+            category: { referenceId: CATEGORY_REFERENCE_ID },
+          }) as unknown,
         }),
       );
     });
@@ -917,11 +1010,15 @@ describe('ProfessionalsDbService', () => {
       mockProfessionalsFindMany.mockResolvedValue([]);
 
       // Act
-      await service.getTopRated(2, 5);
+      await service.getTopRated(CATEGORY_REFERENCE_ID, 5);
 
       // Assert
       expect(mockProfessionalsFindMany).toHaveBeenCalledWith({
-        where: { isActive: true, averageRating: { gt: 0 }, categoryId: 2 },
+        where: {
+          isActive: true,
+          averageRating: { gt: 0 },
+          category: { referenceId: CATEGORY_REFERENCE_ID },
+        },
         include: professionalWithRelationsInclude,
         orderBy: [{ averageRating: 'desc' }, { totalServices: 'desc' }],
         take: 5,

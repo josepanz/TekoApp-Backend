@@ -3,12 +3,14 @@ import { AdminUsersRolesApiController } from './admin-users-roles-api.controller
 import { RolesApiService } from '../services/roles-permission-api.service';
 import { JwtAuthGuard } from '../../../modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../modules/auth/guards/permissions.guard';
-import { AssignRolesToUserRequestDTO } from '@api/roles-permission/dtos/request/assign-roles-to-user.request.dto';
-import { AssignPermissionsToUserRequestDTO } from '@api/roles-permission/dtos/request/assign-permissions-to-user.request.dto';
 
 const mockAssignRolesToUser = jest.fn();
 const mockGetUserWithRoles = jest.fn();
 const mockAssignPermissionsToUser = jest.fn();
+
+const USER_REF = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+const OTHER_USER_REF = '3d6f4a2b-1c8e-4b7a-9f0d-2e5c7a9b1d3f';
+const ROLE_REF = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
 
 describe('AdminUsersRolesApiController', () => {
   let controller: AdminUsersRolesApiController;
@@ -43,53 +45,60 @@ describe('AdminUsersRolesApiController', () => {
   describe('assignRolesToUser', () => {
     it('debería asignar roles al usuario y retornar el resultado de la asignación', async () => {
       // Arrange
-      const paramDTO = { userId: 10 };
-      const dto = { roleIds: [1, 2, 3] };
-      const expected = { userId: 10, roles: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+      const paramDTO = { userReferenceId: USER_REF };
+      const dto = { roles: [{ referenceId: ROLE_REF }] };
+      const expected = {
+        userReferenceId: USER_REF,
+        roles: [{ referenceId: ROLE_REF }],
+      };
       mockAssignRolesToUser.mockResolvedValue(expected);
 
       // Act
       const result = await controller.assignRolesToUser(
         paramDTO,
-        dto as unknown as AssignRolesToUserRequestDTO,
+        dto,
         'staff-ref',
       );
 
       // Assert
       expect(result).toEqual(expected);
       expect(mockAssignRolesToUser).toHaveBeenCalledTimes(1);
-      expect(mockAssignRolesToUser).toHaveBeenCalledWith(10, dto, 'staff-ref');
+      expect(mockAssignRolesToUser).toHaveBeenCalledWith(
+        USER_REF,
+        dto,
+        'staff-ref',
+      );
     });
 
-    it('debería extraer el userId del paramDTO y delegarlo al servicio', async () => {
+    it('debería extraer el userReferenceId del paramDTO y delegarlo al servicio', async () => {
       // Arrange
-      const paramDTO = { userId: 99 };
-      const dto = { roleIds: [5] };
+      const paramDTO = { userReferenceId: OTHER_USER_REF };
+      const dto = { roles: [{ referenceId: ROLE_REF }] };
       mockAssignRolesToUser.mockResolvedValue({
-        userId: 99,
-        roles: [{ id: 5 }],
+        userReferenceId: OTHER_USER_REF,
+        roles: [{ referenceId: ROLE_REF }],
       });
 
       // Act
-      await controller.assignRolesToUser(
-        paramDTO,
-        dto as unknown as AssignRolesToUserRequestDTO,
-        'staff-ref',
-      );
+      await controller.assignRolesToUser(paramDTO, dto, 'staff-ref');
 
       // Assert
-      expect(mockAssignRolesToUser).toHaveBeenCalledWith(99, dto, 'staff-ref');
+      expect(mockAssignRolesToUser).toHaveBeenCalledWith(
+        OTHER_USER_REF,
+        dto,
+        'staff-ref',
+      );
     });
   });
 
   describe('getUserWithRoles', () => {
     it('debería retornar el usuario con sus roles asignados', async () => {
       // Arrange
-      const paramDTO = { userId: 7 };
+      const paramDTO = { userReferenceId: USER_REF };
       const expected = {
-        id: 7,
+        userReferenceId: USER_REF,
         email: 'usuario@test.com',
-        roles: [{ id: 1, name: 'Admin' }],
+        roles: [{ referenceId: ROLE_REF, name: 'Admin' }],
       };
       mockGetUserWithRoles.mockResolvedValue(expected);
 
@@ -99,34 +108,42 @@ describe('AdminUsersRolesApiController', () => {
       // Assert
       expect(result).toEqual(expected);
       expect(mockGetUserWithRoles).toHaveBeenCalledTimes(1);
-      expect(mockGetUserWithRoles).toHaveBeenCalledWith(7);
+      expect(mockGetUserWithRoles).toHaveBeenCalledWith(USER_REF);
     });
 
-    it('debería pasar el userId al servicio correctamente', async () => {
+    it('debería pasar el userReferenceId al servicio correctamente', async () => {
       // Arrange
-      const paramDTO = { userId: 15 };
-      mockGetUserWithRoles.mockResolvedValue({ id: 15, roles: [] });
+      const paramDTO = { userReferenceId: OTHER_USER_REF };
+      mockGetUserWithRoles.mockResolvedValue({
+        userReferenceId: OTHER_USER_REF,
+        roles: [],
+      });
 
       // Act
       await controller.getUserWithRoles(paramDTO);
 
       // Assert
-      expect(mockGetUserWithRoles).toHaveBeenCalledWith(15);
+      expect(mockGetUserWithRoles).toHaveBeenCalledWith(OTHER_USER_REF);
     });
   });
 
   describe('assignPermissionsToUser', () => {
     it('debería asignar permisos al usuario y retornar el resultado de la asignación', async () => {
       // Arrange
-      const paramDTO = { userId: 20 };
-      const dto = { permissionIds: [100, 200] };
-      const expected = { userId: 20, permissions: [{ id: 100 }, { id: 200 }] };
+      const paramDTO = { userReferenceId: USER_REF };
+      const dto = {
+        permissions: [{ name: 'reports:export' }, { name: 'analytics:read' }],
+      };
+      const expected = {
+        userReferenceId: USER_REF,
+        permissions: [{ name: 'reports:export' }, { name: 'analytics:read' }],
+      };
       mockAssignPermissionsToUser.mockResolvedValue(expected);
 
       // Act
       const result = await controller.assignPermissionsToUser(
         paramDTO,
-        dto as unknown as AssignPermissionsToUserRequestDTO,
+        dto,
         'staff-ref',
       );
 
@@ -134,31 +151,27 @@ describe('AdminUsersRolesApiController', () => {
       expect(result).toEqual(expected);
       expect(mockAssignPermissionsToUser).toHaveBeenCalledTimes(1);
       expect(mockAssignPermissionsToUser).toHaveBeenCalledWith(
-        20,
+        USER_REF,
         dto,
         'staff-ref',
       );
     });
 
-    it('debería extraer el userId del paramDTO al asignar permisos', async () => {
+    it('debería extraer el userReferenceId del paramDTO al asignar permisos', async () => {
       // Arrange
-      const paramDTO = { userId: 55 };
-      const dto = { permissionIds: [301] };
+      const paramDTO = { userReferenceId: OTHER_USER_REF };
+      const dto = { permissions: [{ name: 'reports:export' }] };
       mockAssignPermissionsToUser.mockResolvedValue({
-        userId: 55,
-        permissions: [{ id: 301 }],
+        userReferenceId: OTHER_USER_REF,
+        permissions: [{ name: 'reports:export' }],
       });
 
       // Act
-      await controller.assignPermissionsToUser(
-        paramDTO,
-        dto as unknown as AssignPermissionsToUserRequestDTO,
-        'staff-ref',
-      );
+      await controller.assignPermissionsToUser(paramDTO, dto, 'staff-ref');
 
       // Assert
       expect(mockAssignPermissionsToUser).toHaveBeenCalledWith(
-        55,
+        OTHER_USER_REF,
         dto,
         'staff-ref',
       );

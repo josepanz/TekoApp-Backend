@@ -14,14 +14,14 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function newBudgetService(
   http: Http,
   clientToken: string,
-  categoryId: number,
+  categoryRef: string,
   serviceTypeId: number,
   extra: Record<string, unknown> = {},
 ) {
   const res = await createService(
     http,
     clientToken,
-    categoryId,
+    categoryRef,
     serviceTypeId,
     {
       hourlyRate: undefined,
@@ -98,13 +98,13 @@ export async function serviceWithBudget(
   http: Http,
   clientToken: string,
   pro: ApprovedPro,
-  categoryId: number,
+  categoryRef: string,
   serviceTypeId: number,
 ) {
   const svc = await newBudgetService(
     http,
     clientToken,
-    categoryId,
+    categoryRef,
     serviceTypeId,
   );
   const offer = await makeOffer(http, svc.referenceId, pro.token);
@@ -176,7 +176,7 @@ export async function completedService(
   http: Http,
   clientToken: string,
   pro: ApprovedPro,
-  categoryId: number,
+  categoryRef: string,
   serviceTypeId: number,
   price = 100000,
 ) {
@@ -185,7 +185,7 @@ export async function completedService(
   const svc = await newBudgetService(
     http,
     clientToken,
-    categoryId,
+    categoryRef,
     serviceTypeId,
     { fixedPrice: price },
   );
