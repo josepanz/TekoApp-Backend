@@ -1,3 +1,7 @@
+## 2.1.0-develop.41 (2027-01-02)
+
+* docs(roadmap): cierra S0 con inventario, clasificación de datos y estándar objetivo (#113) ([ea6192d](https://github.com/tekoapp/TekoApp-Backend/commit/ea6192d)), closes [#113](https://github.com/tekoapp/TekoApp-Backend/issues/113)
+
 ## 2.1.0-develop.40 (2027-01-01)
 
 * fix(deps): actualizar minimatch y glob por alertas de Dependabot (#112) ([8573fc4](https://github.com/tekoapp/TekoApp-Backend/commit/8573fc4)), closes [#112](https://github.com/tekoapp/TekoApp-Backend/issues/112)
