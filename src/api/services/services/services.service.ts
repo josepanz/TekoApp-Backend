@@ -14,6 +14,7 @@ import {
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
 import { ServiceProgressDbService } from '@modules/service-progress-db/services/service-progress-db.service';
 import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.service';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
@@ -59,7 +60,23 @@ export class ServicesService {
     private readonly serviceProgressDb: ServiceProgressDbService,
     private readonly budgetsDb: BudgetsDbService,
     private readonly notificationsService: NotificationsService,
+    private readonly storageAccessDb: StorageAccessDbService,
   ) {}
+
+  /** Las fotos se adjuntan por key: solo subidas propias nuevas (ver `findNonAttachableImageKeys`). */
+  private async assertAttachableImages(
+    images: string[] | undefined,
+    alreadyAttached: string[] = [],
+  ): Promise<void> {
+    if (!images?.length) return;
+    const rejected = await this.storageAccessDb.findNonAttachableImageKeys(
+      images,
+      alreadyAttached,
+    );
+    if (rejected.length > 0) {
+      throw new BadRequestException(t('uploads.IMAGE_KEY_NOT_ATTACHABLE'));
+    }
+  }
 
   /**
    * Resuelve el UUID público (referenceId, recibido en la URL) a la entidad completa con su PK
@@ -142,6 +159,7 @@ export class ServicesService {
     const category = await this.db.findCategoryById(dto.categoryId);
     if (!category)
       throw new NotFoundException(t('services.CATEGORY_NOT_FOUND'));
+    await this.assertAttachableImages(dto.images);
 
     const created = await this.db.createService({
       userId,
@@ -241,7 +259,17 @@ export class ServicesService {
   ): Promise<ServiceDetailResponseDTO> {
     const service = await this.getServiceEntityByRef(id);
     await this.assertCanViewService(service, viewer);
-    return mapServiceToResponse(service);
+    if (this.isAdmin(viewer) || service.userId === viewer.id) {
+      return mapServiceToResponse(service);
+    }
+    // Un profesional solo ve su propia oferta, igual que en GET /services/:id/requests (DEF-BE-053).
+    const professional = await this.findOperatingProfessional(viewer);
+    return mapServiceToResponse({
+      ...service,
+      requests: (service.requests ?? []).filter(
+        (r) => professional !== null && r.professionalId === professional.id,
+      ),
+    });
   }
 
   /** Respuesta de un servicio ya autorizado por la operación que lo llama (sin chequeo de lectura). */
@@ -274,6 +302,7 @@ export class ServicesService {
     if (!CANCELLABLE.has(service.status)) {
       throw new ConflictException(t('services.CANNOT_UPDATE_IN_STATUS'));
     }
+    await this.assertAttachableImages(dto.images, service.images);
 
     const updatedCount = await this.db.updateServiceConditional(
       service.id,
@@ -620,7 +649,9 @@ export class ServicesService {
       where.userId = userId;
     } else if (role === 'professional') {
       const professional = await this.db.findProfessionalByUserId(userId);
-      if (professional) where.professionalId = professional.id;
+      // Sin perfil profesional no hay servicios asignados: nunca se consulta sin filtro.
+      if (!professional) return [];
+      where.professionalId = professional.id;
     } else {
       const professional = await this.db.findProfessionalByUserId(userId);
       where.OR = [

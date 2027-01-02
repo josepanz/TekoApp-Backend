@@ -41,9 +41,32 @@ export type StorageKeyOwner =
  * key figura en un documento/portafolio/avatar/contrato, solo rigen las reglas de ese registro, aunque
  * alguien la haya adjuntado también a un servicio o a una entrada de bitácora (key forjada).
  */
+/** Forma de las keys que genera `POST /uploads/image` (16 hex + extensión opcional, sin carpetas). */
+const ATTACHABLE_IMAGE_KEY = /^[0-9a-f]{16}(\.[A-Za-z0-9]{1,10})?$/;
+
 @Injectable()
 export class StorageAccessDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
+
+  /**
+   * Keys de fotos que NO se pueden adjuntar a un servicio o a una entrada de bitácora: las que no
+   * tienen la forma de una subida de `POST /uploads/image` o que ya referencia otro registro (el
+   * acceso a un archivo se decide por el registro que lo referencia). `alreadyAttached` son las keys
+   * que el mismo registro ya tenía y se pueden conservar.
+   */
+  async findNonAttachableImageKeys(
+    keys: string[],
+    alreadyAttached: string[] = [],
+  ): Promise<string[]> {
+    const rejected: string[] = [];
+    for (const key of new Set(keys)) {
+      if (alreadyAttached.includes(key)) continue;
+      if (!ATTACHABLE_IMAGE_KEY.test(key) || (await this.findOwnerByKey(key))) {
+        rejected.push(key);
+      }
+    }
+    return rejected;
+  }
 
   async findOwnerByKey(key: string): Promise<StorageKeyOwner | null> {
     const db = this.prisma.extended;

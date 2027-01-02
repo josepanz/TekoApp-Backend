@@ -15,7 +15,8 @@ Marcado contra el código, los workflows y la configuración de GitHub de los tr
   límites de peticiones, MFA, sesiones y dispositivos, clientes de máquina) y la promoción
   `develop` → `qa` → `master`.
 - **Pendiente:** inventario y estándar de S0; en S1, SonarQube, `dependabot_security_updates`,
-  `osv-scanner` en Web, DAST y MobSF; la revisión manual de S2; S3 a S5; W5 a W7; SIFEN, legal y
+  `osv-scanner` en Web, DAST y MobSF; la revisión manual de S2 (de A01 ya están la matriz y los
+  e2e por dominio); S3 a S5; W5 a W7; SIFEN, legal y
   Dinelco real.
 - **Al final (decisión de José):** lo propio de Mobile que falta y lo que depende de Google y Apple.
 
@@ -126,10 +127,12 @@ Inventario y clasificación guardados fuera de los repos (son públicos).
 Opus audita contra el código; un hallazgo por tarea.
 
 - [ ] **A01 / API1 / API5 — Control de acceso e IDOR**
-  - [ ] Matriz endpoint × rol × dueño: cada endpoint con `referenceId` probado con otro usuario,
-    otro rol y sin token. Se espera 403 o 404, nunca datos ajenos.
-  - [ ] Test e2e de IDOR negativo por dominio: servicios, pagos, presupuestos, contratos, disputas,
-    archivos, documentos, ratings y propinas.
+  - [x] Matriz endpoint × rol × dueño: cada endpoint con `referenceId` probado con otro usuario,
+    otro rol y sin token. Se espera 403 o 404, nunca datos ajenos. (2027-01-01; la matriz queda
+    fuera de los repos. Los campos que exponen las respuestas siguen en API3.)
+  - [x] Test e2e de IDOR negativo por dominio: servicios, pagos, presupuestos, contratos, disputas,
+    archivos, documentos, ratings y propinas. (2027-01-01; se suman promociones, notificaciones y
+    tokens de dispositivo en `test/e2e-real/idor-dominios.e2e-real-spec.ts`.)
   - [ ] Ningún endpoint resuelve por `id` interno ni acepta un `userId` o `professionalId` del
     cliente sin validar dueño.
   - [x] Los WebSockets validan el JWT y la pertenencia a la sala.

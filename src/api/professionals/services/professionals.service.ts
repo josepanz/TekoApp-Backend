@@ -136,6 +136,23 @@ export class ProfessionalsService {
     }
   }
 
+  /**
+   * Servicios (con datos de los clientes) e ingresos del profesional: solo el propio profesional o
+   * quien gestiona profesionales. Al resto se le responde 404, igual que a un perfil no visible.
+   */
+  private assertOwnerOrManager(
+    professional: { userId: number },
+    viewer: IUserDataOnJwt,
+  ): void {
+    if (
+      this.canSeeAllProfessionals(viewer) ||
+      professional.userId === viewer.id
+    ) {
+      return;
+    }
+    throw new NotFoundException(t('professionals.NOT_FOUND'));
+  }
+
   async registerProfessional(
     dto: CreateProfessionalRequestDTO,
     userId: number,
@@ -342,10 +359,9 @@ export class ProfessionalsService {
     query: GetProfessionalServicesQueryDTO,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalServicesListResponseDTO> {
-    await this.assertProfessionalVisible(
-      await this.professionalsDb.findById(id),
-      viewer,
-    );
+    const professional = await this.professionalsDb.findById(id);
+    await this.assertProfessionalVisible(professional, viewer);
+    this.assertOwnerOrManager(professional, viewer);
     const result = await this.professionalsDb.findServices(
       id,
       query as unknown as PaginationQueryDTO & Record<string, unknown>,
@@ -392,10 +408,9 @@ export class ProfessionalsService {
     id: number,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalStatsResponseDTO> {
-    await this.assertProfessionalVisible(
-      await this.professionalsDb.findById(id),
-      viewer,
-    );
+    const professional = await this.professionalsDb.findById(id);
+    await this.assertProfessionalVisible(professional, viewer);
+    this.assertOwnerOrManager(professional, viewer);
     return this.professionalsDb.getStats(id);
   }
 

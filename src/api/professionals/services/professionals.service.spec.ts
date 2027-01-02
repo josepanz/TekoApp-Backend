@@ -5,6 +5,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { ProfessionalsService } from './professionals.service';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
 import { ProfessionalPositionDbService } from '@modules/professional-position-db/services/professional-position-db.service';
@@ -576,12 +577,38 @@ describe('ProfessionalsService', () => {
       const result = await service.getProfessionalServices(
         1,
         query as never,
-        fakeUser(),
+        fakeUser({ id: mockProfessional.userId }),
       );
 
       // Assert
       expect(mockFindServices).toHaveBeenCalledWith(1, query, query.status);
       expect(result).toEqual(mockResult);
+    });
+
+    it('debe permitir el listado a quien gestiona profesionales', async () => {
+      // Arrange
+      mockFindServices.mockResolvedValue({ data: [], pagination: {} });
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalServices(
+          1,
+          {} as never,
+          fakeUser({ id: 99, permissions: [PERMISSIONS.ADMIN.ALL] }),
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalServices(1, {} as never, fakeUser({ id: 99 })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindServices).not.toHaveBeenCalled();
     });
   });
 
@@ -729,11 +756,25 @@ describe('ProfessionalsService', () => {
       mockFindById.mockResolvedValue(mockProfessional);
 
       // Act
-      const result = await service.getProfessionalStats(1, fakeUser());
+      const result = await service.getProfessionalStats(
+        1,
+        fakeUser({ id: mockProfessional.userId }),
+      );
 
       // Assert
       expect(mockGetStats).toHaveBeenCalledWith(1);
       expect(result).toEqual(mockStats);
+    });
+
+    it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalStats(1, fakeUser({ id: 99 })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockGetStats).not.toHaveBeenCalled();
     });
   });
 

@@ -1,3 +1,4 @@
+import { StorageAccessDbModule } from '@modules/storage-access-db/storage-access-db.module';
 import { Module } from '@nestjs/common';
 import { ServicesDbModule } from '@modules/services-db/services-db.module';
 import { ServiceProgressDbModule } from '@modules/service-progress-db/service-progress-db.module';
@@ -19,6 +20,7 @@ import { ServicesService } from './services/services.service';
     NotificationsApiModule,
     LegalConsentsDbModule,
     CaptchaModule,
+    StorageAccessDbModule,
   ],
   controllers: [ServicesController],
   providers: [ServicesService, UserRateLimitGuard],

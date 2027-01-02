@@ -1,3 +1,4 @@
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
@@ -17,6 +18,7 @@ import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.servic
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 
+const mockFindNonAttachable = jest.fn().mockResolvedValue([]);
 const mockFindCategoryById = jest.fn();
 const mockCreateService = jest.fn();
 const mockFindManyWithCount = jest.fn();
@@ -115,6 +117,10 @@ describe('ServicesService', () => {
           provide: NotificationsService,
           useValue: { create: mockNotificationsCreate },
         },
+        {
+          provide: StorageAccessDbService,
+          useValue: { findNonAttachableImageKeys: mockFindNonAttachable },
+        },
       ],
     }).compile();
 
@@ -143,6 +149,25 @@ describe('ServicesService', () => {
       expect(mockCreateService).toHaveBeenCalled();
       expect(result.id).toBe(SERVICE_PK);
       expect(result.referenceId).toBe(SERVICE_REF);
+    });
+
+    it('debe lanzar BadRequestException y no crear cuando una foto no es una subida adjuntable', async () => {
+      // Arrange
+      const dto = {
+        categoryId: 2,
+        title: 'Reparación',
+        images: ['onboarding/merchants/otro/1/doc.jpg'],
+      } as never;
+      mockFindCategoryById.mockResolvedValue(mockCategory);
+      mockFindNonAttachable.mockResolvedValueOnce([
+        'onboarding/merchants/otro/1/doc.jpg',
+      ]);
+
+      // Act & Assert
+      await expect(service.createService(dto, 1)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockCreateService).not.toHaveBeenCalled();
     });
 
     it('debe lanzar NotFoundException cuando la categoría no existe', async () => {
@@ -305,6 +330,33 @@ describe('ServicesService', () => {
       await expect(
         service.getServiceById(SERVICE_REF, { id: 10, permissions: [] }),
       ).resolves.toBeDefined();
+    });
+
+    it('debe mostrarle a un profesional solo su propia oferta; el cliente dueño las ve todas', async () => {
+      // Arrange
+      const requests = [
+        { id: 1, referenceId: 'r1', professionalId: mockProfessional.id },
+        { id: 2, referenceId: 'r2', professionalId: 444 },
+      ];
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        requests,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const asPro = (await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      })) as unknown as { requests: { referenceId: string }[] };
+      const asOwner = (await service.getServiceById(
+        SERVICE_REF,
+        OWNER,
+      )) as unknown as { requests: unknown[] };
+
+      // Assert
+      expect(asPro.requests.map((r) => r.referenceId)).toEqual(['r1']);
+      expect(asOwner.requests).toHaveLength(2);
     });
 
     it('debe rechazar a un profesional ajeno cuando el servicio ya no está PENDING', async () => {
@@ -1183,6 +1235,18 @@ describe('ServicesService', () => {
 
       // Assert
       expect(mockFindProfessionalByUserId).toHaveBeenCalledWith(10);
+    });
+
+    it('debe devolver una lista vacía sin consultar cuando role=professional y no hay perfil profesional', async () => {
+      // Arrange
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act
+      const result = await service.getMyServices(1, undefined, 'professional');
+
+      // Assert
+      expect(result).toEqual([]);
+      expect(mockFindMyServices).not.toHaveBeenCalled();
     });
 
     it('debe aplicar filtro de status cuando se provee', async () => {
