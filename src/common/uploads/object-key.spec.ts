@@ -15,9 +15,9 @@ describe('object-key', () => {
     expect(safeExtension(undefined)).toBe('');
   });
 
-  it('el nombre es aleatorio (32 hex) y nunca incluye el nombre original ni carpetas', () => {
+  it('el nombre es aleatorio (16 hex) y nunca incluye el nombre original ni carpetas', () => {
     const name = buildObjectName('../../otro/documento.PDF');
-    expect(name).toMatch(/^[a-f0-9]{32}\.pdf$/);
+    expect(name).toMatch(/^[a-f0-9]{16}\.pdf$/);
     expect(buildObjectName('x.pdf')).not.toBe(buildObjectName('x.pdf'));
   });
 });

@@ -4,8 +4,8 @@ import { extname } from 'path';
 /** Extensión aceptada en la clave: punto + 1 a 10 letras o dígitos. */
 const SAFE_EXTENSION = /^\.[a-z0-9]{1,10}$/;
 
-/** Bytes aleatorios del nombre (128 bits, hex). */
-const NAME_BYTES = 16;
+/** Bytes aleatorios del nombre (64 bits de crypto, 16 hex: el formato que validan avatar y adjuntos). */
+const NAME_BYTES = 8;
 
 /**
  * Extensión del nombre original en minúsculas, o vacía si trae otros caracteres. El nombre que
