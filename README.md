@@ -787,6 +787,8 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `SEARCH_RATE_LIMIT_MAX` / `LISTING_RATE_LIMIT_MAX` | 30 / 60 | Peticiones por minuto e IP a búsquedas y a catálogos/listados |
 | `SERVICE_CREATE_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Altas de servicio por usuario |
 | `SERVICE_ACCEPT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 30 / 60 | Aceptar un servicio o responder una solicitud, por usuario |
+| `USER_GLOBAL_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 300 / 15 | Cupo global por usuario autenticado, en todas las rutas |
+| `ADMIN_EXPORT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Exportaciones CSV del staff, por usuario |
 | `CAPTCHA_SITEVERIFY_URL` / `CAPTCHA_SECRET` | vacío (obligatorias si no es `off`) | `POST {issuer}/captcha/v1/siteverify` de guardian y la secreta del sitio |
 | `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
 | `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |

@@ -8,6 +8,8 @@ import { IDownloadResponse } from '@core/interceptors/file-download.interceptor'
 import { AdminProfessionalsExportController } from './admin-professionals-export.controller';
 import { ProfessionalsService } from '../services/professionals.service';
 import { GetProfessionalsListQueryDTO } from '../dtos/request';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
+import { USER_RATE_LIMIT_KEY } from '@common/decorators/user-rate-limit.decorator';
 
 const mockExportToCsv = jest.fn();
 
@@ -28,6 +30,8 @@ describe('AdminProfessionalsExportController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .overrideGuard(PermissionsGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(UserRateLimitGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
     controller = module.get<AdminProfessionalsExportController>(
@@ -38,6 +42,15 @@ describe('AdminProfessionalsExportController', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('export', () => {
+    it('tiene el límite por usuario de exportaciones (admin-export)', () => {
+      const name = new Reflector().get<string>(
+        USER_RATE_LIMIT_KEY,
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata
+        controller.export,
+      );
+      expect(name).toBe('admin-export');
+    });
+
     it('debe requerir el permiso de verificación de profesionales o admin:all', () => {
       // Arrange & Act
       const requiredPermissions = new Reflector().get<string[]>(
