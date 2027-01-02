@@ -1,3 +1,8 @@
+## 2.1.0-develop.42 (2027-01-02)
+
+* fix(api): respuestas con campos explícitos en profesionales y marketplace (S2-API3) (#115) ([4a7716f](https://github.com/tekoapp/TekoApp-Backend/commit/4a7716f)), closes [#115](https://github.com/tekoapp/TekoApp-Backend/issues/115)
+* test(security): matriz de accesos por dueño y e2e negativos por dominio (S2-A01) (#114) ([06d0d0c](https://github.com/tekoapp/TekoApp-Backend/commit/06d0d0c)), closes [#114](https://github.com/tekoapp/TekoApp-Backend/issues/114)
+
 ## 2.1.0-develop.41 (2027-01-02)
 
 * docs(roadmap): cierra S0 con inventario, clasificación de datos y estándar objetivo (#113) ([ea6192d](https://github.com/tekoapp/TekoApp-Backend/commit/ea6192d)), closes [#113](https://github.com/tekoapp/TekoApp-Backend/issues/113)
