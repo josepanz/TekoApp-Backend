@@ -4,12 +4,18 @@ metadata:
   name: ingress-tekoapp-backend
   namespace: default
   annotations:
+    # Solo HTTPS: HTTP redirige y el certificado sale del secreto de tls.
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: "10m"
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - qa-tekoapp.com.py
+      secretName: tekoapp-backend-tls
   rules:
     - host: qa-tekoapp.com.py
       http:
