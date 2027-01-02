@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -55,6 +56,10 @@ const mockService = {
   status: ServiceStatus.PENDING,
   hourlyRate: null,
   startedAt: null,
+  latitude: -25.2637,
+  longitude: -57.5759,
+  address: 'Av. España 1234, Villa Morra, Asunción',
+  images: [],
   category: { requiresProgressLog: false },
 };
 
@@ -120,6 +125,10 @@ describe('ServicesService', () => {
         {
           provide: StorageAccessDbService,
           useValue: { findNonAttachableImageKeys: mockFindNonAttachable },
+        },
+        {
+          provide: ConfigService,
+          useValue: { get: () => 'secreto-de-prueba' },
         },
       ],
     }).compile();
@@ -271,6 +280,37 @@ describe('ServicesService', () => {
         expect.objectContaining({ status: ServiceStatus.PENDING }),
       );
     });
+
+    it('S2-API3: un profesional ve los cercanos en vista de marketplace; admin, completa', async () => {
+      // Arrange
+      mockFindNearby.mockResolvedValue([mockService]);
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const [asPro] = await service.getNearbyServices(
+        -25.2867,
+        -57.647,
+        10,
+        undefined,
+        {
+          id: 10,
+          permissions: [],
+        },
+      );
+      const [asAdmin] = await service.getNearbyServices(
+        -25.2867,
+        -57.647,
+        10,
+        undefined,
+        ADMIN,
+      );
+
+      // Assert
+      expect(asPro.isLocationApproximate).toBe(true);
+      expect(asPro.address).toBe('Villa Morra, Asunción');
+      expect(asAdmin.isLocationApproximate).toBe(false);
+      expect(asAdmin.address).toBe(mockService.address);
+    });
   });
 
   describe('getServiceById', () => {
@@ -357,6 +397,71 @@ describe('ServicesService', () => {
       // Assert
       expect(asPro.requests.map((r) => r.referenceId)).toEqual(['r1']);
       expect(asOwner.requests).toHaveLength(2);
+    });
+
+    it('S2-API3: un profesional no asignado ve la vista de marketplace (sin contacto, dirección reducida, coordenadas aproximadas)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        users: {
+          id: 1,
+          referenceId: 'cli-ref',
+          firstName: 'Juan',
+          lastName: 'Pérez',
+          email: 'cliente@example.com',
+          phoneNumber: '+595981234567',
+          documentNumber: '1234567',
+          shareContactInfo: true,
+        },
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const asPro = await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      });
+      const asOwner = await service.getServiceById(SERVICE_REF, OWNER);
+
+      // Assert
+      expect(asPro.isLocationApproximate).toBe(true);
+      expect(asPro.address).toBe('Villa Morra, Asunción');
+      expect(asPro.latitude).not.toBe(mockService.latitude);
+      expect(Math.abs(asPro.latitude - mockService.latitude)).toBeLessThan(
+        0.0031,
+      );
+      expect(asPro.users).toEqual({
+        id: 1,
+        referenceId: 'cli-ref',
+        firstName: 'Juan',
+        lastName: 'Pérez',
+      });
+      expect(JSON.stringify(asPro)).not.toContain('1234567');
+      expect(asOwner.isLocationApproximate).toBe(false);
+      expect(asOwner.address).toBe(mockService.address);
+      expect(asOwner.latitude).toBe(mockService.latitude);
+      expect(asOwner.users.email).toBe('cliente@example.com');
+      expect(JSON.stringify(asOwner)).not.toContain('documentNumber');
+    });
+
+    it('S2-API3: el profesional asignado ve la vista completa', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.ACCEPTED,
+        professionalId: mockProfessional.id,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const result = await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      });
+
+      // Assert
+      expect(result.isLocationApproximate).toBe(false);
+      expect(result.address).toBe(mockService.address);
     });
 
     it('debe rechazar a un profesional ajeno cuando el servicio ya no está PENDING', async () => {

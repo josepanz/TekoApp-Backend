@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ServiceStatus } from '@prisma/client';
+import { ServiceRequestDetailResponseDTO } from './service-request-detail.response.dto';
 
 export class ServiceUserSummaryResponseDTO {
   @ApiProperty({ example: 1 })
@@ -11,9 +12,9 @@ export class ServiceUserSummaryResponseDTO {
   @ApiPropertyOptional({
     example: 'juan@example.com',
     description:
-      'Ausente (no `null`, la clave directamente no viaja) cuando el dueño de esta cuenta ' +
-      'desactivó `shareContactInfo` — ver services-response.helper.ts#maskContactIfNotShared. ' +
-      'Tarea 8, platform-hardening-2026-09.',
+      'Solo en la vista completa (cliente dueño, profesional asignado, admin) y si el dueño de ' +
+      'esta cuenta comparte su contacto (`shareContactInfo`). En el resto de los casos la clave ' +
+      'no viaja (no `null`). Ver services-response.helper.ts.',
   })
   email?: string;
 
@@ -38,8 +39,8 @@ export class ServiceProfessionalSummaryResponseDTO {
   @ApiProperty({ example: 'b2c3d4e5-f6a7-8901-bcde-f12345678901' })
   referenceId!: string;
 
-  @ApiProperty({ type: ServiceUserSummaryResponseDTO })
-  user!: ServiceUserSummaryResponseDTO;
+  @ApiPropertyOptional({ type: ServiceUserSummaryResponseDTO })
+  user?: ServiceUserSummaryResponseDTO;
 }
 
 export class ServiceCategorySummaryResponseDTO {
@@ -109,14 +110,34 @@ export class ServiceDetailResponseDTO {
   @ApiPropertyOptional({ example: 100000 })
   finalAmount?: number | null;
 
-  @ApiProperty({ example: -25.2637 })
+  @ApiProperty({
+    example: -25.2637,
+    description:
+      'Exacta para el cliente dueño, el profesional asignado y admin; aproximada (~200-300 m, ' +
+      'misma ofuscación que `/locations`) en el marketplace. Ver `isLocationApproximate`.',
+  })
   latitude!: number;
 
-  @ApiProperty({ example: -57.5759 })
+  @ApiProperty({
+    example: -57.5759,
+    description: 'Mismo criterio que `latitude`.',
+  })
   longitude!: number;
 
-  @ApiProperty({ example: 'Av. España 1234, Asunción' })
+  @ApiProperty({
+    example: 'Av. España 1234, Villa Morra, Asunción',
+    description:
+      'Completa para el cliente dueño, el profesional asignado y admin; en el marketplace, ' +
+      'reducida a barrio/ciudad (sin calle ni número).',
+  })
   address!: string;
+
+  @ApiProperty({
+    example: false,
+    description:
+      '`true` en la vista de marketplace: `latitude`/`longitude` aproximadas y `address` reducida.',
+  })
+  isLocationApproximate!: boolean;
 
   @ApiPropertyOptional({ example: 'Tocar el timbre del primer piso' })
   additionalNotes?: string | null;
@@ -153,4 +174,11 @@ export class ServiceDetailResponseDTO {
 
   @ApiPropertyOptional({ type: ServiceCategorySummaryResponseDTO })
   category?: ServiceCategorySummaryResponseDTO | null;
+
+  @ApiPropertyOptional({
+    type: [ServiceRequestDetailResponseDTO],
+    description:
+      'Solo en el detalle: el cliente dueño y admin ven todas las ofertas; un profesional, solo la suya.',
+  })
+  requests?: ServiceRequestDetailResponseDTO[];
 }
