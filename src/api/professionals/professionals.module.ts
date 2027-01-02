@@ -1,3 +1,4 @@
+import { UploadsModule } from '@api/uploads/uploads.module';
 import { Module } from '@nestjs/common';
 import { ProfessionalsDbModule } from '@modules/professionals-db/professionals-db.module';
 import { ProfessionalPositionDbModule } from '@modules/professional-position-db/professional-position-db.module';
@@ -19,6 +20,7 @@ import { LocationHistoryDbModule } from '@modules/location-history-db/location-h
     LocationHistoryDbModule,
     ReportModule,
     NotificationsApiModule,
+    UploadsModule,
   ],
   controllers: [
     ProfessionalsController,
