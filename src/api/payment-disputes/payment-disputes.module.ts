@@ -1,3 +1,4 @@
+import { StorageAccessDbModule } from '@modules/storage-access-db/storage-access-db.module';
 import { Module } from '@nestjs/common';
 import { PaymentsDbModule } from '@modules/payments-db/payments-db.module';
 import { ProfessionalsDbModule } from '@modules/professionals-db/professionals-db.module';
@@ -13,6 +14,7 @@ import { PaymentDisputesService } from './services/payment-disputes.service';
     ProfessionalsDbModule,
     PaymentDisputesDbModule,
     NotificationsApiModule,
+    StorageAccessDbModule,
   ],
   controllers: [PaymentDisputesController, AdminDisputesController],
   providers: [PaymentDisputesService],
