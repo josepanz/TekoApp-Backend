@@ -62,7 +62,7 @@ export interface RawService {
   professional?: {
     id: number;
     referenceId: string;
-    user?: RawUserContact | null;
+    user: RawUserContact;
   } | null;
   category?: {
     id: number;
@@ -217,9 +217,7 @@ export function mapServiceToResponse(
       ? {
           id: service.professional.id,
           referenceId: service.professional.referenceId,
-          ...(service.professional.user
-            ? { user: mapUserSummary(service.professional.user, isFull) }
-            : {}),
+          user: mapUserSummary(service.professional.user, isFull),
         }
       : null;
   }

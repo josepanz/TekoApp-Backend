@@ -39,8 +39,8 @@ export class ServiceProfessionalSummaryResponseDTO {
   @ApiProperty({ example: 'b2c3d4e5-f6a7-8901-bcde-f12345678901' })
   referenceId!: string;
 
-  @ApiPropertyOptional({ type: ServiceUserSummaryResponseDTO })
-  user?: ServiceUserSummaryResponseDTO;
+  @ApiProperty({ type: ServiceUserSummaryResponseDTO })
+  user!: ServiceUserSummaryResponseDTO;
 }
 
 export class ServiceCategorySummaryResponseDTO {
