@@ -332,6 +332,33 @@ describe('ServicesService', () => {
       ).resolves.toBeDefined();
     });
 
+    it('debe mostrarle a un profesional solo su propia oferta; el cliente dueño las ve todas', async () => {
+      // Arrange
+      const requests = [
+        { id: 1, referenceId: 'r1', professionalId: mockProfessional.id },
+        { id: 2, referenceId: 'r2', professionalId: 444 },
+      ];
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        requests,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const asPro = (await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      })) as unknown as { requests: { referenceId: string }[] };
+      const asOwner = (await service.getServiceById(
+        SERVICE_REF,
+        OWNER,
+      )) as unknown as { requests: unknown[] };
+
+      // Assert
+      expect(asPro.requests.map((r) => r.referenceId)).toEqual(['r1']);
+      expect(asOwner.requests).toHaveLength(2);
+    });
+
     it('debe rechazar a un profesional ajeno cuando el servicio ya no está PENDING', async () => {
       // Arrange
       mockFindServiceByReferenceId.mockResolvedValue({

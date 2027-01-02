@@ -259,7 +259,17 @@ export class ServicesService {
   ): Promise<ServiceDetailResponseDTO> {
     const service = await this.getServiceEntityByRef(id);
     await this.assertCanViewService(service, viewer);
-    return mapServiceToResponse(service);
+    if (this.isAdmin(viewer) || service.userId === viewer.id) {
+      return mapServiceToResponse(service);
+    }
+    // Un profesional solo ve su propia oferta, igual que en GET /services/:id/requests (DEF-BE-053).
+    const professional = await this.findOperatingProfessional(viewer);
+    return mapServiceToResponse({
+      ...service,
+      requests: (service.requests ?? []).filter(
+        (r) => professional !== null && r.professionalId === professional.id,
+      ),
+    });
   }
 
   /** Respuesta de un servicio ya autorizado por la operación que lo llama (sin chequeo de lectura). */
