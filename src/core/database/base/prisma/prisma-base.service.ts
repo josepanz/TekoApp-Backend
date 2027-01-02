@@ -54,12 +54,4 @@ export class PrismaBaseService<T> {
   groupBy(params: unknown) {
     return this.repository.groupBy(params);
   }
-
-  rawQuery(query: string, params?: unknown[]) {
-    return this.repository.rawQuery(query, params);
-  }
-
-  rawExecute(query: string, params?: unknown[]) {
-    return this.repository.rawExecute(query, params);
-  }
 }

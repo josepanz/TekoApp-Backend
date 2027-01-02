@@ -62,12 +62,4 @@ export class PrismaBaseRepository<T> {
   async groupBy(params: unknown): Promise<unknown> {
     return await this.model.groupBy(params);
   }
-
-  async rawQuery<T = unknown>(query: string, params?: unknown[]): Promise<T[]> {
-    return await this.prisma.$queryRawUnsafe(query, ...(params || []));
-  }
-
-  async rawExecute(query: string, params?: unknown[]): Promise<unknown> {
-    return await this.prisma.$executeRawUnsafe(query, ...(params || []));
-  }
 }
