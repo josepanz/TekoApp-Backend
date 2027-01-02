@@ -122,8 +122,36 @@ Casos de la matriz endpoint × rol × dueño de la Fase S (S2, A01 / API1 / API5
 | Resultado esperado | 204 sin efecto para terceros (la fila sigue), 401 sin token; el dueño lo borra. |
 | Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `no borra el token de dispositivo de otro usuario; el dueño sí` |
 
+### CP-BE-IDOR-009 — el marketplace devuelve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas; el dueño y el asignado ven todo
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-IDOR-009 |
+| Título | el marketplace devuelve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas; el dueño y el asignado ven todo |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | Roadmap Fase S, S2 API3 (respuestas con campos explícitos), hallazgo H-05 de la matriz |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes y profesionales aprobados creados por API. |
+| Pasos | Cliente A crea una solicitud con dirección "calle número, barrio, ciudad". Profesional B la consulta en GET /services/nearby, GET /services y GET /services/:id; admin en /services/nearby; el dueño en el detalle; profesional A la acepta y la consulta; profesional B vuelve a pedir el detalle. |
+| Datos de prueba | Usuarios, servicios y tokens creados en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | Para B: `users` solo con id, referenceId, nombre y apellido; sin email, teléfono, documento ni `lastLogin`; `address` = "barrio, ciudad"; coordenadas desplazadas a menos de 0.0031° e `isLocationApproximate` true. Dueño, admin y asignado: dirección y coordenadas exactas (y contacto del cliente). B tras la asignación: 403. |
+| Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `el marketplace devuelve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas; el dueño y el asignado ven todo` |
+
+### CP-BE-IDOR-010 — el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta; el propio profesional y admin sí
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-IDOR-010 |
+| Título | el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta; el propio profesional y admin sí |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | Roadmap Fase S, S2 API3 (respuestas con campos explícitos), hallazgo H-02 de la matriz |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes y profesionales aprobados creados por API. |
+| Pasos | Profesional B fija una skill única, se marca disponible y registra una ubicación exacta. Un cliente sin servicios con él consulta GET /professionals/:id, GET /professionals (filtro por zona), /nearby y /search/skills; profesional A consulta /reference/:ref; un cliente con un servicio en curso con B pide su perfil; B pide /me; admin pide el perfil; y una llamada sin token. |
+| Datos de prueba | Usuarios, servicios y tokens creados en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | Terceros: sin `userId`; `user` solo con referenceId, nombre, apellido y avatarUrl; sin email, teléfono, documento ni campos internos; coordenadas aproximadas (`isLocationApproximate` true). Cliente con servicio en curso: contacto y ubicación exacta. Propio profesional y admin: contacto y ubicación exacta, nunca el documento. Sin token 401. |
+| Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta; el propio profesional y admin sí` |
+
 ### Pendientes (`it.todo`)
 
-- El marketplace de servicios devuelve del cliente solo nombre y avatar (DTO de respuesta, S2-API3).
 - El profesional asignado no modifica los montos acordados del servicio (reglas de edición por rol).
-- El perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta (DTO de respuesta, S2-API3).
