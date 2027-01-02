@@ -2,7 +2,7 @@
 /**
  * Suite: M5 Presupuesto multi-opción + contrato firmado (catálogo de materiales, comparar/elegir,
  * finalAmount con y sin tarifa por hora, concurrencia x20, IDOR, firma secuencial, PDF, inmutabilidad).
- * Casos: CP-BE-BUD-001..019 y CP-BE-CTR-001..013 (ver test/qa/casos/CP-BUD.md y CP-CTR.md; BUD-018/019 y CTR-013 = DEF-BE-053/054/056)
+ * Casos: CP-BE-BUD-001..019, CP-BE-BUD-028 y CP-BE-CTR-001..013 (ver test/qa/casos/CP-BUD.md y CP-CTR.md; BUD-018/019 y CTR-013 = DEF-BE-053/054/056)
  * Tipo: e2e   Prioridad: P1
  * Precondiciones: pnpm e2e:up + e2e:seed; fixtures admin, cliente_a y cliente_b. Los profesionales,
  *        servicios, ofertas y presupuestos se crean por API en cada corrida (datos únicos).
@@ -158,6 +158,46 @@ describe('M5 Presupuesto + Contrato (e2e real)', () => {
       );
       const items = (Array.isArray(list) ? list : list.data) as any[];
       expect(items.map((i) => i.referenceId)).toContain(ref);
+    });
+
+    // CP-BE-BUD-028
+    it('el catálogo de materiales devuelve solo los campos del ítem, sin identificadores internos ni auditoría', async () => {
+      const name = `Grifería E2E ${uniqueSuffix()}`;
+      const created = await http
+        .post(`${PREFIX}/admin/material-catalog`)
+        .set(bearer(admin))
+        .send({
+          categoryId,
+          name,
+          unit: 'unidad',
+          qualityTier: 'BASIC',
+          defaultPrice: 8000,
+        });
+      expect([200, 201]).toContain(created.status);
+      const list = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/material-catalog`)
+            .query({ categoryId, pageSize: 100 })
+            .set(bearer(clienteA))
+            .expect(200)
+        ).body,
+      );
+      const items = (Array.isArray(list) ? list : list.data) as any[];
+      const item = items.find((i) => i.name === name);
+      expect(Object.keys(item).sort()).toEqual(
+        [
+          'categoryId',
+          'countryId',
+          'defaultPrice',
+          'isActive',
+          'name',
+          'qualityTier',
+          'referenceId',
+          'unit',
+        ].sort(),
+      );
+      expect(item.defaultPrice).toBe(8000);
     });
   });
 

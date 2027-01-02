@@ -481,3 +481,18 @@ Consentimientos legales, administración legal, disclosure de IA, USER_CONTENT_L
 | Datos de prueba | Queries válidos e inválidos |
 | Resultado esperado | exige cliente de aplicación (`tekoapp:auth.public` o `X-Client-Id`) y solo admite PRIVACY_POLICY y TERMS_OF_SERVICE |
 | Automatizado en | `src/api/legal-consents/controllers/public-legal-documents.controller.spec.ts` — `PublicLegalDocumentsController` |
+
+### CP-BE-CMP-036 — la lectura de una declaración de IA devuelve solo los campos públicos; la auditoría admin incluye quién declaró
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-CMP-036 |
+| Título | la lectura de una declaración de IA devuelve solo los campos públicos; la auditoría admin incluye quién declaró |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | Matriz S2, S2-API3 y H-12 (`declaredByUserId` en lectura pública) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`). Usuarios y datos se crean por API en cada corrida. |
+| Pasos | 1. El dueño declara su descripción de servicio como asistida por IA.<br>2. Otro usuario lee la declaración.<br>3. Admin lista la auditoría. |
+| Datos de prueba | Servicio creado por API |
+| Resultado esperado | La declaración y la lectura traen solo referenceId, entityType, entityReferenceId, source, aiProvider, note y createdAt. La auditoría trae además `declaredByUserId`, sin `id` ni `createdBy`. |
+| Automatizado en | `test/e2e-real/cumplimiento.e2e-real-spec.ts` — `la lectura de una declaración de IA devuelve solo los campos públicos; la auditoría admin incluye quién declaró` |
