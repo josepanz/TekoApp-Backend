@@ -1,5 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { FcmProviderService } from './fcm-provider.service';
+import {
+  FCM_SEND_TIMEOUT_MS,
+  FcmProviderService,
+} from './fcm-provider.service';
 import { APP_CONFIG } from '@core/config/config-loader';
 import { PushSendOutcome } from '../interfaces/push-provider.interface';
 
@@ -140,6 +143,26 @@ describe('FcmProviderService', () => {
         outcome: PushSendOutcome.FAILED,
         error: 'quota exceeded',
       });
+    });
+
+    it('retorna FAILED si FCM no responde dentro del timeout', async () => {
+      // Arrange
+      const service = await buildService();
+      jest.useFakeTimers();
+      mockSend.mockReturnValue(new Promise(() => undefined));
+
+      try {
+        // Act
+        const pending = service.send('token-abc', payload);
+        await jest.advanceTimersByTimeAsync(FCM_SEND_TIMEOUT_MS);
+        const result = await pending;
+
+        // Assert
+        expect(result.outcome).toBe(PushSendOutcome.FAILED);
+        expect(result.error).toContain('no respondió');
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });
