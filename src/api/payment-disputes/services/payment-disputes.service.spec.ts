@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   DisputeReason,
@@ -11,6 +11,7 @@ import { ProfessionalsDbService } from '@modules/professionals-db/services/profe
 import { PaymentDisputesDbService } from '@modules/payment-disputes-db/services/payment-disputes-db.service';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { PaymentDisputesService } from './payment-disputes.service';
@@ -74,6 +75,8 @@ function fakeUser(overrides: Partial<IUserDataOnJwt> = {}): IUserDataOnJwt {
   };
 }
 
+const mockFindNonAttachableImageKeys = jest.fn().mockResolvedValue([]);
+
 const mockActor = { referenceId: 'user-ref', userId: 99 };
 
 describe('PaymentDisputesService', () => {
@@ -111,15 +114,66 @@ describe('PaymentDisputesService', () => {
           provide: NotificationsService,
           useValue: { create: mockNotificationsCreate },
         },
+        {
+          provide: StorageAccessDbService,
+          useValue: {
+            findNonAttachableImageKeys: mockFindNonAttachableImageKeys,
+          },
+        },
       ],
     }).compile();
 
     service = module.get<PaymentDisputesService>(PaymentDisputesService);
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    mockFindNonAttachableImageKeys.mockResolvedValue([]);
+  });
 
   describe('openDispute', () => {
+    it('H-10: debe rechazar con 400 y no crear la disputa si una key de evidencia no es adjuntable', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(fakePayment);
+      mockFindProfessionalById.mockResolvedValue({ userId: 999 });
+      mockFindNonAttachableImageKeys.mockResolvedValue([
+        'onboarding/merchants/ref/1/cedula.jpg',
+      ]);
+
+      // Act & Assert
+      await expect(
+        service.openDispute('pay-1', 1, 'user-ref', {
+          reason: DisputeReason.SERVICE_NOT_PROVIDED,
+          description: 'no llegó',
+          evidenceKeys: ['onboarding/merchants/ref/1/cedula.jpg'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockFindNonAttachableImageKeys).toHaveBeenCalledWith([
+        'onboarding/merchants/ref/1/cedula.jpg',
+      ]);
+      expect(mockDbCreate).not.toHaveBeenCalled();
+    });
+
+    it('H-10: debe aceptar evidencia que es una subida propia adjuntable', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(fakePayment);
+      mockFindProfessionalById.mockResolvedValue({ userId: 999 });
+      mockDbFindActiveDisputeForPayment.mockResolvedValue(null);
+      mockDbCreate.mockResolvedValue(fakeDisputeRow);
+
+      // Act
+      await service.openDispute('pay-1', 1, 'user-ref', {
+        reason: DisputeReason.SERVICE_NOT_PROVIDED,
+        description: 'no llegó',
+        evidenceKeys: ['0123456789abcdef.jpg'],
+      });
+
+      // Assert
+      expect(mockDbCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ evidenceKeys: ['0123456789abcdef.jpg'] }),
+      );
+    });
+
     it('DEF-BE-047: debe lanzar ConflictException cuando createIfNoActive pierde la carrera (devuelve null)', async () => {
       // Arrange
       mockFindPaymentByReferenceId.mockResolvedValue(fakePayment);

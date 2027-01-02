@@ -6,11 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
-import {
-  AiContentDisclosures,
-  AiDisclosureEntityType,
-  AiDisclosureSource,
-} from '@prisma/client';
+import { AiDisclosureEntityType, AiDisclosureSource } from '@prisma/client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { AiDisclosuresDbService } from '@modules/ai-disclosures-db/services/ai-disclosures-db.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
@@ -23,6 +19,8 @@ import { t } from '@common/i18n/i18n.helper';
 import { DeclareAiDisclosureRequestDTO } from '../dtos/request/declare-ai-disclosure.request.dto';
 import { AiDisclosureEntityParamDTO } from '../dtos/request/ai-disclosure-entity.param.dto';
 import { GetAiDisclosuresAdminQueryDTO } from '../dtos/request/get-ai-disclosures-admin.query.dto';
+import { AiDisclosureResponseDTO } from '../dtos/response';
+import { mapAiDisclosureToResponse } from '../helpers/ai-disclosure-response.helper';
 
 @Injectable()
 export class AiDisclosuresService {
@@ -65,7 +63,7 @@ export class AiDisclosuresService {
     userId: number,
     dto: DeclareAiDisclosureRequestDTO,
     createdBy: string,
-  ): Promise<AiContentDisclosures> {
+  ): Promise<AiDisclosureResponseDTO> {
     const { userDeclarableTypes } = this.configService.aiDisclosure;
     if (!userDeclarableTypes.includes(dto.entityType)) {
       throw new BadRequestException(
@@ -84,7 +82,7 @@ export class AiDisclosuresService {
       throw new ForbiddenException(t('ai-disclosures.NOT_CONTENT_OWNER'));
     }
 
-    return this.aiDisclosuresDb.upsertDisclosure({
+    const saved = await this.aiDisclosuresDb.upsertDisclosure({
       entityType: dto.entityType,
       entityReferenceId: dto.entityReferenceId,
       source: AiDisclosureSource.USER_DECLARED_AI,
@@ -92,6 +90,7 @@ export class AiDisclosuresService {
       note: dto.note,
       createdBy,
     });
+    return mapAiDisclosureToResponse(saved);
   }
 
   async retract(
@@ -117,19 +116,26 @@ export class AiDisclosuresService {
 
   async findByEntity(
     param: AiDisclosureEntityParamDTO,
-  ): Promise<AiContentDisclosures | null> {
-    return this.aiDisclosuresDb.findByEntity(
+  ): Promise<AiDisclosureResponseDTO | null> {
+    const disclosure = await this.aiDisclosuresDb.findByEntity(
       param.entityType,
       param.entityReferenceId,
     );
+    return disclosure ? mapAiDisclosureToResponse(disclosure) : null;
   }
 
   async findPaginatedForAdmin(query: GetAiDisclosuresAdminQueryDTO): Promise<{
-    data: AiContentDisclosures[];
+    data: AiDisclosureResponseDTO[];
     pagination: PaginationResponseDTO;
   }> {
-    return this.aiDisclosuresDb.findPaginated(
+    const page = await this.aiDisclosuresDb.findPaginated(
       query as unknown as PaginationQueryDTO & Record<string, unknown>,
     );
+    return {
+      data: page.data.map((d) =>
+        mapAiDisclosureToResponse(d, { includeDeclarer: true }),
+      ),
+      pagination: page.pagination,
+    };
   }
 }

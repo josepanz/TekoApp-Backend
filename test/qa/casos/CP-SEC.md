@@ -86,7 +86,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Los 3 primeros fallos responden 401 y el 4.º 429 con `errorCode` ACCOUNT_TEMPORARILY_LOCKED, header `Retry-After` (≈300 s) y `details.retryAfter`; el usuario nunca pasa a status BLOCKED; `lockCount` = 1; llega a MailHog el aviso «Bloqueamos tu acceso temporalmente». |
@@ -101,7 +101,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Con el bloqueo vigente, tanto la contraseña correcta como una incorrecta responden 429 con Retry-After; `attempts`, `lockCount` y `lockedUntil` no cambian (no se cuenta el intento ni se renueva el bloqueo). |
@@ -116,7 +116,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Con `lockedUntil` en el pasado el login correcto responde 200 y la credencial queda con `attempts` 0, `lockCount` 0 y `lockedUntil` null. |
@@ -131,7 +131,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Tipo / Nivel | e2e |
 | Prioridad | P0 |
 | Trazabilidad | DEF-BE-067 (roles), DEF-BE-068 (refresh como Bearer), DEF-BE-069 (analytics), DEF-BE-070 (bloqueo temporal con backoff en vez de BLOCKED permanente, CORREGIDO). |
-| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 58025); fixtures admin y cliente_a. Usuarios nuevos por API. |
+| Precondiciones | pnpm e2e:up + e2e:seed + MailHog (puerto 18025); fixtures admin y cliente_a. Usuarios nuevos por API. |
 | Pasos | Reproducir las llamadas HTTP del test indicado en «Automatizado en» (login con contraseña incorrecta vía `rawLogin`, consulta a DB y a MailHog); el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuario nuevo por API (`registerUser`); se fuerza `lockedUntil` al pasado por DB para simular el vencimiento; sin datos reales ni secretos. |
 | Resultado esperado | Tras expirar el primer bloqueo, 4 nuevos fallos dan 429 con Retry-After ≈600 s y `lockCount` = 2 (backoff exponencial 5, 10, 20... min con tope de 24 h). |
@@ -149,7 +149,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Precondiciones | Ninguna (funciones puras). |
 | Pasos | Reproducir las llamadas del test indicado en «Automatizado en»; el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
-| Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. |
+| Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. Desde S2-A09 también email, nombre y apellido, latitud/longitud e IP dentro de bodies y query strings, y los correos en texto libre quedan como `j***@dominio`. |
 | Automatizado en | `src/common/helpers/log-redaction.helper.spec.ts` (suite completa) |
 
 
@@ -168,19 +168,19 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Resultado esperado | Resuelve la IP del cliente solo con un token de cliente con `tekoapp:ip.forward` |
 | Automatizado en | `src/common/helpers/client-ip.helper.spec.ts` |
 
-### CP-BE-SEC-DOCS-001 — Apaga la documentación en production salvo flag
+### CP-BE-SEC-DOCS-001 — Documentación solo en local y test salvo flag
 
 | Campo | Contenido |
 |---|---|
 | ID | CP-BE-SEC-DOCS-001 |
-| Título | Apaga la documentación en production salvo flag |
+| Título | Documentación solo en local y test salvo flag |
 | Tipo / Nivel | unitaria |
 | Prioridad | P1 |
 | Trazabilidad | openspec/decisions.md, "Borde de la API" (2026-12-23) |
 | Precondiciones | ninguna (dependencias simuladas) |
 | Pasos | Los del test indicado en «Automatizado en»; el código es el procedimiento de referencia. |
 | Datos de prueba | Datos generados por el propio test, sin secretos reales. |
-| Resultado esperado | Apaga la documentación en production salvo flag |
+| Resultado esperado | Sin `SWAGGER_ENABLED`, Swagger y Compodoc solo se prenden con NODE_ENV local o test; develop, qa y production quedan apagados. `SWAGGER_ENABLED` explícito manda en cualquier ambiente. |
 | Automatizado en | `src/core/config/swagger.config.spec.ts` |
 
 ### CP-BE-SEC-UPL-001 — Aplica el tope de tamaño por contexto y tipo

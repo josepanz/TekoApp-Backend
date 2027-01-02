@@ -3,25 +3,13 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { APP_CONFIG } from '@core/config/config-loader';
 import { StorageService } from './services/storage.service';
 import { STORAGE_MODULE_OPTIONS } from './interfaces/storage.interface';
+import { buildS3ClientConfig } from './s3-client.config';
 
 @Module({
   providers: [
     {
       provide: S3Client,
-      useFactory: () =>
-        new S3Client({
-          region: APP_CONFIG().s3.region,
-          credentials: {
-            accessKeyId: APP_CONFIG().s3.accessKeyId,
-            secretAccessKey: APP_CONFIG().s3.secretAccessKey,
-          },
-          ...(APP_CONFIG().s3.endpoint
-            ? {
-                endpoint: APP_CONFIG().s3.endpoint,
-                forcePathStyle: APP_CONFIG().s3.forcePathStyle,
-              }
-            : {}),
-        }),
+      useFactory: () => new S3Client(buildS3ClientConfig(APP_CONFIG().s3)),
     },
     {
       provide: STORAGE_MODULE_OPTIONS,

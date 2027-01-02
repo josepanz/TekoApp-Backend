@@ -1,6 +1,6 @@
 {
   "name": "tekoapp-backend",
-  "version": "3.0.0",
+  "version": "3.1.0-qa.1",
   "license": "SEE LICENSE IN LICENSE",
   "description": "Backend para TekoApp - Plataforma de Servicios Profesionales",
   "author": "José Panza",
@@ -203,7 +203,13 @@
       "typeorm": "^0.3.31",
       "unzipper": "^0.12.5",
       "effect": "^3.22.1",
-      "deepmerge-ts": "^8.0.0"
+      "deepmerge-ts": "^8.0.0",
+      "tmp@<0.2.6": "^0.2.7",
+      "minimatch@>=7.0.0 <11.0.25": "^11.0.25",
+      "glob@>=9.2.0 <15.0.14": "^15.0.14",
+      "picomatch@>=4.0.0 <4.0.4": "^4.0.4",
+      "@babel/core@<7.29.6": "^7.29.6",
+      "qs@>=6.11.1 <6.16.1": "^6.16.3"
     },
     "auditConfig": {
       "ignoreGhsas": [

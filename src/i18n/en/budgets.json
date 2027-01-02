@@ -12,5 +12,21 @@
   "NOT_AUTHORIZED": "You don't have permission to view these budget options",
   "ONLY_CLIENT_CAN_SELECT": "Only the client who owns the service can select an option",
   "OPTION_NOT_FOUND": "Budget option not found",
-  "NO_LONGER_AVAILABLE": "This request is no longer available to be accepted"
+  "NO_LONGER_AVAILABLE": "This request is no longer available to be accepted",
+  "ALTERNATIVE_GROUP_REQUIRED": "Each alternative item needs a group (for example, \"spare part\")",
+  "ALTERNATIVE_GROUP_TOO_SMALL": "An alternative group needs at least two items",
+  "ONLY_OPTIONAL_ITEMS": "The budget needs at least one required item or one group of alternatives",
+  "SELECTION_UNKNOWN_ITEM": "One of the chosen items does not belong to this budget",
+  "SELECTION_MISSING_ALTERNATIVE": "Choose one alternative in each group",
+  "SELECTION_MULTIPLE_ALTERNATIVES": "You can choose only one alternative per group",
+  "ONLY_ASSIGNED_PROFESSIONAL_CAN_SEND_ADDITIONAL": "Only the assigned professional can send an additional budget",
+  "ADDITIONAL_NOT_ALLOWED_IN_STATUS": "An additional budget can only be sent while the service is accepted or in progress",
+  "ONLY_CLIENT_CAN_ANSWER_ADDITIONAL": "Only the client who owns the service can answer an additional budget",
+  "ADDITIONAL_ALREADY_ANSWERED": "This additional budget is no longer pending",
+  "NOTIFICATION_ADDITIONAL_SENT_TITLE": "You have an additional budget",
+  "NOTIFICATION_ADDITIONAL_SENT_MESSAGE": "The professional sent an additional budget for your service. Review it and choose what gets done.",
+  "NOTIFICATION_ADDITIONAL_ACCEPTED_TITLE": "The client accepted your additional budget",
+  "NOTIFICATION_ADDITIONAL_ACCEPTED_MESSAGE": "The client accepted your additional budget with the items they chose.",
+  "NOTIFICATION_ADDITIONAL_REJECTED_TITLE": "The client rejected your additional budget",
+  "NOTIFICATION_ADDITIONAL_REJECTED_MESSAGE": "The client rejected your additional budget."
 }

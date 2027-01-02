@@ -87,6 +87,10 @@ export class TipsService {
             Number(payment.amount) * ((dto.percentage ?? 0) / 100) * 100,
           ) / 100
         : (dto.amount ?? 0);
+    // Tope: la propina no supera el monto del servicio (el mismo 100 % que admite PERCENTAGE).
+    if (amount > Number(payment.amount)) {
+      throw new BadRequestException(t('tips.AMOUNT_TOO_HIGH'));
+    }
 
     // DEF-BE-042: `Tips.paymentId` es único; con dos propinas simultáneas ambas pasan el chequeo
     // `findByPaymentId` de arriba y la segunda reventaba con P2002 (500). Se traduce al mismo 400

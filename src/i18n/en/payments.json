@@ -15,6 +15,7 @@
   "NOTIFICATION_REFUNDED_MESSAGE": "A refund of {amount} was processed on your payment.",
   "ONLY_COMPLETED_CAN_BE_REFUNDED": "Only completed payments can be refunded",
   "PAYMENT_AMOUNT_IMMUTABLE": "Amount, fees, total and currency of a payment cannot be modified: refund and create a new payment",
+  "PAYMENT_FIELD_IMMUTABLE": "Payment method, provider, saved method and coupon of a payment cannot be modified: cancel it and create a new payment",
   "REFUND_NOT_FOUND": "Refund not found",
   "REFUND_NOT_MANUAL": "Only manual refunds can be confirmed",
   "REFUND_ALREADY_CONFIRMED": "The refund was already confirmed",

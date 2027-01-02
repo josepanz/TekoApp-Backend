@@ -142,3 +142,22 @@ El contrato generado a partir de la opción seleccionada (ver `service-contracts
 - El precio final (`Service.finalAmount`) debe pasar a alimentarse de `BudgetOptions.totalPrice`
   de la opción seleccionada cuando esta feature esté activa para un `Service` — coordinar con el
   flujo de pago existente para no duplicar la fuente de verdad del monto.
+
+## H-06 (2027-01-02): ítems a elección, precio bloqueado y presupuestos adicionales
+
+- Cada `BudgetLineItems` tiene `selectionType`: `REQUIRED` (siempre se hace), `OPTIONAL` (el cliente
+  decide) o `ALTERNATIVE` (con `alternativeGroup`; el cliente elige exactamente uno por grupo, y un
+  grupo tiene al menos dos ítems). Una opción necesita al menos un ítem no opcional.
+- `BudgetOptions.totalPrice` es el total de la selección vigente (`isSelected`). Al armar: obligatorios
+  + primera alternativa de cada grupo. Al elegir (`PATCH .../select` con `selectedItemReferenceIds`)
+  el servidor valida la selección y recalcula el total; el cliente nunca manda montos. La respuesta
+  informa además `minTotalPrice`/`maxTotalPrice`.
+- El contrato congela solo los ítems elegidos y ese total; `finalAmount` sale de ahí al completar.
+- Desde `ACCEPTED`, `PUT /services/:id` responde 409 `SERVICE_PRICE_LOCKED` si cambia `hourlyRate` o
+  `fixedPrice` (cliente o profesional asignado). Reenviar el mismo valor no es un cambio.
+- Presupuesto adicional: `BudgetOptions` con `kind = ADDITIONAL`, colgado del servicio (`serviceId`,
+  sin propuesta) y `additionalStatus` PENDING/ACCEPTED/REJECTED. Lo envía el profesional asignado con
+  el servicio ACCEPTED o IN_PROGRESS (`POST /services/:id/additional-budgets`); el cliente lo acepta
+  con su selección (`.../:ref/accept`) o lo rechaza (`.../:ref/reject`). Al completar, `finalAmount`
+  = base (tarifa por horas, opción elegida, oferta aceptada, `fixedPrice` o `totalAmount`) + suma de
+  los adicionales aceptados. Un adicional no genera contrato propio.

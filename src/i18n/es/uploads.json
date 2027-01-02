@@ -9,5 +9,6 @@
   "MERCHANT_DOCUMENTS_UPLOAD_ERROR": "Error al subir documentos de merchant",
   "NO_FILE_UPLOADED": "No se ha subido ningún archivo",
   "ONLY_IMAGES_ALLOWED": "Solo se permiten imágenes",
-  "UPLOAD_ERROR": "Error al subir el archivo"
+  "UPLOAD_ERROR": "Error al subir el archivo",
+  "IMAGE_KEY_NOT_ATTACHABLE": "Alguna de las imágenes no es una subida válida para adjuntar"
 }

@@ -6,8 +6,7 @@ import {
   Logger,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import { extname } from 'path';
-import { randomBytes } from 'crypto';
+import { buildObjectName } from '@common/uploads/object-key';
 import { StorageService } from '@modules/storage/services/storage.service';
 import { StorageUploadInput } from '@modules/storage/interfaces/storage.interface';
 import { UsersDBService } from '@modules/users-db/services/users-db.service';
@@ -222,9 +221,7 @@ export class UploadsService {
   }
 
   private buildKey(originalname: string): string {
-    const uuid = randomBytes(8).toString('hex');
-    const ext = extname(originalname);
-    return `${uuid}${ext}`;
+    return buildObjectName(originalname);
   }
 
   private extractFilename(key: string): string {

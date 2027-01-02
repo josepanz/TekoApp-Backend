@@ -42,14 +42,9 @@ expect(service.create).toHaveBeenCalledWith(...);
 
 ## Mocks reutilizables
 
-Los mocks compartidos viven en `test/mocks/`:
-
-- `test/mocks/prisma.mock.ts` → mock de PrismaService / PrismaDatasource
-- `test/mocks/http.mock.ts` → mock de HttpService para llamadas inter-servicio
-- `test/mocks/checkout.mock.ts` → mock del proveedor de checkout
-- `test/mocks/sequelize.mock.ts` → mock de Sequelize (módulo acquiring)
-
-Reutilizar estos mocks en lugar de recrearlos en cada `.spec.ts`.
+No hay carpeta de mocks compartidos: cada `.spec.ts` declara sus mocks (regla de scope de arriba),
+junto al código que prueba (`src/**/*.spec.ts`). Los helpers de las pruebas e2e reales están en
+`test/e2e-real/helpers/`.
 
 ## Guards en tests de controllers
 

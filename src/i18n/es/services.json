@@ -37,5 +37,6 @@
   "UNAUTHORIZED_VIEW": "No tenés acceso a este servicio",
   "UNAUTHORIZED_BROWSE": "No tenés acceso al listado de servicios",
   "UNAUTHORIZED_VIEW_REQUESTS": "No tenés acceso a las ofertas de este servicio",
-  "USER_NOT_PROFESSIONAL": "Usuario no es un profesional"
+  "USER_NOT_PROFESSIONAL": "Usuario no es un profesional",
+  "PRICE_LOCKED": "El precio quedó fijado al aceptar el servicio; solo cambia con un presupuesto adicional aceptado por el cliente"
 }

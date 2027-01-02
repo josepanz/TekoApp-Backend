@@ -285,6 +285,29 @@ código distinto de 0 si falla. Por defecto está apagado. Es para hostings sin 
 
 ---
 
+## Rotación de la clave de MFA
+
+`MFA_ENCRYPTION_KEY` cifra los secretos TOTP y firma los códigos de recuperación. Para cambiarla sin dejar a nadie
+afuera:
+
+1. Generar la clave nueva (`openssl rand -base64 32`).
+2. Desplegar con `MFA_ENCRYPTION_KEY=<nueva>` y `MFA_ENCRYPTION_KEYS_PREVIOUS=<anterior>` (varias separadas por coma).
+   Desde ese momento se descifra con cualquiera y se cifra con la nueva; cada acierto recifra la fila.
+3. Recifrar el resto: `POST /tekoapp-backend/api/v1/admin/mfa/reencrypt` (staff con `admin:all`). Es idempotente y
+   responde `{ scanned, reencrypted, failed, staleRecoveryCodeAccounts }`.
+4. Quitar la clave anterior solo con `failed: 0`. De los códigos de recuperación se guarda únicamente el HMAC, así que
+   no se recalculan: los de las `staleRecoveryCodeAccounts` dejan de valer al quitarla (esas personas los regeneran
+   desde su cuenta antes, o entran con TOTP).
+
+No volver a una versión sin rotación después de activar, confirmar o recifrar un MFA: no lee el formato
+`idClave:...` de los secretos nuevos.
+
+Si alguien perdió su segundo factor, soporte lo restablece con
+`POST /tekoapp-backend/api/v1/admin/users/reference/{referenceId}/mfa/reset` (permiso `user.mfa:reset`, motivo
+obligatorio): se cierran sus sesiones, queda en `audit_logs` y le llega un correo.
+
+---
+
 ## Despliegue en Producción (Kubernetes / K3s)
 
 TekoApp está diseñado para entornos distribuidos con Kubernetes (K3s/K8s):
@@ -752,7 +775,7 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | Variable | Default | Uso |
 |---|---|---|
 | `TRUST_PROXY_HOPS` | 1 en production, loopback en el resto | Proxies de confianza |
-| `SWAGGER_ENABLED` | apagado en production | Swagger y Compodoc |
+| `SWAGGER_ENABLED` | prendido solo con NODE_ENV local o test | Swagger y Compodoc (`true` en el `.env` local para generar tipos) |
 | `AUTH_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 5 / 15 | Intentos de autenticación |
 | `EMAIL_RECIPIENT_LIMIT` / `_WINDOW_MINUTES` | 3 / 60 | Correos por destino |
 | `GATEWAY_CALLBACK_IP_LIMIT` / `_REF_LIMIT` | 60 por min / 10 por 10 min | Callback de pasarela |
@@ -764,6 +787,8 @@ Software propietario. © 2026 José Panza. Todos los derechos reservados; ver [L
 | `SEARCH_RATE_LIMIT_MAX` / `LISTING_RATE_LIMIT_MAX` | 30 / 60 | Peticiones por minuto e IP a búsquedas y a catálogos/listados |
 | `SERVICE_CREATE_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Altas de servicio por usuario |
 | `SERVICE_ACCEPT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 30 / 60 | Aceptar un servicio o responder una solicitud, por usuario |
+| `USER_GLOBAL_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 300 / 15 | Cupo global por usuario autenticado, en todas las rutas |
+| `ADMIN_EXPORT_RATE_LIMIT_MAX` / `_WINDOW_MINUTES` | 10 / 60 | Exportaciones CSV del staff, por usuario |
 | `CAPTCHA_SITEVERIFY_URL` / `CAPTCHA_SECRET` | vacío (obligatorias si no es `off`) | `POST {issuer}/captcha/v1/siteverify` de guardian y la secreta del sitio |
 | `CAPTCHA_SITE_KEY` / `CAPTCHA_ISSUER` | vacío (obligatorias si no es `off`) | Se publican en `GET /v1/auth/captcha-config` |
 | `CAPTCHA_ALLOWED_HOSTNAMES` | vacío (no comprueba) | Hostnames aceptados, separados por coma |

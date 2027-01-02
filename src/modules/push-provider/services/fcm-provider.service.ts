@@ -8,6 +8,21 @@ import {
   PushSendOutcome,
 } from '../interfaces/push-provider.interface';
 
+/** Tiempo máximo de un envío a FCM: el worker de la cola no queda colgado esperando. */
+export const FCM_SEND_TIMEOUT_MS = 10_000;
+
+/** Rechaza si la promesa no termina en `ms`; limpia el temporizador en cualquier caso. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`FCM no respondió en ${ms} ms`)),
+      ms,
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 @Injectable()
 export class FcmProviderService {
   private readonly logger = new Logger(FcmProviderService.name);
@@ -65,17 +80,20 @@ export class FcmProviderService {
     }
 
     try {
-      await this.app.messaging().send({
-        token,
-        notification: {
-          title: payload.title,
-          body: payload.message,
-        },
-        data: {
-          referenceId: payload.referenceId ?? '',
-          type: payload.type ?? '',
-        },
-      });
+      await withTimeout(
+        this.app.messaging().send({
+          token,
+          notification: {
+            title: payload.title,
+            body: payload.message,
+          },
+          data: {
+            referenceId: payload.referenceId ?? '',
+            type: payload.type ?? '',
+          },
+        }),
+        FCM_SEND_TIMEOUT_MS,
+      );
       return { outcome: PushSendOutcome.SENT };
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code;

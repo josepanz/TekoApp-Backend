@@ -28,7 +28,13 @@ const ipKey = (req: Request): string => {
 };
 
 const userOrIpKey = (req: Request): string => {
-  const user = (req as Request & { user?: { id: string | number } }).user;
+  const user = (
+    req as Request & {
+      user?: { id: string | number; staffId?: number };
+    }
+  ).user;
+  // Todo el staff externo comparte un `id` centinela: su cupo va por `staffId`.
+  if (user?.staffId) return `staff:${user.staffId}`;
   return user?.id ? String(user.id) : ipKey(req);
 };
 
@@ -55,6 +61,23 @@ export const USER_RATE_LIMITS = {
     envPrefix: 'SERVICE_ACCEPT_RATE_LIMIT',
     max: 30,
     windowMinutes: 60,
+  },
+  'mfa-support': {
+    envPrefix: 'MFA_SUPPORT_RATE_LIMIT',
+    max: 20,
+    windowMinutes: 60,
+  },
+  // Exportaciones CSV del staff: recorren tablas enteras.
+  'admin-export': {
+    envPrefix: 'ADMIN_EXPORT_RATE_LIMIT',
+    max: 10,
+    windowMinutes: 60,
+  },
+  // Cupo global por usuario autenticado, sume las IP que sume (ver UserGlobalRateLimitInterceptor).
+  'user-global': {
+    envPrefix: 'USER_GLOBAL_RATE_LIMIT',
+    max: 300,
+    windowMinutes: 15,
   },
 } as const;
 

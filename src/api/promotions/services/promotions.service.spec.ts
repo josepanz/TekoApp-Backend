@@ -484,6 +484,32 @@ describe('PromotionsService', () => {
       userId: 42,
     };
 
+    beforeEach(() => {
+      mockFindService.mockResolvedValue({
+        referenceId: dtoBase.serviceId,
+        userId: dtoBase.userId,
+        category: { slug: 'plomeria' },
+      });
+    });
+
+    it('debe rechazar sin aplicar cuando el servicio indicado es de otro usuario', async () => {
+      // Arrange
+      mockFindByCode.mockResolvedValue(promocionActiva);
+      mockCountUsageByUser.mockResolvedValue(0);
+      mockFindService.mockResolvedValue({
+        referenceId: dtoBase.serviceId,
+        userId: 99,
+        category: { slug: 'plomeria' },
+      });
+
+      // Act
+      const resultado = await service.applyPromotion(dtoBase);
+
+      // Assert
+      expect(resultado.success).toBe(false);
+      expect(mockApplyTransaction).not.toHaveBeenCalled();
+    });
+
     it('debe retornar success:true y aplicar el descuento cuando la promoción es válida', async () => {
       // Arrange
       mockFindByCode.mockResolvedValue(promocionActiva);

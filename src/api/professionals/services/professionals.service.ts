@@ -54,6 +54,12 @@ import {
 } from '../dtos/response';
 
 import { t } from '@common/i18n/i18n.helper';
+import { ConfigService } from '@nestjs/config';
+import { UploadsService } from '@api/uploads/services/uploads.service';
+import { resolveLocationObfuscationSecret } from '@api/locations/helpers/location-obfuscation.helper';
+import { ProfessionalWithRelations } from '@modules/professionals-db/types/professionals-db.type';
+import { mapProfessionalToResponse } from '../helpers/professional-response.helper';
+
 /** Estados desde los que `verify` es una transición válida (DEF-BE-028). */
 const VERIFIABLE_STATUSES: ProfessionalStatus[] = [
   ProfessionalStatus.PENDING,
@@ -87,7 +93,91 @@ export class ProfessionalsService {
     private readonly professionalPositionDb: ProfessionalPositionDbService,
     private readonly livePositions: LivePositionDbService,
     private readonly locationHistory: LocationHistoryDbService,
+    private readonly uploadsService: UploadsService,
+    private readonly configService: ConfigService,
   ) {}
+
+  private isAdmin(viewer: IUserDataOnJwt): boolean {
+    return viewer.permissions?.includes(PERMISSIONS.ADMIN.ALL) ?? false;
+  }
+
+  /** URL presignada del avatar; si no hay foto o el almacenamiento falla, `null` (no rompe la respuesta). */
+  private async resolveAvatarUrl(
+    avatarKey: string | null | undefined,
+  ): Promise<string | null> {
+    if (!avatarKey) return null;
+    try {
+      return await this.uploadsService.getPresignedUrl(avatarKey);
+    } catch {
+      return null;
+    }
+  }
+
+  private async present(
+    professional: ProfessionalWithRelations,
+    access: {
+      includeContact: boolean;
+      includeAccountState: boolean;
+      exactLocation: boolean;
+    },
+  ): Promise<ProfessionalDetailResponseDTO> {
+    return mapProfessionalToResponse(professional, {
+      ...access,
+      obfuscationSecret: resolveLocationObfuscationSecret(this.configService),
+      avatarUrl: await this.resolveAvatarUrl(professional.user.avatarKey),
+    });
+  }
+
+  /** Vista del propio profesional o de gestión (verify/suspend/reactivate): contacto y ubicación exacta. */
+  private presentFull(
+    professional: ProfessionalWithRelations,
+  ): Promise<ProfessionalDetailResponseDTO> {
+    return this.present(professional, {
+      includeContact: true,
+      includeAccountState: true,
+      exactLocation: true,
+    });
+  }
+
+  /**
+   * Vista para un tercero (S2-API3). Contacto: el propio profesional, gestión, o un cliente con un
+   * servicio ACCEPTED/IN_PROGRESS con él si el profesional comparte su contacto. Ubicación exacta:
+   * el propio profesional, admin o ese mismo cliente (criterio de `/locations`); el resto, aproximada.
+   * `checkActiveService=false` en listados: nunca se consulta el vínculo por ítem.
+   */
+  private async presentForViewer(
+    professional: ProfessionalWithRelations,
+    viewer: IUserDataOnJwt,
+    checkActiveService: boolean,
+  ): Promise<ProfessionalDetailResponseDTO> {
+    const isSelf = professional.userId === viewer.id;
+    const isManager = this.canSeeAllProfessionals(viewer);
+    const isAdmin = this.isAdmin(viewer);
+    const linked =
+      checkActiveService && !isSelf && !isManager && !isAdmin
+        ? await this.professionalPositionDb.hasActiveServiceWith(
+            viewer.referenceId,
+            professional.id,
+          )
+        : false;
+    return this.present(professional, {
+      includeContact:
+        isSelf ||
+        isManager ||
+        (linked && professional.user.shareContactInfo !== false),
+      includeAccountState: isSelf || isManager,
+      exactLocation: isSelf || isAdmin || linked,
+    });
+  }
+
+  private presentListForViewer(
+    professionals: ProfessionalWithRelations[],
+    viewer: IUserDataOnJwt,
+  ): Promise<ProfessionalDetailResponseDTO[]> {
+    return Promise.all(
+      professionals.map((p) => this.presentForViewer(p, viewer, false)),
+    );
+  }
 
   /** Admin y quien gestiona profesionales (verify/suspend) ven profesionales en cualquier estado. */
   private canSeeAllProfessionals(viewer: IUserDataOnJwt): boolean {
@@ -136,6 +226,23 @@ export class ProfessionalsService {
     }
   }
 
+  /**
+   * Servicios (con datos de los clientes) e ingresos del profesional: solo el propio profesional o
+   * quien gestiona profesionales. Al resto se le responde 404, igual que a un perfil no visible.
+   */
+  private assertOwnerOrManager(
+    professional: { userId: number },
+    viewer: IUserDataOnJwt,
+  ): void {
+    if (
+      this.canSeeAllProfessionals(viewer) ||
+      professional.userId === viewer.id
+    ) {
+      return;
+    }
+    throw new NotFoundException(t('professionals.NOT_FOUND'));
+  }
+
   async registerProfessional(
     dto: CreateProfessionalRequestDTO,
     userId: number,
@@ -144,7 +251,7 @@ export class ProfessionalsService {
       dto as unknown as Prisma.ProfessionalsUncheckedCreateInput,
       userId,
     );
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async getProfessionals(
@@ -166,7 +273,10 @@ export class ProfessionalsService {
       filters,
       query as unknown as PaginationQueryDTO & Record<string, unknown>,
     );
-    return result as unknown as ProfessionalsListResponseDTO;
+    return {
+      data: await this.presentListForViewer(result.data, viewer),
+      pagination: result.pagination,
+    };
   }
 
   // Mismos filtros que getProfessionals, sin paginar — el volumen lo controla el filtro, no
@@ -248,7 +358,7 @@ export class ProfessionalsService {
       query.categoryId,
       !this.canSeeAllProfessionals(viewer),
     );
-    return result as unknown as ProfessionalDetailResponseDTO[];
+    return this.presentListForViewer(result, viewer);
   }
 
   async getProfessionalById(
@@ -257,14 +367,14 @@ export class ProfessionalsService {
   ): Promise<ProfessionalDetailResponseDTO> {
     const result = await this.professionalsDb.findById(id);
     await this.assertProfessionalVisible(result, viewer);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentForViewer(result, viewer, true);
   }
 
   async getMyProfessionalProfile(
     userId: number,
   ): Promise<ProfessionalDetailResponseDTO> {
     const result = await this.professionalsDb.findByUserId(userId);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async getProfessionalByReference(
@@ -274,7 +384,7 @@ export class ProfessionalsService {
     const result =
       await this.professionalsDb.findProfessionalByReferenceId(referenceId);
     await this.assertProfessionalVisible(result, viewer);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentForViewer(result, viewer, true);
   }
 
   async updateProfessional(
@@ -287,7 +397,7 @@ export class ProfessionalsService {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
     const result = await this.professionalsDb.update(id, dto);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async updateProfessionalByReference(
@@ -301,7 +411,7 @@ export class ProfessionalsService {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
     const result = await this.professionalsDb.update(professional.id, dto);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async updateAvailability(
@@ -314,7 +424,7 @@ export class ProfessionalsService {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
     const result = await this.professionalsDb.update(id, { isAvailable });
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async updateLocation(
@@ -334,7 +444,7 @@ export class ProfessionalsService {
     // La posición viva manda en `nearby` y en la coordenada exacta: actualizarla también.
     await this.livePositions.upsert(id, dto.latitude, dto.longitude);
     this.locationHistory.record(id, dto.latitude, dto.longitude);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async getProfessionalServices(
@@ -342,10 +452,9 @@ export class ProfessionalsService {
     query: GetProfessionalServicesQueryDTO,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalServicesListResponseDTO> {
-    await this.assertProfessionalVisible(
-      await this.professionalsDb.findById(id),
-      viewer,
-    );
+    const professional = await this.professionalsDb.findById(id);
+    await this.assertProfessionalVisible(professional, viewer);
+    this.assertOwnerOrManager(professional, viewer);
     const result = await this.professionalsDb.findServices(
       id,
       query as unknown as PaginationQueryDTO & Record<string, unknown>,
@@ -392,10 +501,9 @@ export class ProfessionalsService {
     id: number,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalStatsResponseDTO> {
-    await this.assertProfessionalVisible(
-      await this.professionalsDb.findById(id),
-      viewer,
-    );
+    const professional = await this.professionalsDb.findById(id);
+    await this.assertProfessionalVisible(professional, viewer);
+    this.assertOwnerOrManager(professional, viewer);
     return this.professionalsDb.getStats(id);
   }
 
@@ -409,7 +517,10 @@ export class ProfessionalsService {
       query as unknown as PaginationQueryDTO & Record<string, unknown>,
       !this.canSeeAllProfessionals(viewer),
     );
-    return result as unknown as ProfessionalsListResponseDTO;
+    return {
+      data: await this.presentListForViewer(result.data, viewer),
+      pagination: result.pagination,
+    };
   }
 
   async getTopRatedProfessionals(
@@ -421,7 +532,7 @@ export class ProfessionalsService {
       query.limit,
       !this.canSeeAllProfessionals(viewer),
     );
-    return result as unknown as ProfessionalDetailResponseDTO[];
+    return this.presentListForViewer(result, viewer);
   }
 
   /**
@@ -532,7 +643,7 @@ export class ProfessionalsService {
     );
 
     const result = await this.professionalsDb.findById(id);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   async suspendProfessional(
@@ -578,7 +689,7 @@ export class ProfessionalsService {
     );
 
     const result = await this.professionalsDb.findById(id);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 
   /**
@@ -640,6 +751,6 @@ export class ProfessionalsService {
     );
 
     const result = await this.professionalsDb.findById(id);
-    return result as unknown as ProfessionalDetailResponseDTO;
+    return this.presentFull(result);
   }
 }

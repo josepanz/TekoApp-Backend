@@ -14,7 +14,7 @@ describe('MfaCryptoHelper', () => {
     const second = MfaCryptoHelper.encrypt(secret, key);
 
     expect(first).not.toBe(second);
-    expect(MfaCryptoHelper.decrypt(first, key)).toEqual(secret);
+    expect(MfaCryptoHelper.decrypt(first, [key])).toEqual(secret);
   });
 
   it('debe fallar si el texto cifrado fue alterado o la clave es otra', () => {
@@ -25,13 +25,12 @@ describe('MfaCryptoHelper', () => {
     altered[0] ^= 1;
 
     expect(() =>
-      MfaCryptoHelper.decrypt(
-        [iv, tag, altered.toString('base64')].join('.'),
+      MfaCryptoHelper.decrypt([iv, tag, altered.toString('base64')].join('.'), [
         key,
-      ),
+      ]),
     ).toThrow();
     expect(() =>
-      MfaCryptoHelper.decrypt([iv, tag, data].join('.'), randomBytes(32)),
+      MfaCryptoHelper.decrypt([iv, tag, data].join('.'), [randomBytes(32)]),
     ).toThrow();
   });
 
@@ -42,8 +41,40 @@ describe('MfaCryptoHelper', () => {
     const short = Buffer.from(tag, 'base64').subarray(0, 4).toString('base64');
 
     expect(() =>
-      MfaCryptoHelper.decrypt([iv, short, data].join('.'), key),
+      MfaCryptoHelper.decrypt([iv, short, data].join('.'), [key]),
     ).toThrow();
+  });
+
+  /** Así se guardaba antes de la rotación: sin identificador de clave. */
+  const legacy = (secret: Buffer, k: Buffer) =>
+    MfaCryptoHelper.encrypt(secret, k).split(':')[1];
+
+  it('debe descifrar el formato anterior y marcarlo como desactualizado', () => {
+    const secret = randomBytes(20);
+    const stored = legacy(secret, key);
+
+    expect(MfaCryptoHelper.decrypt(stored, [randomBytes(32), key])).toEqual(
+      secret,
+    );
+    expect(MfaCryptoHelper.isStale(stored, key)).toBe(true);
+  });
+
+  it('debe descifrar con una clave anterior lo cifrado antes de rotar', () => {
+    const secret = randomBytes(20);
+    const next = randomBytes(32);
+    const stored = MfaCryptoHelper.encrypt(secret, key);
+
+    expect(MfaCryptoHelper.decrypt(stored, [next, key])).toEqual(secret);
+    expect(MfaCryptoHelper.isStale(stored, next)).toBe(true);
+    expect(MfaCryptoHelper.isStale(stored, key)).toBe(false);
+  });
+
+  it('debe fallar si la clave con la que se cifró ya no está', () => {
+    const stored = MfaCryptoHelper.encrypt(randomBytes(20), key);
+
+    expect(() => MfaCryptoHelper.decrypt(stored, [randomBytes(32)])).toThrow(
+      'No hay clave MFA',
+    );
   });
 
   it('debe generar 10 códigos de recuperación distintos con formato xxxxx-xxxxx', () => {

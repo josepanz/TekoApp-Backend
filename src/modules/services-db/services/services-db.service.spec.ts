@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ServiceStatus, RequestStatus } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { ServicesDbService } from './services-db.service';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 const serviceRefInclude = { service: { select: { referenceId: true } } };
 
@@ -294,6 +295,7 @@ describe('ServicesDbService', () => {
           category: true,
         },
         orderBy: { createdAt: 'desc' },
+        take: MAX_UNPAGED_LIST_ROWS,
       });
     });
   });
@@ -552,24 +554,20 @@ describe('ServicesDbService', () => {
     });
   });
 
-  // ─── updateServiceRequest ────────────────────────────────────────────────
-  describe('updateServiceRequest', () => {
-    it('debe retornar la solicitud actualizada con el nuevo estado', async () => {
+  // ─── rejectPendingServiceRequest ────────────────────────────────────────
+  describe('rejectPendingServiceRequest', () => {
+    it('rechaza solo si la oferta sigue PENDING y devuelve las filas afectadas', async () => {
       // Arrange
-      const updated = { id: 1, status: RequestStatus.ACCEPTED };
-      mockServiceRequestsUpdate.mockResolvedValue(updated);
+      mockServiceRequestsUpdateMany.mockResolvedValue({ count: 0 });
 
       // Act
-      const result = await service.updateServiceRequest(1, {
-        status: RequestStatus.ACCEPTED,
-      });
+      const count = await service.rejectPendingServiceRequest(7);
 
       // Assert
-      expect(result).toEqual(updated);
-      expect(mockServiceRequestsUpdate).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { status: RequestStatus.ACCEPTED },
-        include: serviceRefInclude,
+      expect(count).toBe(0);
+      expect(mockServiceRequestsUpdateMany).toHaveBeenCalledWith({
+        where: { id: 7, status: RequestStatus.PENDING },
+        data: { status: RequestStatus.REJECTED },
       });
     });
   });

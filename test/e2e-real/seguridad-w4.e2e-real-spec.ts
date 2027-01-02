@@ -172,7 +172,7 @@ describe('Seguridad W4: autorización y tipos de token (e2e real)', () => {
     const mailsFor = async (email: string): Promise<string[]> => {
       for (let i = 0; i < 20; i++) {
         const m = await fetch(
-          `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`,
+          `http://localhost:18025/api/v2/search?kind=to&query=${encodeURIComponent(email)}`,
         ).then((r) => r.json() as Promise<{ items: any[] }>);
         const subjects = m.items.map((it) =>
           JSON.stringify(it.Content.Headers.Subject ?? ''),

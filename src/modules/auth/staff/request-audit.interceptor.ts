@@ -10,21 +10,23 @@ import { getClientIp } from '@common/helpers/client-ip.helper';
 import { STAFF_PRINCIPAL, StaffRequest } from './staff-principal';
 
 /**
- * Deja al staff autenticado como actor de auditoría (`app.current_user_id`) durante la request:
- * `StaffMembers.referenceId` o, con el JWT propio, `Users.referenceId`.
+ * Deja a quien hace la petición como actor de auditoría (`app.current_user_id`): el staff de las
+ * rutas `/admin/*` (`StaffMembers.referenceId` o, con el JWT propio, `Users.referenceId`) o el
+ * usuario autenticado. El actor sale solo de lo que verificó un guard, nunca del body ni la query.
+ * Sin sesión (rutas públicas, jobs, sockets) no hay actor.
  */
 @Injectable()
-export class AdminAuditInterceptor implements NestInterceptor {
+export class RequestAuditInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
     const request = context.switchToHttp().getRequest<StaffRequest>();
-    const staff = request[STAFF_PRINCIPAL];
-    if (!staff) return next.handle();
+    const actor = (request[STAFF_PRINCIPAL] ?? request.user)?.referenceId;
+    if (!actor) return next.handle();
 
     const userAgent = request.headers['user-agent'];
     return auditStorage.run(
       {
-        userId: staff.referenceId,
+        userId: actor,
         ip: getClientIp(request as never) ?? 'unknown',
         userAgent:
           (Array.isArray(userAgent) ? userAgent[0] : userAgent) ?? 'unknown',

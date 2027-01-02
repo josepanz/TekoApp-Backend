@@ -1,9 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BudgetLineItemType } from '@prisma/client';
+import {
+  BudgetLineItemSelectionType,
+  BudgetLineItemType,
+} from '@prisma/client';
 
 export class ContractLineItemSnapshotDTO {
   @ApiProperty({ enum: BudgetLineItemType })
   itemType!: BudgetLineItemType;
+
+  @ApiPropertyOptional({
+    enum: BudgetLineItemSelectionType,
+    description:
+      'Tipo de ítem elegido (H-06). Ausente en contratos generados antes de la selección por ítems.',
+  })
+  selectionType?: BudgetLineItemSelectionType;
+
+  @ApiPropertyOptional({ description: 'Grupo de la alternativa elegida' })
+  alternativeGroup?: string | null;
 
   @ApiPropertyOptional({ description: 'null si era un ítem libre' })
   catalogItemName!: string | null;

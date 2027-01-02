@@ -4,3 +4,4 @@ export * from './list-users.request.dto';
 export * from './block-user.request.dto';
 export * from './unblock-user.request.dto';
 export * from './edit-context.request.dto';
+export * from './reset-user-mfa.request.dto';

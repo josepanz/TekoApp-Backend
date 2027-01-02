@@ -15,6 +15,7 @@ import { ServiceRequestParamsDTO } from '@api/services/dtos/request/service-requ
 import { BudgetsService } from '../services/budgets.service';
 import {
   ReplaceBudgetOptionsRequestDTO,
+  SelectBudgetItemsRequestDTO,
   SelectBudgetOptionParamsDTO,
 } from '../dtos/request';
 import {
@@ -66,6 +67,7 @@ export class BudgetsController {
   @ApiSelectBudgetOption()
   async select(
     @Param() params: SelectBudgetOptionParamsDTO,
+    @Body() dto: SelectBudgetItemsRequestDTO,
     @Request() req: RequestWithUser,
   ): Promise<BudgetOptionResponseDTO> {
     return this.service.selectOption(
@@ -73,6 +75,7 @@ export class BudgetsController {
       params.requestId,
       params.optionReferenceId,
       req.user.id,
+      dto,
     );
   }
 }

@@ -1,3 +1,10 @@
+/**
+ * Suite: acceso a datos de categorías y auditoría de sus escrituras.
+ * Casos: CP-BE-ADM-065 (ver test/qa/casos/CP-ADM.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: cliente Prisma simulado.
+ * Trazabilidad: openspec/decisions.md "Dos emisores".
+ */
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoryStatus } from '@prisma/client';
 import { PrismaDatasource } from '@/core/database/services/prisma.service';
@@ -11,16 +18,25 @@ const mockFindMany = jest.fn();
 const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
 const mockCount = jest.fn();
+const mockBaseWrite = jest.fn();
 
+// Las escrituras solo quedan auditadas con actor e IP si pasan por `extended`.
 const mockPrisma = {
   category: {
-    create: mockCreate,
+    create: mockBaseWrite,
     findUnique: mockFindUnique,
     findFirst: mockFindFirst,
     findMany: mockFindMany,
-    update: mockUpdate,
-    delete: mockDelete,
+    update: mockBaseWrite,
+    delete: mockBaseWrite,
     count: mockCount,
+  },
+  extended: {
+    category: {
+      create: mockCreate,
+      update: mockUpdate,
+      delete: mockDelete,
+    },
   },
 };
 
@@ -195,6 +211,25 @@ describe('CategoriesDbService', () => {
       // Assert
       expect(result).toEqual(baseCategory);
       expect(mockDelete).toHaveBeenCalledWith({ where: { id: 1 } });
+    });
+  });
+
+  // ── auditoría ──────────────────────────────────────────────────────────
+  describe('escrituras auditadas', () => {
+    it('debe crear, actualizar y borrar por el cliente que registra actor e IP', async () => {
+      // Arrange
+      const data = { name: 'Plomería', slug: 'plomeria' };
+
+      // Act
+      await service.create(data);
+      await service.update(1, data);
+      await service.delete(1);
+
+      // Assert
+      expect(mockCreate).toHaveBeenCalledWith({ data });
+      expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 1 }, data });
+      expect(mockDelete).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(mockBaseWrite).not.toHaveBeenCalled();
     });
   });
 

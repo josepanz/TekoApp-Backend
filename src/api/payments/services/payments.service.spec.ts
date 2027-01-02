@@ -31,6 +31,7 @@ import type { RefundPaymentDto } from '../dtos/request/refund-payment.dto';
 import type { CreatePaymentMethodRequestDTO } from '../dtos/request/create-payment-method.request.dto';
 import type { UpdatePaymentMethodDto } from '../dtos/request/update-payment-method.dto';
 import type { PaymentListQueryDTO } from '../dtos/request/payment-list.query.dto';
+import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
 // ============================================================
 // Mocks a nivel de módulo — nunca inline en useValue
@@ -1078,6 +1079,64 @@ describe('PaymentApiService', () => {
         description: 'nuevo',
       });
     });
+
+    it('H-09: cambiar proveedor, medio, método guardado o cupón -> 409 PAYMENT_FIELD_IMMUTABLE y no escribe', async () => {
+      // Arrange
+      mockFindPaymentByReferenceId.mockResolvedValue(
+        buildPayment({ userId: BASE_USER_ID, status: PaymentStatus.PENDING }),
+      );
+
+      // Act
+      const attempt = service.updatePayment(
+        BASE_PAYMENT_REF,
+        {
+          paymentProvider: 'PAYPAL',
+          promotionCode: 'PROMO',
+        } as never,
+        BASE_USER_ID,
+      );
+
+      // Assert
+      await expect(attempt).rejects.toThrow(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: {
+          errorCode: 'PAYMENT_FIELD_IMMUTABLE',
+          details: { fields: ['paymentProvider', 'promotionCode'] },
+        },
+      });
+      expect(mockUpdatePayment).not.toHaveBeenCalled();
+    });
+
+    it('H-09: solo escribe la lista cerrada de campos editables', async () => {
+      // Arrange
+      const payment = buildPayment({
+        userId: BASE_USER_ID,
+        status: PaymentStatus.PENDING,
+      });
+      mockFindPaymentByReferenceId.mockResolvedValue(payment);
+      mockUpdatePayment.mockResolvedValue(payment);
+
+      // Act
+      await service.updatePayment(
+        BASE_PAYMENT_REF,
+        {
+          description: 'd',
+          metadata: { a: 1 },
+          isRecurring: true,
+          recurringInterval: 'monthly',
+          extraNoDeclarado: 'x',
+        } as never,
+        BASE_USER_ID,
+      );
+
+      // Assert
+      expect(mockUpdatePayment).toHaveBeenCalledWith(payment.id, {
+        description: 'd',
+        metadata: { a: 1 },
+        isRecurring: true,
+        recurringInterval: 'monthly',
+      });
+    });
   });
 
   describe('cancelPayment', () => {
@@ -1560,6 +1619,24 @@ describe('PaymentApiService', () => {
         service.listReceivedPayments(BASE_USER_ID, {}),
       ).rejects.toThrow(ForbiddenException);
       expect(mockFindReceivedPayments).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================================
+  // getPayments
+  // ============================================================
+  describe('getPayments', () => {
+    it('acota el listado sin paginar a los pagos más recientes (MAX_UNPAGED_LIST_ROWS)', async () => {
+      mockFindAllPayments.mockResolvedValue([buildPayment()]);
+
+      await service.getPayments(1);
+
+      expect(mockFindAllPayments).toHaveBeenCalledWith(
+        1,
+        undefined,
+        undefined,
+        MAX_UNPAGED_LIST_ROWS,
+      );
     });
   });
 

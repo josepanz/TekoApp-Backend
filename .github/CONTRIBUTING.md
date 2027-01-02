@@ -193,7 +193,7 @@ pnpm test:cov                # con cobertura (umbral: funciones 80 %, ramas 70 %
 ### e2e real (supertest contra Postgres, Mongo, Redis, MinIO y MailHog en docker)
 
 ```bash
-pnpm e2e:up          # levanta docker-compose.e2e.yml (puertos 55432, 57017, 56379, 59000, 58025)
+pnpm e2e:up          # levanta docker-compose.e2e.yml (puertos 55432, 57017, 56379, 59000, 18025)
 pnpm e2e:seed        # datos de prueba
 pnpm test:e2e:real   # corre test/e2e-real/
 pnpm e2e:serve       # opcional: backend en :3100 para el e2e real de Web

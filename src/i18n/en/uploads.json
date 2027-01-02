@@ -9,5 +9,6 @@
   "MERCHANT_DOCUMENTS_UPLOAD_ERROR": "Error while uploading merchant documents",
   "NO_FILE_UPLOADED": "No file was uploaded",
   "ONLY_IMAGES_ALLOWED": "Only images are allowed",
-  "UPLOAD_ERROR": "Error while uploading the file"
+  "UPLOAD_ERROR": "Error while uploading the file",
+  "IMAGE_KEY_NOT_ATTACHABLE": "One or more images are not a valid upload to attach"
 }

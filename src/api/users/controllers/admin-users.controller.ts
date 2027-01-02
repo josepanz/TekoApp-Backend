@@ -9,10 +9,16 @@ import {
   UseGuards,
   Delete,
   ParseIntPipe,
+  ParseUUIDPipe,
+  Post,
+  HttpCode,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 
 import { UsersApiService } from '@api/users/services/users-api.service';
+import { UsersMfaSupportService } from '@api/users/services/users-mfa-support.service';
+import { UserRateLimit } from '@common/decorators/user-rate-limit.decorator';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
 import * as DTO from '@api/users/dtos';
 import { UsersDocs } from '@api/users/docs/users-api.docs';
 
@@ -33,7 +39,10 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 @Controller('admin/users')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AdminUsersController {
-  constructor(private readonly usersApiService: UsersApiService) {}
+  constructor(
+    private readonly usersApiService: UsersApiService,
+    private readonly mfaSupport: UsersMfaSupportService,
+  ) {}
 
   @Get()
   @Permissions(PERMISSIONS.USER.READ, PERMISSIONS.ADMIN.ALL)
@@ -101,6 +110,20 @@ export class AdminUsersController {
     @User() user: IUserDataOnJwt,
   ): Promise<void> {
     await this.usersApiService.deleteByReference(referenceId, user.referenceId);
+  }
+
+  @Post('reference/:referenceId/mfa/reset')
+  @HttpCode(204)
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('mfa-support')
+  @Permissions(PERMISSIONS.USER.MFA.RESET, PERMISSIONS.ADMIN.ALL)
+  @UsersDocs('resetMfa')
+  async resetMfa(
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
+    @Body() dto: DTO.ResetUserMfaRequestDTO,
+    @User() user: IUserDataOnJwt,
+  ): Promise<void> {
+    await this.mfaSupport.reset(referenceId, dto.reason, user);
   }
 
   @Get(':id')

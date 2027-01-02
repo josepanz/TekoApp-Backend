@@ -223,5 +223,5 @@ Contract:        unchanged — all endpoints, versions, guards, response shapes 
 - `parseTime(str)` from `@helpers/date.helper` — converts `'15m'`, `'7d'` to milliseconds.
 - Path aliases: `@api/*`, `@modules/*`, `@common/*`, `@core/*`, `@helpers/*`.
 - Test commands: `pnpm run test`, `pnpm run test:watch`, `pnpm run test:cov`.
-- Reusable mocks: `test/mocks/prisma.mock.ts`, `test/mocks/http.mock.ts`.
+- There is no shared mocks folder: each `.spec.ts` declares its own mocks (see `rules/test.md`).
 - See `rules/typescript.md` for DTO conventions, `rules/test.md` for test conventions.

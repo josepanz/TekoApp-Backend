@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrismaDatasource } from '@/core/database/services/prisma.service';
 import { Category, Prisma, CategoryStatus } from '@prisma/client';
 
+/** Las escrituras van por `prisma.extended`: es lo que deja actor e IP en la auditoría. */
 @Injectable()
 export class CategoriesDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
 
   async create(data: Prisma.CategoryCreateInput): Promise<Category> {
-    return this.prisma.category.create({ data });
+    return this.prisma.extended.category.create({ data });
   }
 
   async findUnique(
@@ -38,14 +39,14 @@ export class CategoriesDbService {
     id: number,
     data: Prisma.CategoryUpdateInput,
   ): Promise<Category> {
-    return this.prisma.category.update({
+    return this.prisma.extended.category.update({
       where: { id },
       data,
     });
   }
 
   async delete(id: number): Promise<Category> {
-    return this.prisma.category.delete({
+    return this.prisma.extended.category.delete({
       where: { id },
     });
   }

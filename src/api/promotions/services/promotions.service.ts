@@ -204,7 +204,19 @@ export class PromotionsService {
         };
       }
 
-      const scope = await this.checkScopeRules(promotion, userId, serviceId);
+      // El servicio indicado tiene que ser del usuario: uno ajeno o inexistente responde igual.
+      const service = serviceId
+        ? await this.db.findServiceForPromotion(serviceId)
+        : null;
+      if (serviceId && (!service || service.userId !== userId)) {
+        return {
+          isValid: false,
+          discountAmount: 0,
+          message: t('promotions.SERVICE_NOT_APPLICABLE'),
+        };
+      }
+
+      const scope = await this.checkScopeRules(promotion, userId, service);
       if (scope) return { isValid: false, discountAmount: 0, message: scope };
 
       const usageCount = await this.db.countUsageByUser(promotion.id, userId);
@@ -338,7 +350,10 @@ export class PromotionsService {
   private async checkScopeRules(
     promotion: Promotion,
     userId: number,
-    serviceId?: string,
+    service: {
+      referenceId: string;
+      category: { slug: string };
+    } | null,
   ): Promise<string | null> {
     const types = promotion.allowedUserTypes ?? [];
     const specificIds = promotion.specificUserIds ?? [];
@@ -367,8 +382,6 @@ export class PromotionsService {
     }
 
     if (categories.length > 0 || services.length > 0) {
-      if (!serviceId) return t('promotions.SERVICE_REQUIRED');
-      const service = await this.db.findServiceForPromotion(serviceId);
       if (!service) return t('promotions.SERVICE_REQUIRED');
       if (
         categories.length > 0 &&

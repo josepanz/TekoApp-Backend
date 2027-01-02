@@ -1347,7 +1347,7 @@ Rama `fix/w4-backlog-decisiones`. Cada punto se verificó contra el código ante
 - **Límites:** `express-rate-limit` v8 (IPv6 agrupado por /64). Onboarding, verificación y envíos de
   correo usan el limitador de autenticación; además hay un tope por correo de destino (hash) y uno
   propio del callback de pasarela (por IP y por `clientReferenceId`), que no consume el general.
-- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`).
+- **Documentación y healthcheck:** Swagger y Compodoc apagados en production (`SWAGGER_ENABLED`). Desde 2027-01-02 (S2-A05) también en develop y qa: sin la variable solo se prenden con NODE_ENV local o test.
   `GET /healthcheck` responde solo `{status}`; el detalle está en `GET /healthcheck/details`
   (administradores). Las probes usan el código HTTP, no cambian.
 - **Subidas:** tope por contexto (`UPLOAD_MAX_MB_*`, máximo 9 MB por el ingress de 10 MB), 413.
@@ -1823,3 +1823,31 @@ Solo staff reembolsa. El pagador solicita; staff aprueba o rechaza, siempre con 
 - El emisor de guardian es común a todos sus tenants: se exige `tid` = `GUARDIAN_TENANT_ID` en los tokens de máquina y de staff, y además `client_id` en `TRUSTED_CLIENT_IDS` para los de máquina.
 - Todo refresh token lleva `sid` (y emisor y audiencia propios): se elimina la adopción de refresh anteriores a las sesiones.
 - Los tokens de staff de guardian en `/admin/*` deben venir de un canje RFC 8693 hecho por un servicio de `TRUSTED_ADMIN_ACTORS` (`act.sub`). El JWT propio de staff (`ADMIN_LEGACY_STAFF_TOKENS`) se mantiene: el backoffice todavía no reemplaza las pantallas de la Web.
+
+## Actor de auditoría: sale de la petición, no de la fila (2027-01-01)
+
+- El trigger tomaba `COALESCE(NEW.last_changed_by, OLD.last_changed_by, app.current_user_id)`: `NEW` trae el
+  valor anterior de toda columna que la sentencia no toca, así que un `UPDATE` o `DELETE` quedaba a nombre del
+  actor anterior.
+- Precedencia ahora: actor que la sentencia declara (`last_changed_by` con un valor distinto), después el de la
+  petición (`app.current_user_id`) y, sin petición, el rol de la base en `audit_logs` y `NULL` en la fila.
+- El actor se fija para toda petición con sesión (staff y usuario), solo desde lo que verificó un guard. Las
+  rutas públicas, los jobs y los sockets quedan como sistema.
+- `AuditInterceptor` (`core/interceptors`) sigue sin registrar: toma el actor de `body`/`query.userEmail`, que el
+  cliente controla.
+- Los registros ya escritos no se corrigen.
+
+## Soporte y rotación de MFA (2027-01-01)
+
+Reemplaza la nota "no hay rotación de clave" de AUTH-2.
+
+- `POST /v1/admin/users/reference/{referenceId}/mfa/reset` (`user.mfa:reset` o `admin:all`, motivo obligatorio, cupo
+  `MFA_SUPPORT_RATE_LIMIT`): borra el MFA y sus códigos, revoca las sesiones (`ADMIN`) en la misma transacción y
+  avisa en el idioma del usuario. Nadie restablece el propio y una cuenta de staff exige `admin:all`. El motivo
+  queda en `audit_logs` junto con el actor. Los access tokens ya emitidos vencen solos, como al cambiar la
+  contraseña.
+- El secreto cifrado lleva el identificador de su clave (8 hex del SHA-256). `MFA_ENCRYPTION_KEYS_PREVIOUS` solo
+  descifra; cada acierto recifra y `POST /v1/admin/mfa/reencrypt` (`admin:all`) recorre el resto por lotes.
+- Los códigos de recuperación son HMAC y no se pueden recalcular: se aceptan con cualquier clave configurada y
+  `user_mfa.recovery_key_id` permite saber cuántas cuentas siguen dependiendo de una anterior.
+

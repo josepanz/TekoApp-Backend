@@ -31,7 +31,7 @@ export type TranslationArgs = Record<string, unknown>;
  * donde `I18nContext.current()` es `undefined` porque no hay `AsyncLocalStorage`
  * activo. Sin esto la API devolvería la clave cruda en esos caminos.
  */
-let fallbackCatalog: Record<string, string> | null = null;
+const fallbackCatalogs = new Map<string, Record<string, string>>();
 
 /** Aplana `{ NOT_FOUND: 'x' }` del archivo `users.json` a `{ 'users.NOT_FOUND': 'x' }`. */
 function flatten(
@@ -47,11 +47,12 @@ function flatten(
   }
 }
 
-function loadFallbackCatalog(): Record<string, string> {
-  if (fallbackCatalog) return fallbackCatalog;
+function loadFallbackCatalog(lang: string): Record<string, string> {
+  const cached = fallbackCatalogs.get(lang);
+  if (cached) return cached;
 
   const catalog: Record<string, string> = {};
-  const dir = path.join(I18N_PATH, DEFAULT_LANGUAGE);
+  const dir = path.join(I18N_PATH, lang);
 
   try {
     for (const file of fs.readdirSync(dir)) {
@@ -70,7 +71,7 @@ function loadFallbackCatalog(): Record<string, string> {
     // Carpeta ausente (build incompleto): se devuelve la clave cruda.
   }
 
-  fallbackCatalog = catalog;
+  fallbackCatalogs.set(lang, catalog);
   return catalog;
 }
 
@@ -118,17 +119,23 @@ function interpolate(template: string, args?: TranslationArgs): string {
  * `I18nModule` en `app.module.ts`: cabecera `x-lang`, luego `Accept-Language`,
  * con fallback a `es`). Fuera de un request se usa el catálogo `es`.
  *
+ * `lang` fija el idioma: lo usa un aviso a una persona distinta de la que hace el pedido.
+ *
  * @example
  * throw new NotFoundException(t('users.ID_NOT_FOUND', { id }));
  */
-export function t(key: string, args?: TranslationArgs): string {
+export function t(
+  key: string,
+  args?: TranslationArgs,
+  lang?: SupportedLanguage,
+): string {
   const context = I18nContext.current();
 
   if (context) {
-    return context.t(key, { args });
+    return context.t(key, lang ? { args, lang } : { args });
   }
 
-  const template = loadFallbackCatalog()[key];
+  const template = loadFallbackCatalog(lang ?? DEFAULT_LANGUAGE)[key];
   return template === undefined ? key : interpolate(template, args);
 }
 
@@ -186,5 +193,5 @@ export function translateValidationConstraints(
 
 /** Reinicia el catálogo de respaldo. Uso exclusivo de tests. */
 export function resetFallbackCatalogForTests(): void {
-  fallbackCatalog = null;
+  fallbackCatalogs.clear();
 }

@@ -6,6 +6,7 @@
  * Trazabilidad: OBS-W4-04 (logs que incluían tokens)
  */
 import {
+  maskEmail,
   redactMfaBody,
   REDACTED,
   isSensitiveKey,
@@ -37,7 +38,7 @@ describe('log-redaction.helper', () => {
       const result = redactSensitive(payload) as typeof payload;
 
       // Assert
-      expect(result.email).toBe('a@b.com');
+      expect(result.email).toBe(REDACTED); // S0-B03: el email también es dato personal
       expect(result.password).toBe(REDACTED);
       expect(result.data.accessToken).toBe(REDACTED);
       expect(result.data.refresh_token).toBe(REDACTED);
@@ -150,6 +151,52 @@ describe('log-redaction.helper', () => {
         expect(redactSensitive({ [key]: 'x' })).toEqual({ [key]: 'x' });
       },
     );
+
+    // S0-B03: login, alta, PUT /auth/me y locations/update
+    it.each([
+      'email',
+      'walletEmail',
+      'firstName',
+      'lastName',
+      'fullName',
+      'userName',
+      'cardholderName',
+      'latitude',
+      'longitude',
+      'lat',
+      'lng',
+      'ip',
+      'ipAddress',
+    ])('debe tapar %s', (key) => {
+      expect(redactSensitive({ [key]: 'dato' })).toEqual({ [key]: REDACTED });
+    });
+
+    it.each(['name', 'categoryId', 'status', 'description', 'zip'])(
+      'no confunde %s con un dato personal',
+      (key) => {
+        expect(isSensitiveKey(key)).toBe(false);
+      },
+    );
+
+    it('tapa el email y la ubicación en la query string', () => {
+      expect(redactUrl('/api/v1/x?email=a@b.com&lat=-25.3&page=2')).toBe(
+        `/api/v1/x?email=${REDACTED}&lat=${REDACTED}&page=2`,
+      );
+    });
+  });
+
+  describe('correos en texto libre (S0-B04)', () => {
+    it('maskEmail deja la inicial y el dominio', () => {
+      expect(maskEmail('juan.perez@example.com')).toBe('j***@example.com');
+      expect(maskEmail(undefined)).toBe('-');
+      expect(maskEmail('sin-arroba')).toBe(REDACTED);
+    });
+
+    it('redactString enmascara cualquier correo embebido', () => {
+      expect(redactString('falló el envío a maria@correo.com.py hoy')).toBe(
+        'falló el envío a m***@correo.com.py hoy',
+      );
+    });
   });
 
   describe('redactHeaders y redactString', () => {

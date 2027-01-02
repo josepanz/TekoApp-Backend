@@ -1,3 +1,10 @@
+/**
+ * Suite: MaterialCatalogService (listado, alta y edición con lista cerrada de campos)
+ * Casos: CP-BE-BUD-029 (ver test/qa/casos/CP-BUD.md)
+ * Tipo: unitaria   Prioridad: P1
+ * Precondiciones: mocks de Prisma y de configuración
+ * Trazabilidad: matriz S2 (S2-API3, H-11, H-12)
+ */
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MaterialQualityTier } from '@prisma/client';
@@ -60,14 +67,30 @@ describe('MaterialCatalogService', () => {
         qualityTier: MaterialQualityTier.STANDARD,
         defaultPrice: 45000,
       };
-      const created = { id: 1, referenceId: 'item-1', ...dto };
+      const created = {
+        id: 1,
+        referenceId: 'item-1',
+        countryId: null,
+        isActive: true,
+        createdBy: 'staff-ref-1',
+        ...dto,
+      };
       mockCreate.mockResolvedValue(created);
 
       // Act
       const result = await service.create(dto, 'staff-ref-1');
 
       // Assert
-      expect(result).toEqual(created);
+      expect(result).toEqual({
+        referenceId: 'item-1',
+        categoryId: 1,
+        countryId: null,
+        name: 'Cerámica',
+        unit: 'm2',
+        qualityTier: MaterialQualityTier.STANDARD,
+        defaultPrice: 45000,
+        isActive: true,
+      });
       expect(mockCreate).toHaveBeenCalledWith({
         ...dto,
         createdBy: 'staff-ref-1',
@@ -79,7 +102,18 @@ describe('MaterialCatalogService', () => {
     it('debe actualizar el ítem cuando existe', async () => {
       // Arrange
       mockFindByReferenceId.mockResolvedValue({ id: 1, referenceId: 'item-1' });
-      mockUpdate.mockResolvedValue({ id: 1, isActive: false });
+      mockUpdate.mockResolvedValue({
+        id: 1,
+        referenceId: 'item-1',
+        categoryId: 1,
+        countryId: null,
+        name: 'Cerámica',
+        unit: 'm2',
+        qualityTier: MaterialQualityTier.STANDARD,
+        defaultPrice: 45000,
+        isActive: false,
+        lastChangedBy: 'staff-ref-1',
+      });
 
       // Act
       const result = await service.update(
@@ -89,7 +123,9 @@ describe('MaterialCatalogService', () => {
       );
 
       // Assert
-      expect(result).toEqual({ id: 1, isActive: false });
+      expect(result).toMatchObject({ referenceId: 'item-1', isActive: false });
+      expect(result).not.toHaveProperty('id');
+      expect(result).not.toHaveProperty('lastChangedBy');
       expect(mockUpdate).toHaveBeenCalledWith(1, {
         isActive: false,
         lastChangedBy: 'staff-ref-1',
