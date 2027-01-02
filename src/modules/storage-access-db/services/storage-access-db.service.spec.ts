@@ -2,10 +2,16 @@ import { StorageAccessDbService } from './storage-access-db.service';
 
 describe('StorageAccessDbService', () => {
   describe('findNonAttachableImageKeys', () => {
-    const service = new StorageAccessDbService({} as never);
+    const disputesCount = jest.fn().mockResolvedValue(0);
+    const service = new StorageAccessDbService({
+      extended: { paymentDisputes: { count: disputesCount } },
+    } as never);
     const findOwner = jest.spyOn(service, 'findOwnerByKey');
 
-    afterEach(() => findOwner.mockReset());
+    afterEach(() => {
+      findOwner.mockReset();
+      disputesCount.mockReset().mockResolvedValue(0);
+    });
 
     it('acepta una subida nueva de /uploads/image que ningún registro referencia', async () => {
       // Arrange
@@ -51,6 +57,26 @@ describe('StorageAccessDbService', () => {
 
       // Assert
       expect(rejected).toEqual(['0123456789abcdef.jpg']);
+    });
+
+    it('rechaza una key que ya figura como evidencia de una disputa (H-10)', async () => {
+      // Arrange
+      findOwner.mockResolvedValue(null);
+      disputesCount.mockImplementation(
+        ({ where }: { where: { evidenceKeys: { has: string } } }) =>
+          Promise.resolve(
+            where.evidenceKeys.has === 'bbbbbbbbbbbbbbbb.jpg' ? 1 : 0,
+          ),
+      );
+
+      // Act
+      const rejected = await service.findNonAttachableImageKeys([
+        'bbbbbbbbbbbbbbbb.jpg',
+        'cccccccccccccccc.jpg',
+      ]);
+
+      // Assert
+      expect(rejected).toEqual(['bbbbbbbbbbbbbbbb.jpg']);
     });
   });
 });

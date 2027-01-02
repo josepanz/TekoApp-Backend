@@ -139,6 +139,14 @@ Opus audita contra el código; un hallazgo por tarea.
 - [ ] **API3 — Exposición de propiedades:** los DTOs de respuesta no filtran campos internos
   (`id`, hashes, tokens, datos de otros), y los de request no permiten mass assignment
   (`whitelist` y `forbidNonWhitelisted`).
+  - [x] Perfil y listados de profesionales con campos explícitos: contacto solo para el propio
+    profesional, gestión y un cliente con servicio en curso; ubicación aproximada para el resto.
+    (2027-01-01)
+  - [x] Marketplace de servicios con campos explícitos: del cliente solo el nombre, dirección
+    reducida a barrio/ciudad y coordenadas aproximadas hasta la asignación. (2027-01-01)
+  - [x] `PUT /payments/:id` escribe solo una lista cerrada de campos. (2027-01-01)
+  - [ ] Lecturas públicas con ids internos o filas crudas (reseñas, declaraciones de IA,
+    catálogo de materiales) y el reporte de reseñas.
 - [ ] **A02 — Criptografía**
   - [x] Access token de vida corta y refresh token rotativo con revocación.
   - [ ] RS256: rotación de claves.

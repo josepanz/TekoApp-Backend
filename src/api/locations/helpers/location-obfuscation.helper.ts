@@ -1,4 +1,5 @@
 import { createHmac } from 'crypto';
+import { ConfigService } from '@nestjs/config';
 
 /**
  * Ofuscación de la posición de un profesional para respuestas que NO requieren la coordenada
@@ -15,6 +16,20 @@ import { createHmac } from 'crypto';
 export const OBFUSCATION_GRID_DEG = 0.002;
 export const OBFUSCATION_MAX_OFFSET_DEG = 0.001;
 const COORD_DECIMALS = 5;
+
+/**
+ * Secreto del HMAC de ofuscación. Lo comparten `/locations` y las respuestas de profesionales y del
+ * marketplace de servicios, para que la misma entidad tenga el mismo pin aproximado en todas.
+ */
+export function resolveLocationObfuscationSecret(
+  config: ConfigService,
+): string {
+  return (
+    config.get<string>('LOCATION_OBFUSCATION_SECRET') ||
+    config.get<string>('JWT_PRIVATE_KEY') ||
+    'teko-location-obfuscation'
+  );
+}
 
 export function utcDayWindow(now: Date): number {
   return Math.floor(now.getTime() / 86_400_000);

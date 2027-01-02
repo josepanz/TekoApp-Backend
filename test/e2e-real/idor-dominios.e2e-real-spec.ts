@@ -3,7 +3,7 @@
  * Suite: control de acceso por dueño en los dominios que no cubrían las suites anteriores
  * (servicios, profesionales, promociones, fotos adjuntas y notificaciones). Cada caso usa dos
  * usuarios del mismo rol, uno de otro rol y una llamada sin token.
- * Casos: CP-BE-IDOR-001..010 (ver test/qa/casos/CP-IDOR.md)
+ * Casos: CP-BE-IDOR-001..010 (ver test/qa/casos/CP-IDOR.md); 009-010 = campos de respuesta (S2-API3)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; fixture admin; clientes y profesionales se crean por API.
  * Trazabilidad: roadmap Fase S, S2 "A01 / API1 / API5" (matriz endpoint × rol × dueño).
@@ -207,9 +207,108 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         .expect(201);
     });
 
-    it.todo(
-      'el marketplace de servicios devuelve del cliente solo nombre y avatar (pendiente: DTO de respuesta, S2-API3)',
-    );
+    // CP-BE-IDOR-009
+    it('el marketplace devuelve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas; el dueño y el asignado ven todo', async () => {
+      const exact = { latitude: -25.2841237, longitude: -57.5632481 };
+      const address = 'Av. Mcal. López 3456, Villa Morra, Asunción';
+      const svc = unwrap(
+        (
+          await createService(http, clienteA.token, categoryId, serviceTypeId, {
+            ...exact,
+            address,
+          }).expect(201)
+        ).body,
+      );
+      const ref = svc.referenceId as string;
+      const assertMarketplace = (item: any) => {
+        expect(item).toBeDefined();
+        expect(item.isLocationApproximate).toBe(true);
+        expect(item.address).toBe('Villa Morra, Asunción');
+        expect(item.latitude).not.toBe(exact.latitude);
+        expect(item.longitude).not.toBe(exact.longitude);
+        expect(Math.abs(item.latitude - exact.latitude)).toBeLessThan(0.0031);
+        expect(Object.keys(item.users).sort()).toEqual(
+          ['firstName', 'id', 'lastName', 'referenceId'].sort(),
+        );
+        const json = JSON.stringify(item);
+        expect(json).not.toContain(clienteA.email);
+        expect(json).not.toContain('3456');
+        expect(json).not.toContain('documentNumber');
+        expect(json).not.toContain('lastLogin');
+      };
+
+      const nearby = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/nearby`)
+            .query({ ...exact, radius: 5 })
+            .set(bearer(proB.token))
+            .expect(200)
+        ).body,
+      ) as any[];
+      assertMarketplace(nearby.find((s) => s.referenceId === ref));
+
+      const list = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services`)
+            .query({ ...exact, radius: 5, pageSize: 100 })
+            .set(bearer(proB.token))
+            .expect(200)
+        ).body,
+      );
+      assertMarketplace(
+        (list.data as any[]).find((s) => s.referenceId === ref),
+      );
+
+      const detailFor = async (token: string) =>
+        unwrap(
+          (
+            await http
+              .get(`${PREFIX}/services/${ref}`)
+              .set(bearer(token))
+              .expect(200)
+          ).body,
+        );
+      assertMarketplace(await detailFor(proB.token));
+
+      const asOwner = await detailFor(clienteA.token);
+      expect(asOwner.isLocationApproximate).toBe(false);
+      expect(asOwner.address).toBe(address);
+      expect(asOwner.latitude).toBeCloseTo(exact.latitude, 6);
+      expect(asOwner.users.email).toBe(clienteA.email);
+      expect(JSON.stringify(asOwner)).not.toContain('documentNumber');
+
+      // El admin ve la vista completa también en el listado.
+      const adminNearby = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/nearby`)
+            .query({ ...exact, radius: 5 })
+            .set(bearer(admin))
+            .expect(200)
+        ).body,
+      ) as any[];
+      expect(adminNearby.find((s) => s.referenceId === ref).address).toBe(
+        address,
+      );
+
+      // Tras aceptar, el profesional asignado ve la dirección completa y el contacto del cliente.
+      await http
+        .post(`${PREFIX}/services/${ref}/accept`)
+        .set(bearer(proA.token))
+        .expect(201);
+      const asAssigned = await detailFor(proA.token);
+      expect(asAssigned.isLocationApproximate).toBe(false);
+      expect(asAssigned.address).toBe(address);
+      expect(asAssigned.users.email).toBe(clienteA.email);
+      // Ya asignado a otro, el competidor deja de verlo.
+      await http
+        .get(`${PREFIX}/services/${ref}`)
+        .set(bearer(proB.token))
+        .expect(403);
+    });
+
     it.todo(
       'el profesional asignado no modifica los montos acordados del servicio (pendiente: reglas de edición por rol)',
     );
@@ -245,9 +344,115 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         .expect(200);
     });
 
-    it.todo(
-      'el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta (pendiente: DTO de respuesta, S2-API3)',
-    );
+    // CP-BE-IDOR-010
+    it('el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta; el propio profesional y admin sí', async () => {
+      const exact = { latitude: -25.3012345, longitude: -57.6123456 };
+      const skill = `s2api3${uniqueSuffix()}`;
+      // Cliente sin ningún servicio con proB (clienteB ya tiene uno en curso con él, por la bitácora).
+      const viewer = await registerUser(http, 'idor_cli_c');
+      await http
+        .put(`${PREFIX}/professionals/${proB.proId}`)
+        .set(bearer(proB.token))
+        .send({ skills: [skill] })
+        .expect(200);
+      await http
+        .post(`${PREFIX}/professionals/${proB.proId}/availability`)
+        .set(bearer(proB.token))
+        .send({ isAvailable: true })
+        .expect(201);
+      await http
+        .post(`${PREFIX}/professionals/${proB.proId}/location`)
+        .set(bearer(proB.token))
+        .send(exact)
+        .expect(201);
+      const proRow = await db.extended.users.findFirstOrThrow({
+        where: { email: proB.email },
+        select: { phoneNumber: true, documentNumber: true },
+      });
+      const forbidden = [
+        proB.email,
+        proRow.phoneNumber,
+        proRow.documentNumber,
+      ].filter((v): v is string => !!v);
+      const assertPublic = (item: any) => {
+        expect(item).toBeDefined();
+        expect(item).not.toHaveProperty('userId');
+        expect(Object.keys(item.user).sort()).toEqual(
+          ['avatarUrl', 'firstName', 'lastName', 'referenceId'].sort(),
+        );
+        expect(item.isLocationApproximate).toBe(true);
+        expect(item.currentLatitude).not.toBe(exact.latitude);
+        expect(Math.abs(item.currentLatitude - exact.latitude)).toBeLessThan(
+          0.0031,
+        );
+        const json = JSON.stringify(item);
+        for (const value of forbidden) expect(json).not.toContain(value);
+        for (const key of [
+          'documentNumber',
+          'lastLogin',
+          'checksum',
+          'shareContactInfo',
+        ]) {
+          expect(json).not.toContain(key);
+        }
+      };
+      const get = async (path: string, token: string, query = {}) =>
+        unwrap(
+          (
+            await http
+              .get(`${PREFIX}/professionals${path}`)
+              .query(query)
+              .set(bearer(token))
+              .expect(200)
+          ).body,
+        );
+      const findB = (items: any[]) =>
+        items.find((p) => p.referenceId === proB.proReferenceId);
+
+      assertPublic(await get(`/${proB.proId}`, viewer.token));
+      assertPublic(await get(`/reference/${proB.proReferenceId}`, proA.token));
+      assertPublic(
+        findB(
+          (
+            await get('', viewer.token, {
+              pageSize: 100,
+              categoryId,
+              ...exact,
+              radius: 1,
+            })
+          ).data,
+        ),
+      );
+      assertPublic(
+        findB(await get('/nearby', viewer.token, { ...exact, radius: 5 })),
+      );
+      assertPublic(
+        findB(
+          (
+            await get('/search/skills', viewer.token, {
+              skills: skill,
+              pageSize: 100,
+            })
+          ).data,
+        ),
+      );
+
+      // clienteB tiene un servicio en curso con proB: ve su contacto y la ubicación exacta.
+      const linked = await get(`/${proB.proId}`, clienteB.token);
+      expect(linked.user.email).toBe(proB.email);
+      expect(linked.isLocationApproximate).toBe(false);
+
+      const own = await get('/me', proB.token);
+      expect(own.user.email).toBe(proB.email);
+      expect(own.isLocationApproximate).toBe(false);
+      expect(own.currentLatitude).toBeCloseTo(exact.latitude, 6);
+      const asAdmin = await get(`/${proB.proId}`, admin);
+      expect(asAdmin.user.email).toBe(proB.email);
+      expect(asAdmin.isLocationApproximate).toBe(false);
+      expect(JSON.stringify(asAdmin)).not.toContain('documentNumber');
+
+      await http.get(`${PREFIX}/professionals/${proB.proId}`).expect(401);
+    });
   });
 
   describe('Promociones', () => {

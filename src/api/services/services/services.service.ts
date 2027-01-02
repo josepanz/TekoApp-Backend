@@ -35,7 +35,10 @@ import {
   mapServicesToResponse,
   mapServiceRequestToResponse,
   mapServiceRequestsToResponse,
+  ServiceResponseView,
 } from '../helpers/services-response.helper';
+import { ConfigService } from '@nestjs/config';
+import { resolveLocationObfuscationSecret } from '@api/locations/helpers/location-obfuscation.helper';
 
 import { t } from '@common/i18n/i18n.helper';
 const CANCELLABLE = new Set<ServiceStatus>([
@@ -61,7 +64,26 @@ export class ServicesService {
     private readonly budgetsDb: BudgetsDbService,
     private readonly notificationsService: NotificationsService,
     private readonly storageAccessDb: StorageAccessDbService,
+    private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * Vista de marketplace (S2-API3): un profesional que explora solicitudes abiertas sin estar
+   * asignado ve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas.
+   */
+  private marketplaceView(): ServiceResponseView {
+    return {
+      kind: 'marketplace',
+      obfuscationSecret: resolveLocationObfuscationSecret(this.configService),
+    };
+  }
+
+  /** Admin ve todo completo; el resto de quienes exploran, la vista de marketplace. */
+  private browseView(viewer?: ServiceViewer): ServiceResponseView {
+    return viewer && this.isAdmin(viewer)
+      ? { kind: 'full' }
+      : this.marketplaceView();
+  }
 
   /** Las fotos se adjuntan por key: solo subidas propias nuevas (ver `findNonAttachableImageKeys`). */
   private async assertAttachableImages(
@@ -220,7 +242,7 @@ export class ServicesService {
     );
 
     return {
-      data: mapServicesToResponse(services),
+      data: mapServicesToResponse(services, this.browseView(viewer)),
       pagination: {
         total,
         page,
@@ -249,7 +271,7 @@ export class ServicesService {
     if (categoryId) where.categoryId = categoryId;
 
     const services = await this.db.findNearby(where);
-    return mapServicesToResponse(services);
+    return mapServicesToResponse(services, this.browseView(viewer));
   }
 
   /** Lectura autorizada (endpoint GET /services/:id). */
@@ -264,12 +286,17 @@ export class ServicesService {
     }
     // Un profesional solo ve su propia oferta, igual que en GET /services/:id/requests (DEF-BE-053).
     const professional = await this.findOperatingProfessional(viewer);
-    return mapServiceToResponse({
-      ...service,
-      requests: (service.requests ?? []).filter(
-        (r) => professional !== null && r.professionalId === professional.id,
-      ),
-    });
+    const isAssigned =
+      professional !== null && service.professionalId === professional.id;
+    return mapServiceToResponse(
+      {
+        ...service,
+        requests: (service.requests ?? []).filter(
+          (r) => professional !== null && r.professionalId === professional.id,
+        ),
+      },
+      isAssigned ? { kind: 'full' } : this.marketplaceView(),
+    );
   }
 
   /** Respuesta de un servicio ya autorizado por la operación que lo llama (sin chequeo de lectura). */

@@ -21,7 +21,10 @@ import { CalculateDistanceQueryDTO } from '../dtos/request/calculate-distance-qu
 import { Prisma, Professionals, VerificationStatus } from '@prisma/client';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { AreaProfessionalResponseDTO } from '../dtos/response/area-professional-response.dto';
-import { obfuscateCoordinates } from '../helpers/location-obfuscation.helper';
+import {
+  obfuscateCoordinates,
+  resolveLocationObfuscationSecret,
+} from '../helpers/location-obfuscation.helper';
 
 import { t } from '@common/i18n/i18n.helper';
 @Injectable()
@@ -152,11 +155,7 @@ export class LocationsService {
   }
 
   private obfuscationSecret(): string {
-    return (
-      this.configService.get<string>('LOCATION_OBFUSCATION_SECRET') ||
-      this.configService.get<string>('JWT_PRIVATE_KEY') ||
-      'teko-location-obfuscation'
-    );
+    return resolveLocationObfuscationSecret(this.configService);
   }
 
   /**

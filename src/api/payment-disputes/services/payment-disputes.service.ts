@@ -14,6 +14,7 @@ import { PaymentDbService } from '@modules/payments-db/services/payment-db.servi
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
 import { PaymentDisputesDbService } from '@modules/payment-disputes-db/services/payment-disputes-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { StaffActor } from '@modules/auth/staff/staff-principal';
@@ -53,6 +54,7 @@ export class PaymentDisputesService {
     private readonly professionalsDb: ProfessionalsDbService,
     private readonly disputesDb: PaymentDisputesDbService,
     private readonly notificationsService: NotificationsService,
+    private readonly storageAccessDb: StorageAccessDbService,
   ) {}
 
   /** Resuelve el pago por su referenceId y determina si `userId` es cliente y/o profesional. */
@@ -85,6 +87,17 @@ export class PaymentDisputesService {
     }
     if (!DISPUTABLE_PAYMENT_STATUSES.includes(payment.status)) {
       throw new BadRequestException(t('disputes.PAYMENT_NOT_DISPUTABLE'));
+    }
+
+    // Evidencia: solo subidas propias de `POST /uploads/image` que ningún registro referencia
+    // (mismo validador que las fotos de servicios y bitácora).
+    if (dto.evidenceKeys?.length) {
+      const rejected = await this.storageAccessDb.findNonAttachableImageKeys(
+        dto.evidenceKeys,
+      );
+      if (rejected.length > 0) {
+        throw new BadRequestException(t('uploads.IMAGE_KEY_NOT_ATTACHABLE'));
+      }
     }
 
     const activeDispute = await this.disputesDb.findActiveDisputeForPayment(

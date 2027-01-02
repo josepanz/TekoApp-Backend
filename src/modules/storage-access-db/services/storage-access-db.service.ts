@@ -49,7 +49,8 @@ export class StorageAccessDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
 
   /**
-   * Keys de fotos que NO se pueden adjuntar a un servicio o a una entrada de bitácora: las que no
+   * Keys de fotos que NO se pueden adjuntar a un servicio, a una entrada de bitácora o como evidencia
+   * de una disputa: las que no
    * tienen la forma de una subida de `POST /uploads/image` o que ya referencia otro registro (el
    * acceso a un archivo se decide por el registro que lo referencia). `alreadyAttached` son las keys
    * que el mismo registro ya tenía y se pueden conservar.
@@ -61,11 +62,26 @@ export class StorageAccessDbService {
     const rejected: string[] = [];
     for (const key of new Set(keys)) {
       if (alreadyAttached.includes(key)) continue;
-      if (!ATTACHABLE_IMAGE_KEY.test(key) || (await this.findOwnerByKey(key))) {
+      if (
+        !ATTACHABLE_IMAGE_KEY.test(key) ||
+        (await this.findOwnerByKey(key)) ||
+        (await this.isDisputeEvidence(key))
+      ) {
         rejected.push(key);
       }
     }
     return rejected;
+  }
+
+  /**
+   * La evidencia de disputas no tiene reglas de acceso propias en `/uploads` (no decide dueño), pero
+   * una key ya usada como evidencia tampoco se puede volver a adjuntar en otro registro.
+   */
+  private async isDisputeEvidence(key: string): Promise<boolean> {
+    const count = await this.prisma.extended.paymentDisputes.count({
+      where: { evidenceKeys: { has: key } },
+    });
+    return count > 0;
   }
 
   async findOwnerByKey(key: string): Promise<StorageKeyOwner | null> {
