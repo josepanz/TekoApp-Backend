@@ -3,7 +3,8 @@
  * Suite: control de acceso por dueño en los dominios que no cubrían las suites anteriores
  * (servicios, profesionales, promociones, fotos adjuntas y notificaciones). Cada caso usa dos
  * usuarios del mismo rol, uno de otro rol y una llamada sin token.
- * Casos: CP-BE-IDOR-001..010 (ver test/qa/casos/CP-IDOR.md); 009-010 = campos de respuesta (S2-API3)
+ * Casos: CP-BE-IDOR-001..012 (ver test/qa/casos/CP-IDOR.md); 009-010 = campos de respuesta (S2-API3);
+ *        011 = montos bloqueados (H-06); 012 = filtro por zona alineado a la grilla (S2-API3)
  * Tipo: e2e   Prioridad: P0
  * Precondiciones: pnpm e2e:up + e2e:seed; fixture admin; clientes y profesionales se crean por API.
  * Trazabilidad: roadmap Fase S, S2 "A01 / API1 / API5" (matriz endpoint × rol × dueño).
@@ -501,6 +502,48 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
       expect(JSON.stringify(asAdmin)).not.toContain('documentNumber');
 
       await http.get(`${PREFIX}/professionals/${proB.proId}`).expect(401);
+    });
+
+    // CP-BE-IDOR-012
+    it('el filtro por zona responde igual para bordes dentro de la misma celda de la grilla', async () => {
+      // Celdas de 0.002°: -25.288 <= lat < -25.286. La posición queda a 0.0005° del borde de la celda.
+      const exact = { latitude: -25.2875, longitude: -57.6123 };
+      const viewer = await registerUser(http, 'idor_cli_geo');
+      await http
+        .post(`${PREFIX}/professionals/${proB.proId}/availability`)
+        .set(bearer(proB.token))
+        .send({ isAvailable: true })
+        .expect(201);
+      await http
+        .post(`${PREFIX}/professionals/${proB.proId}/location`)
+        .set(bearer(proB.token))
+        .send(exact)
+        .expect(201);
+      const radius = 1;
+      const latRange = radius / 111;
+      // Borde inferior del rectángulo 0.0003° por encima de la posición (misma celda) y 0.0003°
+      // por debajo: ambos rectángulos tienen que dar el mismo resultado.
+      const found = async (offset: number, path = '') => {
+        const res = await http
+          .get(`${PREFIX}/professionals${path}`)
+          .query({
+            ...(path ? {} : { pageSize: 100 }),
+            categoryId,
+            latitude: exact.latitude + latRange + offset,
+            longitude: exact.longitude,
+            radius,
+          })
+          .set(bearer(viewer.token))
+          .expect(200);
+        const body = unwrap(res.body);
+        const items = (Array.isArray(body) ? body : body.data) as any[];
+        return items.some((p) => p.referenceId === proB.proReferenceId);
+      };
+      expect(await found(0.0003)).toBe(true);
+      expect(await found(-0.0003)).toBe(true);
+      expect(await found(0.0003, '/nearby')).toBe(true);
+      // Un borde que deja afuera toda la celda sí lo excluye.
+      expect(await found(0.003)).toBe(false);
     });
   });
 

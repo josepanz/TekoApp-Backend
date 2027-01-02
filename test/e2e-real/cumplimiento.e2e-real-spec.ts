@@ -4,7 +4,7 @@
  * de operaciones protegidas, historial propio, revocación de consentimiento de contenido), administración legal,
  * disclosure de IA (declarar, ver, retirar, IDOR, auditoría admin), hallazgo USER_CONTENT_LIABILITY y eliminación
  * de cuenta completa (solicitar, cancelar, bloqueantes, anonimización por el job verificada en la DB).
- * Casos: CP-BE-CMP-001..030 (ver test/qa/casos/CP-CMP.md)
+ * Casos: CP-BE-CMP-001..030 y CP-BE-CMP-036 (ver test/qa/casos/CP-CMP.md)
  * Tipo: e2e   Prioridad: P2
  * Precondiciones: pnpm e2e:up + e2e:seed; fixture admin. Usuarios, servicios y profesionales se crean por API.
  *        El job de anonimización (AccountDeletionAnonymizationJob) se ejecuta directo desde el contenedor de Nest.
@@ -434,6 +434,50 @@ describe('M9 Cumplimiento (e2e real)', () => {
         audit.data.some((x: any) => x.entityReferenceId === svc.referenceId),
       ).toBe(true);
       await get('/admin/ai-disclosures', owner.token).expect(403);
+    });
+
+    // CP-BE-CMP-036
+    it('la lectura de una declaración de IA devuelve solo los campos públicos; la auditoría admin incluye quién declaró', async () => {
+      const owner = await registerUser(http, 'ai', 'Dueno');
+      const viewer = await registerUser(http, 'ai', 'Viewer');
+      const svc = await service(owner.token);
+      const declared = unwrap(
+        (
+          await declare(owner.token, {
+            entityType: 'SERVICE_DESCRIPTION',
+            entityReferenceId: svc.referenceId,
+          }).expect(200)
+        ).body,
+      );
+      const seen = unwrap(
+        (
+          await get(
+            `/ai-disclosures/SERVICE_DESCRIPTION/${svc.referenceId}`,
+            viewer.token,
+          ).expect(200)
+        ).body,
+      );
+      const publicKeys = [
+        'aiProvider',
+        'createdAt',
+        'entityReferenceId',
+        'entityType',
+        'note',
+        'referenceId',
+        'source',
+      ].sort();
+      expect(Object.keys(seen).sort()).toEqual(publicKeys);
+      expect(Object.keys(declared).sort()).toEqual(publicKeys);
+      const audit = unwrap(
+        (await get('/admin/ai-disclosures?pageSize=100', admin).expect(200))
+          .body,
+      );
+      const row = audit.data.find(
+        (x: any) => x.entityReferenceId === svc.referenceId,
+      );
+      expect(typeof row.declaredByUserId).toBe('number');
+      expect(row).not.toHaveProperty('createdBy');
+      expect(row).not.toHaveProperty('id');
     });
 
     // CP-BE-CMP-010

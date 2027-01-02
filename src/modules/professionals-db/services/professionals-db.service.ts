@@ -11,6 +11,7 @@ import {
   ServiceStatus,
   RatingType,
 } from '@prisma/client';
+import { gridAlignedRadiusBox } from '@api/locations/helpers/location-obfuscation.helper';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { PrismaPaginationUtil } from '@common/utils/prisma-pagination.util';
 import {
@@ -96,17 +97,13 @@ export class ProfessionalsDbService {
     if (filters.maxPrice) where.hourlyRate = { lte: filters.maxPrice };
 
     if (filters.latitude && filters.longitude && filters.radius) {
-      const latRange = filters.radius / 111;
-      const lngRange =
-        filters.radius / (111 * Math.cos((filters.latitude * Math.PI) / 180));
-      where.currentLatitude = {
-        gte: filters.latitude - latRange,
-        lte: filters.latitude + latRange,
-      };
-      where.currentLongitude = {
-        gte: filters.longitude - lngRange,
-        lte: filters.longitude + lngRange,
-      };
+      const box = gridAlignedRadiusBox(
+        filters.latitude,
+        filters.longitude,
+        filters.radius,
+      );
+      where.currentLatitude = box.latitude;
+      where.currentLongitude = box.longitude;
     }
 
     // Búsqueda multi-palabra (AND de ORs) sobre el nombre del usuario relacionado — mismo
@@ -213,18 +210,14 @@ export class ProfessionalsDbService {
     categoryId?: number,
     onlyApproved = false,
   ): Promise<ProfessionalWithRelations[]> {
-    const latRange = radius / 111;
-    const lngRange = radius / (111 * Math.cos((latitude * Math.PI) / 180));
+    const box = gridAlignedRadiusBox(latitude, longitude, radius);
 
     const where: Prisma.ProfessionalsWhereInput = {
       isAvailable: true,
       isActive: true,
       ...(onlyApproved && { status: ProfessionalStatus.APPROVED }),
-      currentLatitude: { gte: latitude - latRange, lte: latitude + latRange },
-      currentLongitude: {
-        gte: longitude - lngRange,
-        lte: longitude + lngRange,
-      },
+      currentLatitude: box.latitude,
+      currentLongitude: box.longitude,
     };
     if (categoryId) where.categoryId = categoryId;
 

@@ -122,6 +122,7 @@ model Users {
   payments                Payments[]
   paymentMethodEntities   PaymentMethodEntity[]
   ratings                 Rating[]
+  ratingReports           RatingReport[]
   promotionUsages         PromotionUsage[]
   pushSubscriptions       PushSubscriptions[]
   fcmTokens               FcmTokens[]
@@ -1409,15 +1410,32 @@ model Rating {
   checksum        String?   @map("checksum")
   changeSignature String?   @map("change_signature")
 
-  user         Users         @relation(fields: [userId], references: [id])
-  professional Professionals @relation(fields: [professionalId], references: [id])
-  service      Services?     @relation(fields: [serviceId], references: [id])
+  user         Users          @relation(fields: [userId], references: [id])
+  professional Professionals  @relation(fields: [professionalId], references: [id])
+  service      Services?      @relation(fields: [serviceId], references: [id])
+  reports      RatingReport[]
 
   @@unique([userId, professionalId, serviceId, type])
   @@index([userId])
   @@index([professionalId])
   @@index([serviceId])
   @@map("ratings")
+}
+
+/// Reporte de una calificación: uno por usuario y calificación. El motivo solo lo ve moderación.
+model RatingReport {
+  id         Int      @id @default(autoincrement())
+  ratingId   Int      @map("rating_id")
+  reporterId Int      @map("reporter_id")
+  reason     String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  rating   Rating @relation(fields: [ratingId], references: [id], onDelete: Cascade)
+  reporter Users  @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([ratingId, reporterId])
+  @@index([reporterId, createdAt])
+  @@map("rating_reports")
 }
 
 // =====================================================================================================================

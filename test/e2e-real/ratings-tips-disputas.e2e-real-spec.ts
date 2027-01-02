@@ -3,7 +3,7 @@
  * Suite: M7 Ratings, propinas y disputas contra el stack real: anonimato de las calificaciones en TODAS las
  * respuestas que las devuelven, doble calificación, IDOR negativo, ciclo de vida (editar/borrar/reportar),
  * validaciones y matriz de error; propinas PERCENTAGE/FREE y transiciones inválidas de disputas que W3 no cubría.
- * Casos: CP-BE-RAT-001..030, CP-BE-TIP-001..007, CP-BE-DIS-001..007
+ * Casos: CP-BE-RAT-001..025, CP-BE-TIP-001..007, CP-BE-DIS-001..007
  *        (ver test/qa/casos/CP-RAT.md, CP-TIP.md y CP-DIS.md)
  * Tipo: e2e   Prioridad: P2
  * Precondiciones: pnpm e2e:up + e2e:seed; fixture admin. Clientes, profesionales, servicios y pagos se crean por
@@ -20,6 +20,7 @@ import {
   FIXTURE,
   login,
   PREFIX,
+  uniqueSuffix,
   unwrap,
 } from './helpers/e2e-app';
 import {
@@ -592,6 +593,62 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         .send({ reason: 'Contenido ofensivo en el comentario' })
         .expect(201);
       expect(unwrap(res.body).isReported).toBe(true);
+    });
+
+    // CP-BE-RAT-025
+    it('cada usuario reporta una calificación una sola vez (409) y el motivo del reporte solo lo ve moderación', async () => {
+      const r = await rated();
+      const reporter = await author('Rep');
+      const other = await author('Rep2');
+      const reason = `Motivo de moderación ${uniqueSuffix()}`;
+      const url = `${PREFIX}/ratings/${r.rating.referenceId}/report`;
+      const first = await http
+        .post(url)
+        .set(bearer(reporter.token))
+        .send({ reason })
+        .expect(201);
+      expect(unwrap(first.body).reportReason).toBeNull();
+      const again = await http
+        .post(url)
+        .set(bearer(reporter.token))
+        .send({ reason: 'Otra vez el mismo reporte' })
+        .expect(409);
+      expect(again.body.errorCode ?? again.body.error?.errorCode).toBe(
+        'RATING_ALREADY_REPORTED',
+      );
+      await http
+        .post(url)
+        .set(bearer(other.token))
+        .send({ reason: 'Otro motivo distinto' })
+        .expect(201);
+
+      const rows = await db.extended.ratingReport.findMany({
+        where: { rating: { referenceId: r.rating.referenceId } },
+      });
+      expect(rows).toHaveLength(2);
+      expect(new Set(rows.map((x) => x.reporterId)).size).toBe(2);
+
+      const asViewer = unwrap(
+        (await get(`/ratings/${r.rating.referenceId}`, other.token).expect(200))
+          .body,
+      );
+      expect(asViewer.isReported).toBe(true);
+      expect(asViewer.reportReason).toBeNull();
+      const asAuthor = unwrap(
+        (
+          await get(`/ratings/${r.rating.referenceId}`, r.client.token).expect(
+            200,
+          )
+        ).body,
+      );
+      expect(asAuthor.reportReason).toBeNull();
+      const asAdmin = unwrap(
+        (await get(`/ratings/${r.rating.referenceId}`, admin).expect(200)).body,
+      );
+      expect(asAdmin.reportReason).toBe('Otro motivo distinto');
+      for (const key of ['checksum', 'changeSignature', 'lastChangedBy']) {
+        expect(asViewer).not.toHaveProperty(key);
+      }
     });
 
     // CP-BE-RAT-023

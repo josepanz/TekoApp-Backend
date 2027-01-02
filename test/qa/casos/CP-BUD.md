@@ -426,3 +426,33 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Datos de prueba | adicional pendiente |
 | Resultado esperado | 409 `ADDITIONAL_BUDGET_NOT_ALLOWED` y 409; el pendiente no suma (`finalAmount` nulo, precio pactado 100000). |
 | Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `con el servicio completado ya no se envían ni se responden adicionales` |
+
+### CP-BE-BUD-028 — el catálogo de materiales devuelve solo los campos del ítem, sin identificadores internos ni auditoría
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-028 |
+| Título | el catálogo de materiales devuelve solo los campos del ítem, sin identificadores internos ni auditoría |
+| Tipo / Nivel | e2e |
+| Prioridad | P2 |
+| Trazabilidad | Matriz S2, S2-API3 (observación `GET /material-catalog` con fila cruda) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`). Usuarios y datos se crean por API en cada corrida. |
+| Pasos | 1. Admin da de alta un ítem.<br>2. Un cliente lista el catálogo de la categoría. |
+| Datos de prueba | Ítem con nombre único por corrida, precio 8000 |
+| Resultado esperado | El ítem trae exactamente referenceId, categoryId, countryId, name, unit, qualityTier, defaultPrice (número) e isActive. |
+| Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `el catálogo de materiales devuelve solo los campos del ítem, sin identificadores internos ni auditoría` |
+
+### CP-BE-BUD-029 — el alta, la edición y el listado del catálogo de materiales devuelven el ítem con lista cerrada de campos
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-029 |
+| Título | el alta, la edición y el listado del catálogo de materiales devuelven el ítem con lista cerrada de campos |
+| Tipo / Nivel | unitaria |
+| Prioridad | P2 |
+| Trazabilidad | Matriz S2, S2-API3 |
+| Precondiciones | Ninguna (mocks) |
+| Pasos | Ejecutar `pnpm test` sobre el spec indicado |
+| Datos de prueba | Ítem con id, createdBy y lastChangedBy en la fila |
+| Resultado esperado | La respuesta no trae `id`, `createdBy` ni `lastChangedBy`; `defaultPrice` numérico. |
+| Automatizado en | `src/api/material-catalog/services/material-catalog.service.spec.ts` |

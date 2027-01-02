@@ -23,6 +23,9 @@ import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { AreaProfessionalResponseDTO } from '../dtos/response/area-professional-response.dto';
 import {
   obfuscateCoordinates,
+  alignBoxToGrid,
+  isInGridAlignedBox,
+  GRID_RADIUS_MARGIN_KM,
   resolveLocationObfuscationSecret,
 } from '../helpers/location-obfuscation.helper';
 
@@ -138,10 +141,11 @@ export class LocationsService {
 
     // Solo profesionales en línea, sin importar lo que mande el cliente en `onlineOnly`.
     const query = { ...dto, radius: checkedRadius, onlineOnly: true };
+    // Redis busca con un margen: el radio se aplica después sobre el centro de la celda.
     const live = await this.livePositions.searchRadius(
       query.latitude,
       query.longitude,
-      query.radius,
+      query.radius + GRID_RADIUS_MARGIN_KM,
     );
     const rows = live
       ? toLiveNearbyRows(await this.findPublishable(live, query), live, query)
@@ -257,13 +261,21 @@ export class LocationsService {
   async getProfessionalsByArea(
     dto: GetProfessionalsAreaQueryDTO,
   ): Promise<AreaProfessionalResponseDTO[]> {
-    const live = await this.livePositions.searchBox(dto);
+    const box = alignBoxToGrid(dto);
+    const live = await this.livePositions.searchBox({
+      minLat: box.latitude.gte,
+      maxLat: box.latitude.lt,
+      minLng: box.longitude.gte,
+      maxLng: box.longitude.lt,
+    });
     const rows = live
-      ? await this.findLiveInArea(live)
+      ? await this.findLiveInArea(
+          live.filter((p) => isInGridAlignedBox(p.latitude, p.longitude, box)),
+        )
       : await this.locationsDb.findMany({
           where: {
-            currentLatitude: { gte: dto.minLat, lte: dto.maxLat },
-            currentLongitude: { gte: dto.minLng, lte: dto.maxLng },
+            currentLatitude: box.latitude,
+            currentLongitude: box.longitude,
             isAvailable: true,
             isOnline: true,
             status: 'APPROVED',

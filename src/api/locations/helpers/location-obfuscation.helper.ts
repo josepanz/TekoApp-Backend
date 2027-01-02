@@ -51,10 +51,8 @@ export function obfuscateCoordinates(
   const offLat = (unitLat * 2 - 1) * OBFUSCATION_MAX_OFFSET_DEG;
   const offLng = (unitLng * 2 - 1) * OBFUSCATION_MAX_OFFSET_DEG;
 
-  const snappedLat =
-    (Math.floor(latitude / OBFUSCATION_GRID_DEG) + 0.5) * OBFUSCATION_GRID_DEG;
-  const snappedLng =
-    (Math.floor(longitude / OBFUSCATION_GRID_DEG) + 0.5) * OBFUSCATION_GRID_DEG;
+  const snappedLat = gridCellCenter(latitude);
+  const snappedLng = gridCellCenter(longitude);
 
   const round = (v: number) => Number(v.toFixed(COORD_DECIMALS));
   return {
@@ -77,3 +75,106 @@ export function haversineKm(
       Math.sin(rad(lng2 - lng1) / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+/** Índice de la celda de la grilla de ofuscación que contiene la coordenada (por eje). */
+export function gridCellIndex(value: number): number {
+  // `toFixed` absorbe el error binario de la división (0.006 / 0.002 = 2.9999999999999996).
+  return Math.floor(Number((value / OBFUSCATION_GRID_DEG).toFixed(6)));
+}
+
+/** Centro de la celda de la grilla que contiene la coordenada (por eje). */
+export function gridCellCenter(value: number): number {
+  return (gridCellIndex(value) + 0.5) * OBFUSCATION_GRID_DEG;
+}
+
+/** Rango `[gte, lt)` por eje, con los bordes sobre líneas de la grilla de ofuscación. */
+export interface GridRange {
+  gte: number;
+  lt: number;
+}
+
+export interface GridAlignedBox {
+  latitude: GridRange;
+  longitude: GridRange;
+}
+
+const DB_COORD_DECIMALS = 7;
+
+function alignRange(min: number, max: number): GridRange {
+  const edge = (cells: number) =>
+    Number((cells * OBFUSCATION_GRID_DEG).toFixed(DB_COORD_DECIMALS));
+  return {
+    gte: edge(gridCellIndex(min)),
+    lt: edge(gridCellIndex(max) + 1),
+  };
+}
+
+/**
+ * Filtros geográficos de búsqueda (`/services`, `/professionals`, `/locations/area`): el rectángulo
+ * pedido se agranda hasta los bordes de la grilla de ofuscación, así que un punto entra o no según
+ * su celda y nunca según su posición dentro de ella. Mover los bordes de a poco no revela más que
+ * el pin aproximado que ya devuelve la respuesta.
+ */
+export function alignBoxToGrid(box: {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}): GridAlignedBox {
+  return {
+    latitude: alignRange(box.minLat, box.maxLat),
+    longitude: alignRange(box.minLng, box.maxLng),
+  };
+}
+
+/** Rectángulo que contiene el círculo `radiusKm` alrededor del punto, alineado a la grilla. */
+export function gridAlignedRadiusBox(
+  latitude: number,
+  longitude: number,
+  radiusKm: number,
+): GridAlignedBox {
+  const latRange = radiusKm / 111;
+  const lngRange = radiusKm / (111 * Math.cos((latitude * Math.PI) / 180));
+  return alignBoxToGrid({
+    minLat: latitude - latRange,
+    maxLat: latitude + latRange,
+    minLng: longitude - lngRange,
+    maxLng: longitude + lngRange,
+  });
+}
+
+export function isInGridAlignedBox(
+  latitude: number,
+  longitude: number,
+  box: GridAlignedBox,
+): boolean {
+  return (
+    latitude >= box.latitude.gte &&
+    latitude < box.latitude.lt &&
+    longitude >= box.longitude.gte &&
+    longitude < box.longitude.lt
+  );
+}
+
+/**
+ * Distancia desde el origen hasta el centro de la celda del punto: es la que usan `nearby` para
+ * filtrar por radio y ordenar, de modo que el resultado no depende de la posición dentro de la celda.
+ */
+export function gridCellDistanceKm(
+  origin: { latitude: number; longitude: number },
+  latitude: number,
+  longitude: number,
+): number {
+  return haversineKm(
+    origin.latitude,
+    origin.longitude,
+    gridCellCenter(latitude),
+    gridCellCenter(longitude),
+  );
+}
+
+/**
+ * Margen para pedir a Redis un radio algo mayor: el centro de la celda está a lo sumo a media
+ * celda por eje de la posición real (~160 m en diagonal).
+ */
+export const GRID_RADIUS_MARGIN_KM = 0.5;

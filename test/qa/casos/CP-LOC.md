@@ -826,3 +826,18 @@ CP-BE-LOC-008 — sin token -> 401 en TODOS los endpoints de locations
 | Datos de prueba | `true`, `1`, `false`, `0`, `si` |
 | Resultado esperado | `true`/`1` y `false`/`0` se interpretan; otro valor es inválido; sin enviar queda en `true`. |
 | Automatizado en | `src/api/locations/dtos/request/find-nearby-query.dto.spec.ts` |
+
+### CP-BE-LOC-049 — Alinea los filtros geográficos a la grilla de ofuscación y mide la distancia al centro de la celda
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-LOC-049 |
+| Título | Alinea los filtros geográficos a la grilla de ofuscación y mide la distancia al centro de la celda |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2, S2-API3 (filtros por distancia sobre la coordenada exacta) |
+| Precondiciones | Funciones puras de `location-obfuscation.helper.ts`; mocks en los servicios. |
+| Pasos | 1. Alinear un rectángulo de radio 5 km.<br>2. Mover los bordes dentro de una celda.<br>3. Evaluar dos puntos de la misma celda.<br>4. Medir la distancia desde un origen a dos puntos de la misma celda.<br>5. `/locations/area` con bordes alineados. |
+| Datos de prueba | LAT -25.286712, LNG -57.647031; rectángulo -25.29/-25.28, -57.64/-57.63 |
+| Resultado esperado | Bordes sobre múltiplos de 0.002° que cubren lo pedido; el rectángulo no cambia dentro de la celda; los puntos de una celda entran o salen juntos; misma distancia para toda la celda; `/locations/area` consulta con `gte`/`lt` alineados. |
+| Automatizado en | `src/api/locations/helpers/location-obfuscation.helper.spec.ts` — `filtros geográficos alineados a la grilla (CP-BE-LOC-049)`; `src/api/locations/services/locations.service.spec.ts` — `getProfessionalsByArea`; `src/modules/professionals-db/services/professionals-db.service.spec.ts` — `debe aplicar el filtro geográfico con bordes alineados a la grilla de ofuscación` |
