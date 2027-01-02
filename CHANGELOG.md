@@ -1,3 +1,7 @@
+## 2.1.0-develop.45 (2027-01-02)
+
+* fix(security): cierre de los puntos restantes de S2 en el backend (#118) ([8fbc025](https://github.com/tekoapp/TekoApp-Backend/commit/8fbc025)), closes [#118](https://github.com/tekoapp/TekoApp-Backend/issues/118)
+
 ## 2.1.0-develop.44 (2027-01-02)
 
 * fix(api): cierre de S2-API3 — filtros por zona, reportes de reseñas y respuestas con campos explícit ([b90f3a2](https://github.com/tekoapp/TekoApp-Backend/commit/b90f3a2)), closes [#117](https://github.com/tekoapp/TekoApp-Backend/issues/117)
