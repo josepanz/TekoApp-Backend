@@ -145,8 +145,13 @@ Opus audita contra el código; un hallazgo por tarea.
   - [x] Marketplace de servicios con campos explícitos: del cliente solo el nombre, dirección
     reducida a barrio/ciudad y coordenadas aproximadas hasta la asignación. (2027-01-01)
   - [x] `PUT /payments/:id` escribe solo una lista cerrada de campos. (2027-01-01)
-  - [ ] Lecturas públicas con ids internos o filas crudas (reseñas, declaraciones de IA,
-    catálogo de materiales) y el reporte de reseñas.
+  - [x] Lecturas públicas sin filas crudas (reseñas, declaraciones de IA, catálogo de
+    materiales) y reporte de reseñas registrado por usuario, con límite diario y motivo solo para
+    moderación. (2027-01-02)
+  - [x] Filtros por zona de `/services`, `/professionals` y `/locations` alineados a la grilla de
+    la ubicación aproximada: no revelan más que el pin aproximado. (2027-01-02)
+  - [ ] Ids internos secuenciales en lecturas públicas (`id`, `userId`, `professionalId` de
+    reseñas y perfiles, `/ratings/user/:userId`): van con el backlog UUID→PK.
 - [ ] **A02 — Criptografía**
   - [x] Access token de vida corta y refresh token rotativo con revocación.
   - [ ] RS256: rotación de claves.
