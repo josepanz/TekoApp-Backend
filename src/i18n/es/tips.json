@@ -5,5 +5,6 @@
   "ALREADY_TIPPED": "Ya dejaste una propina para este pago",
   "TIPS_DISABLED": "Las propinas no están habilitadas",
   "FREE_AMOUNT_NOT_ALLOWED": "No se permite un monto libre de propina",
-  "UNAUTHORIZED_VIEW": "No tienes permisos para ver la propina de este pago"
+  "UNAUTHORIZED_VIEW": "No tienes permisos para ver la propina de este pago",
+  "AMOUNT_TOO_HIGH": "La propina no puede superar el monto del servicio"
 }
