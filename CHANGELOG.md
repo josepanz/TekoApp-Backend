@@ -1,3 +1,7 @@
+## 2.1.0-develop.43 (2027-01-02)
+
+* feat(budgets): precio bloqueado tras aceptar y presupuesto con ítems a elección (H-06) (#116) ([855af87](https://github.com/tekoapp/TekoApp-Backend/commit/855af87)), closes [#116](https://github.com/tekoapp/TekoApp-Backend/issues/116)
+
 ## 2.1.0-develop.42 (2027-01-02)
 
 * fix(api): respuestas con campos explícitos en profesionales y marketplace (S2-API3) (#115) ([4a7716f](https://github.com/tekoapp/TekoApp-Backend/commit/4a7716f)), closes [#115](https://github.com/tekoapp/TekoApp-Backend/issues/115)
