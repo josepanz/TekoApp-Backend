@@ -1,3 +1,7 @@
+## 2.1.0-develop.44 (2027-01-02)
+
+* fix(api): cierre de S2-API3 — filtros por zona, reportes de reseñas y respuestas con campos explícit ([b90f3a2](https://github.com/tekoapp/TekoApp-Backend/commit/b90f3a2)), closes [#117](https://github.com/tekoapp/TekoApp-Backend/issues/117)
+
 ## 2.1.0-develop.43 (2027-01-02)
 
 * feat(budgets): precio bloqueado tras aceptar y presupuesto con ítems a elección (H-06) (#116) ([855af87](https://github.com/tekoapp/TekoApp-Backend/commit/855af87)), closes [#116](https://github.com/tekoapp/TekoApp-Backend/issues/116)
