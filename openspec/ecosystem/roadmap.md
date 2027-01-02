@@ -27,8 +27,8 @@ eje del trabajo. La Fase S corre **en paralelo**, sin frenarlas, y cada oleada a
 
 1. **W4** junto con **S0**: cerradas el 2026-12-20. **S1** (herramientas en CI): en marcha; queda
    decidir SonarQube.
-2. **W5** junto con **S4**: crear las tareas de seguridad y registrar el `AuditInterceptor`
-   (S2-A09).
+2. **W5** junto con **S4**: crear las tareas de seguridad (la auditoría por petición de S2-A09 ya
+   está con `RequestAuditInterceptor`).
 3. **W6** junto con **S2 y S3**, en oleadas de corrección como W1–W3. La auditoría de performance
    y UI/UX de W6 alimenta S3.
 4. **W7** junto con **S5**: nightly e2e y escaneos programados.
@@ -155,30 +155,33 @@ Opus audita contra el código; un hallazgo por tarea.
 - [ ] **A02 — Criptografía**
   - [x] Access token de vida corta y refresh token rotativo con revocación.
   - [ ] RS256: rotación de claves.
-  - [ ] Cookies `httpOnly`, `Secure` y `SameSite`.
-  - [ ] TLS en todos los ambientes.
+  - [x] Cookies `httpOnly`, `Secure` y `SameSite`; el BFF de Web solo reenvía `refreshToken` a
+    refresh y logout. (2027-01-02)
+  - [x] TLS en todos los ambientes: plataforma y HSTS, `tls:` en los ingress y `sslmode`/`tls` en las
+    conexiones de ejemplo. (2027-01-02)
   - [ ] Cifrado en reposo de documentos de identidad.
-- [ ] **A03 — Inyección**
-  - [ ] Todo `$queryRaw` y `$executeRaw` va con parámetros, nunca con `Unsafe` concatenado.
-  - [ ] Revisar filtros de Mongo con input del usuario.
-  - [ ] Revisar nombres de archivo en S3.
-  - [ ] En Web, ningún `dangerouslySetInnerHTML` sin sanitizar.
-- [ ] **A04 / API6 — Diseño inseguro y flujos de negocio**
+- [x] **A03 — Inyección**
+  - [x] Todo `$queryRaw` y `$executeRaw` va con parámetros, nunca con `Unsafe` concatenado (ESLint
+    lo prohíbe en `src/`). (2027-01-02)
+  - [x] Revisar filtros de Mongo con input del usuario. (2027-01-02)
+  - [x] Revisar nombres de archivo en S3: nombre aleatorio de crypto y extensión saneada. (2027-01-02)
+  - [x] En Web, ningún `dangerouslySetInnerHTML` sin sanitizar. (2027-01-02)
+- [x] **A04 / API6 — Diseño inseguro y flujos de negocio**
   - [x] Montos siempre calculados por el servidor (DEF-BE-058).
-  - [ ] Idempotencia en pagos y reembolsos.
-  - [ ] Límites de cupones y propinas.
-  - [ ] Transiciones de estado condicionales.
-  - [ ] Antifraude básico: velocidad de intentos de pago y de creación de cuentas.
-- [ ] **A05 — Configuración**
-  - [ ] Helmet y headers de seguridad en Backend y Web: CSP, HSTS, X-Frame-Options,
-    Referrer-Policy y Permissions-Policy.
-  - [ ] CORS estricto por ambiente.
-  - [ ] Swagger deshabilitado o protegido en producción.
-  - [ ] Errores sin stack trace.
-  - [ ] `frame-ancestors` acotado para el iframe de la pasarela.
+  - [x] Idempotencia en pagos y reembolsos. (2027-01-02)
+  - [x] Límites de cupones y propinas: la propina no supera el monto del servicio. (2027-01-02)
+  - [x] Transiciones de estado condicionales, incluido el rechazo de una oferta. (2027-01-02)
+  - [x] Antifraude básico: velocidad de intentos de pago y de creación de cuentas. (2027-01-02)
+- [x] **A05 — Configuración**
+  - [x] Helmet y headers de seguridad en Backend y Web: CSP, HSTS, X-Frame-Options,
+    Referrer-Policy y Permissions-Policy. (2027-01-02)
+  - [x] CORS estricto por ambiente. (2027-01-02)
+  - [x] Swagger deshabilitado fuera de local y test salvo `SWAGGER_ENABLED=true`. (2027-01-02)
+  - [x] Errores sin stack trace. (2027-01-02)
+  - [x] `frame-ancestors` acotado para el iframe de la pasarela. (2027-01-02)
 - [ ] **A06 — Componentes vulnerables:** cubierto por S1, más una política de actualización de
   dependencias.
-- [ ] **A07 / API2 — Autenticación**
+- [x] **A07 / API2 — Autenticación**
   - [x] Rate limit en login, registro, recuperación y verificación.
   - [x] Bloqueo progresivo.
   - [x] Política de contraseñas.
@@ -195,21 +198,22 @@ Opus audita contra el código; un hallazgo por tarea.
   - [ ] Firma o verificación del callback de la pasarela.
   - [x] Validación de `event.origin` en el `postMessage` del checkout.
   - [x] Actions de GitHub fijadas por SHA.
-  - [ ] Lockfiles congelados.
+  - [x] Lockfiles congelados. (2027-01-02)
 - [ ] **A09 — Logs y monitoreo**
-  - [ ] Registrar el `AuditInterceptor` (pendiente de W5).
-  - [ ] Logs sin datos personales, tokens ni contraseñas.
+  - [x] Auditoría por petición con `RequestAuditInterceptor` (BE #110); el `AuditInterceptor` viejo
+    se eliminó. (2027-01-02)
+  - [x] Logs sin datos personales, tokens ni contraseñas. (2027-01-02)
   - [ ] Alertas de 401/403 masivos y de errores 5xx (Sentry ya integrado).
-- [ ] **A10 / API7 — SSRF:** ninguna URL que mande el usuario se usa para hacer fetch desde el
+- [x] **A10 / API7 — SSRF:** ninguna URL que mande el usuario se usa para hacer fetch desde el
   servidor (presigned URLs, avatares, webhooks).
-- [ ] **API4 — Consumo de recursos**
-  - [ ] Paginación con `pageSize` máximo.
-  - [ ] Límite de tamaño de body y archivos (5 MB, alineado con el ingress).
-  - [ ] Timeouts.
-  - [ ] Rate limit global y por usuario.
-- [ ] **API8 / API9 — Inventario y versiones:** endpoints viejos fuera de `/v1`, módulos muertos
+- [x] **API4 — Consumo de recursos**
+  - [x] Paginación con `pageSize` máximo; los listados sin paginar tienen tope de filas. (2027-01-02)
+  - [x] Límite de tamaño de body y archivos (5 MB, alineado con el ingress). (2027-01-02)
+  - [x] Timeouts, también en S3 y FCM. (2027-01-02)
+  - [x] Rate limit global y por usuario, y límite de exportaciones del staff. (2027-01-02)
+- [x] **API8 / API9 — Inventario y versiones:** endpoints viejos fuera de `/v1`, módulos muertos
   y endpoints de debug.
-- [ ] **API10 — APIs de terceros:** validar respuestas de Dinelco, FCM, S3 y Twilio, con timeouts y
+- [x] **API10 — APIs de terceros:** validar respuestas de Dinelco, FCM, S3 y Twilio, con timeouts y
   sin confiar ciegamente en sus datos.
 - [ ] **Mobile (MASVS)**. Lo pendiente queda al final (decisión de José).
   - [x] Tokens en `flutter_secure_storage` y nada sensible en SharedPreferences.
@@ -271,7 +275,7 @@ Haiku documenta; Opus valida cada hallazgo contra el código.
 - [x] **W4** (mergeada 2026-12-20): M7 (ratings, propinas y disputas), M8 (tracking en vivo y bitácora) y M9
   (cumplimiento: consentimientos, disclosure de IA y eliminación de cuenta), más los tests de
   autenticación de WebSockets de S2-A01.
-- [ ] **W5**: módulos restantes, accesibilidad, capturas y `AuditInterceptor` (S2-A09).
+- [ ] **W5**: módulos restantes, accesibilidad y capturas.
 - [ ] **W6**: auditoría de performance y UI/UX, que alimenta S3.
 - [ ] **W7**: e2e nightly en GitHub Actions (interruptor ya creado); se le puede sumar el ZAP
   semanal de S5.
