@@ -152,6 +152,21 @@ Casos de la matriz endpoint × rol × dueño de la Fase S (S2, A01 / API1 / API5
 | Resultado esperado | Terceros: sin `userId`; `user` solo con referenceId, nombre, apellido y avatarUrl; sin email, teléfono, documento ni campos internos; coordenadas aproximadas (`isLocationApproximate` true). Cliente con servicio en curso: contacto y ubicación exacta. Propio profesional y admin: contacto y ubicación exacta, nunca el documento. Sin token 401. |
 | Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `el perfil y los listados de profesionales no exponen contacto, documento ni ubicación exacta; el propio profesional y admin sí` |
 
+### CP-BE-IDOR-011 — ni el profesional asignado ni el cliente modifican los montos acordados después de aceptar (409 SERVICE_PRICE_LOCKED)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-IDOR-011 |
+| Título | ni el profesional asignado ni el cliente modifican los montos acordados después de aceptar (409 SERVICE_PRICE_LOCKED) |
+| Tipo / Nivel | e2e |
+| Prioridad | P0 |
+| Trazabilidad | Matriz S2, hallazgo H-06 |
+| Precondiciones | pnpm e2e:up + e2e:seed; fixture admin. Clientes y profesionales aprobados creados por API. |
+| Pasos | Cliente A publica un servicio con `fixedPrice` 150000; profesional A lo acepta. Profesional A hace PUT /services/:id con `fixedPrice` 9999999 y con `hourlyRate` 9999999; cliente A con `fixedPrice` 1000. Cliente A reenvía `fixedPrice` 150000 junto con una nota. Se inicia y completa. |
+| Datos de prueba | Usuarios, servicios y tokens creados en cada corrida; sin datos reales ni secretos. |
+| Resultado esperado | 409 `SERVICE_PRICE_LOCKED` en los tres intentos; el reenvío del mismo monto 200; el servicio termina con `fixedPrice` 150000. |
+| Automatizado en | `test/e2e-real/idor-dominios.e2e-real-spec.ts` — `ni el profesional asignado ni el cliente modifican los montos acordados después de aceptar (409 SERVICE_PRICE_LOCKED)` |
+
 ### Pendientes (`it.todo`)
 
-- El profesional asignado no modifica los montos acordados del servicio (reglas de edición por rol).
+- Ninguno (H-06 pasó a CP-BE-IDOR-011).

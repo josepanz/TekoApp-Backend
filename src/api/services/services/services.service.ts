@@ -329,6 +329,7 @@ export class ServicesService {
     if (!CANCELLABLE.has(service.status)) {
       throw new ConflictException(t('services.CANNOT_UPDATE_IN_STATUS'));
     }
+    this.assertPriceNotChangedAfterAccept(service, dto);
     await this.assertAttachableImages(dto.images, service.images);
 
     const updatedCount = await this.db.updateServiceConditional(
@@ -340,6 +341,41 @@ export class ServicesService {
       throw new ConflictException(t('services.STATUS_CHANGED_BEFORE_UPDATE'));
     }
     return this.getServiceResponse(id);
+  }
+
+  /**
+   * H-06: una vez aceptado el servicio, nadie (cliente ni profesional asignado) cambia los montos
+   * pactados por `PUT /services/:id`; el monto solo se ajusta con un presupuesto adicional
+   * aceptado por el cliente. Reenviar el mismo valor no es un cambio (formularios completos).
+   */
+  private assertPriceNotChangedAfterAccept(
+    service: {
+      status: ServiceStatus;
+      hourlyRate: Prisma.Decimal | null;
+      fixedPrice: Prisma.Decimal | null;
+    },
+    dto: UpdateServiceRequestDTO,
+  ): void {
+    if (service.status === ServiceStatus.PENDING) return;
+    const changed = (
+      incoming: number | null | undefined,
+      current: Prisma.Decimal | null,
+    ): boolean => {
+      if (incoming === undefined) return false;
+      if (incoming === null || current === null) {
+        return incoming !== null || current !== null;
+      }
+      return Number(incoming) !== Number(current);
+    };
+    if (
+      changed(dto.hourlyRate, service.hourlyRate) ||
+      changed(dto.fixedPrice, service.fixedPrice)
+    ) {
+      throw new ConflictException({
+        message: t('services.PRICE_LOCKED'),
+        errorCode: 'SERVICE_PRICE_LOCKED',
+      });
+    }
   }
 
   async cancelService(
@@ -521,6 +557,20 @@ export class ServicesService {
       if (selectedOption) {
         data.finalAmount = Number(selectedOption.totalPrice);
       }
+    }
+
+    // H-06: los presupuestos adicionales aceptados por el cliente se suman al monto final (es el
+    // único camino por el que cambia el monto después de aceptar).
+    const additionalTotal =
+      await this.budgetsDb.sumAcceptedAdditionalForService(service.id);
+    if (additionalTotal > 0) {
+      const base =
+        data.finalAmount != null
+          ? Number(data.finalAmount)
+          : ((await this.budgetsDb.findAcceptedOfferPrice(service.id)) ??
+            (service.fixedPrice != null ? Number(service.fixedPrice) : null) ??
+            (service.totalAmount != null ? Number(service.totalAmount) : 0));
+      data.finalAmount = Math.round((base + additionalTotal) * 100) / 100;
     }
 
     const updatedCount = await this.db.updateServiceConditional(

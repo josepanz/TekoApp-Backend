@@ -583,8 +583,10 @@ model Services {
   users    Users?            @relation(fields: [userId], references: [id])
   category Category          @relation(fields: [categoryId], references: [id])
 
-  progressEntries ServiceProgressEntries[]
-  contracts       Contracts[]
+  progressEntries   ServiceProgressEntries[]
+  contracts         Contracts[]
+  /// H-06: presupuestos adicionales enviados después de aceptar (kind = ADDITIONAL).
+  additionalBudgets BudgetOptions[]          @relation("ServiceAdditionalBudgets")
 
   @@index([status])
   @@index([userId])
@@ -1158,20 +1160,20 @@ enum DisputeResolution {
 /// dos — validado en el service, no a nivel de FK). Quién adjudica: staff con
 /// `PERMISSIONS.DISPUTES.ADJUDICATE`.
 model PaymentDisputes {
-  id                  Int                @id @default(autoincrement())
-  referenceId         String             @unique @default(uuid()) @map("reference_id")
-  paymentId           Int                @map("payment_id")
-  openedByUserId      Int                @map("opened_by_user_id")
-  reason              DisputeReason
-  description         String             @db.Text
-  evidenceKeys        String[]           @default([]) @map("evidence_keys") // S3 keys, mismo patrón que professional-documents
-  status              DisputeStatus      @default(OPEN)
-  adjudicatedByUserId Int?               @map("adjudicated_by_user_id")
-  adjudicatedByStaffId Int?              @map("adjudicated_by_staff_id")
-  resolution          DisputeResolution?
-  resolutionNotes     String?            @map("resolution_notes") @db.Text
-  refundAmount        Decimal?           @map("refund_amount") @db.Decimal(10, 2) // solo si resolution es FULL_REFUND/PARTIAL_REFUND
-  resolvedAt          DateTime?          @map("resolved_at")
+  id                   Int                @id @default(autoincrement())
+  referenceId          String             @unique @default(uuid()) @map("reference_id")
+  paymentId            Int                @map("payment_id")
+  openedByUserId       Int                @map("opened_by_user_id")
+  reason               DisputeReason
+  description          String             @db.Text
+  evidenceKeys         String[]           @default([]) @map("evidence_keys") // S3 keys, mismo patrón que professional-documents
+  status               DisputeStatus      @default(OPEN)
+  adjudicatedByUserId  Int?               @map("adjudicated_by_user_id")
+  adjudicatedByStaffId Int?               @map("adjudicated_by_staff_id")
+  resolution           DisputeResolution?
+  resolutionNotes      String?            @map("resolution_notes") @db.Text
+  refundAmount         Decimal?           @map("refund_amount") @db.Decimal(10, 2) // solo si resolution es FULL_REFUND/PARTIAL_REFUND
+  resolvedAt           DateTime?          @map("resolved_at")
 
   payment       Payments @relation(fields: [paymentId], references: [id])
   openedBy      Users    @relation("DisputeOpenedBy", fields: [openedByUserId], references: [id])
@@ -1713,6 +1715,27 @@ enum BudgetLineItemType {
   OTHER
 }
 
+/// H-06: cómo participa un ítem en el total. REQUIRED siempre se incluye; OPTIONAL lo decide el
+/// cliente; ALTERNATIVE pertenece a un `alternativeGroup` del que el cliente elige exactamente uno.
+enum BudgetLineItemSelectionType {
+  REQUIRED
+  OPTIONAL
+  ALTERNATIVE
+}
+
+/// H-06: PROPOSAL = opción de una propuesta (antes de aceptar); ADDITIONAL = presupuesto adicional
+/// que el profesional asignado envía después de aceptado el servicio.
+enum BudgetOptionKind {
+  PROPOSAL
+  ADDITIONAL
+}
+
+enum AdditionalBudgetStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
 /// Catálogo parametrizable de materiales/calidades por categoría de servicio y país — precio
 /// SUGERIDO para el profesional al armar un presupuesto, no un precio regulado/fijo (ver
 /// openspec/specs/multi-option-quotes.md).
@@ -1745,16 +1768,26 @@ model MaterialCatalog {
 /// ver openspec/specs/multi-option-quotes.md. `totalPrice`/`estimatedHours` SIEMPRE se recalculan
 /// server-side a partir de los line items, nunca se confía en lo que manda el cliente.
 model BudgetOptions {
-  id               Int      @id @default(autoincrement())
-  referenceId      String   @unique @default(uuid()) @map("reference_id")
-  serviceRequestId Int      @map("service_request_id")
-  label            String   @db.VarChar(100)
-  description      String?  @db.Text
-  totalPrice       Decimal  @map("total_price") @db.Decimal(10, 2)
-  estimatedHours   Decimal? @map("estimated_hours") @db.Decimal(10, 2)
-  isSelected       Boolean  @default(false) @map("is_selected")
+  id               Int                     @id @default(autoincrement())
+  referenceId      String                  @unique @default(uuid()) @map("reference_id")
+  /// Obligatorio para kind = PROPOSAL; null en ADDITIONAL (el servicio pudo aceptarse sin propuesta).
+  serviceRequestId Int?                    @map("service_request_id")
+  label            String                  @db.VarChar(100)
+  description      String?                 @db.Text
+  /// Total de la selección vigente (ítems con isSelected), recalculado server-side. Al crear:
+  /// obligatorios + la primera alternativa de cada grupo (opcionales fuera). Al aceptar: la
+  /// selección del cliente.
+  totalPrice       Decimal                 @map("total_price") @db.Decimal(10, 2)
+  estimatedHours   Decimal?                @map("estimated_hours") @db.Decimal(10, 2)
+  isSelected       Boolean                 @default(false) @map("is_selected")
+  kind             BudgetOptionKind        @default(PROPOSAL)
+  /// Solo kind = ADDITIONAL: estado de la respuesta del cliente.
+  additionalStatus AdditionalBudgetStatus? @map("additional_status")
+  /// Solo kind = ADDITIONAL: servicio al que se suma.
+  serviceId        Int?                    @map("service_id")
 
-  serviceRequest ServiceRequests   @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  serviceRequest ServiceRequests?  @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  service        Services?         @relation("ServiceAdditionalBudgets", fields: [serviceId], references: [id], onDelete: Cascade)
   lineItems      BudgetLineItems[]
   contract       Contracts?
 
@@ -1771,6 +1804,7 @@ model BudgetOptions {
   changeSignature String?   @map("change_signature")
 
   @@index([serviceRequestId])
+  @@index([serviceId, kind])
   @@map("budget_options")
 }
 
@@ -1778,15 +1812,20 @@ model BudgetOptions {
 /// null`). `subtotal` se recalcula server-side (`quantity * unitPrice`), nunca se confía en el
 /// valor que manda el cliente.
 model BudgetLineItems {
-  id             Int                @id @default(autoincrement())
-  referenceId    String             @unique @default(uuid()) @map("reference_id")
-  budgetOptionId Int                @map("budget_option_id")
-  itemType       BudgetLineItemType @map("item_type")
-  catalogItemId  Int?               @map("catalog_item_id")
-  description    String             @db.VarChar(255)
-  quantity       Decimal            @db.Decimal(10, 2)
-  unitPrice      Decimal            @map("unit_price") @db.Decimal(10, 2)
-  subtotal       Decimal            @db.Decimal(10, 2)
+  id               Int                         @id @default(autoincrement())
+  referenceId      String                      @unique @default(uuid()) @map("reference_id")
+  budgetOptionId   Int                         @map("budget_option_id")
+  itemType         BudgetLineItemType          @map("item_type")
+  catalogItemId    Int?                        @map("catalog_item_id")
+  description      String                      @db.VarChar(255)
+  quantity         Decimal                     @db.Decimal(10, 2)
+  unitPrice        Decimal                     @map("unit_price") @db.Decimal(10, 2)
+  subtotal         Decimal                     @db.Decimal(10, 2)
+  selectionType    BudgetLineItemSelectionType @default(REQUIRED) @map("selection_type")
+  /// Solo selectionType = ALTERNATIVE: el cliente elige exactamente un ítem por grupo.
+  alternativeGroup String?                     @map("alternative_group") @db.VarChar(50)
+  /// Si el ítem entra en la selección vigente (ver BudgetOptions.totalPrice).
+  isSelected       Boolean                     @default(true) @map("is_selected")
 
   budgetOption BudgetOptions    @relation(fields: [budgetOptionId], references: [id], onDelete: Cascade)
   catalogItem  MaterialCatalog? @relation(fields: [catalogItemId], references: [id])
