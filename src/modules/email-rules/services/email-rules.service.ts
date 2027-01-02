@@ -7,6 +7,7 @@ import {
 } from '@josepanz/guardian-client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { EmailRulesContext } from '@modules/email-rules/types/email-rules.types';
+import { redactSensitive } from '@common/helpers/log-redaction.helper';
 
 const SCOPE = 'email-rules:evaluate';
 
@@ -68,7 +69,9 @@ export class EmailRulesService {
       mode,
       failMode: 'open',
       log: (event) =>
-        this.logger.warn(`Reglas de email ${JSON.stringify(event)}`),
+        this.logger.warn(
+          `Reglas de email ${JSON.stringify(redactSensitive(event))}`,
+        ),
     });
   }
 }

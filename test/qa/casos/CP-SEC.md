@@ -149,7 +149,7 @@ Hallazgos de seguridad verificados por el orquestador (S2-A01/A07): DEF-BE-067 (
 | Precondiciones | Ninguna (funciones puras). |
 | Pasos | Reproducir las llamadas del test indicado en «Automatizado en»; el código del spec es el procedimiento de referencia. |
 | Datos de prueba | Usuarios y servicios creados por API en cada corrida; sin datos reales ni secretos. |
-| Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. |
+| Resultado esperado | Las claves sensibles (password, *token*, secret, authorization, cookie, otp…) salen como `***REDACTED***` a cualquier profundidad; los JWT/Bearer embebidos y los parámetros sensibles de la query string también; `code`/`errorCode` no se tapan. Desde S2-A09 también email, nombre y apellido, latitud/longitud e IP dentro de bodies y query strings, y los correos en texto libre quedan como `j***@dominio`. |
 | Automatizado en | `src/common/helpers/log-redaction.helper.spec.ts` (suite completa) |
 
 
