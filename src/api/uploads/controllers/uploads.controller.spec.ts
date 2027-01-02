@@ -247,6 +247,19 @@ describe('UploadsController', () => {
         controller.getPresignedUrl('', makeUser() as never),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('rechaza una key repetida en la query (arreglo) o demasiado larga sin consultar el dueño', async () => {
+      await expect(
+        controller.getPresignedUrl(
+          ['a.jpg', 'b.jpg'] as never,
+          makeUser() as never,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.getPresignedUrl('a'.repeat(513), makeUser() as never),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockAssertCanRead).not.toHaveBeenCalled();
+    });
   });
 
   describe('autorización de archivos (DEF-BE-024)', () => {
