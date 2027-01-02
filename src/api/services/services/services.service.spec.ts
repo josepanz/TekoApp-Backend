@@ -1185,6 +1185,18 @@ describe('ServicesService', () => {
       expect(mockFindProfessionalByUserId).toHaveBeenCalledWith(10);
     });
 
+    it('debe devolver una lista vacía sin consultar cuando role=professional y no hay perfil profesional', async () => {
+      // Arrange
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act
+      const result = await service.getMyServices(1, undefined, 'professional');
+
+      // Assert
+      expect(result).toEqual([]);
+      expect(mockFindMyServices).not.toHaveBeenCalled();
+    });
+
     it('debe aplicar filtro de status cuando se provee', async () => {
       // Arrange
       mockFindMyServices.mockResolvedValue([]);

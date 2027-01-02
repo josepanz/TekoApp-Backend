@@ -620,7 +620,9 @@ export class ServicesService {
       where.userId = userId;
     } else if (role === 'professional') {
       const professional = await this.db.findProfessionalByUserId(userId);
-      if (professional) where.professionalId = professional.id;
+      // Sin perfil profesional no hay servicios asignados: nunca se consulta sin filtro.
+      if (!professional) return [];
+      where.professionalId = professional.id;
     } else {
       const professional = await this.db.findProfessionalByUserId(userId);
       where.OR = [
