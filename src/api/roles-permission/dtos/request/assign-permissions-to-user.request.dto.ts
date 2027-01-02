@@ -1,31 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsArray, ValidateNested } from 'class-validator';
+import { IsArray, IsNotEmpty, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
+/** Los permisos se identifican por su `name` único; no tienen `referenceId`. */
 class PermissionItemDTO {
   @ApiProperty({
-    example: 1,
-    description: 'ID del permiso',
-  })
-  @IsInt()
-  id!: number;
-
-  @ApiProperty({
     example: 'reports:export',
-    description: 'Nombre del permiso (opcional, solo para claridad)',
-    required: false,
+    description: 'Nombre único del permiso',
   })
-  name?: string;
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
 }
 
 export class AssignPermissionsToUserRequestDTO {
   @ApiProperty({
     type: [PermissionItemDTO],
     description: 'Lista de permisos directos a asignar al usuario',
-    example: [
-      { id: 5, name: 'reports:export' },
-      { id: 6, name: 'analytics:read' },
-    ],
+    example: [{ name: 'reports:export' }, { name: 'analytics:read' }],
   })
   @IsArray()
   @ValidateNested({ each: true })

@@ -19,6 +19,7 @@ import { toLiveNearbyRows } from '../helpers/live-nearby.helper';
 import { GetProfessionalsAreaQueryDTO } from '../dtos/request/get-professionals-area-query.dto';
 import { CalculateDistanceQueryDTO } from '../dtos/request/calculate-distance-query.dto';
 import { Prisma, Professionals, VerificationStatus } from '@prisma/client';
+import { PublishableProfessional } from '@modules/professional-position-db/services/professional-position-db.service';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { AreaProfessionalResponseDTO } from '../dtos/response/area-professional-response.dto';
 import {
@@ -294,9 +295,8 @@ export class LocationsService {
         now,
       );
       return {
-        id: p.id,
         referenceId: p.referenceId,
-        categoryId: p.categoryId,
+        categoryReferenceId: p.category.referenceId,
         description: p.description,
         hourlyRate: Number(p.hourlyRate),
         latitude: approx.latitude,
@@ -311,18 +311,20 @@ export class LocationsService {
   private findPublishable(
     live: LivePosition[],
     filters: {
-      categoryId?: number;
+      categoryReferenceId?: string;
       availableOnly?: boolean;
       onlineOnly?: boolean;
     },
-  ): Promise<Professionals[]> {
+  ): Promise<PublishableProfessional[]> {
     return this.locationsDb.findPublishableByIds(
       live.map((p) => p.professionalId),
       filters,
     );
   }
 
-  private async findLiveInArea(live: LivePosition[]): Promise<Professionals[]> {
+  private async findLiveInArea(
+    live: LivePosition[],
+  ): Promise<PublishableProfessional[]> {
     const rows = await this.findPublishable(live, {
       availableOnly: true,
       onlineOnly: true,

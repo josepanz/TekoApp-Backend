@@ -4,21 +4,24 @@ import { TipResponseDTO } from '@api/tips/dtos/response';
 import { RefundOutcomeResponseDTO } from './refund-outcome.response.dto';
 
 export class PaymentDetailResponseDTO {
-  @ApiProperty({
-    example: 42,
-    description:
-      'ID interno secuencial — solo para ordenamiento, nunca para consultar/rutear',
-  })
-  id!: number;
-
   @ApiProperty({ example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479' })
   referenceId!: string;
 
-  @ApiProperty({ example: 1 })
-  userId!: number;
+  @ApiProperty({
+    description: 'referenceId del usuario que paga',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    nullable: true,
+    type: String,
+  })
+  userReferenceId!: string | null;
 
-  @ApiProperty({ example: 5 })
-  professionalId!: number;
+  @ApiProperty({
+    description: 'referenceId del profesional que cobra',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    nullable: true,
+    type: String,
+  })
+  professionalReferenceId!: string | null;
 
   @ApiProperty({
     example: 'a63b5212-db5e-4ef5-9614-726614174000',

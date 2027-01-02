@@ -9,8 +9,12 @@ import {
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { PaymentDbService } from './payment-db.service';
 
+// Las partes del pago viajan solo por referenceId: nunca se incluye la fila completa del
+// usuario ni del profesional.
 const serviceRefInclude = {
   service: { select: { referenceId: true } },
+  users: { select: { referenceId: true } },
+  professionals: { select: { referenceId: true } },
   tip: true,
 };
 
@@ -414,7 +418,7 @@ describe('PaymentDbService', () => {
       // Assert
       expect(result).toEqual([fakePayment]);
       expect(mockPaymentsFindMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: {}, include: serviceRefInclude }),
       );
     });
 
@@ -456,17 +460,19 @@ describe('PaymentDbService', () => {
   });
 
   it('findAllPayments acota con take solo cuando se pide (el export no lo usa)', async () => {
+    // Arrange
     mockPaymentsFindMany.mockResolvedValue([]);
 
+    // Act
     await service.findAllPayments(undefined, undefined, undefined, 500);
-    expect(mockPaymentsFindMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ take: 500 }),
-    );
-
     await service.findAllPayments();
-    expect(mockPaymentsFindMany.mock.calls.at(-1)?.[0]).not.toHaveProperty(
-      'take',
-    );
+
+    // Assert
+    const calls = mockPaymentsFindMany.mock.calls as [
+      Record<string, unknown>,
+    ][];
+    expect(calls[0][0]).toEqual(expect.objectContaining({ take: 500 }));
+    expect(calls[1][0]).not.toHaveProperty('take');
   });
 
   // ── countPayments ─────────────────────────────────────────────────────────────

@@ -49,7 +49,13 @@ const baseCategory = {
   isVisible: true,
   sortOrder: 0,
   parentCategoryId: null,
+  parentCategory: null,
 };
+
+const PARENT_REFERENCE_INCLUDE = {
+  parentCategory: { select: { referenceId: true } },
+};
+const CATEGORY_REFERENCE_ID = '5f0c2a7e-3b1d-4c8a-9e6f-2a1b3c4d5e6f';
 
 describe('CategoriesDbService', () => {
   let service: CategoriesDbService;
@@ -83,7 +89,10 @@ describe('CategoriesDbService', () => {
 
       // Assert
       expect(result).toEqual(baseCategory);
-      expect(mockCreate).toHaveBeenCalledWith({ data: input });
+      expect(mockCreate).toHaveBeenCalledWith({
+        data: input,
+        include: PARENT_REFERENCE_INCLUDE,
+      });
     });
   });
 
@@ -99,13 +108,19 @@ describe('CategoriesDbService', () => {
       mockFindUnique.mockResolvedValue(categoryWithRelations);
 
       // Act
-      const result = await service.findUnique({ id: 1 });
+      const result = await service.findUnique({
+        referenceId: CATEGORY_REFERENCE_ID,
+      });
 
       // Assert
       expect(result).toEqual(categoryWithRelations);
       expect(mockFindUnique).toHaveBeenCalledWith({
-        where: { id: 1 },
-        include: { professionals: true, services: true },
+        where: { referenceId: CATEGORY_REFERENCE_ID },
+        include: {
+          ...PARENT_REFERENCE_INCLUDE,
+          professionals: true,
+          services: true,
+        },
       });
     });
 
@@ -134,6 +149,7 @@ describe('CategoriesDbService', () => {
       expect(result).toEqual(baseCategory);
       expect(mockFindFirst).toHaveBeenCalledWith({
         where: { name: 'Plomería' },
+        include: PARENT_REFERENCE_INCLUDE,
       });
     });
 
@@ -165,7 +181,10 @@ describe('CategoriesDbService', () => {
 
       // Assert
       expect(result).toEqual(categories);
-      expect(mockFindMany).toHaveBeenCalledWith(args);
+      expect(mockFindMany).toHaveBeenCalledWith({
+        ...args,
+        include: PARENT_REFERENCE_INCLUDE,
+      });
     });
 
     it('debe retornar lista vacía cuando no hay categorías que coincidan', async () => {
@@ -195,6 +214,7 @@ describe('CategoriesDbService', () => {
       expect(mockUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { name: 'Plomería General' },
+        include: PARENT_REFERENCE_INCLUDE,
       });
     });
   });
@@ -226,8 +246,15 @@ describe('CategoriesDbService', () => {
       await service.delete(1);
 
       // Assert
-      expect(mockCreate).toHaveBeenCalledWith({ data });
-      expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 1 }, data });
+      expect(mockCreate).toHaveBeenCalledWith({
+        data,
+        include: PARENT_REFERENCE_INCLUDE,
+      });
+      expect(mockUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data,
+        include: PARENT_REFERENCE_INCLUDE,
+      });
       expect(mockDelete).toHaveBeenCalledWith({ where: { id: 1 } });
       expect(mockBaseWrite).not.toHaveBeenCalled();
     });
@@ -274,6 +301,7 @@ describe('CategoriesDbService', () => {
       // Assert
       expect(result).toEqual(matches);
       expect(mockFindMany).toHaveBeenCalledWith({
+        include: PARENT_REFERENCE_INCLUDE,
         where: {
           status: CategoryStatus.ACTIVE,
           isVisible: true,

@@ -312,6 +312,38 @@ export class PaymentApiService {
     return mapPaymentToResponse(payment);
   }
 
+  /**
+   * Filtros del listado de gestión: el staff manda usuario y profesional por `referenceId`; la
+   * consulta usa los ids internos. 404 si alguno no existe.
+   */
+  private async resolveAdminFilters(query: {
+    userReferenceId?: string;
+    professionalReferenceId?: string;
+  }): Promise<{ userId?: number; professionalId?: number }> {
+    const [user, professional] = await Promise.all([
+      query.userReferenceId
+        ? this.usersDb.findByReferenceId(query.userReferenceId)
+        : undefined,
+      query.professionalReferenceId
+        ? this.dbService.findProfessionalByReferenceId(
+            query.professionalReferenceId,
+          )
+        : undefined,
+    ]);
+    if (user === null)
+      throw new NotFoundException(t('payments.USER_NOT_FOUND'));
+    if (professional === null)
+      throw new NotFoundException(t('payments.PROFESSIONAL_NOT_FOUND'));
+    return { userId: user?.id, professionalId: professional?.id };
+  }
+
+  async getPaymentsForAdmin(
+    query: PaymentListQueryDTO,
+  ): Promise<PaymentDetailResponseDTO[]> {
+    const { userId, professionalId } = await this.resolveAdminFilters(query);
+    return this.getPayments(userId, professionalId, query.status);
+  }
+
   async getPayments(
     userId?: number,
     professionalId?: number,
@@ -329,9 +361,10 @@ export class PaymentApiService {
   // Mismos filtros y misma fuente de datos que getPayments — sin paginar, el volumen lo
   // controla el filtro que mande el staff, no una página.
   async exportToCsv(query: PaymentListQueryDTO): Promise<IDownloadResponse> {
+    const { userId, professionalId } = await this.resolveAdminFilters(query);
     const payments = await this.dbService.findAllPayments(
-      query.userId,
-      query.professionalId,
+      userId,
+      professionalId,
       query.status,
     );
     const rows = mapPaymentsToExportRows(mapPaymentsToResponse(payments));
@@ -827,10 +860,11 @@ export class PaymentApiService {
 
   // ==================== ESTADÍSTICAS Y MATEMÁTICA ====================
 
-  async getMetricsSummary(
-    userId?: number,
-    professionalId?: number,
-  ): Promise<PaymentSummaryResponseDTO> {
+  async getMetricsSummary(query: {
+    userReferenceId?: string;
+    professionalReferenceId?: string;
+  }): Promise<PaymentSummaryResponseDTO> {
+    const { userId, professionalId } = await this.resolveAdminFilters(query);
     const raw = await this.dbService.getPaymentSummary(userId, professionalId);
 
     const successRate =
@@ -849,8 +883,9 @@ export class PaymentApiService {
 
   async getMetricsTrends(
     days: number,
-    userId?: number,
+    userReferenceId?: string,
   ): Promise<PaymentTrendsResponseDTO> {
+    const { userId } = await this.resolveAdminFilters({ userReferenceId });
     const trends = await this.dbService.getPaymentTrends(days, userId);
     return {
       trends: trends as PaymentTrendsResponseDTO['trends'],

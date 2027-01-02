@@ -23,6 +23,10 @@ import {
   ApiGetCategoryBySlug,
   ApiGetCategoryStats,
 } from '../docs/categories.docs';
+import {
+  mapCategoryDetail,
+  mapCategoryDetails,
+} from '../helpers/category-detail.helper';
 
 @ApiTags('Categorías')
 @Controller('categories')
@@ -32,27 +36,25 @@ export class CategoriesController {
   @Get()
   @ApiGetAllCategories()
   async findAll(): Promise<CategoryDetailResponseDTO[]> {
-    return this.categoriesService.findAll() as unknown as Promise<
-      CategoryDetailResponseDTO[]
-    >;
+    return mapCategoryDetails(await this.categoriesService.findAll());
   }
 
   @Get('main')
   @ApiGetMainCategories()
   async findMainCategories(): Promise<CategoryDetailResponseDTO[]> {
-    return this.categoriesService.findMainCategories() as unknown as Promise<
-      CategoryDetailResponseDTO[]
-    >;
+    return mapCategoryDetails(
+      await this.categoriesService.findMainCategories(),
+    );
   }
 
-  @Get('subcategories/:parentId')
+  @Get('subcategories/:parentReferenceId')
   @ApiGetSubcategories()
   async findSubcategories(
     @Param() param: GetSubcategoriesParamDTO,
   ): Promise<CategoryDetailResponseDTO[]> {
-    return this.categoriesService.findSubcategories(
-      param.parentId,
-    ) as unknown as Promise<CategoryDetailResponseDTO[]>;
+    return mapCategoryDetails(
+      await this.categoriesService.findSubcategories(param.parentReferenceId),
+    );
   }
 
   @Get('search')
@@ -60,12 +62,12 @@ export class CategoriesController {
   async searchCategories(
     @Query() query: SearchCategoriesQueryDTO,
   ): Promise<CategoryDetailResponseDTO[]> {
-    return this.categoriesService.searchCategories(
-      query.q,
-    ) as unknown as Promise<CategoryDetailResponseDTO[]>;
+    return mapCategoryDetails(
+      await this.categoriesService.searchCategories(query.q),
+    );
   }
 
-  @Get(':id')
+  @Get(':referenceId')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiGetCategoryById()
   async findOne(
@@ -78,10 +80,12 @@ export class CategoriesController {
         (p) =>
           p === PERMISSIONS.CATEGORIES.MANAGE || p === PERMISSIONS.ADMIN.ALL,
       ) ?? false;
-    return this.categoriesService.findOneForViewer(
-      param.id,
-      canSeeHidden,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(
+      await this.categoriesService.findOneForViewer(
+        param.referenceId,
+        canSeeHidden,
+      ),
+    );
   }
 
   @Get('slug/:slug')
@@ -89,16 +93,14 @@ export class CategoriesController {
   async findBySlug(
     @Param('slug') slug: string,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.findBySlug(
-      slug,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(await this.categoriesService.findBySlug(slug));
   }
 
-  @Get(':id/stats')
+  @Get(':referenceId/stats')
   @ApiGetCategoryStats()
   async getCategoryStats(
     @Param() param: CategoryIdParamDTO,
   ): Promise<CategoryStatsResponseDTO> {
-    return this.categoriesService.getCategoryStats(param.id);
+    return this.categoriesService.getCategoryStats(param.referenceId);
   }
 }

@@ -6,16 +6,18 @@ import {
   IsString,
   Min,
   IsNotEmpty,
+  IsUUID,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
 export class CreateProfessionalRequestDTO {
-  @ApiProperty({ description: 'ID de la categoría principal', example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
+  })
+  @IsUUID('4')
+  categoryReferenceId!: string;
 
   @ApiProperty({
     description: 'Descripción del perfil profesional',

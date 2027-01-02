@@ -18,7 +18,7 @@ import {
 import {
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
 } from './helpers/w2';
 import { completedPaymentFor } from './helpers/w4';
@@ -43,14 +43,14 @@ describe('Lecturas de staff (e2e real)', () => {
 
   // CP-BE-ADM-040
   it('el detalle de un pago trae partes, saldo reembolsable y reembolsos', async () => {
-    const categoryId = await plomeriaCategoryId(http);
-    const pro = await createApprovedPro(http, admin, categoryId);
+    const categoryRef = await plomeriaCategoryRef(http);
+    const pro = await createApprovedPro(http, admin, categoryRef);
     const client = await registerUser(http, 'adl', 'Cliente');
     const { payment } = await completedPaymentFor(
       http,
       client,
       pro,
-      categoryId,
+      categoryRef,
       await firstServiceTypeId(http),
     );
     const url = `${PREFIX}/admin/payments/${payment.referenceId}`;
@@ -61,6 +61,13 @@ describe('Lecturas de staff (e2e real)', () => {
     expect(before.refunds).toEqual([]);
     expect(before.refundableAmount).toBe(before.totalAmount);
     expect(before).not.toHaveProperty('paymentDetails');
+    // las partes salen anidadas con su referenceId, nunca por PK interna
+    expect(before.referenceId).toBe(payment.referenceId);
+    expect(before.payer.referenceId).toBe(client.referenceId);
+    expect(before.professional.referenceId).toBe(pro.proReferenceId);
+    for (const key of ['id', 'userId', 'professionalId']) {
+      expect(before).not.toHaveProperty(key);
+    }
 
     await http
       .post(`${url}/refund`)
@@ -100,16 +107,21 @@ describe('Lecturas de staff (e2e real)', () => {
     const detail = unwrap(
       (
         await http
-          .get(`${PREFIX}/admin/categories/${created.id}`)
+          .get(`${PREFIX}/admin/categories/${created.referenceId}`)
           .set(bearer(admin))
           .expect(200)
       ).body,
     );
-    expect(detail).toMatchObject({ id: created.id, isVisible: false });
+    expect(created).not.toHaveProperty('id');
+    expect(detail).toMatchObject({
+      referenceId: created.referenceId,
+      isVisible: false,
+    });
+    expect(detail).not.toHaveProperty('id');
     expect(detail).not.toHaveProperty('professionals');
 
     await http
-      .delete(`${PREFIX}/admin/categories/${created.id}`)
+      .delete(`${PREFIX}/admin/categories/${created.referenceId}`)
       .set(bearer(admin))
       .expect(204);
   });
@@ -123,7 +135,7 @@ describe('Lecturas de staff (e2e real)', () => {
       .set(bearer(client.token))
       .expect(403);
     await http
-      .get(`${PREFIX}/admin/categories/1`)
+      .get(`${PREFIX}/admin/categories/${UNKNOWN}`)
       .set(bearer(client.token))
       .expect(403);
   });

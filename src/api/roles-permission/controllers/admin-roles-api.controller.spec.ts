@@ -10,6 +10,9 @@ const mockGetAllRoles = jest.fn();
 const mockGetRoleById = jest.fn();
 const mockUpdateRole = jest.fn();
 
+const ROLE_REF = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+const OTHER_ROLE_REF = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
 describe('AdminRolesApiController', () => {
   let controller: AdminRolesApiController;
 
@@ -45,7 +48,7 @@ describe('AdminRolesApiController', () => {
       const dto = { name: 'Admin', description: 'Rol administrador' };
       const operatorRef = 'user-ref';
       const expected = {
-        id: 1,
+        referenceId: ROLE_REF,
         name: 'Admin',
         description: 'Rol administrador',
       };
@@ -64,7 +67,7 @@ describe('AdminRolesApiController', () => {
       // Arrange
       const dto = { name: 'Editor', description: 'Rol editor' };
       const operatorRef = 'staff-ref';
-      mockCreateRole.mockResolvedValue({ id: 2, ...dto });
+      mockCreateRole.mockResolvedValue({ referenceId: OTHER_ROLE_REF, ...dto });
 
       // Act
       await controller.createRole(dto, operatorRef);
@@ -78,7 +81,10 @@ describe('AdminRolesApiController', () => {
     it('debería retornar la lista de roles', async () => {
       // Arrange
       const queryDTO = { page: 1, limit: 10 };
-      const expected = { data: [{ id: 1, name: 'Admin' }], total: 1 };
+      const expected = {
+        data: [{ referenceId: ROLE_REF, name: 'Admin' }],
+        total: 1,
+      };
       mockGetAllRoles.mockResolvedValue(expected);
 
       // Act
@@ -105,11 +111,11 @@ describe('AdminRolesApiController', () => {
   });
 
   describe('getRoleById', () => {
-    it('debería retornar el rol correspondiente al id del parámetro', async () => {
+    it('debería retornar el rol correspondiente al referenceId del parámetro', async () => {
       // Arrange
-      const paramDTO = { id: 42 };
+      const paramDTO = { referenceId: ROLE_REF };
       const expected = {
-        id: 42,
+        referenceId: ROLE_REF,
         name: 'Supervisor',
         description: 'Rol supervisor',
       };
@@ -120,30 +126,33 @@ describe('AdminRolesApiController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetRoleById).toHaveBeenCalledWith(42);
+      expect(mockGetRoleById).toHaveBeenCalledWith(ROLE_REF);
     });
 
-    it('debería extraer el id desde el paramDTO y delegarlo al servicio', async () => {
+    it('debería extraer el referenceId desde el paramDTO y delegarlo al servicio', async () => {
       // Arrange
-      const paramDTO = { id: 7 };
-      mockGetRoleById.mockResolvedValue({ id: 7, name: 'Auditor' });
+      const paramDTO = { referenceId: OTHER_ROLE_REF };
+      mockGetRoleById.mockResolvedValue({
+        referenceId: OTHER_ROLE_REF,
+        name: 'Auditor',
+      });
 
       // Act
       await controller.getRoleById(paramDTO);
 
       // Assert
-      expect(mockGetRoleById).toHaveBeenCalledWith(7);
+      expect(mockGetRoleById).toHaveBeenCalledWith(OTHER_ROLE_REF);
       expect(mockGetRoleById).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('updateRole', () => {
-    it('debería actualizar un rol y retornar el rol actualizado', async () => {
+    it('debería actualizar un rol por referenceId y retornar el rol actualizado', async () => {
       // Arrange
-      const paramDTO = { id: 3 };
+      const paramDTO = { referenceId: ROLE_REF };
       const dto = { name: 'Gerente', description: 'Rol gerente actualizado' };
       const expected = {
-        id: 3,
+        referenceId: ROLE_REF,
         name: 'Gerente',
         description: 'Rol gerente actualizado',
       };
@@ -155,7 +164,7 @@ describe('AdminRolesApiController', () => {
       // Assert
       expect(result).toEqual(expected);
       expect(mockUpdateRole).toHaveBeenCalledTimes(1);
-      expect(mockUpdateRole).toHaveBeenCalledWith(3, dto, 'staff-ref');
+      expect(mockUpdateRole).toHaveBeenCalledWith(ROLE_REF, dto, 'staff-ref');
     });
   });
 });

@@ -25,7 +25,7 @@ import {
 import {
   ApprovedPro,
   createApprovedPro,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
 } from './helpers/w2';
 import { sleep } from './helpers/w3';
 
@@ -52,9 +52,9 @@ describe('Almacenamiento de ubicación (e2e real)', () => {
     const admin = (
       await login(http, FIXTURE.admin.email, FIXTURE.admin.password)
     ).accessToken;
-    pro = await createApprovedPro(http, admin, await plomeriaCategoryId(http));
+    pro = await createApprovedPro(http, admin, await plomeriaCategoryRef(http));
     await http
-      .post(`${PREFIX}/professionals/${pro.proId}/availability`)
+      .post(`${PREFIX}/professionals/${pro.proReferenceId}/availability`)
       .set(bearer(pro.token))
       .send({ isAvailable: true })
       .expect(201);
@@ -105,6 +105,9 @@ describe('Almacenamiento de ubicación (e2e real)', () => {
     for (const list of [await nearby(), await area()]) {
       const mine = find(list);
       expect(mine).toBeDefined();
+      // el contrato público ya no expone PK ni FK numéricas
+      expect(mine).not.toHaveProperty('id');
+      expect(mine).not.toHaveProperty('categoryId');
       expect([mine.latitude, mine.longitude]).not.toEqual([
         SECOND.latitude,
         SECOND.longitude,

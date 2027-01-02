@@ -32,7 +32,9 @@ export class CountriesDbService {
     );
   }
 
-  async findById(id: number): Promise<Country | null> {
-    return this.prisma.extended.country.findUnique({ where: { id } });
+  async findByIso2(iso2: string): Promise<Country | null> {
+    return this.prisma.extended.country.findFirst({
+      where: { iso2: iso2.toUpperCase() },
+    });
   }
 }

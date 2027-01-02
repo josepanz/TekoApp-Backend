@@ -8,6 +8,13 @@ const mockUserRolesFindMany = jest.fn();
 const mockUserRolesUpdateMany = jest.fn();
 const mockUserRolesUpsert = jest.fn();
 const mockRolesFindMany = jest.fn();
+const mockRolesFindFirst = jest.fn();
+const mockTxUserRolesUpdateMany = jest.fn();
+const mockTxUserRolesUpsert = jest.fn();
+const mockTxRolesFindFirst = jest.fn();
+
+const ROLE_REF = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+const OTHER_ROLE_REF = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 const mockPrisma = {
   extended: {
@@ -18,6 +25,7 @@ const mockPrisma = {
     },
     roles: {
       findMany: mockRolesFindMany,
+      findFirst: mockRolesFindFirst,
     },
   },
 };
@@ -69,15 +77,20 @@ describe('UserRolesDBService', () => {
 
   // ── replaceUserRoles ─────────────────────────────────────────────────────────
   describe('replaceUserRoles', () => {
-    it('debe desactivar los roles actuales y hacer upsert del nuevo rol', async () => {
+    it('debe resolver el rol activo por referenceId, desactivar los actuales y hacer upsert con su id interno', async () => {
       // Arrange
+      mockRolesFindFirst.mockResolvedValue({ id: 2 });
       mockUserRolesUpdateMany.mockResolvedValue({ count: 1 });
       mockUserRolesUpsert.mockResolvedValue({});
 
       // Act
-      await service.replaceUserRoles(10, [2], 'admin@example.com');
+      await service.replaceUserRoles(10, [ROLE_REF], 'admin@example.com');
 
       // Assert
+      expect(mockRolesFindFirst).toHaveBeenCalledWith({
+        where: { referenceId: ROLE_REF, isActive: true },
+        select: { id: true },
+      });
       expect(mockUserRolesUpdateMany).toHaveBeenCalledWith({
         where: { userId: 10, isActive: true },
         data: expect.objectContaining({
@@ -98,24 +111,47 @@ describe('UserRolesDBService', () => {
 
     it('debe usar el cliente de transacción cuando se proporciona uno', async () => {
       // Arrange
-      const txUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
-      const txUpsert = jest.fn().mockResolvedValue({});
+      mockTxRolesFindFirst.mockResolvedValue({ id: 3 });
+      mockTxUserRolesUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxUserRolesUpsert.mockResolvedValue({});
       const txClient = {
-        userRoles: { updateMany: txUpdateMany, upsert: txUpsert },
+        roles: { findFirst: mockTxRolesFindFirst },
+        userRoles: {
+          updateMany: mockTxUserRolesUpdateMany,
+          upsert: mockTxUserRolesUpsert,
+        },
       };
 
       // Act
       await service.replaceUserRoles(
         10,
-        [3],
+        [ROLE_REF],
         'admin@example.com',
         txClient as unknown as Parameters<typeof service.replaceUserRoles>[3],
       );
 
       // Assert
-      expect(txUpdateMany).toHaveBeenCalled();
-      expect(txUpsert).toHaveBeenCalled();
+      expect(mockTxRolesFindFirst).toHaveBeenCalled();
+      expect(mockTxUserRolesUpdateMany).toHaveBeenCalled();
+      expect(mockTxUserRolesUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId_roleId: { userId: 10, roleId: 3 } },
+        }),
+      );
+      expect(mockRolesFindFirst).not.toHaveBeenCalled();
       expect(mockUserRolesUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar BadRequestException sin tocar los roles actuales si el rol no existe o está inactivo', async () => {
+      // Arrange
+      mockRolesFindFirst.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.replaceUserRoles(10, [ROLE_REF], 'admin@example.com'),
+      ).rejects.toThrow('El rol indicado no existe o está inactivo');
+      expect(mockUserRolesUpdateMany).not.toHaveBeenCalled();
+      expect(mockUserRolesUpsert).not.toHaveBeenCalled();
     });
 
     it('debe lanzar BadRequestException cuando se envía una lista vacía de roles', async () => {
@@ -128,23 +164,35 @@ describe('UserRolesDBService', () => {
     it('debe lanzar BadRequestException cuando se intentan asignar más de un rol', async () => {
       // Act & Assert
       await expect(
-        service.replaceUserRoles(10, [1, 2], 'admin@example.com'),
+        service.replaceUserRoles(
+          10,
+          [ROLE_REF, OTHER_ROLE_REF],
+          'admin@example.com',
+        ),
       ).rejects.toThrow(BadRequestException);
+      expect(mockRolesFindFirst).not.toHaveBeenCalled();
     });
   });
 
   // ── getAllAvailableRoles ──────────────────────────────────────────────────────
   describe('getAllAvailableRoles', () => {
-    it('debe retornar todos los roles activos ordenados por nombre', async () => {
+    it('debe retornar todos los roles activos con su referenceId ordenados por nombre', async () => {
       // Arrange
       const roles = [
         {
           id: 1,
+          referenceId: ROLE_REF,
           name: 'ADMIN',
           displayName: 'Administrador',
           description: 'Rol admin',
         },
-        { id: 2, name: 'USER', displayName: 'Usuario', description: null },
+        {
+          id: 2,
+          referenceId: OTHER_ROLE_REF,
+          name: 'USER',
+          displayName: 'Usuario',
+          description: null,
+        },
       ];
       mockRolesFindMany.mockResolvedValue(roles);
 
@@ -155,7 +203,13 @@ describe('UserRolesDBService', () => {
       expect(result).toEqual(roles);
       expect(mockRolesFindMany).toHaveBeenCalledWith({
         where: { isActive: true },
-        select: { id: true, name: true, displayName: true, description: true },
+        select: {
+          id: true,
+          referenceId: true,
+          name: true,
+          displayName: true,
+          description: true,
+        },
         orderBy: { name: 'asc' },
       });
     });

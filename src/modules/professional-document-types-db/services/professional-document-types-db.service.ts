@@ -2,6 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, ProfessionalDocumentTypes } from '@prisma/client';
 import { PrismaDatasource } from '@core/database/services/prisma.service';
 
+/** El tipo viaja con el `referenceId` de su categoría: la API no expone el id interno. */
+export const documentTypeWithCategoryInclude = {
+  professionalCategory: { select: { referenceId: true } },
+} satisfies Prisma.ProfessionalDocumentTypesInclude;
+
+export type DocumentTypeWithCategory = ProfessionalDocumentTypes & {
+  professionalCategory: { referenceId: string } | null;
+};
+
 @Injectable()
 export class ProfessionalDocumentTypesDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -9,17 +18,20 @@ export class ProfessionalDocumentTypesDbService {
   /** Listado filtrable simple (catálogo, siempre chico — no pagina, mismo criterio que Category). */
   async findFiltered(filters: {
     countryId?: number;
-    professionalCategoryId?: number;
+    professionalCategoryReferenceId?: string;
     category?: Prisma.EnumDocumentCategoryFilter['equals'];
-  }): Promise<ProfessionalDocumentTypes[]> {
+  }): Promise<DocumentTypeWithCategory[]> {
     return this.prisma.extended.professionalDocumentTypes.findMany({
+      include: documentTypeWithCategoryInclude,
       where: {
         isActive: true,
         ...(filters.countryId !== undefined && {
           countryId: filters.countryId,
         }),
-        ...(filters.professionalCategoryId !== undefined && {
-          professionalCategoryId: filters.professionalCategoryId,
+        ...(filters.professionalCategoryReferenceId !== undefined && {
+          professionalCategory: {
+            referenceId: filters.professionalCategoryReferenceId,
+          },
         }),
         ...(filters.category !== undefined && { category: filters.category }),
       },
@@ -35,9 +47,10 @@ export class ProfessionalDocumentTypesDbService {
 
   async findByReferenceId(
     referenceId: string,
-  ): Promise<ProfessionalDocumentTypes | null> {
+  ): Promise<DocumentTypeWithCategory | null> {
     return this.prisma.extended.professionalDocumentTypes.findUnique({
       where: { referenceId },
+      include: documentTypeWithCategoryInclude,
     });
   }
 
@@ -49,8 +62,9 @@ export class ProfessionalDocumentTypesDbService {
    */
   async findApplicableForCategory(
     professionalCategoryId: number,
-  ): Promise<ProfessionalDocumentTypes[]> {
+  ): Promise<DocumentTypeWithCategory[]> {
     return this.prisma.extended.professionalDocumentTypes.findMany({
+      include: documentTypeWithCategoryInclude,
       where: {
         isActive: true,
         countryId: null,
@@ -62,17 +76,32 @@ export class ProfessionalDocumentTypesDbService {
 
   async create(
     data: Prisma.ProfessionalDocumentTypesUncheckedCreateInput,
-  ): Promise<ProfessionalDocumentTypes> {
-    return this.prisma.extended.professionalDocumentTypes.create({ data });
+  ): Promise<DocumentTypeWithCategory> {
+    return this.prisma.extended.professionalDocumentTypes.create({
+      data,
+      include: documentTypeWithCategoryInclude,
+    });
+  }
+
+  /** Id interno de la categoría por su `referenceId`, o null si no existe. */
+  async findCategoryIdByReferenceId(
+    referenceId: string,
+  ): Promise<number | null> {
+    const category = await this.prisma.extended.category.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+    return category?.id ?? null;
   }
 
   async update(
     id: number,
     data: Prisma.ProfessionalDocumentTypesUncheckedUpdateInput,
-  ): Promise<ProfessionalDocumentTypes> {
+  ): Promise<DocumentTypeWithCategory> {
     return this.prisma.extended.professionalDocumentTypes.update({
       where: { id },
       data,
+      include: documentTypeWithCategoryInclude,
     });
   }
 }

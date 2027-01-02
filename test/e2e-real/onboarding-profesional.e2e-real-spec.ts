@@ -11,6 +11,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { ProfessionalDocumentsExpirationJob } from '../../src/api/professional-documents/jobs/professional-documents-expiration.job';
+import { randomUUID } from 'crypto';
 import {
   bearer,
   bootApp,
@@ -24,7 +25,7 @@ import {
 import {
   acceptConsent,
   applyAsProfessional,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   tinyPdf,
   tinyPng,
@@ -35,7 +36,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
   let http: E2eApp['http'];
   let admin: string;
   let clienteA: string;
-  let categoryId: number;
+  let categoryRef: string;
   const prisma = new PrismaClient({
     datasources: { db: { url: process.env.DATABASE_URL } },
   });
@@ -48,7 +49,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     clienteA = (
       await login(http, FIXTURE.clienteA.email, FIXTURE.clienteA.password)
     ).accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
   });
 
   afterAll(async () => {
@@ -59,12 +60,18 @@ describe('M3 Onboarding profesional (e2e real)', () => {
   /** Usuario nuevo ya postulado (PENDING). */
   const newPro = async (consents: string[] = []) => {
     const user = await registerUser(http, 'onb');
-    const res = await applyAsProfessional(http, user.token, categoryId).expect(
+    const res = await applyAsProfessional(http, user.token, categoryRef).expect(
       201,
     );
-    const pro = unwrap(res.body);
+    const body = unwrap(res.body);
+    // La API ya no expone el id interno: se lee de la base solo para consultas directas.
+    expect(body).not.toHaveProperty('id');
+    const { id: dbId } = await prisma.professionals.findUniqueOrThrow({
+      where: { referenceId: body.referenceId as string },
+      select: { id: true },
+    });
     for (const c of consents) await acceptConsent(http, user.token, c);
-    return { user, pro: pro as { id: number; referenceId: string } };
+    return { user, pro: { referenceId: body.referenceId as string, dbId } };
   };
 
   const docTypes = async (token: string) =>
@@ -117,12 +124,16 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-001
     it('un usuario registrado se postula y queda PENDING, no disponible', async () => {
       const user = await registerUser(http, 'onb');
-      const res = await applyAsProfessional(http, user.token, categoryId, {
+      const res = await applyAsProfessional(http, user.token, categoryRef, {
         skills: ['cañerías'],
         yearsOfExperience: 3,
       }).expect(201);
       const pro = unwrap(res.body);
       expect(pro.status).toBe('PENDING');
+      expect(pro).not.toHaveProperty('id');
+      expect(pro).not.toHaveProperty('categoryId');
+      expect(pro.category.referenceId).toBe(categoryRef);
+      expect(pro.referenceId).toMatch(/^[0-9a-f-]{36}$/);
       expect(pro.isAvailable).toBe(false);
       expect(pro.verificationStatus).toBe('UNVERIFIED');
       expect(pro.requiredDocumentsVerified).toBe(false);
@@ -133,7 +144,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-002
     it('DEF-BE-015: la doble postulación (USER_ALREADY_PROFESSIONAL) debe responder 409', async () => {
       const { user } = await newPro();
-      const res = await applyAsProfessional(http, user.token, categoryId);
+      const res = await applyAsProfessional(http, user.token, categoryRef);
       expect(res.status).toBe(409);
       expect(res.body.success).toBe(false);
       expect(res.body.error.message).toMatch(/ya es un profesional/i);
@@ -142,7 +153,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-003
     it('una categoría inexistente se rechaza con 400 y mensaje claro', async () => {
       const user = await registerUser(http, 'onb');
-      const res = await applyAsProfessional(http, user.token, 999999);
+      const res = await applyAsProfessional(http, user.token, randomUUID());
       expect(res.status).toBe(400);
       expect(res.body.error.message).toMatch(/categor/i);
       // y el usuario no quedó como profesional
@@ -153,7 +164,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     });
 
     // CP-BE-ONB-004
-    it('body inválido (sin categoryId, tarifa negativa, descripción vacía) -> 400 con detalle por campo', async () => {
+    it('body inválido (sin categoryReferenceId, tarifa negativa, descripción vacía) -> 400 con detalle por campo', async () => {
       const user = await registerUser(http, 'onb');
       const res = await http
         .post(`${PREFIX}/professionals`)
@@ -162,15 +173,32 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         .expect(400);
       const fields = (res.body.error.errors as any[]).map((e) => e.field);
       expect(fields).toEqual(
-        expect.arrayContaining(['categoryId', 'description', 'hourlyRate']),
+        expect.arrayContaining([
+          'categoryReferenceId',
+          'description',
+          'hourlyRate',
+        ]),
       );
+      // Un id numérico de categoría no es un referenceId válido.
+      const numeric = await http
+        .post(`${PREFIX}/professionals`)
+        .set(bearer(user.token))
+        .send({ categoryReferenceId: 1, description: 'Plomero', hourlyRate: 1 })
+        .expect(400);
+      expect(
+        (numeric.body.error.errors as any[]).map((e) => e.field),
+      ).toContain('categoryReferenceId');
     });
 
     // CP-BE-ONB-005
     it('sin JWT -> 401', async () => {
       await http
         .post(`${PREFIX}/professionals`)
-        .send({ categoryId, description: 'x', hourlyRate: 1 })
+        .send({
+          categoryReferenceId: categoryRef,
+          description: 'x',
+          hourlyRate: 1,
+        })
         .expect(401);
     });
 
@@ -186,20 +214,22 @@ describe('M3 Onboarding profesional (e2e real)', () => {
 
   describe('Visibilidad pública de postulantes', () => {
     // CP-BE-ONB-034
-    it('DEF-BE-023: un cliente no puede ver el perfil de un postulante PENDING (por id ni por referenceId)', async () => {
+    it('DEF-BE-023: un cliente no puede ver el perfil de un postulante PENDING (por referenceId)', async () => {
       const { pro } = await newPro();
-      const byId = await http
-        .get(`${PREFIX}/professionals/${pro.id}`)
-        .set(bearer(clienteA));
-      const byRef = await http
+      await http
         .get(`${PREFIX}/professionals/reference/${pro.referenceId}`)
-        .set(bearer(clienteA));
-      expect([byId.status, byRef.status]).toEqual([404, 404]);
+        .set(bearer(clienteA))
+        .expect(404);
       // admin sí lo ve (backoffice)
       await http
-        .get(`${PREFIX}/professionals/${pro.id}`)
+        .get(`${PREFIX}/professionals/reference/${pro.referenceId}`)
         .set(bearer(admin))
         .expect(200);
+      // El id interno no sirve como identificador público.
+      await http
+        .get(`${PREFIX}/professionals/reference/${pro.dbId}`)
+        .set(bearer(admin))
+        .expect(400);
     });
   });
 
@@ -214,18 +244,18 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       const user = await registerUser(http, 'vis', name);
       const pro = unwrap(
         (
-          await applyAsProfessional(http, user.token, categoryId, {
+          await applyAsProfessional(http, user.token, categoryRef, {
             skills: [skill],
           }).expect(201)
         ).body,
       );
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/availability`)
+        .post(`${PREFIX}/professionals/${pro.referenceId}/availability`)
         .set(bearer(user.token))
         .send({ isAvailable: true })
         .expect(201);
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/location`)
+        .post(`${PREFIX}/professionals/${pro.referenceId}/location`)
         .set(bearer(user.token))
         .send({ latitude: -25.4, longitude: -57.7 })
         .expect(201);
@@ -256,40 +286,36 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     });
 
     // CP-BE-ONB-036
-    it('DEF-BE-023: admin ve al postulante PENDING (lista, id, referenceId, services, stats) y el propio profesional se ve a sí mismo', async () => {
+    it('DEF-BE-023: admin ve al postulante PENDING (lista, referenceId, services, stats) y el propio profesional se ve a sí mismo', async () => {
       const { name, user, pro } = await setup();
       expect(ids(await listFor(admin, name), true)).toContain(pro.referenceId);
       for (const token of [admin, user.token]) {
-        await http
-          .get(`${PREFIX}/professionals/${pro.id}`)
-          .set(bearer(token))
-          .expect(200);
         await http
           .get(`${PREFIX}/professionals/reference/${pro.referenceId}`)
           .set(bearer(token))
           .expect(200);
         await http
-          .get(`${PREFIX}/professionals/${pro.id}/stats`)
+          .get(`${PREFIX}/professionals/${pro.referenceId}/stats`)
           .set(bearer(token))
           .expect(200);
         await http
-          .get(`${PREFIX}/professionals/${pro.id}/services`)
+          .get(`${PREFIX}/professionals/${pro.referenceId}/services`)
           .set(bearer(token))
           .expect(200);
       }
       // el cliente no ve ni stats ni servicios de un postulante
       await http
-        .get(`${PREFIX}/professionals/${pro.id}/stats`)
+        .get(`${PREFIX}/professionals/${pro.referenceId}/stats`)
         .set(bearer(clienteA))
         .expect(404);
       await http
-        .get(`${PREFIX}/professionals/${pro.id}/services`)
+        .get(`${PREFIX}/professionals/${pro.referenceId}/services`)
         .set(bearer(clienteA))
         .expect(404);
     });
 
     // CP-BE-ONB-037
-    it('DEF-BE-023: un profesional APPROVED sí es visible para el cliente; REJECTED y SUSPENDED dejan de serlo (id, referenceId y listado)', async () => {
+    it('DEF-BE-023: un profesional APPROVED sí es visible para el cliente; REJECTED y SUSPENDED dejan de serlo (referenceId y listado)', async () => {
       const approved = await setup();
       const rejected = await setup();
       const suspended = await setup();
@@ -299,28 +325,26 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         [suspended, { isVerified: true }],
       ] as const) {
         await http
-          .post(`${PREFIX}/admin/professionals/${x.pro.id}/verify`)
+          .post(`${PREFIX}/admin/professionals/${x.pro.referenceId}/verify`)
           .set(bearer(admin))
           .send(body)
           .expect(201);
       }
       await http
-        .post(`${PREFIX}/admin/professionals/${suspended.pro.id}/suspend`)
+        .post(
+          `${PREFIX}/admin/professionals/${suspended.pro.referenceId}/suspend`,
+        )
         .set(bearer(admin))
         .send({ reason: 'e2e' })
         .expect(201);
       await http
-        .get(`${PREFIX}/professionals/${approved.pro.id}`)
+        .get(`${PREFIX}/professionals/reference/${approved.pro.referenceId}`)
         .set(bearer(clienteA))
         .expect(200);
       expect(ids(await listFor(clienteA, approved.name), true)).toContain(
         approved.pro.referenceId,
       );
       for (const x of [rejected, suspended]) {
-        await http
-          .get(`${PREFIX}/professionals/${x.pro.id}`)
-          .set(bearer(clienteA))
-          .expect(404);
         await http
           .get(`${PREFIX}/professionals/reference/${x.pro.referenceId}`)
           .set(bearer(clienteA))
@@ -330,7 +354,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         );
         // admin sigue viéndolos (el backoffice reutiliza estos endpoints)
         await http
-          .get(`${PREFIX}/professionals/${x.pro.id}`)
+          .get(`${PREFIX}/professionals/reference/${x.pro.referenceId}`)
           .set(bearer(admin))
           .expect(200);
       }
@@ -729,31 +753,31 @@ describe('M3 Onboarding profesional (e2e real)', () => {
 
   describe('verify / suspend de profesionales', () => {
     const verify = (
-      id: number,
+      ref: string,
       token: string,
       body: Record<string, unknown> = { isVerified: true },
     ) =>
       http
-        .post(`${PREFIX}/admin/professionals/${id}/verify`)
+        .post(`${PREFIX}/admin/professionals/${ref}/verify`)
         .set(bearer(token))
         .send(body);
     const suspend = (
-      id: number,
+      ref: string,
       token: string,
       body: Record<string, unknown> = { reason: 'Incumplimiento' },
     ) =>
       http
-        .post(`${PREFIX}/admin/professionals/${id}/suspend`)
+        .post(`${PREFIX}/admin/professionals/${ref}/suspend`)
         .set(bearer(token))
         .send(body);
 
     const reactivate = (
-      id: number,
+      ref: string,
       token: string,
       body: Record<string, unknown> = { reason: 'Apelación aceptada' },
     ) =>
       http
-        .post(`${PREFIX}/admin/professionals/${id}/reactivate`)
+        .post(`${PREFIX}/admin/professionals/${ref}/reactivate`)
         .set(bearer(token))
         .send(body);
 
@@ -761,8 +785,8 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     it('sin permiso (cliente, el propio profesional postulado) verify y suspend -> 403 y el estado no cambia', async () => {
       const { user, pro } = await newPro();
       for (const token of [clienteA, user.token]) {
-        expect((await verify(pro.id, token)).status).toBe(403);
-        expect((await suspend(pro.id, token)).status).toBe(403);
+        expect((await verify(pro.referenceId, token)).status).toBe(403);
+        expect((await suspend(pro.referenceId, token)).status).toBe(403);
       }
       const me = await myProfile(user.token);
       expect(me.status).toBe('PENDING');
@@ -770,9 +794,9 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     });
 
     // CP-BE-ONB-022
-    it('admin verifica: APPROVED + VERIFIED; admin rechaza: REJECTED; id inexistente 404; sin JWT 401', async () => {
+    it('admin verifica: APPROVED + VERIFIED; admin rechaza: REJECTED; referenceId inexistente 404, id numérico 400; sin JWT 401', async () => {
       const { user, pro } = await newPro();
-      const ok = await verify(pro.id, admin, {
+      const ok = await verify(pro.referenceId, admin, {
         isVerified: true,
         notes: 'ok',
       }).expect(201);
@@ -781,16 +805,17 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       expect((await myProfile(user.token)).status).toBe('APPROVED');
 
       const other = await newPro();
-      const rej = await verify(other.pro.id, admin, {
+      const rej = await verify(other.pro.referenceId, admin, {
         isVerified: false,
         notes: 'docs falsos',
       }).expect(201);
       expect(unwrap(rej.body).status).toBe('REJECTED');
       expect(unwrap(rej.body).verificationStatus).toBe('REJECTED');
 
-      expect((await verify(99999999, admin)).status).toBe(404);
+      expect((await verify(randomUUID(), admin)).status).toBe(404);
+      expect((await verify('99999999', admin)).status).toBe(400);
       await http
-        .post(`${PREFIX}/admin/professionals/${pro.id}/verify`)
+        .post(`${PREFIX}/admin/professionals/${pro.referenceId}/verify`)
         .send({ isVerified: true })
         .expect(401);
     });
@@ -798,9 +823,9 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-023
     it('suspender exige motivo (400) y deja SUSPENDED/isActive=false', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
-      expect((await suspend(pro.id, admin, {})).status).toBe(400);
-      const s = await suspend(pro.id, admin, {
+      await verify(pro.referenceId, admin).expect(201);
+      expect((await suspend(pro.referenceId, admin, {})).status).toBe(400);
+      const s = await suspend(pro.referenceId, admin, {
         reason: 'Conducta inapropiada',
       }).expect(201);
       expect(unwrap(s.body).status).toBe('SUSPENDED');
@@ -812,13 +837,13 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-038
     it('DEF-BE-028: verify sobre un SUSPENDED o APPROVED responde 409 con envelope y no cambia el estado; sobre REJECTED sí (re-revision)', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
+      await verify(pro.referenceId, admin).expect(201);
       // APPROVED -> verify de nuevo: transicion invalida
-      const again = await verify(pro.id, admin).expect(409);
+      const again = await verify(pro.referenceId, admin).expect(409);
       expect(again.body.success).toBe(false);
       expect(again.body.error.code).toBe(409);
-      await suspend(pro.id, admin).expect(201);
-      const res = await verify(pro.id, admin);
+      await suspend(pro.referenceId, admin).expect(201);
+      const res = await verify(pro.referenceId, admin);
       expect(res.status).toBe(409);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe(409);
@@ -827,24 +852,24 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       expect(me.isActive).toBe(false);
 
       const other = await newPro();
-      await verify(other.pro.id, admin, {
+      await verify(other.pro.referenceId, admin, {
         isVerified: false,
         notes: 'Documentación incompleta',
       }).expect(201);
-      const re = await verify(other.pro.id, admin, { isVerified: true }).expect(
-        201,
-      );
+      const re = await verify(other.pro.referenceId, admin, {
+        isVerified: true,
+      }).expect(201);
       expect(unwrap(re.body).status).toBe('APPROVED');
     });
 
     // CP-BE-ONB-039
     it('DEF-BE-029: suspend sobre un SUSPENDED (o PENDING/REJECTED) responde 409 y conserva el motivo original', async () => {
       const { user, pro } = await newPro();
-      await suspend(pro.id, admin).expect(409); // PENDING
+      await suspend(pro.referenceId, admin).expect(409); // PENDING
       expect((await myProfile(user.token)).status).toBe('PENDING');
-      await verify(pro.id, admin).expect(201);
-      await suspend(pro.id, admin, { reason: 'primero' }).expect(201);
-      const res = await suspend(pro.id, admin, { reason: 'segundo' });
+      await verify(pro.referenceId, admin).expect(201);
+      await suspend(pro.referenceId, admin, { reason: 'primero' }).expect(201);
+      const res = await suspend(pro.referenceId, admin, { reason: 'segundo' });
       expect(res.status).toBe(409);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe(409);
@@ -856,8 +881,8 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-032
     it('DEF-BE-017: suspender con motivo solo espacios debe dar 400 y no suspender', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
-      const res = await suspend(pro.id, admin, { reason: '   ' });
+      await verify(pro.referenceId, admin).expect(201);
+      const res = await suspend(pro.referenceId, admin, { reason: '   ' });
       const status = (await myProfile(user.token)).status;
       expect(res.status).toBe(400);
       expect(status).toBe('APPROVED');
@@ -866,11 +891,11 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-024
     it('DEF-BE-018: GET /locations/nearby no debe dar 500 y un profesional suspendido desaparece de /locations/nearby y de la lista de disponibles', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
+      await verify(pro.referenceId, admin).expect(201);
       const lat = -25.3 + Math.random() * 0.001;
       const lng = -57.6 + Math.random() * 0.001;
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/availability`)
+        .post(`${PREFIX}/professionals/${pro.referenceId}/availability`)
         .set(bearer(user.token))
         .send({ isAvailable: true })
         .expect(201);
@@ -912,7 +937,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       expect(await nearbyIds()).toContain(pro.referenceId);
       expect(await availableIds()).toContain(pro.referenceId);
 
-      await suspend(pro.id, admin).expect(201);
+      await suspend(pro.referenceId, admin).expect(201);
       expect(await nearbyIds()).not.toContain(pro.referenceId);
       expect(await availableIds()).not.toContain(pro.referenceId);
     });
@@ -920,11 +945,11 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-040
     it('reactivate: SUSPENDED -> APPROVED con motivo; vuelve a ser visible y queda como un APPROVED normal (isActive, no disponible hasta re-marcarse)', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
+      await verify(pro.referenceId, admin).expect(201);
       const lat = -25.31 + Math.random() * 0.001;
       const lng = -57.61 + Math.random() * 0.001;
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/availability`)
+        .post(`${PREFIX}/professionals/${pro.referenceId}/availability`)
         .set(bearer(user.token))
         .send({ isAvailable: true })
         .expect(201);
@@ -952,15 +977,15 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         ).map((p) => p.referenceId);
       const clientSees = (expected: number) =>
         http
-          .get(`${PREFIX}/professionals/${pro.id}`)
+          .get(`${PREFIX}/professionals/reference/${pro.referenceId}`)
           .set(bearer(clienteA))
           .expect(expected);
 
-      await suspend(pro.id, admin, { reason: 'Reportes' }).expect(201);
+      await suspend(pro.referenceId, admin, { reason: 'Reportes' }).expect(201);
       await clientSees(404);
       expect(await nearbyIds()).not.toContain(pro.referenceId);
 
-      const res = await reactivate(pro.id, admin, {
+      const res = await reactivate(pro.referenceId, admin, {
         reason: '  Apelación aceptada  ',
       }).expect(201);
       const body = unwrap(res.body);
@@ -976,7 +1001,7 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       // igual que un APPROVED normal: tiene que volver a marcarse disponible/en línea para aparecer cerca
       expect(await nearbyIds()).not.toContain(pro.referenceId);
       await http
-        .post(`${PREFIX}/professionals/${pro.id}/availability`)
+        .post(`${PREFIX}/professionals/${pro.referenceId}/availability`)
         .set(bearer(user.token))
         .send({ isAvailable: true })
         .expect(201);
@@ -992,30 +1017,32 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     it('reactivate sobre PENDING, REJECTED, APPROVED o ya reactivado -> 409 con envelope y no cambia el estado ni el motivo', async () => {
       const pending = await newPro();
       const rejected = await newPro();
-      await verify(rejected.pro.id, admin, {
+      await verify(rejected.pro.referenceId, admin, {
         isVerified: false,
         notes: 'Documentación ilegible',
       }).expect(201);
       const approved = await newPro();
-      await verify(approved.pro.id, admin).expect(201);
+      await verify(approved.pro.referenceId, admin).expect(201);
 
       for (const [x, status] of [
         [pending, 'PENDING'],
         [rejected, 'REJECTED'],
         [approved, 'APPROVED'],
       ] as const) {
-        const res = await reactivate(x.pro.id, admin);
+        const res = await reactivate(x.pro.referenceId, admin);
         expect(res.status).toBe(409);
         expect(res.body.success).toBe(false);
         expect(res.body.error.code).toBe(409);
         expect((await myProfile(x.user.token)).status).toBe(status);
       }
 
-      await suspend(approved.pro.id, admin, { reason: 'Reportes' }).expect(201);
-      await reactivate(approved.pro.id, admin, { reason: 'primera' }).expect(
-        201,
-      );
-      const again = await reactivate(approved.pro.id, admin, {
+      await suspend(approved.pro.referenceId, admin, {
+        reason: 'Reportes',
+      }).expect(201);
+      await reactivate(approved.pro.referenceId, admin, {
+        reason: 'primera',
+      }).expect(201);
+      const again = await reactivate(approved.pro.referenceId, admin, {
         reason: 'segunda',
       });
       expect(again.status).toBe(409);
@@ -1027,20 +1054,23 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-042
     it('reactivate exige motivo (400 si falta, vacío o solo espacios), permiso (403), JWT (401) y existencia (404)', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
-      await suspend(pro.id, admin).expect(201);
+      await verify(pro.referenceId, admin).expect(201);
+      await suspend(pro.referenceId, admin).expect(201);
       for (const body of [{}, { reason: '' }, { reason: '   ' }]) {
-        expect((await reactivate(pro.id, admin, body)).status).toBe(400);
+        expect((await reactivate(pro.referenceId, admin, body)).status).toBe(
+          400,
+        );
       }
       expect((await myProfile(user.token)).status).toBe('SUSPENDED');
       for (const token of [clienteA, user.token]) {
-        expect((await reactivate(pro.id, token)).status).toBe(403);
+        expect((await reactivate(pro.referenceId, token)).status).toBe(403);
       }
       await http
-        .post(`${PREFIX}/admin/professionals/${pro.id}/reactivate`)
+        .post(`${PREFIX}/admin/professionals/${pro.referenceId}/reactivate`)
         .send({ reason: 'x' })
         .expect(401);
-      expect((await reactivate(99999999, admin)).status).toBe(404);
+      expect((await reactivate(randomUUID(), admin)).status).toBe(404);
+      expect((await reactivate(String(pro.dbId), admin)).status).toBe(400);
       expect((await myProfile(user.token)).status).toBe('SUSPENDED');
     });
 
@@ -1051,20 +1081,23 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       });
       const { pro } = await newPro();
       const UA = 'e2e-qa-audit/1.0';
-      await verify(pro.id, admin, { isVerified: true, notes: 'Docs OK' })
+      await verify(pro.referenceId, admin, {
+        isVerified: true,
+        notes: 'Docs OK',
+      })
         .set('User-Agent', UA)
         .expect(201);
-      await suspend(pro.id, admin, { reason: 'Reportes' })
+      await suspend(pro.referenceId, admin, { reason: 'Reportes' })
         .set('User-Agent', UA)
         .expect(201);
-      await reactivate(pro.id, admin, { reason: 'Apelación' })
+      await reactivate(pro.referenceId, admin, { reason: 'Apelación' })
         .set('User-Agent', UA)
         .expect(201);
 
       const rows = await prisma.auditLogs.findMany({
         where: {
           tableName: 'professionals',
-          recordId: String(pro.id),
+          recordId: String(pro.dbId),
           operationType: 'UPDATE',
         },
         orderBy: { id: 'asc' },
@@ -1103,19 +1136,19 @@ describe('M3 Onboarding profesional (e2e real)', () => {
         { isVerified: false, notes: '' },
         { isVerified: false, notes: '   ' },
       ]) {
-        expect((await verify(a.pro.id, admin, body)).status).toBe(400);
+        expect((await verify(a.pro.referenceId, admin, body)).status).toBe(400);
       }
       expect((await myProfile(a.user.token)).status).toBe('PENDING');
-      const rej = await verify(a.pro.id, admin, {
+      const rej = await verify(a.pro.referenceId, admin, {
         isVerified: false,
         notes: 'Documentación ilegible',
       }).expect(201);
       expect(unwrap(rej.body).changedReason).toBe('Documentación ilegible');
       // re-revisión sin nota: el motivo del rechazo anterior no debe figurar como motivo de la aprobación
-      const ok = await verify(a.pro.id, admin).expect(201);
+      const ok = await verify(a.pro.referenceId, admin).expect(201);
       expect(unwrap(ok.body).changedReason).toBeNull();
       const last = await prisma.auditLogs.findFirstOrThrow({
-        where: { tableName: 'professionals', recordId: String(a.pro.id) },
+        where: { tableName: 'professionals', recordId: String(a.pro.dbId) },
         orderBy: { id: 'desc' },
       });
       expect((last.newData as any).status).toBe('APPROVED');
@@ -1123,12 +1156,12 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     });
 
     const history = (
-      id: number,
+      ref: string,
       token: string,
       query: Record<string, unknown> = {},
     ) =>
       http
-        .get(`${PREFIX}/admin/professionals/${id}/status-history`)
+        .get(`${PREFIX}/admin/professionals/${ref}/status-history`)
         .query(query)
         .set(bearer(token));
 
@@ -1136,18 +1169,21 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     it('status-history: lista paginada de transiciones (más reciente primero) con actor, de->a, motivo, fecha, IP y user-agent', async () => {
       const { pro } = await newPro();
       const UA = 'e2e-qa-history/1.0';
-      await verify(pro.id, admin, { isVerified: false, notes: 'Ilegible' })
+      await verify(pro.referenceId, admin, {
+        isVerified: false,
+        notes: 'Ilegible',
+      })
         .set('User-Agent', UA)
         .expect(201);
-      await verify(pro.id, admin).set('User-Agent', UA).expect(201);
-      await suspend(pro.id, admin, { reason: 'Reportes' })
+      await verify(pro.referenceId, admin).set('User-Agent', UA).expect(201);
+      await suspend(pro.referenceId, admin, { reason: 'Reportes' })
         .set('User-Agent', UA)
         .expect(201);
-      await reactivate(pro.id, admin, { reason: 'Apelación' })
+      await reactivate(pro.referenceId, admin, { reason: 'Apelación' })
         .set('User-Agent', UA)
         .expect(201);
 
-      const res = await history(pro.id, admin).expect(200);
+      const res = await history(pro.referenceId, admin).expect(200);
       const { data, pagination } = unwrap(res.body);
       expect(pagination).toEqual({
         total: 4,
@@ -1180,11 +1216,16 @@ describe('M3 Onboarding profesional (e2e real)', () => {
       }
 
       const p1 = unwrap(
-        (await history(pro.id, admin, { pageSize: 3 }).expect(200)).body,
+        (await history(pro.referenceId, admin, { pageSize: 3 }).expect(200))
+          .body,
       );
       const p2 = unwrap(
-        (await history(pro.id, admin, { page: 2, pageSize: 3 }).expect(200))
-          .body,
+        (
+          await history(pro.referenceId, admin, {
+            page: 2,
+            pageSize: 3,
+          }).expect(200)
+        ).body,
       );
       expect(p1.data).toHaveLength(3);
       expect(p1.pagination.totalPages).toBe(2);
@@ -1194,50 +1235,55 @@ describe('M3 Onboarding profesional (e2e real)', () => {
     // CP-BE-ONB-047
     it('status-history: pageSize > 100 -> 400, sin permiso 403, sin JWT 401, inexistente 404; una actualización sin cambio de estado no genera entrada', async () => {
       const { user, pro } = await newPro();
-      expect((await history(pro.id, admin, { pageSize: 101 })).status).toBe(
-        400,
-      );
+      expect(
+        (await history(pro.referenceId, admin, { pageSize: 101 })).status,
+      ).toBe(400);
       for (const token of [clienteA, user.token]) {
-        expect((await history(pro.id, token)).status).toBe(403);
+        expect((await history(pro.referenceId, token)).status).toBe(403);
       }
       await http
-        .get(`${PREFIX}/admin/professionals/${pro.id}/status-history`)
+        .get(`${PREFIX}/admin/professionals/${pro.referenceId}/status-history`)
         .expect(401);
-      expect((await history(99999999, admin)).status).toBe(404);
+      expect((await history(randomUUID(), admin)).status).toBe(404);
+      expect((await history(String(pro.dbId), admin)).status).toBe(400);
 
-      const empty = unwrap((await history(pro.id, admin).expect(200)).body);
+      const empty = unwrap(
+        (await history(pro.referenceId, admin).expect(200)).body,
+      );
       expect(empty.data).toEqual([]);
       expect(empty.pagination.total).toBe(0);
       // el propio profesional edita su perfil (UPDATE en audit_logs sin cambio de status)
       await http
-        .put(`${PREFIX}/professionals/${pro.id}`)
+        .put(`${PREFIX}/professionals/reference/${pro.referenceId}`)
         .set(bearer(user.token))
         .send({ description: 'Descripción actualizada para el historial' })
         .expect(200);
-      const after = unwrap((await history(pro.id, admin).expect(200)).body);
+      const after = unwrap(
+        (await history(pro.referenceId, admin).expect(200)).body,
+      );
       expect(after.pagination.total).toBe(0);
     });
 
     // CP-BE-ONB-043
     it('reactivate con la cuenta del usuario no ACTIVE (bloqueada) -> 409 y sigue SUSPENDED', async () => {
       const { user, pro } = await newPro();
-      await verify(pro.id, admin).expect(201);
-      await suspend(pro.id, admin).expect(201);
+      await verify(pro.referenceId, admin).expect(201);
+      await suspend(pro.referenceId, admin).expect(201);
       const dbPro = await prisma.professionals.findUniqueOrThrow({
-        where: { id: pro.id },
+        where: { id: pro.dbId },
       });
       await prisma.users.update({
         where: { id: dbPro.userId },
         data: { status: 'BLOCKED' },
       });
-      const res = await reactivate(pro.id, admin);
+      const res = await reactivate(pro.referenceId, admin);
       await prisma.users.update({
         where: { id: dbPro.userId },
         data: { status: 'ACTIVE' },
       });
       expect(res.status).toBe(409);
       expect((await myProfile(user.token)).status).toBe('SUSPENDED');
-      await reactivate(pro.id, admin).expect(201);
+      await reactivate(pro.referenceId, admin).expect(201);
     });
   });
 

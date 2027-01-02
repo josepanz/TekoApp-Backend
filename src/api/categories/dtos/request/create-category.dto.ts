@@ -8,7 +8,7 @@ import {
   Min,
   IsHexColor,
   MaxLength,
-  IsNumber,
+  IsUUID,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CategoryStatus } from '@prisma/client';
@@ -97,12 +97,12 @@ export class CreateCategoryDto {
   requiresVerification?: boolean;
 
   @ApiPropertyOptional({
-    description: 'UUID de la categoría padre si actúa como subcategoría',
-    example: 1,
+    description: 'referenceId de la categoría padre si actúa como subcategoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @IsNumber()
-  parentCategoryId?: number;
+  @IsUUID('4')
+  parentCategoryReferenceId?: string;
 
   @ApiPropertyOptional({
     description:

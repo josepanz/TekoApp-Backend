@@ -4,6 +4,7 @@
  * postulación a profesional, subida de documentos y alta de servicios. Todo con datos únicos por corrida.
  */
 import { randomInt } from 'crypto';
+import { PrismaClient } from '@prisma/client';
 import {
   asClient,
   bearer,
@@ -64,23 +65,30 @@ export async function registerUser(
   return { email, token: s.accessToken, referenceId };
 }
 
-/** Id (Int) de la categoría plomería sembrada (el POST /professionals recibe el Int). */
-export async function plomeriaCategoryId(http: Http): Promise<number> {
+/** referenceId de la categoría plomería sembrada (la API solo recibe referenceId). */
+export async function plomeriaCategoryRef(http: Http): Promise<string> {
   const res = await http.get(`${PREFIX}/categories/slug/plomeria`).expect(200);
-  return unwrap(res.body).id as number;
+  return unwrap(res.body).referenceId as string;
 }
+
+/** Conexión directa al stack e2e: solo para leer ids internos que la API ya no expone. */
+let helperDb: PrismaClient | undefined;
+const db = () =>
+  (helperDb ??= new PrismaClient({
+    datasources: { db: { url: process.env.DATABASE_URL } },
+  }));
 
 export function applyAsProfessional(
   http: Http,
   token: string,
-  categoryId: number,
+  categoryRef: string,
   extra: Record<string, unknown> = {},
 ) {
   return http
     .post(`${PREFIX}/professionals`)
     .set(bearer(token))
     .send({
-      categoryId,
+      categoryReferenceId: categoryRef,
       description: `Profesional E2E ${uniqueSuffix()}`,
       hourlyRate: 40000,
       ...extra,
@@ -124,6 +132,7 @@ export const tinyPng = () =>
   );
 
 export interface ApprovedPro extends NewUser {
+  /** PK interna, leída de la base: solo para asserts directos contra la DB. */
   proId: number;
   proReferenceId: string;
 }
@@ -132,19 +141,23 @@ export interface ApprovedPro extends NewUser {
 export async function createApprovedPro(
   http: Http,
   adminToken: string,
-  categoryId: number,
+  categoryRef: string,
 ): Promise<ApprovedPro> {
   const user = await registerUser(http, 'pro');
-  const res = await applyAsProfessional(http, user.token, categoryId).expect(
+  const res = await applyAsProfessional(http, user.token, categoryRef).expect(
     201,
   );
   const pro = unwrap(res.body);
   await http
-    .post(`${PREFIX}/admin/professionals/${pro.id}/verify`)
+    .post(`${PREFIX}/admin/professionals/${pro.referenceId}/verify`)
     .set(bearer(adminToken))
     .send({ isVerified: true })
     .expect(201);
-  return { ...user, proId: pro.id, proReferenceId: pro.referenceId };
+  const { id } = await db().professionals.findUniqueOrThrow({
+    where: { referenceId: pro.referenceId },
+    select: { id: true },
+  });
+  return { ...user, proId: id, proReferenceId: pro.referenceId };
 }
 
 /** Id (Int) del primer service-type activo. */
@@ -159,7 +172,7 @@ export async function firstServiceTypeId(http: Http): Promise<number> {
 export function createService(
   http: Http,
   token: string,
-  categoryId: number,
+  categoryRef: string,
   serviceTypeId: number,
   extra: Record<string, unknown> = {},
 ) {
@@ -169,7 +182,7 @@ export function createService(
     .send({
       title: `Servicio E2E ${uniqueSuffix()}`,
       description: 'Pérdida en la cañería de la cocina',
-      categoryId,
+      categoryReferenceId: categoryRef,
       serviceTypeId,
       latitude: -25.2637,
       longitude: -57.5759,

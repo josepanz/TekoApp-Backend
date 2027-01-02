@@ -10,7 +10,6 @@ export class UserHelper {
    */
   static mapUserToResponse(user: Users): UserResponseDTO {
     return {
-      id: user.id,
       referenceId: user.referenceId,
       email: user.email,
       status: user.status,
@@ -35,13 +34,12 @@ export class UserHelper {
     return {
       ...this.mapUserToResponse(user),
       roles: user.roles.map((ur) => ({
-        id: ur.role.id,
+        referenceId: ur.role.referenceId,
         name: ur.role.name,
         displayName: ur?.role?.displayName ?? '',
         description: ur.role.description,
       })),
       permissions: user.permissions.map((up) => ({
-        id: up.permission.id,
         name: up.permission.name,
         displayName: up?.permission?.displayName ?? '',
         description: up.permission.description,

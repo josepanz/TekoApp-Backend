@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, Min, Max } from 'class-validator';
+import { IsInt, IsOptional, Min, Max, IsUUID } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
@@ -15,10 +15,11 @@ export class PaymentTrendsQueryDTO {
   @Max(365)
   days: number = 30;
 
-  @ApiPropertyOptional({ description: 'Filtrar por ID de usuario', example: 1 })
+  @ApiPropertyOptional({
+    description: 'Filtrar por referenceId del usuario',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
+  })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  userId?: number;
+  @IsUUID('4')
+  userReferenceId?: string;
 }

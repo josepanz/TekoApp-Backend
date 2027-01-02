@@ -34,9 +34,11 @@ const mockReq = { user: { id: 1 } };
 const mockFullUser = { id: 1, permissions: [] as string[] };
 const mockReqFull = { user: mockFullUser };
 const mockRatingIdParam = { id: 'rating-uuid-001' };
-const mockUserIdParam = { userId: 5 };
+const USER_REF = '3f1c2b7e-8a4d-4c6e-9b2a-1d5e7f9a0b3c';
+const PROFESSIONAL_REF = '7b9e4d2a-1c3f-4a5b-8d6e-2f4a6c8e0d1b';
+const mockUserIdParam = { userReferenceId: USER_REF };
 const mockProfessionalIdParam = {
-  professionalId: 10,
+  professionalReferenceId: PROFESSIONAL_REF,
 };
 const mockServiceRequestIdParam = {
   serviceRequestId: 'service-uuid-001',
@@ -191,7 +193,7 @@ describe('RatingsController', () => {
   describe('findByUser', () => {
     it('debe retornar las calificaciones del usuario indicado', async () => {
       // Arrange
-      const expected = [{ id: 'uuid-1', userId: 5 }];
+      const expected = [{ referenceId: 'uuid-1', userReferenceId: USER_REF }];
       mockFindByUser.mockResolvedValue(expected);
 
       // Act
@@ -199,7 +201,7 @@ describe('RatingsController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockFindByUser).toHaveBeenCalledWith(5, mockFullUser);
+      expect(mockFindByUser).toHaveBeenCalledWith(USER_REF, mockFullUser);
     });
   });
 
@@ -215,7 +217,7 @@ describe('RatingsController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetUserRatingStatsAsViewer).toHaveBeenCalledWith(5, {
+      expect(mockGetUserRatingStatsAsViewer).toHaveBeenCalledWith(USER_REF, {
         id: 5,
       });
     });
@@ -244,7 +246,9 @@ describe('RatingsController', () => {
   describe('findByProfessional', () => {
     it('debe retornar las calificaciones del profesional indicado', async () => {
       // Arrange
-      const expected = [{ id: 'uuid-1', professionalId: 10 }];
+      const expected = [
+        { referenceId: 'uuid-1', professionalReferenceId: PROFESSIONAL_REF },
+      ];
       mockFindByProfessional.mockResolvedValue(expected);
 
       // Act
@@ -255,14 +259,19 @@ describe('RatingsController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockFindByProfessional).toHaveBeenCalledWith(10, mockFullUser);
+      expect(mockFindByProfessional).toHaveBeenCalledWith(
+        PROFESSIONAL_REF,
+        mockFullUser,
+      );
     });
   });
 
   describe('getClientRatings', () => {
     it('debe retornar las calificaciones de clientes al profesional', async () => {
       // Arrange
-      const expected = [{ id: 'uuid-1', type: 'CLIENT_TO_PROFESSIONAL' }];
+      const expected = [
+        { referenceId: 'uuid-1', type: 'CLIENT_TO_PROFESSIONAL' },
+      ];
       mockFindClientRatings.mockResolvedValue(expected);
 
       // Act
@@ -273,7 +282,10 @@ describe('RatingsController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockFindClientRatings).toHaveBeenCalledWith(10, mockFullUser);
+      expect(mockFindClientRatings).toHaveBeenCalledWith(
+        PROFESSIONAL_REF,
+        mockFullUser,
+      );
     });
   });
 
@@ -293,7 +305,7 @@ describe('RatingsController', () => {
 
       // Assert
       expect(result).toEqual(expected);
-      expect(mockGetAverageRating).toHaveBeenCalledWith(10);
+      expect(mockGetAverageRating).toHaveBeenCalledWith(PROFESSIONAL_REF);
     });
   });
 

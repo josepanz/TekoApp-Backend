@@ -18,7 +18,7 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 export class AdminUsersRolesApiController {
   constructor(private readonly rolesApiService: RolesApiService) {}
 
-  @Post(':userId/roles')
+  @Post(':userReferenceId/roles')
   @UserRolesDocs('assignRolesToUser')
   @Permissions(PERMISSIONS.ASSIGNMENT.ROLE_PERMISSION, PERMISSIONS.ADMIN.ALL)
   async assignRolesToUser(
@@ -27,13 +27,13 @@ export class AdminUsersRolesApiController {
     @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.UserRoleAssignmentResponseDTO> {
     return await this.rolesApiService.assignRolesToUser(
-      paramDTO.userId,
+      paramDTO.userReferenceId,
       dto,
       operatorRef,
     );
   }
 
-  @Get(':userId/roles')
+  @Get(':userReferenceId/roles')
   @UserRolesDocs('getUserWithRoles')
   @Permissions(
     PERMISSIONS.USER.READ,
@@ -43,10 +43,12 @@ export class AdminUsersRolesApiController {
   async getUserWithRoles(
     @Param() paramDTO: RequestDTO.GetUserRoleParamDTO,
   ): Promise<ResponseDTO.UserWithRolesResponseDTO> {
-    return await this.rolesApiService.getUserWithRoles(paramDTO.userId);
+    return await this.rolesApiService.getUserWithRoles(
+      paramDTO.userReferenceId,
+    );
   }
 
-  @Post(':userId/permissions')
+  @Post(':userReferenceId/permissions')
   @UserRolesDocs('assignPermissionsToUser')
   @Permissions(PERMISSIONS.ASSIGNMENT.USER_PERMISSION, PERMISSIONS.ADMIN.ALL)
   async assignPermissionsToUser(
@@ -55,7 +57,7 @@ export class AdminUsersRolesApiController {
     @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.UserPermissionAssignmentResponseDTO> {
     return await this.rolesApiService.assignPermissionsToUser(
-      paramDTO.userId,
+      paramDTO.userReferenceId,
       dto,
       operatorRef,
     );

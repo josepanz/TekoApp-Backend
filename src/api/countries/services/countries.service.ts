@@ -23,8 +23,8 @@ export class CountriesService {
     };
   }
 
-  async findOne(id: number): Promise<CountryResponseDTO> {
-    const country = await this.countriesDb.findById(id);
+  async findOne(iso2: string): Promise<CountryResponseDTO> {
+    const country = await this.countriesDb.findByIso2(iso2);
     if (!country) {
       throw new NotFoundException(t('countries.NOT_FOUND'));
     }

@@ -20,7 +20,6 @@ import { PermissionsGuard } from '@modules/auth/guards/permissions.guard';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
 import { ProfessionalsService } from '../services/professionals.service';
 import {
-  ProfessionalIdParamDTO,
   ProfessionalReferenceIdParamDTO,
   GetProfessionalsListQueryDTO,
   GetNearbyProfessionalsQueryDTO,
@@ -142,95 +141,76 @@ export class ProfessionalsController {
     );
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Obtener un profesional por ID' })
-  @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
-  @ApiResponse({ status: 404, description: 'Profesional no encontrado' })
-  async getProfessionalById(
-    @Param() param: ProfessionalIdParamDTO,
-    @Request() req: { user: IUserDataOnJwt },
-  ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.getProfessionalById(param.id, req.user);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: 'Actualizar perfil de profesional' })
-  @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
-  async updateProfessional(
-    @Param() param: ProfessionalIdParamDTO,
-    @Body() dto: UpdateProfessionalRequestDTO,
-    @Request() req: { user: IUserDataOnJwt },
-  ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.updateProfessional(
-      param.id,
-      dto,
-      req.user.id,
-    );
-  }
-
-  @Post(':id/availability')
+  @Post(':referenceId/availability')
   @ApiOperation({ summary: 'Actualizar disponibilidad del profesional' })
   @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
   async updateAvailability(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Body() dto: UpdateAvailabilityRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO> {
     return this.professionalsService.updateAvailability(
-      param.id,
+      param.referenceId,
       dto.isAvailable,
       req.user.id,
     );
   }
 
-  @Post(':id/location')
+  @Post(':referenceId/location')
   @ApiOperation({ summary: 'Actualizar ubicación del profesional' })
   @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
   async updateLocation(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Body() dto: UpdateProfessionalLocationRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalDetailResponseDTO> {
-    return this.professionalsService.updateLocation(param.id, dto, req.user.id);
+    return this.professionalsService.updateLocation(
+      param.referenceId,
+      dto,
+      req.user.id,
+    );
   }
 
-  @Get(':id/services')
+  @Get(':referenceId/services')
   @ApiOperation({ summary: 'Obtener servicios del profesional' })
   @ApiResponse({ status: 200, type: ProfessionalServicesListResponseDTO })
   async getProfessionalServices(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Query() query: GetProfessionalServicesQueryDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalServicesListResponseDTO> {
     return this.professionalsService.getProfessionalServices(
-      param.id,
+      param.referenceId,
       query,
       req.user,
     );
   }
 
-  @Get(':id/reviews')
+  @Get(':referenceId/reviews')
   @ApiOperation({ summary: 'Obtener reseñas del profesional' })
   @ApiResponse({ status: 200, type: ProfessionalReviewsListResponseDTO })
   async getProfessionalReviews(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Query() query: GetProfessionalReviewsQueryDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalReviewsListResponseDTO> {
     return this.professionalsService.getProfessionalReviews(
-      param.id,
+      param.referenceId,
       query,
       req.user,
     );
   }
 
-  @Get(':id/stats')
+  @Get(':referenceId/stats')
   @ApiOperation({ summary: 'Obtener estadísticas del profesional' })
   @ApiResponse({ status: 200, type: ProfessionalStatsResponseDTO })
   async getProfessionalStats(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<ProfessionalStatsResponseDTO> {
-    return this.professionalsService.getProfessionalStats(param.id, req.user);
+    return this.professionalsService.getProfessionalStats(
+      param.referenceId,
+      req.user,
+    );
   }
 }

@@ -4,7 +4,25 @@ import { PrismaDatasource } from '@core/database/services/prisma.service';
 import { ServicesDbService } from './services-db.service';
 import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 
-const serviceRefInclude = { service: { select: { referenceId: true } } };
+const serviceRefInclude = {
+  service: { select: { referenceId: true } },
+  professional: { select: { referenceId: true } },
+};
+
+// Relaciones con las que se arma la respuesta de un servicio (partes y categoría por referenceId).
+const serviceResponseInclude = {
+  users: true,
+  professional: { include: { user: true } },
+  category: true,
+};
+
+// Ofertas del servicio con el referenceId del profesional que oferta.
+const serviceRequestsWithProfessional = {
+  include: { professional: { select: { referenceId: true } } },
+};
+
+const CATEGORY_REF = '2c7e9a4b-1d3f-4e8a-b5c6-7d9e1f3a5b80';
+const UNKNOWN_CATEGORY_REF = 'e5a1c3d7-9b2f-4a6e-8c4d-1f3b5a7c9e26';
 
 // ─── Mocks de category ────────────────────────────────────────────────────────
 const mockCategoryFindUnique = jest.fn();
@@ -91,19 +109,21 @@ describe('ServicesDbService', () => {
 
   afterEach(() => jest.clearAllMocks());
 
-  // ─── findCategoryById ────────────────────────────────────────────────────
-  describe('findCategoryById', () => {
-    it('debe retornar la categoría cuando existe el id', async () => {
+  // ─── findCategoryByReferenceId ───────────────────────────────────────────
+  describe('findCategoryByReferenceId', () => {
+    it('debe retornar la categoría buscándola por su referenceId (UUID público)', async () => {
       // Arrange
-      const category = { id: 1, name: 'Plomería' };
+      const category = { id: 1, referenceId: CATEGORY_REF, name: 'Plomería' };
       mockCategoryFindUnique.mockResolvedValue(category);
 
       // Act
-      const result = await service.findCategoryById(1);
+      const result = await service.findCategoryByReferenceId(CATEGORY_REF);
 
       // Assert
       expect(result).toEqual(category);
-      expect(mockCategoryFindUnique).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(mockCategoryFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: CATEGORY_REF },
+      });
     });
 
     it('debe retornar null cuando la categoría no existe', async () => {
@@ -111,7 +131,8 @@ describe('ServicesDbService', () => {
       mockCategoryFindUnique.mockResolvedValue(null);
 
       // Act
-      const result = await service.findCategoryById(999);
+      const result =
+        await service.findCategoryByReferenceId(UNKNOWN_CATEGORY_REF);
 
       // Assert
       expect(result).toBeNull();
@@ -131,7 +152,10 @@ describe('ServicesDbService', () => {
 
       // Assert
       expect(result).toEqual(created);
-      expect(mockServicesCreate).toHaveBeenCalledWith({ data });
+      expect(mockServicesCreate).toHaveBeenCalledWith({
+        data,
+        include: serviceResponseInclude,
+      });
     });
   });
 
@@ -206,10 +230,8 @@ describe('ServicesDbService', () => {
       expect(mockServicesFindUnique).toHaveBeenCalledWith({
         where: { id: 1 },
         include: {
-          users: true,
-          professional: true,
-          category: true,
-          requests: true,
+          ...serviceResponseInclude,
+          requests: serviceRequestsWithProfessional,
         },
       });
     });
@@ -244,7 +266,7 @@ describe('ServicesDbService', () => {
           users: true,
           professional: { include: { user: true } },
           category: true,
-          requests: true,
+          requests: serviceRequestsWithProfessional,
         },
       });
     });
@@ -271,6 +293,7 @@ describe('ServicesDbService', () => {
       expect(mockServicesUpdate).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { title: 'Nuevo título' },
+        include: serviceResponseInclude,
       });
     });
   });
@@ -432,7 +455,7 @@ describe('ServicesDbService', () => {
 
   // ─── createServiceRequest ────────────────────────────────────────────────
   describe('createServiceRequest', () => {
-    it('debe retornar la solicitud de servicio creada incluyendo el referenceId del servicio', async () => {
+    it('debe retornar la solicitud de servicio creada incluyendo el referenceId del servicio y del profesional', async () => {
       // Arrange
       const data = { serviceId: 1, professionalId: 2 };
       const created = {
@@ -471,7 +494,7 @@ describe('ServicesDbService', () => {
         where: { serviceId: 1 },
         include: {
           professional: professionalWithUserInclude,
-          ...serviceRefInclude,
+          service: { select: { referenceId: true } },
         },
         orderBy: { createdAt: 'desc' },
       });

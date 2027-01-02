@@ -20,12 +20,13 @@ export class ReviewSummaryResponseDTO {
   id!: string;
 
   @ApiProperty({
-    example: 3,
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
     nullable: true,
+    type: String,
     description:
-      'null cuando la reseña es anónima y quien consulta no es el autor',
+      'referenceId del autor; null cuando la reseña es anónima y quien consulta no es el autor',
   })
-  userId!: number | null;
+  userReferenceId!: string | null;
 
   @ApiProperty({ example: 4.5 })
   rating!: number;

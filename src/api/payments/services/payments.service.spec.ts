@@ -88,6 +88,7 @@ const mockNotificationsCreate = jest.fn();
 
 // UsersDBService / EmailService (tarea 6 — alta de medio de pago)
 const mockUsersFindById = jest.fn();
+const mockUsersFindByReferenceId = jest.fn();
 const mockSendEmailByType = jest.fn();
 
 // ============================================================
@@ -104,6 +105,9 @@ const BASE_SERVICE_REF = 'svc-uuid-0001';
 const BASE_SERVICE_PK = 30;
 const BASE_PM_REF = 'pm-uuid-0001';
 const BASE_PM_PK = 5;
+// referenceId (UUID v4 ficticio) del pagador y del profesional, como salen en la respuesta.
+const BASE_USER_REF = '3f1c2b7e-8a4d-4c6e-9b2a-1d5e7f9a0b3c';
+const BASE_PROFESSIONAL_REF = '7b9e4d2a-1c3f-4a5b-8d6e-2f4a6c8e0d1b';
 
 function buildService(overrides: Record<string, unknown> = {}) {
   return {
@@ -126,6 +130,8 @@ function buildPayment(overrides: Record<string, unknown> = {}) {
     professionalId: BASE_PROFESSIONAL_PK,
     serviceId: BASE_SERVICE_PK,
     service: { referenceId: BASE_SERVICE_REF },
+    users: { referenceId: BASE_USER_REF },
+    professionals: { referenceId: BASE_PROFESSIONAL_REF },
     amount: 100,
     fee: 3,
     tax: 10.3,
@@ -238,7 +244,10 @@ describe('PaymentApiService', () => {
         },
         {
           provide: UsersDBService,
-          useValue: { findById: mockUsersFindById },
+          useValue: {
+            findById: mockUsersFindById,
+            findByReferenceId: mockUsersFindByReferenceId,
+          },
         },
         {
           provide: EmailService,
@@ -564,7 +573,7 @@ describe('PaymentApiService', () => {
         expect.any(String), // uuid generado dinámicamente
       );
       expect(result.totalAmount).toBe(expectedTotal);
-      expect(result.id).toBe(BASE_PAYMENT_PK);
+      expect(result).not.toHaveProperty('id');
       expect(result.referenceId).toBe(BASE_PAYMENT_REF);
       expect(result.serviceId).toBe(BASE_SERVICE_REF);
     });
@@ -900,7 +909,7 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('getPaymentById', () => {
-    it('debe resolver el pago por su referenceId y exponer id (PK) + referenceId (UUID) por separado', async () => {
+    it('debe resolver el pago por su referenceId y exponer a las partes solo por su referenceId, sin ids internos', async () => {
       // Arrange
       const payment = buildPayment();
       mockFindPaymentByReferenceId.mockResolvedValue(payment);
@@ -909,9 +918,13 @@ describe('PaymentApiService', () => {
       const result = await service.getPaymentById(BASE_PAYMENT_REF);
 
       // Assert
-      expect(result.id).toBe(BASE_PAYMENT_PK);
       expect(result.referenceId).toBe(BASE_PAYMENT_REF);
       expect(result.serviceId).toBe(BASE_SERVICE_REF);
+      expect(result.userReferenceId).toBe(BASE_USER_REF);
+      expect(result.professionalReferenceId).toBe(BASE_PROFESSIONAL_REF);
+      for (const key of ['id', 'userId', 'professionalId', 'users']) {
+        expect(result).not.toHaveProperty(key);
+      }
       expect(mockFindPaymentByReferenceId).toHaveBeenCalledWith(
         BASE_PAYMENT_REF,
       );
@@ -1641,28 +1654,120 @@ describe('PaymentApiService', () => {
   });
 
   // ============================================================
+  // getPaymentsForAdmin
+  // ============================================================
+  describe('getPaymentsForAdmin', () => {
+    it('debe resolver usuario y profesional por referenceId y filtrar el listado por sus ids internos', async () => {
+      // Arrange
+      mockUsersFindByReferenceId.mockResolvedValue({ id: BASE_USER_ID });
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
+      mockFindAllPayments.mockResolvedValue([buildPayment()]);
+      const query: PaymentListQueryDTO = {
+        userReferenceId: BASE_USER_REF,
+        professionalReferenceId: BASE_PROFESSIONAL_REF,
+        status: PaymentStatus.COMPLETED,
+      };
+
+      // Act
+      const result = await service.getPaymentsForAdmin(query);
+
+      // Assert
+      expect(mockUsersFindByReferenceId).toHaveBeenCalledWith(BASE_USER_REF);
+      expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
+        BASE_PROFESSIONAL_REF,
+      );
+      expect(mockFindAllPayments).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        BASE_PROFESSIONAL_PK,
+        PaymentStatus.COMPLETED,
+        MAX_UNPAGED_LIST_ROWS,
+      );
+      expect(result[0].userReferenceId).toBe(BASE_USER_REF);
+    });
+
+    it('debe listar sin filtros de partes cuando la query no trae referenceIds', async () => {
+      // Arrange
+      mockFindAllPayments.mockResolvedValue([]);
+
+      // Act
+      await service.getPaymentsForAdmin({});
+
+      // Assert
+      expect(mockUsersFindByReferenceId).not.toHaveBeenCalled();
+      expect(mockFindProfessionalByReferenceId).not.toHaveBeenCalled();
+      expect(mockFindAllPayments).toHaveBeenCalledWith(
+        undefined,
+        undefined,
+        undefined,
+        MAX_UNPAGED_LIST_ROWS,
+      );
+    });
+
+    it('debe lanzar NotFoundException cuando el usuario del filtro no existe', async () => {
+      // Arrange
+      mockUsersFindByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getPaymentsForAdmin({ userReferenceId: BASE_USER_REF }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindAllPayments).not.toHaveBeenCalled();
+    });
+
+    it('debe lanzar NotFoundException cuando el profesional del filtro no existe', async () => {
+      // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getPaymentsForAdmin({
+          professionalReferenceId: BASE_PROFESSIONAL_REF,
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindAllPayments).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================================
   // exportToCsv
   // ============================================================
   describe('exportToCsv', () => {
-    it('debe pedir los pagos con los mismos filtros que getPayments, sin paginar', async () => {
+    it('debe resolver los filtros por referenceId y pedir los pagos con sus ids internos, sin paginar', async () => {
       // Arrange
+      mockUsersFindByReferenceId.mockResolvedValue({ id: BASE_USER_ID });
+      mockFindProfessionalByReferenceId.mockResolvedValue({
+        id: BASE_PROFESSIONAL_PK,
+      });
       mockFindAllPayments.mockResolvedValue([buildPayment()]);
       mockGenerate.mockResolvedValue(Buffer.from('csv'));
-      const query = {
-        userId: 1,
-        professionalId: 2,
+      const query: PaymentListQueryDTO = {
+        userReferenceId: BASE_USER_REF,
+        professionalReferenceId: BASE_PROFESSIONAL_REF,
         status: PaymentStatus.COMPLETED,
-      } as PaymentListQueryDTO;
+      };
 
       // Act
       await service.exportToCsv(query);
 
       // Assert
       expect(mockFindAllPayments).toHaveBeenCalledWith(
-        1,
-        2,
+        BASE_USER_ID,
+        BASE_PROFESSIONAL_PK,
         PaymentStatus.COMPLETED,
       );
+    });
+
+    it('debe lanzar NotFoundException sin generar el CSV cuando el usuario del filtro no existe', async () => {
+      // Arrange
+      mockUsersFindByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.exportToCsv({ userReferenceId: BASE_USER_REF }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockGenerate).not.toHaveBeenCalled();
     });
 
     it('debe generar un CSV con una fila por pago y devolver el buffer del reportService', async () => {
@@ -1680,6 +1785,8 @@ describe('PaymentApiService', () => {
           items: [
             expect.objectContaining({
               referenceId: BASE_PAYMENT_REF,
+              userReferenceId: BASE_USER_REF,
+              professionalReferenceId: BASE_PROFESSIONAL_REF,
               serviceId: BASE_SERVICE_REF,
             }),
           ],
@@ -1697,7 +1804,7 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('getPaymentMethods', () => {
-    it('debe retornar los métodos de pago del usuario exponiendo id (PK) y referenceId (UUID) por separado', async () => {
+    it('debe retornar los métodos de pago del usuario exponiendo solo su referenceId, sin PK ni userId', async () => {
       // Arrange
       const methods = [
         { id: BASE_PM_PK, referenceId: BASE_PM_REF, userId: BASE_USER_ID },
@@ -1710,8 +1817,9 @@ describe('PaymentApiService', () => {
       // Assert
       expect(mockFindAllPaymentMethods).toHaveBeenCalledWith(BASE_USER_ID);
       expect(result).toHaveLength(1);
-      expect(result[0].id).toBe(BASE_PM_PK);
       expect(result[0].referenceId).toBe(BASE_PM_REF);
+      expect(result[0]).not.toHaveProperty('id');
+      expect(result[0]).not.toHaveProperty('userId');
     });
   });
 
@@ -1720,7 +1828,7 @@ describe('PaymentApiService', () => {
   // ============================================================
 
   describe('createPaymentMethod', () => {
-    it('debe delegar la creación al dbService y exponer id (PK) y referenceId (UUID) por separado', async () => {
+    it('debe delegar la creación al dbService y exponer solo el referenceId del método creado', async () => {
       // Arrange
       const dto: CreatePaymentMethodRequestDTO = {
         name: 'Mi tarjeta VISA',
@@ -1743,8 +1851,9 @@ describe('PaymentApiService', () => {
 
       // Assert
       expect(mockCreatePaymentMethod).toHaveBeenCalledTimes(1);
-      expect(result.id).toBe(BASE_PM_PK);
       expect(result.referenceId).toBe(BASE_PM_REF);
+      expect(result).not.toHaveProperty('id');
+      expect(result).not.toHaveProperty('userId');
     });
 
     it('debe disparar el aviso de alta de medio de pago sin bloquear la respuesta (tarea 6)', async () => {
@@ -1855,7 +1964,7 @@ describe('PaymentApiService', () => {
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert
-      expect(result.id).toBe(BASE_PM_PK);
+      expect(result.referenceId).toBe(BASE_PM_REF);
       expect(mockSendEmailByType).not.toHaveBeenCalled();
     });
   });
@@ -1998,11 +2107,19 @@ describe('PaymentApiService', () => {
         totalAmount: 15600000,
       });
 
+      mockUsersFindByReferenceId.mockResolvedValue({ id: BASE_USER_ID });
+
       // Act
-      const result = await service.getMetricsSummary(BASE_USER_ID);
+      const result = await service.getMetricsSummary({
+        userReferenceId: BASE_USER_REF,
+      });
 
       // Assert
       expect(result.successRate).toBe(81.67);
+      expect(mockGetPaymentSummary).toHaveBeenCalledWith(
+        BASE_USER_ID,
+        undefined,
+      );
     });
 
     it('debe retornar successRate 0 cuando no hay pagos', async () => {
@@ -2016,7 +2133,7 @@ describe('PaymentApiService', () => {
       });
 
       // Act
-      const result = await service.getMetricsSummary();
+      const result = await service.getMetricsSummary({});
 
       // Assert
       expect(result.successRate).toBe(0);
@@ -2034,10 +2151,23 @@ describe('PaymentApiService', () => {
       });
 
       // Act
-      const result = await service.getMetricsSummary();
+      const result = await service.getMetricsSummary({});
 
       // Assert
       expect(result.averageAmount).toBe(100);
+    });
+
+    it('debe lanzar NotFoundException cuando el profesional del filtro no existe', async () => {
+      // Arrange
+      mockFindProfessionalByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.getMetricsSummary({
+          professionalReferenceId: BASE_PROFESSIONAL_REF,
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockGetPaymentSummary).not.toHaveBeenCalled();
     });
   });
 
@@ -2066,16 +2196,17 @@ describe('PaymentApiService', () => {
       ];
       const days = 30;
       mockGetPaymentTrends.mockResolvedValue(rawTrends);
+      mockUsersFindByReferenceId.mockResolvedValue({ id: BASE_USER_ID });
 
       // Act
-      const result = await service.getMetricsTrends(days, BASE_USER_ID);
+      const result = await service.getMetricsTrends(days, BASE_USER_REF);
 
       // Assert
       expect(result).toEqual({ trends: rawTrends, days });
       expect(mockGetPaymentTrends).toHaveBeenCalledWith(days, BASE_USER_ID);
     });
 
-    it('debe pasar userId undefined al dbService cuando no se proporciona', async () => {
+    it('debe pasar el usuario como undefined al dbService cuando no se filtra por uno', async () => {
       // Arrange
       mockGetPaymentTrends.mockResolvedValue([]);
 
@@ -2084,6 +2215,17 @@ describe('PaymentApiService', () => {
 
       // Assert
       expect(mockGetPaymentTrends).toHaveBeenCalledWith(7, undefined);
+    });
+
+    it('debe lanzar NotFoundException cuando el usuario del filtro no existe', async () => {
+      // Arrange
+      mockUsersFindByReferenceId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.getMetricsTrends(7, BASE_USER_REF)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockGetPaymentTrends).not.toHaveBeenCalled();
     });
 
     it('debe preservar el valor de days en la respuesta', async () => {

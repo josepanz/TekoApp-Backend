@@ -8,6 +8,11 @@ import { UserPermissionsDBService } from '../../../modules/roles-permission-db/s
 import { UsersDBService } from '../../../modules/users-db/services/users-db.service';
 import { RolesPermissionsMapper } from '../helpers';
 
+const ROLE_REF = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+const ROLE_REF_2 = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const ROLE_REF_3 = '9b2e4f1a-3c5d-4e6f-8a7b-0c1d2e3f4a5b';
+const USER_REF = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+
 // --- RolesDBService mocks ---
 const mockCreateRole = jest.fn();
 const mockGetRoleById = jest.fn();
@@ -15,9 +20,11 @@ const mockGetRoleWithPermissions = jest.fn();
 const mockGetAllRoles = jest.fn();
 const mockGetRolesStats = jest.fn();
 const mockUpdateRole = jest.fn();
+const mockFindIdByReferenceId = jest.fn();
+const mockFindActiveIdsByReferenceIds = jest.fn();
 
 // --- PermissionsDBService mocks ---
-const mockValidatePermissions = jest.fn();
+const mockValidatePermissionsByName = jest.fn();
 
 // --- UserRolesDBService mocks ---
 const mockAssignRolesToUserWithValidation = jest.fn();
@@ -28,7 +35,7 @@ const mockGetUserPermissions = jest.fn();
 const mockAssignPermissionsToUserWithValidation = jest.fn();
 
 // --- UsersDBService mocks ---
-const mockFindById = jest.fn();
+const mockFindByReferenceId = jest.fn();
 const mockGetRolePermissions = jest.fn();
 
 // --- RolesPermissionsMapper mocks ---
@@ -52,12 +59,14 @@ describe('RolesApiService', () => {
             getAllRoles: mockGetAllRoles,
             getRolesStats: mockGetRolesStats,
             updateRole: mockUpdateRole,
+            findIdByReferenceId: mockFindIdByReferenceId,
+            findActiveIdsByReferenceIds: mockFindActiveIdsByReferenceIds,
           },
         },
         {
           provide: PermissionsDBService,
           useValue: {
-            validatePermissions: mockValidatePermissions,
+            validatePermissionsByName: mockValidatePermissionsByName,
           },
         },
         {
@@ -79,7 +88,7 @@ describe('RolesApiService', () => {
         {
           provide: UsersDBService,
           useValue: {
-            findById: mockFindById,
+            findByReferenceId: mockFindByReferenceId,
             getRolePermissions: mockGetRolePermissions,
           },
         },
@@ -130,10 +139,11 @@ describe('RolesApiService', () => {
   // getRoleById
   // ──────────────────────────────────────────────
   describe('getRoleById', () => {
-    it('debe retornar el rol con sus permisos asignados cuando existe', async () => {
+    it('debe resolver el rol por referenceId y retornarlo con sus permisos asignados', async () => {
       // Arrange
       const roleEntity = {
         id: 5,
+        referenceId: ROLE_REF,
         name: 'editor',
         rolePermissions: [
           {
@@ -148,23 +158,36 @@ describe('RolesApiService', () => {
         ],
       };
       const mappedResponse = {
-        id: 5,
+        referenceId: ROLE_REF,
         name: 'editor',
-        permissions: [{ id: 1, name: 'content:read' }],
+        permissions: [{ name: 'content:read' }],
         permissionsCount: 1,
       };
+      mockFindIdByReferenceId.mockResolvedValue(5);
       mockGetRoleWithPermissions.mockResolvedValue(roleEntity);
       mockRoleWithPermissionsToResponse.mockReturnValue(mappedResponse);
 
       // Act
-      const result = await service.getRoleById(5);
+      const result = await service.getRoleById(ROLE_REF);
 
       // Assert
+      expect(mockFindIdByReferenceId).toHaveBeenCalledWith(ROLE_REF);
       expect(mockGetRoleWithPermissions).toHaveBeenCalledWith(5);
       expect(mockRoleWithPermissionsToResponse).toHaveBeenCalledWith(
         roleEntity,
       );
       expect(result).toEqual(mappedResponse);
+    });
+
+    it('debe propagar NotFoundException si el referenceId del rol no existe', async () => {
+      // Arrange
+      mockFindIdByReferenceId.mockRejectedValue(new NotFoundException());
+
+      // Act & Assert
+      await expect(service.getRoleById(ROLE_REF)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockGetRoleWithPermissions).not.toHaveBeenCalled();
     });
   });
 
@@ -219,25 +242,30 @@ describe('RolesApiService', () => {
   // updateRole
   // ──────────────────────────────────────────────
   describe('updateRole', () => {
-    it('debe actualizar el rol y retornar la respuesta mapeada', async () => {
+    it('debe resolver el rol por referenceId, actualizarlo y retornar la respuesta mapeada', async () => {
       // Arrange
-      const id = 3;
       const dto = {
         name: 'superadmin',
         description: 'Super admin',
         isActive: true,
       };
       const updatedBy = 'admin@test.com';
-      const updatedEntity = { id: 3, name: 'superadmin' };
-      const mappedResponse = { id: 3, name: 'superadmin' };
+      const updatedEntity = {
+        id: 3,
+        referenceId: ROLE_REF,
+        name: 'superadmin',
+      };
+      const mappedResponse = { referenceId: ROLE_REF, name: 'superadmin' };
+      mockFindIdByReferenceId.mockResolvedValue(3);
       mockUpdateRole.mockResolvedValue(updatedEntity);
       mockRoleToResponse.mockReturnValue(mappedResponse);
 
       // Act
-      const result = await service.updateRole(id, dto, updatedBy);
+      const result = await service.updateRole(ROLE_REF, dto, updatedBy);
 
       // Assert
-      expect(mockUpdateRole).toHaveBeenCalledWith(id, {
+      expect(mockFindIdByReferenceId).toHaveBeenCalledWith(ROLE_REF);
+      expect(mockUpdateRole).toHaveBeenCalledWith(3, {
         name: dto.name,
         description: dto.description,
         isActive: dto.isActive,
@@ -245,6 +273,17 @@ describe('RolesApiService', () => {
       });
       expect(mockRoleToResponse).toHaveBeenCalledWith(updatedEntity);
       expect(result).toEqual(mappedResponse);
+    });
+
+    it('no debe actualizar nada si el referenceId del rol no existe', async () => {
+      // Arrange
+      mockFindIdByReferenceId.mockRejectedValue(new NotFoundException());
+
+      // Act & Assert
+      await expect(
+        service.updateRole(ROLE_REF, { name: 'x' }, 'admin@test.com'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockUpdateRole).not.toHaveBeenCalled();
     });
   });
 
@@ -254,99 +293,203 @@ describe('RolesApiService', () => {
   describe('assignRolesToUser', () => {
     it('debe lanzar NotFoundException si el usuario no existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
       await expect(
-        service.assignRolesToUser(99, { roles: [{ id: 1 }] }, 'admin@test.com'),
+        service.assignRolesToUser(
+          USER_REF,
+          { roles: [{ referenceId: ROLE_REF }] },
+          'admin@test.com',
+        ),
       ).rejects.toThrow(NotFoundException);
+      expect(mockAssignRolesToUserWithValidation).not.toHaveBeenCalled();
     });
 
-    it('debe lanzar NotFoundException con el ID correcto en el mensaje', async () => {
+    it('debe incluir el referenceId del usuario en el mensaje de NotFoundException', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
       await expect(
-        service.assignRolesToUser(42, { roles: [{ id: 1 }] }, 'admin@test.com'),
-      ).rejects.toThrow('El usuario con ID 42 no existe');
+        service.assignRolesToUser(
+          USER_REF,
+          { roles: [{ referenceId: ROLE_REF }] },
+          'admin@test.com',
+        ),
+      ).rejects.toThrow(`El usuario con ID ${USER_REF} no existe`);
     });
 
-    it('debe asignar roles y retornar el resultado con success: true', async () => {
+    it('debe asignar roles y retornar el resultado con referenceIds y sin ids internos', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { roles: [{ id: 10 }, { id: 20 }] };
+      const dto = {
+        roles: [{ referenceId: ROLE_REF }, { referenceId: ROLE_REF_2 }],
+      };
       const assignedBy = 'admin@test.com';
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Juan',
         lastName: 'Pérez',
       };
       const userRoles = [
-        { role: { id: 10, name: 'admin', displayName: 'Admin' } },
-        { role: { id: 20, name: 'editor', displayName: 'Editor' } },
+        {
+          role: {
+            id: 10,
+            referenceId: ROLE_REF,
+            name: 'admin',
+            displayName: 'Admin',
+          },
+        },
+        {
+          role: {
+            id: 20,
+            referenceId: ROLE_REF_2,
+            name: 'editor',
+            displayName: 'Editor',
+          },
+        },
       ];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockFindActiveIdsByReferenceIds.mockResolvedValue([10, 20]);
       mockAssignRolesToUserWithValidation.mockResolvedValue(undefined);
       mockGetUserRoles.mockResolvedValue(userRoles);
 
       // Act
-      const result = await service.assignRolesToUser(userId, dto, assignedBy);
+      const result = await service.assignRolesToUser(USER_REF, dto, assignedBy);
 
       // Assert
+      expect(mockFindByReferenceId).toHaveBeenCalledWith(USER_REF);
+      expect(mockAssignRolesToUserWithValidation).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 1, roleIds: [10, 20] }),
+      );
       expect(result.success).toBe(true);
-      expect(result.userId).toBe(1);
+      expect(result.userReferenceId).toBe(USER_REF);
+      expect(result).not.toHaveProperty('userId');
       expect(result.userEmail).toBe('user@test.com');
       expect(result.assignedBy).toBe(assignedBy);
+      expect(result.roles[0]).toEqual(
+        expect.objectContaining({ referenceId: ROLE_REF, name: 'admin' }),
+      );
+      expect(result.roles[0]).not.toHaveProperty('id');
     });
 
-    it('debe deduplicar roleIds antes de asignar', async () => {
+    it('debe deduplicar los referenceId de roles antes de resolverlos', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { roles: [{ id: 10 }, { id: 10 }, { id: 20 }] };
+      const dto = {
+        roles: [
+          { referenceId: ROLE_REF },
+          { referenceId: ROLE_REF },
+          { referenceId: ROLE_REF_2 },
+        ],
+      };
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Ana',
         lastName: 'López',
       };
-      const userRoles = [{ role: { id: 10, name: 'admin', displayName: '' } }];
-      mockFindById.mockResolvedValue(user);
+      const userRoles = [
+        {
+          role: {
+            id: 10,
+            referenceId: ROLE_REF,
+            name: 'admin',
+            displayName: '',
+          },
+        },
+      ];
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockFindActiveIdsByReferenceIds.mockResolvedValue([10, 20]);
       mockAssignRolesToUserWithValidation.mockResolvedValue(undefined);
       mockGetUserRoles.mockResolvedValue(userRoles);
 
       // Act
-      await service.assignRolesToUser(userId, dto, 'admin@test.com');
+      await service.assignRolesToUser(USER_REF, dto, 'admin@test.com');
 
       // Assert
-      expect(mockAssignRolesToUserWithValidation).toHaveBeenCalledWith(
-        expect.objectContaining({ roleIds: [10, 20] }),
+      expect(mockFindActiveIdsByReferenceIds).toHaveBeenCalledWith([
+        ROLE_REF,
+        ROLE_REF_2,
+      ]);
+    });
+
+    it('no debe asignar nada si algún rol no existe o está inactivo', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue({
+        id: 1,
+        referenceId: USER_REF,
+        email: 'user@test.com',
+        firstName: 'Ana',
+        lastName: 'López',
+      });
+      mockFindActiveIdsByReferenceIds.mockRejectedValue(
+        new NotFoundException(),
       );
+
+      // Act & Assert
+      await expect(
+        service.assignRolesToUser(
+          USER_REF,
+          { roles: [{ referenceId: ROLE_REF }] },
+          'admin@test.com',
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockAssignRolesToUserWithValidation).not.toHaveBeenCalled();
     });
 
     it('debe retornar el conteo correcto de roles asignados', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { roles: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+      const dto = {
+        roles: [
+          { referenceId: ROLE_REF },
+          { referenceId: ROLE_REF_2 },
+          { referenceId: ROLE_REF_3 },
+        ],
+      };
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Carlos',
         lastName: 'Ruiz',
       };
       const userRoles = [
-        { role: { id: 1, name: 'admin', displayName: 'Admin' } },
-        { role: { id: 2, name: 'editor', displayName: 'Editor' } },
-        { role: { id: 3, name: 'viewer', displayName: 'Viewer' } },
+        {
+          role: {
+            id: 1,
+            referenceId: ROLE_REF,
+            name: 'admin',
+            displayName: 'Admin',
+          },
+        },
+        {
+          role: {
+            id: 2,
+            referenceId: ROLE_REF_2,
+            name: 'editor',
+            displayName: 'Editor',
+          },
+        },
+        {
+          role: {
+            id: 3,
+            referenceId: ROLE_REF_3,
+            name: 'viewer',
+            displayName: 'Viewer',
+          },
+        },
       ];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockFindActiveIdsByReferenceIds.mockResolvedValue([1, 2, 3]);
       mockAssignRolesToUserWithValidation.mockResolvedValue(undefined);
       mockGetUserRoles.mockResolvedValue(userRoles);
 
       // Act
       const result = await service.assignRolesToUser(
-        userId,
+        USER_REF,
         dto,
         'admin@test.com',
       );
@@ -365,29 +508,29 @@ describe('RolesApiService', () => {
   describe('getUserWithRoles', () => {
     it('debe lanzar NotFoundException si el usuario no existe', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.getUserWithRoles(99)).rejects.toThrow(
+      await expect(service.getUserWithRoles(USER_REF)).rejects.toThrow(
         NotFoundException,
       );
     });
 
-    it('debe lanzar NotFoundException con el ID correcto en el mensaje', async () => {
+    it('debe incluir el referenceId del usuario en el mensaje de NotFoundException', async () => {
       // Arrange
-      mockFindById.mockResolvedValue(null);
+      mockFindByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.getUserWithRoles(55)).rejects.toThrow(
-        'El usuario con ID 55 no existe',
+      await expect(service.getUserWithRoles(USER_REF)).rejects.toThrow(
+        `El usuario con ID ${USER_REF} no existe`,
       );
     });
 
-    it('debe retornar usuario con roles, permisos directos y todos los permisos', async () => {
+    it('debe retornar usuario con roles, permisos directos y todos los permisos sin ids internos', async () => {
       // Arrange
-      const userId = 1;
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'María',
         lastName: 'García',
@@ -396,6 +539,7 @@ describe('RolesApiService', () => {
         {
           role: {
             id: 10,
+            referenceId: ROLE_REF,
             name: 'admin',
             displayName: 'Admin',
             description: 'Administrador',
@@ -413,27 +557,40 @@ describe('RolesApiService', () => {
         },
       ];
       const rolePermissionsData = [{ name: 'write:posts' }];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
       mockGetUserRoles.mockResolvedValue(userRoles);
       mockGetUserPermissions.mockResolvedValue(directPermissions);
       mockGetRolePermissions.mockResolvedValue(rolePermissionsData);
 
       // Act
-      const result = await service.getUserWithRoles(userId);
+      const result = await service.getUserWithRoles(USER_REF);
 
       // Assert
-      expect(result.userId).toBe(1);
+      expect(mockFindByReferenceId).toHaveBeenCalledWith(USER_REF);
+      expect(mockGetUserRoles).toHaveBeenCalledWith(1);
+      expect(result.userReferenceId).toBe(USER_REF);
+      expect(result).not.toHaveProperty('userId');
       expect(result.email).toBe('user@test.com');
-      expect(result.roles).toHaveLength(1);
-      expect(result.directPermissions).toHaveLength(1);
+      expect(result.roles).toEqual([
+        expect.objectContaining({ referenceId: ROLE_REF, name: 'admin' }),
+      ]);
+      expect(result.roles[0]).not.toHaveProperty('id');
+      expect(result.directPermissions).toEqual([
+        {
+          name: 'read:users',
+          displayName: 'Leer usuarios',
+          source: 'directo',
+        },
+      ]);
+      result.allPermissions.forEach((p) => expect(p).not.toHaveProperty('id'));
       expect(result.rolesCount).toBe(1);
     });
 
     it('debe incluir permisos de rol y permisos directos en allPermissions', async () => {
       // Arrange
-      const userId = 1;
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Luis',
         lastName: 'Torres',
@@ -442,6 +599,7 @@ describe('RolesApiService', () => {
         {
           role: {
             id: 10,
+            referenceId: ROLE_REF,
             name: 'admin',
             displayName: 'Admin',
             description: 'Administrador',
@@ -462,13 +620,13 @@ describe('RolesApiService', () => {
         { name: 'read:posts' },
         { name: 'write:posts' },
       ];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
       mockGetUserRoles.mockResolvedValue(userRoles);
       mockGetUserPermissions.mockResolvedValue(directPermissions);
       mockGetRolePermissions.mockResolvedValue(rolePermissionsData);
 
       // Act
-      const result = await service.getUserWithRoles(userId);
+      const result = await service.getUserWithRoles(USER_REF);
 
       // Assert
       // rolePermissions: read:posts, write:posts + directPermission: delete:posts = 3 unique
@@ -478,9 +636,9 @@ describe('RolesApiService', () => {
 
     it('debe agregar permisos directos al mapa de allPermissions con source "directo"', async () => {
       // Arrange
-      const userId = 1;
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Sofía',
         lastName: 'Méndez',
@@ -489,6 +647,7 @@ describe('RolesApiService', () => {
         {
           role: {
             id: 10,
+            referenceId: ROLE_REF,
             name: 'admin',
             displayName: 'Admin',
             description: '',
@@ -505,13 +664,13 @@ describe('RolesApiService', () => {
           },
         },
       ];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
       mockGetUserRoles.mockResolvedValue(userRoles);
       mockGetUserPermissions.mockResolvedValue(directPermissions);
       mockGetRolePermissions.mockResolvedValue([]);
 
       // Act
-      const result = await service.getUserWithRoles(userId);
+      const result = await service.getUserWithRoles(USER_REF);
 
       // Assert
       const directPerm = result.allPermissions.find(
@@ -521,11 +680,11 @@ describe('RolesApiService', () => {
       expect(directPerm.source).toBe('directo');
     });
 
-    it('debe llamar a getRolePermissions con los IDs de roles del usuario', async () => {
+    it('debe llamar a getRolePermissions con los IDs internos de roles del usuario', async () => {
       // Arrange
-      const userId = 1;
       const user = {
         id: 1,
+        referenceId: USER_REF,
         email: 'user@test.com',
         firstName: 'Pedro',
         lastName: 'Núñez',
@@ -534,6 +693,7 @@ describe('RolesApiService', () => {
         {
           role: {
             id: 10,
+            referenceId: ROLE_REF,
             name: 'admin',
             displayName: '',
             description: '',
@@ -543,6 +703,7 @@ describe('RolesApiService', () => {
         {
           role: {
             id: 20,
+            referenceId: ROLE_REF_2,
             name: 'editor',
             displayName: '',
             description: '',
@@ -550,13 +711,13 @@ describe('RolesApiService', () => {
           },
         },
       ];
-      mockFindById.mockResolvedValue(user);
+      mockFindByReferenceId.mockResolvedValue(user);
       mockGetUserRoles.mockResolvedValue(userRoles);
       mockGetUserPermissions.mockResolvedValue([]);
       mockGetRolePermissions.mockResolvedValue([]);
 
       // Act
-      await service.getUserWithRoles(userId);
+      await service.getUserWithRoles(USER_REF);
 
       // Assert
       expect(mockGetRolePermissions).toHaveBeenCalledWith([10, 20]);
@@ -567,86 +728,94 @@ describe('RolesApiService', () => {
   // assignPermissionsToUser
   // ──────────────────────────────────────────────
   describe('assignPermissionsToUser', () => {
-    it('debe validar permisos antes de asignar', async () => {
+    const user = {
+      id: 1,
+      referenceId: USER_REF,
+      email: 'user@test.com',
+      firstName: 'Elena',
+      lastName: 'Vega',
+    };
+
+    it('debe validar los permisos por nombre (sin duplicados) y asignarlos por id interno', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { permissions: [{ id: 101 }, { id: 102 }] };
-      const user = {
-        id: 1,
-        email: 'user@test.com',
-        firstName: 'Elena',
-        lastName: 'Vega',
+      const dto = {
+        permissions: [
+          { name: 'read:users' },
+          { name: 'write:users' },
+          { name: 'read:users' },
+        ],
       };
       const validatedPerms = [
         { id: 101, name: 'read:users', displayName: 'Leer usuarios' },
         { id: 102, name: 'write:users', displayName: 'Escribir usuarios' },
       ];
-      mockValidatePermissions.mockResolvedValue(validatedPerms);
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockValidatePermissionsByName.mockResolvedValue(validatedPerms);
       mockAssignPermissionsToUserWithValidation.mockResolvedValue(undefined);
-      mockFindById.mockResolvedValue(user);
 
       // Act
-      await service.assignPermissionsToUser(userId, dto, 'admin@test.com');
+      await service.assignPermissionsToUser(USER_REF, dto, 'admin@test.com');
 
       // Assert
-      expect(mockValidatePermissions).toHaveBeenCalledWith([101, 102]);
+      expect(mockValidatePermissionsByName).toHaveBeenCalledWith([
+        'read:users',
+        'write:users',
+      ]);
+      expect(mockAssignPermissionsToUserWithValidation).toHaveBeenCalledWith({
+        userId: 1,
+        permissionIds: [101, 102],
+        createdBy: 'admin@test.com',
+      });
     });
 
-    it('debe asignar permisos y retornar resultado con success: true', async () => {
+    it('debe asignar permisos y retornar resultado con referenceId del usuario y sin ids internos', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { permissions: [{ id: 101 }] };
+      const dto = { permissions: [{ name: 'read:users' }] };
       const assignedBy = 'admin@test.com';
-      const user = {
-        id: 1,
-        email: 'user@test.com',
-        firstName: 'Elena',
-        lastName: 'Vega',
-      };
       const validatedPerms = [
         { id: 101, name: 'read:users', displayName: 'Leer usuarios' },
       ];
-      mockValidatePermissions.mockResolvedValue(validatedPerms);
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockValidatePermissionsByName.mockResolvedValue(validatedPerms);
       mockAssignPermissionsToUserWithValidation.mockResolvedValue(undefined);
-      mockFindById.mockResolvedValue(user);
 
       // Act
       const result = await service.assignPermissionsToUser(
-        userId,
+        USER_REF,
         dto,
         assignedBy,
       );
 
       // Assert
       expect(result.success).toBe(true);
-      expect(result.userId).toBe(1);
+      expect(result.userReferenceId).toBe(USER_REF);
+      expect(result).not.toHaveProperty('userId');
       expect(result.userEmail).toBe('user@test.com');
       expect(result.assignedBy).toBe(assignedBy);
       expect(result.permissions).toHaveLength(1);
+      expect(result.permissions[0]).toEqual(
+        expect.objectContaining({ name: 'read:users' }),
+      );
+      expect(result.permissions[0]).not.toHaveProperty('id');
     });
 
     it('debe retornar los conteos correctos de permisos procesados', async () => {
       // Arrange
-      const userId = 1;
-      const dto = { permissions: [{ id: 1 }, { id: 2 }, { id: 3 }] };
-      const user = {
-        id: 1,
-        email: 'user@test.com',
-        firstName: 'Tomás',
-        lastName: 'Castro',
+      const dto = {
+        permissions: [{ name: 'p1' }, { name: 'p2' }, { name: 'p3' }],
       };
       const validatedPerms = [
         { id: 1, name: 'p1', displayName: '' },
         { id: 2, name: 'p2', displayName: '' },
         { id: 3, name: 'p3', displayName: '' },
       ];
-      mockValidatePermissions.mockResolvedValue(validatedPerms);
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockValidatePermissionsByName.mockResolvedValue(validatedPerms);
       mockAssignPermissionsToUserWithValidation.mockResolvedValue(undefined);
-      mockFindById.mockResolvedValue(user);
 
       // Act
       const result = await service.assignPermissionsToUser(
-        userId,
+        USER_REF,
         dto,
         'admin@test.com',
       );
@@ -657,38 +826,36 @@ describe('RolesApiService', () => {
       expect(result.failedAssignments).toBe(0);
     });
 
-    it('debe lanzar NotFoundException si el usuario no existe después de asignar', async () => {
+    it('debe lanzar NotFoundException sin validar ni asignar si el usuario no existe', async () => {
       // Arrange
-      const userId = 99;
-      const dto = { permissions: [{ id: 101 }] };
-      mockValidatePermissions.mockResolvedValue([
-        { id: 101, name: 'read:users', displayName: '' },
-      ]);
-      mockAssignPermissionsToUserWithValidation.mockResolvedValue(undefined);
-      mockFindById.mockResolvedValue(null);
-
-      // Act & Assert
-      await expect(
-        service.assignPermissionsToUser(userId, dto, 'admin@test.com'),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('debe lanzar NotFoundException con el ID correcto en el mensaje al asignar permisos', async () => {
-      // Arrange
-      mockValidatePermissions.mockResolvedValue([
-        { id: 5, name: 'any', displayName: '' },
-      ]);
-      mockAssignPermissionsToUserWithValidation.mockResolvedValue(undefined);
-      mockFindById.mockResolvedValue(null);
+      mockFindByReferenceId.mockResolvedValue(null);
 
       // Act & Assert
       await expect(
         service.assignPermissionsToUser(
-          77,
-          { permissions: [{ id: 5 }] },
+          USER_REF,
+          { permissions: [{ name: 'read:users' }] },
           'admin@test.com',
         ),
-      ).rejects.toThrow('El usuario con ID 77 no existe');
+      ).rejects.toThrow(`El usuario con ID ${USER_REF} no existe`);
+      expect(mockValidatePermissionsByName).not.toHaveBeenCalled();
+      expect(mockAssignPermissionsToUserWithValidation).not.toHaveBeenCalled();
+    });
+
+    it('no debe asignar nada si algún permiso no existe o está inactivo', async () => {
+      // Arrange
+      mockFindByReferenceId.mockResolvedValue(user);
+      mockValidatePermissionsByName.mockRejectedValue(new NotFoundException());
+
+      // Act & Assert
+      await expect(
+        service.assignPermissionsToUser(
+          USER_REF,
+          { permissions: [{ name: 'no:existe' }] },
+          'admin@test.com',
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockAssignPermissionsToUserWithValidation).not.toHaveBeenCalled();
     });
   });
 });

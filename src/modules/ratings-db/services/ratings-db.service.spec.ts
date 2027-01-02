@@ -279,7 +279,11 @@ describe('RatingsDbService', () => {
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
         where: { userId: 10, isActive: true },
-        include: { professional: { include: { user: true } }, service: true },
+        include: {
+          user: true,
+          professional: { include: { user: true } },
+          service: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
     });
@@ -299,7 +303,11 @@ describe('RatingsDbService', () => {
       expect(result).toEqual(ratings);
       expect(mockRatingFindMany).toHaveBeenCalledWith({
         where: { professionalId: 5, isActive: true },
-        include: { user: true, service: true },
+        include: {
+          user: true,
+          professional: { include: { user: true } },
+          service: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
     });
@@ -331,7 +339,11 @@ describe('RatingsDbService', () => {
           isAnonymous: false,
           isActive: true,
         },
-        include: { user: true, service: true },
+        include: {
+          user: true,
+          professional: { include: { user: true } },
+          service: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
     });
@@ -363,7 +375,11 @@ describe('RatingsDbService', () => {
           isAnonymous: false,
           isActive: true,
         },
-        include: { professional: { include: { user: true } }, service: true },
+        include: {
+          user: true,
+          professional: { include: { user: true } },
+          service: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
     });

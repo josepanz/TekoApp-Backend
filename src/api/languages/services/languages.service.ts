@@ -12,8 +12,8 @@ export class LanguagesService {
     return result;
   }
 
-  async findOne(id: number): Promise<LanguageResponseDTO> {
-    const language = await this.languagesDb.findById(id);
+  async findOne(code: string): Promise<LanguageResponseDTO> {
+    const language = await this.languagesDb.findByCode(code);
     if (!language) {
       throw new NotFoundException(t('languages.NOT_FOUND'));
     }

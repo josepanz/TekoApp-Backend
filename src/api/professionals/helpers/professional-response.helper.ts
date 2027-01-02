@@ -72,9 +72,7 @@ export function mapProfessionalToResponse(
 ): ProfessionalDetailResponseDTO {
   const { user, category } = professional;
   return {
-    id: professional.id,
     referenceId: professional.referenceId,
-    categoryId: professional.categoryId,
     description: professional.description,
     hourlyRate: Number(professional.hourlyRate),
     fixedRate: toNumberOrNull(professional.fixedRate),
@@ -108,7 +106,7 @@ export function mapProfessionalToResponse(
         }
       : {}),
     category: {
-      id: category.id,
+      referenceId: category.referenceId,
       name: category.name,
       slug: category.slug,
       icon: category.icon,

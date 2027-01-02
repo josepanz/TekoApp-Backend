@@ -130,7 +130,7 @@ export class AdminPaymentsController {
     return this.service.exportToCsv(query);
   }
 
-  // Listado sin scope (acepta cualquier userId/professionalId por query) — solo staff con
+  // Listado sin scope (acepta cualquier usuario o profesional por referenceId en la query) — solo staff con
   // permiso de auditoría. El listado propio del usuario autenticado es `GET /payments/me`.
   @Get()
   @Permissions(PERMISSIONS.PAYMENTS.AUDIT_VIEW, PERMISSIONS.ADMIN.ALL)
@@ -138,11 +138,7 @@ export class AdminPaymentsController {
   async findAll(
     @Query() query: PaymentListQueryDTO,
   ): Promise<PaymentDetailResponseDTO[]> {
-    return this.service.getPayments(
-      query.userId,
-      query.professionalId,
-      query.status,
-    );
+    return this.service.getPaymentsForAdmin(query);
   }
 
   @Get('summary')
@@ -151,7 +147,7 @@ export class AdminPaymentsController {
   async getSummary(
     @Query() query: PaymentSummaryQueryDTO,
   ): Promise<PaymentSummaryResponseDTO> {
-    return this.service.getMetricsSummary(query.userId, query.professionalId);
+    return this.service.getMetricsSummary(query);
   }
 
   @Get('trends')
@@ -160,7 +156,7 @@ export class AdminPaymentsController {
   async getTrends(
     @Query() query: PaymentTrendsQueryDTO,
   ): Promise<PaymentTrendsResponseDTO> {
-    return this.service.getMetricsTrends(query.days, query.userId);
+    return this.service.getMetricsTrends(query.days, query.userReferenceId);
   }
 
   @Post(':id/refund')

@@ -47,11 +47,11 @@ describe('LanguagesController', () => {
       mockFindOne.mockResolvedValue(language);
 
       // Act
-      const result = await controller.findOne({ id: 1 });
+      const result = await controller.findOne({ code: 'es' });
 
       // Assert
       expect(result).toEqual(language);
-      expect(mockFindOne).toHaveBeenCalledWith(1);
+      expect(mockFindOne).toHaveBeenCalledWith('es');
     });
 
     it('debe propagar NotFoundException cuando el idioma no existe', async () => {
@@ -59,7 +59,7 @@ describe('LanguagesController', () => {
       mockFindOne.mockRejectedValue(new NotFoundException());
 
       // Act & Assert
-      await expect(controller.findOne({ id: 999 })).rejects.toThrow(
+      await expect(controller.findOne({ code: 'xx' })).rejects.toThrow(
         NotFoundException,
       );
     });

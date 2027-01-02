@@ -20,7 +20,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   NewUser,
 } from './helpers/w2';
@@ -40,16 +40,16 @@ describe('Cobros del profesional (e2e real)', () => {
     const admin = (
       await login(http, FIXTURE.admin.email, FIXTURE.admin.password)
     ).accessToken;
-    const categoryId = await plomeriaCategoryId(http);
+    const categoryRef = await plomeriaCategoryRef(http);
     const serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    otherPro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
+    otherPro = await createApprovedPro(http, admin, categoryRef);
     client = await registerUser(http, 'cob', 'Pagador');
     const { payment } = await completedPaymentFor(
       http,
       client,
       pro,
-      categoryId,
+      categoryRef,
       serviceTypeId,
     );
     paymentRef = payment.referenceId;
@@ -76,10 +76,19 @@ describe('Cobros del profesional (e2e real)', () => {
       refundedAmount: 0,
     });
     const keys = walk([list, detail]).map((e) => e.key);
-    for (const forbidden of ['userId', 'users', 'email', 'phoneNumber']) {
+    // ni la PK del pago ni ningún identificador (interno o público) del pagador
+    for (const forbidden of [
+      'id',
+      'userId',
+      'userReferenceId',
+      'users',
+      'email',
+      'phoneNumber',
+    ]) {
       expect(keys).not.toContain(forbidden);
     }
     expect(JSON.stringify([list, detail])).not.toContain(client.email);
+    expect(JSON.stringify([list, detail])).not.toContain(client.referenceId);
     await get(pro.token, 'received?status=FAILED')
       .expect(200)
       .expect((res) => expect(unwrap(res.body).data).toEqual([]));
@@ -110,5 +119,8 @@ describe('Cobros del profesional (e2e real)', () => {
 
     expect(paid.data).toMatchObject({ referenceId: paymentRef });
     expect(collected.data).toMatchObject({ referenceId: paymentRef });
+    // las notificaciones ya no exponen la PK del destinatario
+    expect(paid).not.toHaveProperty('userId');
+    expect(collected).not.toHaveProperty('userId');
   });
 });

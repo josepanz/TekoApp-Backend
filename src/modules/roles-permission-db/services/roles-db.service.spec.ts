@@ -568,4 +568,73 @@ describe('RolesDBService', () => {
       expect(mockRemovePermissionFromRole).toHaveBeenCalledWith(1, 10, 'admin');
     });
   });
+
+  // ── findIdByReferenceId ──────────────────────────────────────────────────────
+
+  describe('findIdByReferenceId', () => {
+    const roleRef = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+
+    it('debe retornar el id interno del rol cuando el referenceId existe', async () => {
+      // Arrange
+      mockRolesFindUnique.mockResolvedValue({ id: 7 });
+
+      // Act
+      const result = await service.findIdByReferenceId(roleRef);
+
+      // Assert
+      expect(result).toBe(7);
+      expect(mockRolesFindUnique).toHaveBeenCalledWith({
+        where: { referenceId: roleRef },
+        select: { id: true },
+      });
+    });
+
+    it('debe lanzar NotFoundException cuando el referenceId no corresponde a ningún rol', async () => {
+      // Arrange
+      mockRolesFindUnique.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.findIdByReferenceId(roleRef)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  // ── findActiveIdsByReferenceIds ──────────────────────────────────────────────
+
+  describe('findActiveIdsByReferenceIds', () => {
+    const adminRef = '0b6f3c1e-4a8d-4f2b-9c3e-1d2a3b4c5d6e';
+    const editorRef = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+    it('debe retornar los ids internos de los roles activos encontrados', async () => {
+      // Arrange
+      mockRolesFindMany.mockResolvedValue([
+        { id: 1, referenceId: adminRef },
+        { id: 2, referenceId: editorRef },
+      ]);
+
+      // Act
+      const result = await service.findActiveIdsByReferenceIds([
+        adminRef,
+        editorRef,
+      ]);
+
+      // Assert
+      expect(result).toEqual([1, 2]);
+      expect(mockRolesFindMany).toHaveBeenCalledWith({
+        where: { referenceId: { in: [adminRef, editorRef] }, isActive: true },
+        select: { id: true, referenceId: true },
+      });
+    });
+
+    it('debe lanzar NotFoundException cuando algún referenceId no existe o su rol está inactivo', async () => {
+      // Arrange
+      mockRolesFindMany.mockResolvedValue([{ id: 1, referenceId: adminRef }]);
+
+      // Act & Assert
+      await expect(
+        service.findActiveIdsByReferenceIds([adminRef, editorRef]),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });

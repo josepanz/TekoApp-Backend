@@ -32,6 +32,15 @@ export class RatingsDbService {
     });
   }
 
+  async findProfessionalByReferenceId(
+    referenceId: string,
+  ): Promise<{ id: number } | null> {
+    return this.prisma.extended.professionals.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+  }
+
   async findUserByReferenceId(
     referenceId: string,
   ): Promise<{ id: number } | null> {
@@ -109,7 +118,7 @@ export class RatingsDbService {
   async findByUser(userId: number) {
     return this.prisma.extended.rating.findMany({
       where: { userId, isActive: true },
-      include: { professional: { include: { user: true } }, service: true },
+      include: ratingWithNamesInclude,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -117,7 +126,7 @@ export class RatingsDbService {
   async findByProfessional(professionalId: number) {
     return this.prisma.extended.rating.findMany({
       where: { professionalId, isActive: true },
-      include: { user: true, service: true },
+      include: ratingWithNamesInclude,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -130,7 +139,7 @@ export class RatingsDbService {
         isAnonymous: false,
         isActive: true,
       },
-      include: { user: true, service: true },
+      include: ratingWithNamesInclude,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -143,7 +152,7 @@ export class RatingsDbService {
         isAnonymous: false,
         isActive: true,
       },
-      include: { professional: { include: { user: true } }, service: true },
+      include: ratingWithNamesInclude,
       orderBy: { createdAt: 'desc' },
     });
   }

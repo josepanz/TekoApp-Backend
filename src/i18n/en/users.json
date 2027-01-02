@@ -5,5 +5,6 @@
   "ID_NOT_FOUND": "User with ID {id} not found.",
   "NOT_FOUND": "User not found.",
   "ONLY_ONE_ROLE_ALLOWED": "Only one role per user can be assigned.",
+  "ROLE_NOT_FOUND": "The given role does not exist or is inactive",
   "UPDATED": "User updated successfully"
 }

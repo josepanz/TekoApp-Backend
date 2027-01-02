@@ -3,9 +3,6 @@ import { ProfessionalStatus } from '@prisma/client';
 import { PaginationResponseDTO } from '@common/dtos/pagination.dto';
 
 export class AdminProfessionalListItemDTO {
-  @ApiProperty({ example: 10 })
-  id!: number;
-
   @ApiProperty({ format: 'uuid' })
   referenceId!: string;
 

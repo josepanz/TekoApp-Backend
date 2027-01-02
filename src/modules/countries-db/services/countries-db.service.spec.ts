@@ -10,12 +10,12 @@ const mockPaginate = PrismaPaginationUtil.paginate as jest.MockedFunction<
   typeof PrismaPaginationUtil.paginate
 >;
 
-const mockCountryFindUnique = jest.fn();
+const mockCountryFindFirst = jest.fn();
 
 const mockPrisma = {
   extended: {
     country: {
-      findUnique: mockCountryFindUnique,
+      findFirst: mockCountryFindFirst,
     },
   },
 };
@@ -73,25 +73,40 @@ describe('CountriesDbService', () => {
     });
   });
 
-  describe('findById', () => {
+  describe('findByIso2', () => {
     it('debe retornar el país cuando existe', async () => {
       // Arrange
-      mockCountryFindUnique.mockResolvedValue(paraguay);
+      mockCountryFindFirst.mockResolvedValue(paraguay);
 
       // Act
-      const result = await service.findById(1);
+      const result = await service.findByIso2('PY');
 
       // Assert
       expect(result).toEqual(paraguay);
-      expect(mockCountryFindUnique).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(mockCountryFindFirst).toHaveBeenCalledWith({
+        where: { iso2: 'PY' },
+      });
+    });
+
+    it('debe buscar el código en mayúsculas aunque llegue en minúsculas', async () => {
+      // Arrange
+      mockCountryFindFirst.mockResolvedValue(paraguay);
+
+      // Act
+      await service.findByIso2('py');
+
+      // Assert
+      expect(mockCountryFindFirst).toHaveBeenCalledWith({
+        where: { iso2: 'PY' },
+      });
     });
 
     it('debe retornar null cuando el país no existe', async () => {
       // Arrange
-      mockCountryFindUnique.mockResolvedValue(null);
+      mockCountryFindFirst.mockResolvedValue(null);
 
       // Act
-      const result = await service.findById(999);
+      const result = await service.findByIso2('ZZ');
 
       // Assert
       expect(result).toBeNull();

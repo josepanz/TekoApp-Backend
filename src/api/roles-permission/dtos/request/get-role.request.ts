@@ -1,14 +1,12 @@
 import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsOptional,
   IsString,
   IsNotEmpty,
-  IsNumber,
-  Min,
+  IsUUID,
 } from 'class-validator';
 
 export class GetRoleListQueryDTO extends PaginatedRequest<GetRoleListQueryDTO> {
@@ -30,11 +28,9 @@ export class GetRoleListQueryDTO extends PaginatedRequest<GetRoleListQueryDTO> {
 
 export class GetRoleParamDTO {
   @ApiProperty({
-    description: 'Identificador del rol',
-    example: 1,
+    description: 'referenceId (UUID) del rol',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  id!: number;
+  @IsUUID('4')
+  referenceId!: string;
 }

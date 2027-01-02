@@ -108,28 +108,28 @@ export class RatingsController {
     return this.ratingsService.getTopRatedProfessionals(query.limit);
   }
 
-  @Get('user/:userId')
+  @Get('user/:userReferenceId')
   @FindByUserDocs()
   async findByUser(
     @Request() req: RequestWithUser,
     @Param() param: UserIdParamDTO,
   ): Promise<RatingDetailResponseDTO[]> {
-    return this.ratingsService.findByUser(param.userId, req.user);
+    return this.ratingsService.findByUser(param.userReferenceId, req.user);
   }
 
-  @Get('user/:userId/stats')
+  @Get('user/:userReferenceId/stats')
   @GetUserRatingStatsDocs()
   async getUserRatingStats(
     @Request() req: RequestWithUser,
     @Param() param: UserIdParamDTO,
   ): Promise<UserRatingStatsResponseDTO> {
     return this.ratingsService.getUserRatingStatsAsViewer(
-      param.userId,
+      param.userReferenceId,
       req.user,
     );
   }
 
-  // Antes de `user/:userId`/`professional/:professionalId` a propósito — `me/stats` es un
+  // Antes de `user/:userReferenceId`/`professional/:professionalReferenceId` a propósito — `me/stats` es un
   // segmento fijo de 2 partes, no colisiona con esas rutas param, pero se agrupa acá por
   // legibilidad (mismo dato que `getUserRatingStats`, sin necesitar el id interno del cliente).
   @Get('me/stats')
@@ -140,36 +140,36 @@ export class RatingsController {
     return this.ratingsService.getUserRatingStats(req.user.id);
   }
 
-  @Get('professional/:professionalId')
+  @Get('professional/:professionalReferenceId')
   @FindByProfessionalDocs()
   async findByProfessional(
     @Request() req: RequestWithUser,
     @Param() param: ProfessionalIdRatingParamDTO,
   ): Promise<RatingDetailResponseDTO[]> {
     return this.ratingsService.findByProfessional(
-      param.professionalId,
+      param.professionalReferenceId,
       req.user,
     );
   }
 
-  @Get('professional/:professionalId/client-ratings')
+  @Get('professional/:professionalReferenceId/client-ratings')
   @GetClientRatingsDocs()
   async getClientRatings(
     @Request() req: RequestWithUser,
     @Param() param: ProfessionalIdRatingParamDTO,
   ): Promise<RatingDetailResponseDTO[]> {
     return this.ratingsService.findClientRatings(
-      param.professionalId,
+      param.professionalReferenceId,
       req.user,
     );
   }
 
-  @Get('professional/:professionalId/average')
+  @Get('professional/:professionalReferenceId/average')
   @GetAverageRatingDocs()
   async getAverageRating(
     @Param() param: ProfessionalIdRatingParamDTO,
   ): Promise<ProfessionalRatingStatsResponseDTO> {
-    return this.ratingsService.getAverageRating(param.professionalId);
+    return this.ratingsService.getAverageRating(param.professionalReferenceId);
   }
 
   @Get('service/:serviceRequestId')

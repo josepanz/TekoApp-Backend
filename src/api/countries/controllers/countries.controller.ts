@@ -6,7 +6,10 @@ import {
   CountryResponseDTO,
   GetCountriesListResponseDTO,
 } from '../dtos/response';
-import { ApiGetCountriesList, ApiGetCountryById } from '../docs/countries.docs';
+import {
+  ApiGetCountriesList,
+  ApiGetCountryByIso2,
+} from '../docs/countries.docs';
 
 // Catálogo de referencia de solo lectura y bajo riesgo. Se sigue el patrón real confirmado
 // de los otros catálogos del proyecto (service-types, endpoints de listado de categories):
@@ -24,11 +27,11 @@ export class CountriesController {
     return this.countriesService.findAll(query);
   }
 
-  @Get(':id')
-  @ApiGetCountryById()
+  @Get(':iso2')
+  @ApiGetCountryByIso2()
   async findOne(
     @Param() param: CountryIdParamDTO,
   ): Promise<CountryResponseDTO> {
-    return this.countriesService.findOne(param.id);
+    return this.countriesService.findOne(param.iso2);
   }
 }

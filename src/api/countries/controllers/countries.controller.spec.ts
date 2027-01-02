@@ -52,11 +52,11 @@ describe('CountriesController', () => {
       mockFindOne.mockResolvedValue(country);
 
       // Act
-      const result = await controller.findOne({ id: 1 });
+      const result = await controller.findOne({ iso2: 'PY' });
 
       // Assert
       expect(result).toEqual(country);
-      expect(mockFindOne).toHaveBeenCalledWith(1);
+      expect(mockFindOne).toHaveBeenCalledWith('PY');
     });
 
     it('debe propagar NotFoundException cuando el país no existe', async () => {
@@ -64,7 +64,7 @@ describe('CountriesController', () => {
       mockFindOne.mockRejectedValue(new NotFoundException());
 
       // Act & Assert
-      await expect(controller.findOne({ id: 999 })).rejects.toThrow(
+      await expect(controller.findOne({ iso2: 'ZZ' })).rejects.toThrow(
         NotFoundException,
       );
     });

@@ -2,15 +2,17 @@ import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MaterialQualityTier } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsUUID } from 'class-validator';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 
 export class GetMaterialCatalogListQueryDTO extends PaginatedRequest<GetMaterialCatalogListQueryDTO> {
-  @ApiPropertyOptional({ description: 'Filtrar por categoría de servicio' })
+  @ApiPropertyOptional({
+    description: 'Filtrar por referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
+  })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  categoryId?: number;
+  @IsUUID('4')
+  categoryReferenceId?: string;
 
   @ApiPropertyOptional({ description: 'Filtrar por país (id interno)' })
   @IsOptional()

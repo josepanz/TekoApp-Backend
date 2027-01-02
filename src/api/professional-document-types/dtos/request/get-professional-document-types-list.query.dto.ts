@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { DocumentCategory } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class GetProfessionalDocumentTypesListQueryDTO {
@@ -14,12 +14,12 @@ export class GetProfessionalDocumentTypesListQueryDTO {
   countryId?: number;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por categoría de servicio del profesional',
+    description: 'Filtrar por referenceId de la categoría profesional',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  professionalCategoryId?: number;
+  @IsUUID('4')
+  professionalCategoryReferenceId?: string;
 
   @ApiPropertyOptional({ enum: DocumentCategory })
   @IsOptional()

@@ -19,7 +19,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   NewUser,
 } from './helpers/w2';
@@ -33,7 +33,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
   let ctx: E2eApp;
   let http: E2eApp['http'];
   let admin: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro;
 
@@ -42,9 +42,9 @@ describe('Solicitudes de reembolso (e2e real)', () => {
     http = ctx.http;
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -57,7 +57,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
       http,
       client,
       pro,
-      categoryId,
+      categoryRef,
       serviceTypeId,
     );
     return { client, payment };
@@ -191,7 +191,7 @@ describe('Solicitudes de reembolso (e2e real)', () => {
       http,
       client,
       pro,
-      categoryId,
+      categoryRef,
       serviceTypeId,
     );
     await ask(client.token, payment.referenceId).expect(201);

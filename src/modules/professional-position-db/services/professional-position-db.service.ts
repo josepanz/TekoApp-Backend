@@ -12,6 +12,14 @@ import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-que
 import { OBFUSCATION_GRID_DEG } from '@/api/locations/helpers/location-obfuscation.helper';
 import { NearbyProfessionalRow } from '../interfaces/nearby-professional-row.interface';
 
+const categoryReferenceInclude = {
+  category: { select: { referenceId: true } },
+} satisfies Prisma.ProfessionalsInclude;
+
+export type PublishableProfessional = Professionals & {
+  category: { referenceId: string };
+};
+
 @Injectable()
 export class ProfessionalPositionDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -111,10 +119,14 @@ export class ProfessionalPositionDbService {
     return this.prisma.extended.professionals.count({ where: whereClause });
   }
 
+  /** Profesionales publicables con el `referenceId` de su categoría (la API no expone el id). */
   async findMany(
-    args: Prisma.ProfessionalsFindManyArgs,
-  ): Promise<Professionals[]> {
-    return this.prisma.extended.professionals.findMany(args);
+    args: Omit<Prisma.ProfessionalsFindManyArgs, 'include' | 'select'>,
+  ): Promise<PublishableProfessional[]> {
+    return this.prisma.extended.professionals.findMany({
+      ...args,
+      include: categoryReferenceInclude,
+    });
   }
 
   /**
@@ -152,18 +164,21 @@ export class ProfessionalPositionDbService {
   async findPublishableByIds(
     ids: number[],
     filters: {
-      categoryId?: number;
+      categoryReferenceId?: string;
       availableOnly?: boolean;
       onlineOnly?: boolean;
     },
-  ): Promise<Professionals[]> {
+  ): Promise<PublishableProfessional[]> {
     if (ids.length === 0) return [];
     return this.prisma.extended.professionals.findMany({
+      include: categoryReferenceInclude,
       where: {
         id: { in: ids },
         status: ProfessionalStatus.APPROVED,
         verificationStatus: VerificationStatus.VERIFIED,
-        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...(filters.categoryReferenceId
+          ? { category: { referenceId: filters.categoryReferenceId } }
+          : {}),
         ...(filters.availableOnly ? { isAvailable: true } : {}),
         ...(filters.onlineOnly ? { isOnline: true } : {}),
       },
@@ -175,15 +190,15 @@ export class ProfessionalPositionDbService {
       latitude,
       longitude,
       radius,
-      categoryId,
+      categoryReferenceId,
       limit,
       availableOnly,
       onlineOnly,
     } = dto;
 
     // Fragmentos parametrizados vía Prisma.sql — nunca interpolación de string cruda
-    const categoryFilter = categoryId
-      ? Prisma.sql`AND category_id = ${categoryId}`
+    const categoryFilter = categoryReferenceId
+      ? Prisma.sql`AND category_id = (SELECT id FROM categories WHERE reference_id = ${categoryReferenceId})`
       : Prisma.empty;
     const availableFilter = availableOnly
       ? Prisma.sql`AND is_available = true`
@@ -228,6 +243,7 @@ export class ProfessionalPositionDbService {
         ) AS distance
         FROM (
           SELECT *,
+            (SELECT c.reference_id FROM categories c WHERE c.id = professionals.category_id) AS category_reference_id,
             ((floor(current_latitude / ${grid}) + 0.5) * ${grid})::float8 AS cell_latitude,
             ((floor(current_longitude / ${grid}) + 0.5) * ${grid})::float8 AS cell_longitude
           FROM professionals

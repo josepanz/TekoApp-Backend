@@ -16,9 +16,13 @@ export function ApiGetLanguagesList() {
   );
 }
 
-export function ApiGetLanguageById() {
+export function ApiGetLanguageByCode() {
   return applyDecorators(
-    ApiParam({ name: 'id', description: 'ID del idioma', example: 1 }),
+    ApiParam({
+      name: 'code',
+      description: 'Código ISO 639-1 del idioma (con región opcional)',
+      example: 'es',
+    }),
     ApiOperation({
       summary: 'Obtener idioma por ID',
       description: 'Retorna el detalle de un idioma por su identificador.',

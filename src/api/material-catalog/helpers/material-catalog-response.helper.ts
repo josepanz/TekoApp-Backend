@@ -1,4 +1,4 @@
-import { MaterialCatalog } from '@prisma/client';
+import { MaterialCatalogWithCategory } from '@modules/material-catalog-db/services/material-catalog-db.service';
 import { MaterialCatalogItemResponseDTO } from '../dtos/response';
 
 /**
@@ -6,11 +6,11 @@ import { MaterialCatalogItemResponseDTO } from '../dtos/response';
  * (`createdBy`, `lastChanged*`, `changedReason`) no salen en el listado público.
  */
 export function mapMaterialCatalogItemToResponse(
-  item: MaterialCatalog,
+  item: MaterialCatalogWithCategory,
 ): MaterialCatalogItemResponseDTO {
   return {
     referenceId: item.referenceId,
-    categoryId: item.categoryId,
+    categoryReferenceId: item.category.referenceId,
     countryId: item.countryId,
     name: item.name,
     unit: item.unit,

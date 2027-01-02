@@ -1,10 +1,10 @@
 import {
-  IsInt,
   IsNumber,
   IsOptional,
   Min,
   Max,
   IsBoolean,
+  IsUUID,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -50,15 +50,12 @@ export class FindNearbyQueryDTO {
   readonly radius: number = 10;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por ID interno de categoría',
-    example: 2,
-    minimum: 1,
+    description: 'Filtrar por referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  readonly categoryId?: number;
+  @IsUUID('4')
+  readonly categoryReferenceId?: string;
 
   @ApiPropertyOptional({
     description: 'Número máximo de registros a retornar',

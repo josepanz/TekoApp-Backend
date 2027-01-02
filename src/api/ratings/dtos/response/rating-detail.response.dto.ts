@@ -3,13 +3,6 @@ import { RatingType } from '@prisma/client';
 
 export class RatingDetailResponseDTO {
   @ApiProperty({
-    description:
-      'ID interno secuencial — solo para ordenamiento, nunca para consultar/rutear',
-    example: 42,
-  })
-  id!: number;
-
-  @ApiProperty({
     description: 'ID único (UUID público) de la calificación',
     example: 'a63b5212-db5e-4ef5-9614-726614174000',
   })
@@ -17,18 +10,19 @@ export class RatingDetailResponseDTO {
 
   @ApiProperty({
     description:
-      'ID del usuario involucrado (autor si type=CLIENT_TO_PROFESSIONAL, calificado si ' +
-      'type=PROFESSIONAL_TO_CLIENT). null cuando isAnonymous=true y quien consulta no es el ' +
+      'referenceId del usuario involucrado (autor si type=CLIENT_TO_PROFESSIONAL, calificado ' +
+      'si type=PROFESSIONAL_TO_CLIENT). null cuando isAnonymous=true y quien consulta no es el ' +
       'autor ni tiene permiso de auditoría — nunca null para admin/staff.',
-    example: 1,
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
     nullable: true,
+    type: String,
   })
-  userId!: number | null;
+  userReferenceId!: string | null;
 
   @ApiProperty({
     description:
-      'Nombre completo del usuario de `userId` ("Nombre Apellido"). Mismo criterio de ' +
-      'anonimato que `userId`: null cuando `userId` es null (nunca se filtra la identidad por ' +
+      'Nombre completo del usuario de `userReferenceId` ("Nombre Apellido"). Mismo criterio de ' +
+      'anonimato que `userReferenceId`: null cuando `userReferenceId` es null (nunca se filtra la identidad por ' +
       'esta vía aunque el id esté oculto). Tarea 9, platform-hardening-2026-09 — reemplaza el ' +
       'id crudo que las tablas admin de Web mostraban ("Anónimo" era un parche de UI).',
     example: 'Juan Pérez',
@@ -38,18 +32,19 @@ export class RatingDetailResponseDTO {
 
   @ApiProperty({
     description:
-      'ID del profesional involucrado (calificado si type=CLIENT_TO_PROFESSIONAL, autor si ' +
-      'type=PROFESSIONAL_TO_CLIENT). null cuando isAnonymous=true y quien consulta no es el ' +
-      'autor ni tiene permiso de auditoría — nunca null para admin/staff.',
-    example: 1,
+      'referenceId del profesional involucrado (calificado si type=CLIENT_TO_PROFESSIONAL, ' +
+      'autor si type=PROFESSIONAL_TO_CLIENT). null cuando isAnonymous=true y quien consulta ' +
+      'no es el autor ni tiene permiso de auditoría — nunca null para admin/staff.',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
     nullable: true,
+    type: String,
   })
-  professionalId!: number | null;
+  professionalReferenceId!: string | null;
 
   @ApiProperty({
     description:
-      'Nombre completo del profesional de `professionalId` ("Nombre Apellido"). Mismo ' +
-      'criterio de anonimato que `professionalId`. Tarea 9, platform-hardening-2026-09.',
+      'Nombre completo del profesional de `professionalReferenceId` ("Nombre Apellido"). Mismo ' +
+      'criterio de anonimato que `professionalReferenceId`. Tarea 9, platform-hardening-2026-09.',
     example: 'Ana Gómez',
     nullable: true,
   })

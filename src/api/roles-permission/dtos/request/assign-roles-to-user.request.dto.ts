@@ -1,26 +1,24 @@
 import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsInt,
   IsArray,
   ValidateNested,
   IsBoolean,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
-  Min,
+  IsUUID,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 
 class RoleItemDTO {
   @ApiProperty({
-    example: 1,
-    description: 'ID del rol',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    description: 'referenceId del rol',
   })
-  @IsInt()
-  id!: number;
+  @IsUUID('4')
+  referenceId!: string;
 }
 
 export class AssignRolesToUserRequestDTO {
@@ -28,7 +26,7 @@ export class AssignRolesToUserRequestDTO {
     type: [RoleItemDTO],
     description:
       'Lista de roles a asignar al usuario. Se reemplazarán los roles actuales por estos.',
-    example: [{ id: 1 }, { id: 2 }],
+    example: [{ referenceId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }],
   })
   @IsArray()
   @ValidateNested({ each: true })
@@ -55,11 +53,9 @@ export class GetUserRoleListQueryDTO extends PaginatedRequest<GetUserRoleListQue
 
 export class GetUserRoleParamDTO {
   @ApiProperty({
-    description: 'Identificador del usuario',
-    example: 1,
+    description: 'referenceId (UUID) del usuario',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  userId!: number;
+  @IsUUID('4')
+  userReferenceId!: string;
 }

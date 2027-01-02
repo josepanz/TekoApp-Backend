@@ -1851,3 +1851,14 @@ Reemplaza la nota "no hay rotación de clave" de AUTH-2.
 - Los códigos de recuperación son HMAC y no se pueden recalcular: se aceptan con cualquier clave configurada y
   `user_mfa.recovery_key_id` permite saber cuántas cuentas siguen dependiendo de una anterior.
 
+
+## La API expone solo `referenceId` (2027-01-02)
+
+- Reemplaza la decisión de la Fase 0008 de exponer `id` + `referenceId`: rutas, filtros, bodies y respuestas usan solo
+  `referenceId`. Las FK viajan como `<entidad>ReferenceId` o como objeto anidado.
+- Sin shim de compatibilidad: Web, backoffice y Mobile se migran en la misma ola.
+- Se eliminan las rutas duplicadas por id (`GET/PUT /professionals/:id`, `GET/PUT /admin/users/:id`); block y unblock
+  pasan a `/admin/users/reference/:referenceId/...`. Países e idiomas se leen por código (`/countries/:iso2`,
+  `/languages/:code`).
+- Excepciones documentadas en `.agents/rules/database-conventions.md` (catálogos estáticos sin `referenceId` e
+  instantáneas de auditoría). Los permisos se asignan por `name`.

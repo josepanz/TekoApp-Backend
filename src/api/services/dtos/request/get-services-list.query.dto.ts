@@ -1,4 +1,11 @@
-import { IsEnum, IsInt, IsNumber, IsOptional, Min, Max } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  Min,
+  Max,
+  IsUUID,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ServiceStatus } from '@prisma/client';
@@ -14,14 +21,12 @@ export class GetServicesListQueryDTO extends PaginatedRequest<GetServicesListQue
   status?: ServiceStatus;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por ID de categoría',
-    example: 1,
+    description: 'Filtrar por referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  categoryId?: number;
+  @IsUUID('4')
+  categoryReferenceId?: string;
 
   @ApiPropertyOptional({
     description: 'Latitud para filtro geográfico',

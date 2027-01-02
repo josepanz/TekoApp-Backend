@@ -35,6 +35,9 @@ const mockHasActiveServiceWith = jest.fn();
 const mockUserHasPermission = jest.fn();
 const mockIsUserActive = jest.fn();
 
+const PROFESSIONAL_REFERENCE_ID = '9d2e4f6a-1b3c-4d5e-8f7a-6b5c4d3e2f10';
+const CATEGORY_REFERENCE_ID = '3f1c9a2e-7b4d-4e8a-9c6f-2d1b5a7e9c30';
+
 const mockProfessional = {
   id: 1,
   userId: 10,
@@ -170,8 +173,9 @@ describe('LocationsService', () => {
   // ver `NearbyProfessionalRow`. El service debe mapearla a `NearbyProfessionalResponseDTO`.
   const rawNearbyRow = {
     id: 1,
-    reference_id: 'prof-ref-1',
+    reference_id: PROFESSIONAL_REFERENCE_ID,
     category_id: 3,
+    category_reference_id: CATEGORY_REFERENCE_ID,
     description: 'Plomero',
     hourly_rate: '50000.00',
     current_latitude: '-25.2867000',
@@ -197,8 +201,10 @@ describe('LocationsService', () => {
       // Assert
       expect(result).toHaveLength(1);
       const [item] = result;
-      expect(item.id).toBe(1);
-      expect(item.referenceId).toBe('prof-ref-1');
+      expect(Object.keys(item)).not.toContain('id');
+      expect(Object.keys(item)).not.toContain('categoryId');
+      expect(item.referenceId).toBe(PROFESSIONAL_REFERENCE_ID);
+      expect(item.categoryReferenceId).toBe(CATEGORY_REFERENCE_ID);
       expect(item.hourlyRate).toBe(50000);
       expect(item.latitude).not.toBe(Number(rawNearbyRow.current_latitude));
       expect(item.longitude).not.toBe(Number(rawNearbyRow.current_longitude));
@@ -278,7 +284,7 @@ describe('LocationsService', () => {
         latitude: -25.2867,
         longitude: -57.647,
         radius: 10,
-        categoryId: 3,
+        categoryReferenceId: CATEGORY_REFERENCE_ID,
       };
       mockConfigGet.mockImplementation((k: string) =>
         k === 'MAX_RADIUS_KM' ? 50 : 'test-secret',
@@ -293,7 +299,7 @@ describe('LocationsService', () => {
         expect.objectContaining({
           latitude: dto.latitude,
           longitude: dto.longitude,
-          categoryId: dto.categoryId,
+          categoryReferenceId: dto.categoryReferenceId,
         }),
       );
     });
@@ -370,8 +376,9 @@ describe('LocationsService', () => {
       mockFindMany.mockResolvedValue([
         {
           ...mockProfessional,
-          referenceId: 'prof-ref-1',
+          referenceId: PROFESSIONAL_REFERENCE_ID,
           categoryId: 3,
+          category: { referenceId: CATEGORY_REFERENCE_ID },
           description: 'Plomero',
           hourlyRate: '50000',
           averageRating: '4.5',
@@ -384,16 +391,16 @@ describe('LocationsService', () => {
 
       // Assert
       expect(result).toHaveLength(1);
+      expect(result[0].categoryReferenceId).toBe(CATEGORY_REFERENCE_ID);
       expect(result[0].latitude).not.toBe(mockProfessional.currentLatitude);
       expect(result[0].longitude).not.toBe(mockProfessional.currentLongitude);
-      // allowlist: nada de la entidad completa (userId, skills, currentLatitude...)
+      // allowlist: nada de la entidad completa (id, categoryId, userId, skills, currentLatitude...)
       expect(Object.keys(result[0]).sort()).toEqual(
         [
           'averageRating',
-          'categoryId',
+          'categoryReferenceId',
           'description',
           'hourlyRate',
-          'id',
           'isAvailable',
           'isOnline',
           'latitude',
@@ -418,8 +425,9 @@ describe('LocationsService', () => {
     const area = { minLat: -26, maxLat: -25, minLng: -58, maxLng: -57 };
     const row = {
       id: 1,
-      referenceId: 'prof-ref-1',
+      referenceId: PROFESSIONAL_REFERENCE_ID,
       categoryId: 3,
+      category: { referenceId: CATEGORY_REFERENCE_ID },
       description: 'Plomero',
       hourlyRate: 50000,
       currentLatitude: -20,

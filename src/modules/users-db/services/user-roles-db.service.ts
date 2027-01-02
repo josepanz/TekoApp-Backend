@@ -17,19 +17,27 @@ export class UserRolesDBService {
 
   async replaceUserRoles(
     userId: number,
-    roleIds: number[],
+    roleReferenceIds: string[],
     changedBy: string,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    if (roleIds.length === 0) {
+    if (roleReferenceIds.length === 0) {
       throw new BadRequestException(t('users.AT_LEAST_ONE_ROLE_REQUIRED'));
     }
 
-    if (roleIds.length > 1) {
+    if (roleReferenceIds.length > 1) {
       throw new BadRequestException(t('users.ONLY_ONE_ROLE_ALLOWED'));
     }
 
     const client = tx ?? this.prisma.extended;
+    // El cliente manda el rol por `referenceId`; la relación guarda el id interno.
+    const role = await client.roles.findFirst({
+      where: { referenceId: roleReferenceIds[0], isActive: true },
+      select: { id: true },
+    });
+    if (!role) {
+      throw new BadRequestException(t('users.ROLE_NOT_FOUND'));
+    }
 
     // Desactiva todos los roles actuales
     await client.userRoles.updateMany({
@@ -44,7 +52,7 @@ export class UserRolesDBService {
     // Upsert: reactivar si ya existía el par userId+roleId, crear si no
     await client.userRoles.upsert({
       where: {
-        userId_roleId: { userId, roleId: roleIds[0] },
+        userId_roleId: { userId, roleId: role.id },
       },
       update: {
         isActive: true,
@@ -53,7 +61,7 @@ export class UserRolesDBService {
       },
       create: {
         userId,
-        roleId: roleIds[0],
+        roleId: role.id,
         createdBy: changedBy,
         isActive: true,
       },
@@ -63,6 +71,7 @@ export class UserRolesDBService {
   async getAllAvailableRoles(): Promise<
     {
       id: number;
+      referenceId: string;
       name: string;
       displayName: string | null;
       description: string | null;
@@ -70,7 +79,13 @@ export class UserRolesDBService {
   > {
     return this.prisma.extended.roles.findMany({
       where: { isActive: true },
-      select: { id: true, name: true, displayName: true, description: true },
+      select: {
+        id: true,
+        referenceId: true,
+        name: true,
+        displayName: true,
+        description: true,
+      },
       orderBy: { name: 'asc' },
     });
   }

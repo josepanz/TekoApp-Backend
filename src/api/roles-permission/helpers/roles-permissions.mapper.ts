@@ -34,7 +34,6 @@ interface IRolePermission {
 export class RolesPermissionsMapper {
   roleToResponse(role: IRolePermission): RoleResponseDTO {
     return {
-      id: role.id,
       // Los roles siempre tienen referenceId (columna `reference_id` NOT NULL en `Roles`) — a
       // diferencia de `IRolePermission`, que es una interfaz compartida con `Permissions` (sin
       // referenceId), por eso queda opcional ahí y se afirma acá.
@@ -54,7 +53,6 @@ export class RolesPermissionsMapper {
     role: IRoleWithPermissions,
   ): RoleWithPermissionsResponseDTO {
     const permissions = role.rolePermissions.map((rp) => ({
-      id: rp.permission.id,
       name: rp.permission.name,
       displayName: rp.permission.displayName ?? rp.permission.name,
       description: rp.permission.description,
@@ -62,7 +60,7 @@ export class RolesPermissionsMapper {
     }));
 
     return {
-      id: role.id,
+      referenceId: role.referenceId,
       name: role.name,
       displayName: role.displayName ?? role.name,
       description: role.description,
@@ -76,7 +74,6 @@ export class RolesPermissionsMapper {
 
   permissionToResponse(permission: IRolePermission): PermissionResponseDTO {
     return {
-      id: permission.id,
       name: permission.name,
       displayName: permission.displayName,
       description: permission.description,

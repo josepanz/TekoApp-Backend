@@ -11,6 +11,11 @@ import {
   PaginationResponseDTO,
 } from '@common/dtos/pagination.dto';
 
+/** Listado de auditoría: quien declaró viaja por su `referenceId`, nunca por el id interno. */
+export type AiDisclosureWithDeclarer = AiContentDisclosures & {
+  declaredByUser?: { referenceId: string } | null;
+};
+
 @Injectable()
 export class AiDisclosuresDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
@@ -59,13 +64,16 @@ export class AiDisclosuresDbService {
   async findPaginated(
     query: PaginationQueryDTO & Record<string, unknown>,
   ): Promise<{
-    data: AiContentDisclosures[];
+    data: AiDisclosureWithDeclarer[];
     pagination: PaginationResponseDTO;
   }> {
-    return PrismaPaginationUtil.paginate<AiContentDisclosures>(
+    return PrismaPaginationUtil.paginate<AiDisclosureWithDeclarer>(
       this.prisma.extended.aiContentDisclosures,
       query,
-      { defaultOrderByField: 'createdAt' },
+      {
+        defaultOrderByField: 'createdAt',
+        include: { declaredByUser: { select: { referenceId: true } } },
+      },
     );
   }
 }

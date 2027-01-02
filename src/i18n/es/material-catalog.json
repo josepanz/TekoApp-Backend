@@ -1,3 +1,4 @@
 {
-  "NOT_FOUND": "Ítem de catálogo no encontrado"
+  "NOT_FOUND": "Ítem de catálogo no encontrado",
+  "CATEGORY_NOT_FOUND": "La categoría indicada no existe"
 }

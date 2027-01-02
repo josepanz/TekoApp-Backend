@@ -46,14 +46,24 @@ describe('Actor de auditoría (e2e real)', () => {
     return { token: session.accessToken, referenceId: user.referenceId };
   };
 
-  const createCategory = async (actor: Actor): Promise<number> => {
+  /** Crea por API (ruteo por referenceId) y lee la PK de la base para cruzar con audit_logs. */
+  const createCategory = async (
+    actor: Actor,
+  ): Promise<{ id: number; ref: string }> => {
     const suffix = uniqueSuffix();
     const res = await http
       .post(`${PREFIX}/admin/categories`)
       .set(bearer(actor.token))
       .send({ name: `Auditoría ${suffix}`, slug: `auditoria-${suffix}` })
       .expect(201);
-    return unwrap(res.body).id as number;
+    const body = unwrap(res.body);
+    expect(body).not.toHaveProperty('id');
+    const ref = body.referenceId as string;
+    const { id } = await db.category.findUniqueOrThrow({
+      where: { referenceId: ref },
+      select: { id: true },
+    });
+    return { id, ref };
   };
 
   const logsOf = (tableName: string, recordId: number) =>
@@ -76,22 +86,22 @@ describe('Actor de auditoría (e2e real)', () => {
   });
 
   it('CP-BE-AUD-001: alta, cambio y baja registran a quien hizo cada petición, con IP', async () => {
-    const id = await createCategory(a);
+    const { id, ref } = await createCategory(a);
 
     // Un cambio previo de A deja su referenceId en la fila: el de B no debe heredarlo.
     await http
-      .patch(`${PREFIX}/admin/categories/${id}`)
+      .patch(`${PREFIX}/admin/categories/${ref}`)
       .set(bearer(a.token))
       .send({ description: 'cambiada por A' })
       .expect(200);
     await http
-      .patch(`${PREFIX}/admin/categories/${id}`)
+      .patch(`${PREFIX}/admin/categories/${ref}`)
       .set(bearer(b.token))
       .send({ description: 'cambiada por B' })
       .expect(200);
     const afterUpdate = await db.category.findUniqueOrThrow({ where: { id } });
     await http
-      .delete(`${PREFIX}/admin/categories/${id}`)
+      .delete(`${PREFIX}/admin/categories/${ref}`)
       .set(bearer(c.token))
       .expect(204);
 
@@ -107,9 +117,9 @@ describe('Actor de auditoría (e2e real)', () => {
   });
 
   it('CP-BE-AUD-002: un proceso de sistema no hereda el actor anterior', async () => {
-    const id = await createCategory(a);
+    const { id, ref } = await createCategory(a);
     await http
-      .patch(`${PREFIX}/admin/categories/${id}`)
+      .patch(`${PREFIX}/admin/categories/${ref}`)
       .set(bearer(b.token))
       .send({ description: 'cambiada por B' })
       .expect(200);
@@ -136,7 +146,7 @@ describe('Actor de auditoría (e2e real)', () => {
   });
 
   it('CP-BE-AUD-003: el actor que la sentencia declara se respeta', async () => {
-    const id = await createCategory(a);
+    const { id } = await createCategory(a);
 
     await db.extended.category.update({
       where: { id },

@@ -3,7 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ProfessionalDocumentTypes } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { mapDocumentTypeToResponse } from '@api/professional-documents/helpers/professional-documents-response.helper';
+import { ProfessionalDocumentTypeResponseDTO } from '../dtos/response/professional-document-type.response.dto';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 import { ProfessionalDocumentTypesDbService } from '@modules/professional-document-types-db/services/professional-document-types-db.service';
 import { t } from '@common/i18n/i18n.helper';
@@ -19,21 +21,47 @@ export class ProfessionalDocumentTypesService {
 
   async list(
     query: GetProfessionalDocumentTypesListQueryDTO,
-  ): Promise<{ data: ProfessionalDocumentTypes[] }> {
+  ): Promise<{ data: ProfessionalDocumentTypeResponseDTO[] }> {
     const data = await this.db.findFiltered({
       countryId: query.countryId,
-      professionalCategoryId: query.professionalCategoryId,
+      professionalCategoryReferenceId: query.professionalCategoryReferenceId,
       category: query.category,
     });
-    return { data };
+    return { data: data.map(mapDocumentTypeToResponse) };
+  }
+
+  /** La categoría llega por `referenceId`; la tabla guarda el id interno. 404 si no existe. */
+  private async toWriteInput(
+    dto: UpdateProfessionalDocumentTypeRequestDTO,
+  ): Promise<Prisma.ProfessionalDocumentTypesUncheckedUpdateInput> {
+    const { professionalCategoryReferenceId, ...fields } = dto;
+    if (professionalCategoryReferenceId === undefined) return fields;
+    // `null` explícito: el tipo vuelve a aplicar a todas las categorías.
+    if (professionalCategoryReferenceId === null) {
+      return { ...fields, professionalCategoryId: null };
+    }
+    const professionalCategoryId = await this.db.findCategoryIdByReferenceId(
+      professionalCategoryReferenceId,
+    );
+    if (professionalCategoryId === null) {
+      throw new NotFoundException(
+        t('professional-document-types.CATEGORY_NOT_FOUND'),
+      );
+    }
+    return { ...fields, professionalCategoryId };
   }
 
   async create(
     dto: CreateProfessionalDocumentTypeRequestDTO,
     createdBy: string,
-  ): Promise<ProfessionalDocumentTypes> {
+  ): Promise<ProfessionalDocumentTypeResponseDTO> {
+    const data = (await this.toWriteInput(
+      dto,
+    )) as Prisma.ProfessionalDocumentTypesUncheckedCreateInput;
     try {
-      return await this.db.create({ ...dto, createdBy });
+      return mapDocumentTypeToResponse(
+        await this.db.create({ ...data, createdBy }),
+      );
     } catch (error) {
       this.rethrowIfDuplicateCode(error);
       throw error;
@@ -44,13 +72,16 @@ export class ProfessionalDocumentTypesService {
     referenceId: string,
     dto: UpdateProfessionalDocumentTypeRequestDTO,
     lastChangedBy: string,
-  ): Promise<ProfessionalDocumentTypes> {
+  ): Promise<ProfessionalDocumentTypeResponseDTO> {
     const existing = await this.db.findByReferenceId(referenceId);
     if (!existing) {
       throw new NotFoundException(t('professional-document-types.NOT_FOUND'));
     }
+    const data = await this.toWriteInput(dto);
     try {
-      return await this.db.update(existing.id, { ...dto, lastChangedBy });
+      return mapDocumentTypeToResponse(
+        await this.db.update(existing.id, { ...data, lastChangedBy }),
+      );
     } catch (error) {
       this.rethrowIfDuplicateCode(error);
       throw error;

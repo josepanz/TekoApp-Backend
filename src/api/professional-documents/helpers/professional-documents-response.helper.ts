@@ -1,4 +1,4 @@
-import { ProfessionalDocumentTypes } from '@prisma/client';
+import { DocumentTypeWithCategory } from '@modules/professional-document-types-db/services/professional-document-types-db.service';
 import {
   ProfessionalDocumentForAdminQueue,
   ProfessionalDocumentWithType,
@@ -18,7 +18,7 @@ import { ProfessionalDocumentTypeResponseDTO } from '@/api/professional-document
  * filtrar esos campos.
  */
 export function mapDocumentTypeToResponse(
-  type: ProfessionalDocumentTypes,
+  type: DocumentTypeWithCategory,
 ): ProfessionalDocumentTypeResponseDTO {
   return {
     referenceId: type.referenceId,
@@ -27,7 +27,8 @@ export function mapDocumentTypeToResponse(
     description: type.description,
     category: type.category,
     countryId: type.countryId,
-    professionalCategoryId: type.professionalCategoryId,
+    professionalCategoryReferenceId:
+      type.professionalCategory?.referenceId ?? null,
     isRequired: type.isRequired,
     validityDays: type.validityDays,
     requiresStaffReview: type.requiresStaffReview,
@@ -81,7 +82,7 @@ export function mapAdminQueueDocumentsToResponse(
 }
 
 export function mapMyDocumentStatus(
-  type: ProfessionalDocumentTypes,
+  type: DocumentTypeWithCategory,
   document: ProfessionalDocumentWithType | undefined,
 ): MyDocumentStatusResponseDTO {
   return {

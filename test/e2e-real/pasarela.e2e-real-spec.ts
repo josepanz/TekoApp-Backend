@@ -23,7 +23,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   NewUser,
 } from './helpers/w2';
@@ -37,7 +37,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
   let db: PrismaDatasource;
   let fake: FakeProvider;
   let admin: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro;
 
@@ -48,9 +48,9 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
     fake = ctx.app.get(FakeProvider);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -63,7 +63,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
       http,
       client.token,
       pro,
-      categoryId,
+      categoryRef,
       serviceTypeId,
       amount,
     );

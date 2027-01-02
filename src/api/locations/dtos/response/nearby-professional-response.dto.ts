@@ -2,19 +2,16 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class NearbyProfessionalResponseDTO {
   @ApiProperty({
-    description: 'ID interno — solo para ordenamiento',
-    example: 5,
-  })
-  id!: number;
-
-  @ApiProperty({
     description: 'UUID público del profesional',
     example: 'e2c1a6b0-4c2f-4b7a-9c1d-3f6a9b2e7d10',
   })
   referenceId!: string;
 
-  @ApiProperty({ description: 'ID de categoría del profesional', example: 3 })
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría del profesional',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  categoryReferenceId!: string;
 
   @ApiProperty({
     description: 'Descripción del profesional',

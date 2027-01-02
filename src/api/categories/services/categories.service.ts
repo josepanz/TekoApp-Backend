@@ -4,11 +4,14 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { CategoriesDbService } from '@modules/categories-db/services/categories-db.service';
+import {
+  CategoriesDbService,
+  CategoryWithParent,
+} from '@modules/categories-db/services/categories-db.service';
 import { CreateCategoryDto } from '../dtos/request/create-category.dto';
 import { UpdateCategoryDto } from '../dtos/request/update-category.dto';
 import { CategoryStatsResponseDTO } from '../dtos/response';
-import { Category, CategoryStatus, Prisma } from '@prisma/client';
+import { CategoryStatus, Prisma } from '@prisma/client';
 
 import { PaginatedResponse } from '@common/dtos/response-with-pagination.dto';
 import { t } from '@common/i18n/i18n.helper';
@@ -27,7 +30,7 @@ export class CategoriesService {
       .trim();
   }
 
-  async create(dto: CreateCategoryDto): Promise<Category> {
+  async create(dto: CreateCategoryDto): Promise<CategoryWithParent> {
     const existing = await this.categoriesDb.findUnique({ name: dto.name });
     if (existing) {
       throw new ConflictException(t('categories.NAME_ALREADY_EXISTS'));
@@ -35,9 +38,10 @@ export class CategoriesService {
 
     const slug = dto.slug ? this.slugify(dto.slug) : this.slugify(dto.name);
 
-    if (dto.parentCategoryId) {
+    let parentId: number | undefined;
+    if (dto.parentCategoryReferenceId) {
       const parent = await this.categoriesDb.findUnique({
-        id: dto.parentCategoryId,
+        referenceId: dto.parentCategoryReferenceId,
       });
       if (!parent) {
         throw new NotFoundException(t('categories.PARENT_NOT_FOUND'));
@@ -45,6 +49,7 @@ export class CategoriesService {
       if (parent.parentCategoryId) {
         throw new BadRequestException(t('categories.THIRD_LEVEL_NOT_ALLOWED'));
       }
+      parentId = parent.id;
     }
 
     return this.categoriesDb.create({
@@ -59,13 +64,11 @@ export class CategoriesService {
       requiresVerification: dto.requiresVerification,
       maxBudgetOptionsPerRequest: dto.maxBudgetOptionsPerRequest,
       metadata: (dto.metadata as Prisma.InputJsonValue) ?? undefined,
-      parentCategory: dto.parentCategoryId
-        ? { connect: { id: dto.parentCategoryId } }
-        : undefined,
+      parentCategory: parentId ? { connect: { id: parentId } } : undefined,
     });
   }
 
-  async findAll(): Promise<Category[]> {
+  async findAll(): Promise<CategoryWithParent[]> {
     return this.categoriesDb.findMany({
       where: { status: CategoryStatus.ACTIVE, isVisible: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -76,7 +79,7 @@ export class CategoriesService {
   async findAllWithRelations(
     page = 1,
     pageSize = 10,
-  ): Promise<PaginatedResponse<Category>> {
+  ): Promise<PaginatedResponse<CategoryWithParent>> {
     const [data, total] = await Promise.all([
       this.categoriesDb.findMany({
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
@@ -96,8 +99,8 @@ export class CategoriesService {
     };
   }
 
-  async findOne(id: number): Promise<Category> {
-    const category = await this.categoriesDb.findUnique({ id });
+  async findOne(referenceId: string): Promise<CategoryWithParent> {
+    const category = await this.categoriesDb.findUnique({ referenceId });
     if (!category) {
       throw new NotFoundException(t('categories.NOT_FOUND'));
     }
@@ -109,8 +112,11 @@ export class CategoriesService {
    * `findBySlug` (solo ACTIVE y visible) salvo que quien llama pueda administrar categorías
    * (DEF-BE-008). Los usos internos (update/changeStatus/remove) siguen usando `findOne`.
    */
-  async findOneForViewer(id: number, canSeeHidden: boolean): Promise<Category> {
-    const category = await this.findOne(id);
+  async findOneForViewer(
+    referenceId: string,
+    canSeeHidden: boolean,
+  ): Promise<CategoryWithParent> {
+    const category = await this.findOne(referenceId);
     if (
       !canSeeHidden &&
       (category.status !== CategoryStatus.ACTIVE || !category.isVisible)
@@ -120,7 +126,7 @@ export class CategoriesService {
     return category;
   }
 
-  async findBySlug(slug: string): Promise<Category> {
+  async findBySlug(slug: string): Promise<CategoryWithParent> {
     const category = await this.categoriesDb.findFirst({
       slug,
       status: CategoryStatus.ACTIVE,
@@ -132,7 +138,7 @@ export class CategoriesService {
     return category;
   }
 
-  async findMainCategories(): Promise<Category[]> {
+  async findMainCategories(): Promise<CategoryWithParent[]> {
     return this.categoriesDb.findMany({
       where: {
         parentCategoryId: null,
@@ -143,10 +149,12 @@ export class CategoriesService {
     });
   }
 
-  async findSubcategories(parentId: number): Promise<Category[]> {
+  async findSubcategories(
+    parentReferenceId: string,
+  ): Promise<CategoryWithParent[]> {
     return this.categoriesDb.findMany({
       where: {
-        parentCategoryId: parentId,
+        parentCategory: { referenceId: parentReferenceId },
         status: CategoryStatus.ACTIVE,
         isVisible: true,
       },
@@ -154,13 +162,19 @@ export class CategoriesService {
     });
   }
 
-  async searchCategories(query: string): Promise<Category[]> {
+  async searchCategories(query: string): Promise<CategoryWithParent[]> {
     if (!query) return [];
     return this.categoriesDb.search(query);
   }
 
-  async update(id: number, dto: UpdateCategoryDto): Promise<Category> {
-    const category = await this.findOne(id);
+  async update(
+    referenceId: string,
+    dto: UpdateCategoryDto,
+  ): Promise<CategoryWithParent> {
+    const category = await this.findOne(referenceId);
+    const id = category.id;
+    const { parentCategoryReferenceId, ...fields } = dto;
+    let parentId: number | undefined;
 
     if (dto.name && dto.name !== category.name) {
       const existing = await this.categoriesDb.findUnique({ name: dto.name });
@@ -170,14 +184,14 @@ export class CategoriesService {
     }
 
     if (
-      dto.parentCategoryId &&
-      dto.parentCategoryId !== category.parentCategoryId
+      parentCategoryReferenceId &&
+      parentCategoryReferenceId !== category.parentCategory?.referenceId
     ) {
-      if (dto.parentCategoryId === id) {
+      if (parentCategoryReferenceId === referenceId) {
         throw new BadRequestException(t('categories.CANNOT_BE_ITS_OWN_PARENT'));
       }
       const parent = await this.categoriesDb.findUnique({
-        id: dto.parentCategoryId,
+        referenceId: parentCategoryReferenceId,
       });
       if (!parent) {
         throw new NotFoundException(t('categories.PARENT_NOT_FOUND'));
@@ -187,10 +201,12 @@ export class CategoriesService {
           t('categories.CANNOT_NEST_MULTIPLE_SUBLEVELS'),
         );
       }
+      parentId = parent.id;
     }
 
     const updateData: Prisma.CategoryUpdateInput = {
-      ...dto,
+      ...fields,
+      parentCategory: parentId ? { connect: { id: parentId } } : undefined,
       slug: dto.name ? this.slugify(dto.name) : undefined,
       metadata: (dto.metadata as Prisma.InputJsonValue) ?? undefined,
     };
@@ -198,8 +214,8 @@ export class CategoriesService {
     return this.categoriesDb.update(id, updateData);
   }
 
-  async remove(id: number): Promise<void> {
-    const category = await this.categoriesDb.findUnique({ id });
+  async remove(referenceId: string): Promise<void> {
+    const category = await this.categoriesDb.findUnique({ referenceId });
     if (!category) {
       throw new NotFoundException(t('categories.NOT_FOUND'));
     }
@@ -222,28 +238,35 @@ export class CategoriesService {
       );
     }
 
-    const subCount = await this.categoriesDb.countSubcategories(id);
+    const subCount = await this.categoriesDb.countSubcategories(category.id);
     if (subCount > 0) {
       throw new BadRequestException(
         t('categories.CANNOT_DELETE_WITH_CHILDREN'),
       );
     }
 
-    await this.categoriesDb.delete(id);
+    await this.categoriesDb.delete(category.id);
   }
 
-  async changeStatus(id: number, status: CategoryStatus): Promise<Category> {
-    await this.findOne(id);
-    return this.categoriesDb.update(id, { status });
+  async changeStatus(
+    referenceId: string,
+    status: CategoryStatus,
+  ): Promise<CategoryWithParent> {
+    const category = await this.findOne(referenceId);
+    return this.categoriesDb.update(category.id, { status });
   }
 
-  async toggleVisibility(id: number): Promise<Category> {
-    const category = await this.findOne(id);
-    return this.categoriesDb.update(id, { isVisible: !category.isVisible });
+  async toggleVisibility(referenceId: string): Promise<CategoryWithParent> {
+    const category = await this.findOne(referenceId);
+    return this.categoriesDb.update(category.id, {
+      isVisible: !category.isVisible,
+    });
   }
 
-  async getCategoryStats(id: number): Promise<CategoryStatsResponseDTO> {
-    const category = await this.findOne(id);
+  async getCategoryStats(
+    referenceId: string,
+  ): Promise<CategoryStatsResponseDTO> {
+    const category = await this.findOne(referenceId);
     const relations = category as unknown as {
       professionals: { averageRating: number }[];
       services: unknown[];

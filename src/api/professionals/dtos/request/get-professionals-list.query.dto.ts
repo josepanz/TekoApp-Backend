@@ -1,12 +1,12 @@
 import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import {
   IsBoolean,
-  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   Min,
   Max,
+  IsUUID,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -14,14 +14,12 @@ import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
 
 export class GetProfessionalsListQueryDTO extends PaginatedRequest<GetProfessionalsListQueryDTO> {
   @ApiPropertyOptional({
-    description: 'Filtrar por ID de categoría',
-    example: 1,
+    description: 'referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  categoryId?: number;
+  @IsUUID('4')
+  categoryReferenceId?: string;
 
   @ApiPropertyOptional({
     description: 'Latitud para filtro geográfico',

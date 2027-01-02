@@ -3,9 +3,6 @@ import { ServiceStatus } from '@prisma/client';
 import { ServiceRequestDetailResponseDTO } from './service-request-detail.response.dto';
 
 export class ServiceUserSummaryResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
-
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   referenceId!: string;
 
@@ -33,9 +30,6 @@ export class ServiceUserSummaryResponseDTO {
 }
 
 export class ServiceProfessionalSummaryResponseDTO {
-  @ApiProperty({ example: 2 })
-  id!: number;
-
   @ApiProperty({ example: 'b2c3d4e5-f6a7-8901-bcde-f12345678901' })
   referenceId!: string;
 
@@ -44,8 +38,11 @@ export class ServiceProfessionalSummaryResponseDTO {
 }
 
 export class ServiceCategorySummaryResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  referenceId!: string;
 
   @ApiProperty({ example: 'Plomería' })
   name!: string;
@@ -61,24 +58,28 @@ export class ServiceCategorySummaryResponseDTO {
 }
 
 export class ServiceDetailResponseDTO {
-  @ApiProperty({
-    example: 42,
-    description:
-      'ID interno secuencial — solo para ordenamiento, nunca para consultar/rutear',
-  })
-  id!: number;
-
   @ApiProperty({ example: 'a63b5212-db5e-4ef5-9614-726614174000' })
   referenceId!: string;
 
-  @ApiProperty({ example: 1 })
-  userId!: number;
+  @ApiProperty({
+    description: 'referenceId del cliente dueño del servicio',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  userReferenceId!: string;
 
-  @ApiPropertyOptional({ example: 2 })
-  professionalId?: number | null;
+  @ApiProperty({
+    description: 'referenceId del profesional asignado (null si no hay)',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    nullable: true,
+    type: String,
+  })
+  professionalReferenceId?: string | null;
 
-  @ApiProperty({ example: 3 })
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  categoryReferenceId!: string;
 
   @ApiProperty({ example: 4 })
   serviceTypeId!: number;

@@ -130,11 +130,19 @@ export class PromotionsService {
     return this.present(created);
   }
 
-  /** Agrega `isClientOnly` / `isProfessionalOnly` (derivados de `allowedUserTypes`) a la fila. */
+  /**
+   * Agrega `isClientOnly` / `isProfessionalOnly` (derivados de `allowedUserTypes`) a la fila. Los
+   * ids internos de usuarios (`specificUserIds`, `createdById`) y los usos no salen de la API: el
+   * autor queda en `createdBy` (referenceId) y en la auditoría.
+   */
   private present(promotion: Promotion): PromotionDetailResponseDTO {
     const types = promotion.allowedUserTypes ?? [];
+    const fields: Record<string, unknown> = { ...promotion };
+    delete fields.specificUserIds;
+    delete fields.createdById;
+    delete fields.usages;
     return {
-      ...promotion,
+      ...fields,
       applicableCategories: promotion.applicableCategories ?? [],
       applicableServices: promotion.applicableServices ?? [],
       isFirstTimeOnly: promotion.isFirstTimeOnly ?? false,

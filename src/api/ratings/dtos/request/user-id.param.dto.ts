@@ -1,11 +1,11 @@
-import { IsInt, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { IsUUID } from 'class-validator';
 
 export class UserIdParamDTO {
-  @ApiProperty({ description: 'ID del usuario', example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  userId!: number;
+  @ApiProperty({
+    description: 'referenceId (UUID) público del usuario',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  @IsUUID('4')
+  userReferenceId!: string;
 }

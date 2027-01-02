@@ -3,9 +3,6 @@ import { UserStatus } from '@prisma/client';
 import { IsOptional, IsString } from 'class-validator';
 
 export class UserResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
-
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   referenceId!: string;
 
@@ -72,9 +69,9 @@ export class UserResponseDTO {
   changedReason?: string;
 }
 
-export class RoleResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
+export class UserRoleResponseDTO {
+  @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
+  referenceId!: string;
 
   @ApiProperty({ example: 'Administrador' })
   name!: string;
@@ -89,10 +86,8 @@ export class RoleResponseDTO {
   description?: string | null;
 }
 
-export class PermissionResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
-
+/** Los permisos se identifican por su `name` único; no tienen `referenceId`. */
+export class UserPermissionResponseDTO {
   @ApiProperty({ example: 'users:read' })
   name!: string;
 
@@ -107,11 +102,11 @@ export class PermissionResponseDTO {
 }
 
 export class UserDetailResponseDTO extends UserResponseDTO {
-  @ApiProperty({ type: [RoleResponseDTO] })
-  roles!: RoleResponseDTO[];
+  @ApiProperty({ type: [UserRoleResponseDTO] })
+  roles!: UserRoleResponseDTO[];
 
-  @ApiProperty({ type: [PermissionResponseDTO] })
-  permissions!: PermissionResponseDTO[];
+  @ApiProperty({ type: [UserPermissionResponseDTO] })
+  permissions!: UserPermissionResponseDTO[];
 }
 
 export class PaginationMetaDTO {

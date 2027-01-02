@@ -35,6 +35,7 @@ const mockGetServiceRequests = jest.fn();
 const mockRespondToServiceRequest = jest.fn();
 
 const mockUser = { id: 1 } as unknown as IUserDataOnJwt;
+const CATEGORY_REF = '7e3a9c1b-5d2f-4b8e-a4c6-1f9d3b7e5a02';
 const mockReq = { user: mockUser };
 const mockServiceIdParam = { id: 'service-uuid-001' };
 const mockServiceRequestParams = {
@@ -132,15 +133,20 @@ describe('ServicesController', () => {
   });
 
   describe('getNearbyServices', () => {
-    it('debe retornar servicios cercanos descomponiendo los campos del query', async () => {
+    it('debe retornar servicios cercanos descomponiendo los campos del query, con la categoría por referenceId', async () => {
       // Arrange
       const query = {
         latitude: -25.3,
         longitude: -57.6,
         radius: 5,
-        categoryId: 2,
+        categoryReferenceId: CATEGORY_REF,
       } as unknown as GetNearbyServicesQueryDTO;
-      const expected = [{ id: 'uuid-1', title: 'Plomería' }];
+      const expected = [
+        {
+          referenceId: '0b9e4c2d-6a1f-4e3b-9d7c-5f2a8e1b6c34',
+          title: 'Plomería',
+        },
+      ];
       mockGetNearbyServices.mockResolvedValue(expected);
 
       // Act
@@ -152,7 +158,7 @@ describe('ServicesController', () => {
         -25.3,
         -57.6,
         5,
-        2,
+        CATEGORY_REF,
         mockUser,
       );
     });

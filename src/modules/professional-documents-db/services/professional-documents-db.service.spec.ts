@@ -153,7 +153,11 @@ describe('ProfessionalDocumentsDbService', () => {
       expect(mockFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
           include: {
-            professionalDocumentType: true,
+            professionalDocumentType: {
+              include: {
+                professionalCategory: { select: { referenceId: true } },
+              },
+            },
             professional: { include: { user: true } },
           },
         }),

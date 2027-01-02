@@ -27,7 +27,7 @@ import {
   ApprovedPro,
   createApprovedPro,
   firstServiceTypeId,
-  plomeriaCategoryId,
+  plomeriaCategoryRef,
   registerUser,
   NewUser,
 } from './helpers/w2';
@@ -46,7 +46,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
   let http: E2eApp['http'];
   let db: PrismaDatasource;
   let admin: string;
-  let categoryId: number;
+  let categoryRef: string;
   let serviceTypeId: number;
   let pro: ApprovedPro;
   let proOther: ApprovedPro;
@@ -57,10 +57,10 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     db = ctx.app.get(PrismaDatasource);
     admin = (await login(http, FIXTURE.admin.email, FIXTURE.admin.password))
       .accessToken;
-    categoryId = await plomeriaCategoryId(http);
+    categoryRef = await plomeriaCategoryRef(http);
     serviceTypeId = await firstServiceTypeId(http);
-    pro = await createApprovedPro(http, admin, categoryId);
-    proOther = await createApprovedPro(http, admin, categoryId);
+    pro = await createApprovedPro(http, admin, categoryRef);
+    proOther = await createApprovedPro(http, admin, categoryRef);
   });
 
   afterAll(async () => {
@@ -77,7 +77,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
     ).id;
   const author = (label?: string) => newAuthor(http, pkOf, label);
   const done = (c: NewUser, price = 100000) =>
-    completedService(http, c.token, pro, categoryId, serviceTypeId, price);
+    completedService(http, c.token, pro, categoryRef, serviceTypeId, price);
   const assertEnvelope = (res: { body: any }) => {
     expect(res.body.success).toBe(false);
     expect(typeof res.body.error.message).toBe('string');
@@ -132,16 +132,16 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       ['por servicio GET /ratings/service/:id', `/ratings/service/${svcRef}`],
       [
         'por profesional GET /ratings/professional/:id',
-        `/ratings/professional/${pro.proId}`,
+        `/ratings/professional/${pro.proReferenceId}`,
       ],
       ['recientes GET /ratings/recent', `/ratings/recent?limit=100`],
       [
         'client-ratings GET /ratings/professional/:id/client-ratings',
-        `/ratings/professional/${pro.proId}/client-ratings`,
+        `/ratings/professional/${pro.proReferenceId}/client-ratings`,
       ],
       [
         'perfil público GET /professionals/:id/reviews',
-        `/professionals/${pro.proId}/reviews?pageSize=100`,
+        `/professionals/${pro.proReferenceId}/reviews?pageSize=100`,
       ],
     ];
 
@@ -172,22 +172,25 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         200,
       );
       const r = unwrap(res.body);
-      expect(r.userId).toBeNull();
+      expect(r.userReferenceId).toBeNull();
+      expect(r).not.toHaveProperty('userId');
+      expect(r).not.toHaveProperty('id');
       expect(r.userName).toBeNull();
       expect(r.createdBy).not.toBe(String(a.pk));
     });
 
     // CP-BE-RAT-003b
-    it('DEF-BE-071: la reseña anónima del perfil público no filtra el userId del autor', async () => {
+    it('DEF-BE-071: la reseña anónima del perfil público no filtra el userReferenceId del autor', async () => {
       const rev = list(
         await get(
-          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          `/professionals/${pro.proReferenceId}/reviews?pageSize=100`,
           stranger.token,
         ).expect(200),
       ).find((x) => x.id === ratingRef);
       expect(rev).toBeDefined();
       expect(rev.user).toBeNull();
-      expect(rev.userId).not.toBe(a.pk);
+      expect(rev.userReferenceId).toBeNull();
+      expect(rev).not.toHaveProperty('userId');
     });
 
     // CP-BE-RAT-004
@@ -195,25 +198,30 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       const own = unwrap(
         (await get(`/ratings/${ratingRef}`, a.token).expect(200)).body,
       );
-      expect(own.userId).toBe(a.pk);
+      expect(own.userReferenceId).toBe(a.referenceId);
       expect(own.isAnonymous).toBe(true);
       const adm = unwrap(
         (await get(`/ratings/${ratingRef}`, admin).expect(200)).body,
       );
-      expect(adm.userId).toBe(a.pk);
+      expect(adm.userReferenceId).toBe(a.referenceId);
       const all = list(await get('/admin/ratings', admin).expect(200));
-      expect(all.find((x) => x.referenceId === ratingRef).userId).toBe(a.pk);
+      expect(all.find((x) => x.referenceId === ratingRef).userReferenceId).toBe(
+        a.referenceId,
+      );
     });
 
     // CP-BE-RAT-005
-    it('DEF-BE-066: listar por usuario (GET /ratings/user/:userId) no permite des-anonimizar por filtro', async () => {
-      const res = await get(`/ratings/user/${a.pk}`, stranger.token).expect(
-        200,
-      );
+    it('DEF-BE-066: listar por usuario (GET /ratings/user/:userReferenceId) no permite des-anonimizar por filtro', async () => {
+      const res = await get(
+        `/ratings/user/${a.referenceId}`,
+        stranger.token,
+      ).expect(200);
       const refs = list(res).map((x) => x.referenceId);
       expect(refs).not.toContain(ratingRef);
       // el propio autor sí ve sus calificaciones
-      const own = list(await get(`/ratings/user/${a.pk}`, a.token).expect(200));
+      const own = list(
+        await get(`/ratings/user/${a.referenceId}`, a.token).expect(200),
+      );
       expect(own.map((x) => x.referenceId)).toContain(ratingRef);
     });
 
@@ -222,7 +230,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       const r = await rated({ isAnonymous: false }, 'Visible');
       const res = await get(`/ratings/${r.rating.referenceId}`, stranger.token);
       const body = unwrap(res.body);
-      expect(body.userId).toBe(r.client.pk);
+      expect(body.userReferenceId).toBe(r.client.referenceId);
       expect(body.userName).toContain(r.client.firstName);
     });
 
@@ -231,7 +239,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       const r = await rated({ isAnonymous: false }, 'Contacto');
       const rev = list(
         await get(
-          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          `/professionals/${pro.proReferenceId}/reviews?pageSize=100`,
           stranger.token,
         ).expect(200),
       ).find((x) => x.id === r.rating.referenceId);
@@ -276,11 +284,12 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
           200,
         );
         const b = unwrap(res.body);
-        expect(b.professionalId).toBeNull();
+        expect(b.professionalReferenceId).toBeNull();
         expect(b.professionalName).toBeNull();
         expect(b.createdBy).not.toBe(String(who.pk));
         expect(JSON.stringify(res.body)).not.toContain(who.email);
         expect(JSON.stringify(res.body)).not.toContain(who.referenceId);
+        expect(JSON.stringify(res.body)).not.toContain(pro.proReferenceId);
       }
       const byService = list(
         await get(`/ratings/service/${svc.referenceId}`, stranger.token).expect(
@@ -299,11 +308,17 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
       const { rating } = await rated({ rating: 4, comment: 'Bien' });
       expect(rating.rating).toBe(4);
       expect(rating.type).toBe('CLIENT_TO_PROFESSIONAL');
+      // contrato sin ids internos: las partes viajan por referenceId
+      for (const key of ['id', 'userId', 'professionalId']) {
+        expect(rating).not.toHaveProperty(key);
+      }
+      expect(rating.professionalReferenceId).toBe(pro.proReferenceId);
       const avg = unwrap(
         (
-          await get(`/ratings/professional/${pro.proId}/average`, admin).expect(
-            200,
-          )
+          await get(
+            `/ratings/professional/${pro.proReferenceId}/average`,
+            admin,
+          ).expect(200)
         ).body,
       );
       expect(avg.totalRatings).toBeGreaterThanOrEqual(1);
@@ -391,12 +406,12 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         ['get', '/ratings/recent'],
         ['get', '/ratings/me/stats'],
         ['get', `/ratings/${UNKNOWN_UUID}`],
-        ['get', `/ratings/professional/${pro.proId}`],
+        ['get', `/ratings/professional/${pro.proReferenceId}`],
         ['get', `/ratings/service/${UNKNOWN_UUID}`],
         ['patch', `/ratings/${UNKNOWN_UUID}`],
         ['delete', `/ratings/${UNKNOWN_UUID}`],
         ['post', `/ratings/${UNKNOWN_UUID}/report`],
-        ['get', `/professionals/${pro.proId}/reviews`],
+        ['get', `/professionals/${pro.proReferenceId}/reviews`],
       ];
       for (const [m, url] of probes) {
         const res = await (http as any)[m](`${PREFIX}${url}`);
@@ -445,7 +460,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
             .send({
               title: 'Servicio pendiente',
               description: 'Todavía sin profesional',
-              categoryId,
+              categoryReferenceId: categoryRef,
               serviceTypeId,
               latitude: -25.2637,
               longitude: -57.5759,
@@ -667,14 +682,17 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         r.rating.referenceId,
       );
       const byUser = list(
-        await get(`/ratings/user/${r.client.pk}`, r.client.token).expect(200),
+        await get(
+          `/ratings/user/${r.client.referenceId}`,
+          r.client.token,
+        ).expect(200),
       );
       expect(byUser.map((x) => x.referenceId)).not.toContain(
         r.rating.referenceId,
       );
       const reviews = list(
         await get(
-          `/professionals/${pro.proId}/reviews?pageSize=100`,
+          `/professionals/${pro.proReferenceId}/reviews?pageSize=100`,
           viewer.token,
         ).expect(200),
       );
@@ -693,15 +711,32 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         200,
       );
       expect(Array.isArray(unwrap(top.body))).toBe(true);
+      // profesional recién aprobado, sin calificaciones: promedio en cero
+      const freshPro = await createApprovedPro(http, admin, categoryRef);
       const empty = await get(
-        '/ratings/professional/99999999/average',
+        `/ratings/professional/${freshPro.proReferenceId}/average`,
         fresh.token,
       ).expect(200);
       expect(unwrap(empty.body).totalRatings).toBe(0);
-      const noRatings = await get('/ratings/user/99999999', fresh.token).expect(
-        200,
-      );
+      const noRatings = await get(
+        `/ratings/user/${fresh.referenceId}`,
+        fresh.token,
+      ).expect(200);
       expect(list(noRatings)).toEqual([]);
+    });
+
+    it('las rutas por usuario/profesional solo aceptan referenceId: un id numérico -> 400 y un UUID inexistente -> 404', async () => {
+      const viewer = await registerUser(http, 'w4f', 'Rutas');
+      for (const base of ['/ratings/professional', '/ratings/user']) {
+        assertEnvelope(await get(`${base}/99999999`, viewer.token).expect(400));
+        assertEnvelope(
+          await get(`${base}/${UNKNOWN_UUID}`, viewer.token).expect(404),
+        );
+      }
+      await get(
+        `/ratings/professional/${UNKNOWN_UUID}/average`,
+        viewer.token,
+      ).expect(404);
     });
   });
 
@@ -718,7 +753,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         200000,
       );
@@ -726,7 +761,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c2,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
         50000,
       );
@@ -760,7 +795,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       for (const t of [pro.token, proOther.token, other.token]) {
@@ -810,7 +845,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const noAmount = await tip(p.payment.referenceId, c.token, {
@@ -832,7 +867,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       await tip(p.payment.referenceId, c.token, {
@@ -863,7 +898,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const none = await http
@@ -919,7 +954,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const d = unwrap(
@@ -1013,7 +1048,7 @@ describe('M7 Ratings, propinas y disputas (e2e real)', () => {
         http,
         c,
         pro,
-        categoryId,
+        categoryRef,
         serviceTypeId,
       );
       const post = (ref: string, body: Record<string, unknown>) =>

@@ -47,16 +47,16 @@ export class AdminRolesApiController {
     return await this.rolesApiService.getAllRoles(queryDTO);
   }
 
-  @Get(':id')
+  @Get(':referenceId')
   @RolesDocs('getRoleById')
   @Permissions(PERMISSIONS.ROLE.READ, PERMISSIONS.ADMIN.ALL)
   async getRoleById(
     @Param() paramDTO: RequestDTO.GetRoleParamDTO,
   ): Promise<ResponseDTO.RoleWithPermissionsResponseDTO> {
-    return await this.rolesApiService.getRoleById(paramDTO.id);
+    return await this.rolesApiService.getRoleById(paramDTO.referenceId);
   }
 
-  @Put(':id')
+  @Put(':referenceId')
   @RolesDocs('updateRole')
   @Permissions(PERMISSIONS.ROLE.UPDATE, PERMISSIONS.ADMIN.ALL)
   async updateRole(
@@ -64,6 +64,10 @@ export class AdminRolesApiController {
     @Body() dto: RequestDTO.UpdateRoleRequestDTO,
     @GetUser('referenceId') operatorRef: string,
   ): Promise<ResponseDTO.RoleResponseDTO> {
-    return await this.rolesApiService.updateRole(paramDTO.id, dto, operatorRef);
+    return await this.rolesApiService.updateRole(
+      paramDTO.referenceId,
+      dto,
+      operatorRef,
+    );
   }
 }

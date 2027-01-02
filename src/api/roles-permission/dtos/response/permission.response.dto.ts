@@ -2,12 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class PermissionResponseDTO {
   @ApiProperty({
-    example: 1,
-    description: 'ID del permiso',
-  })
-  id!: number;
-
-  @ApiProperty({
     example: 'customers:read',
     description: 'Nombre del permiso en formato resource:action',
   })

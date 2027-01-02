@@ -34,7 +34,10 @@ const mockReconcile = jest.fn();
 const mockRefundPayment = jest.fn();
 const mockGetMetricsTrends = jest.fn();
 const mockGetMetricsSummary = jest.fn();
-const mockGetPayments = jest.fn();
+const mockGetPaymentsForAdmin = jest.fn();
+
+const USER_REF = '3f1c2b7e-8a4d-4c6e-9b2a-1d5e7f9a0b3c';
+const PROFESSIONAL_REF = '7b9e4d2a-1c3f-4a5b-8d6e-2f4a6c8e0d1b';
 
 const mockUser = {
   id: 1,
@@ -61,7 +64,7 @@ describe('AdminPaymentsController', () => {
           useValue: {
             exportToCsv: mockExportToCsv,
             getPaymentDetailForStaff: mockGetPaymentDetailForStaff,
-            getPayments: mockGetPayments,
+            getPaymentsForAdmin: mockGetPaymentsForAdmin,
             getMetricsSummary: mockGetMetricsSummary,
             getMetricsTrends: mockGetMetricsTrends,
             refundPayment: mockRefundPayment,
@@ -182,26 +185,23 @@ describe('AdminPaymentsController', () => {
 
   // ==================== findAll ====================
   describe('findAll', () => {
-    it('debe retornar la lista de pagos filtrada por los parámetros de query', async () => {
+    it('debe delegar la query (filtros por referenceId) al listado de gestión y retornar sus pagos', async () => {
       // Arrange
       const query: PaymentListQueryDTO = {
-        userId: 1,
+        userReferenceId: USER_REF,
+        professionalReferenceId: PROFESSIONAL_REF,
         status: PaymentStatus.PENDING,
       };
       const expected: PaymentDetailResponseDTO[] = [
-        { id: 'pay-1' },
+        { referenceId: 'pay-1' },
       ] as unknown as PaymentDetailResponseDTO[];
-      mockGetPayments.mockResolvedValue(expected);
+      mockGetPaymentsForAdmin.mockResolvedValue(expected);
 
       // Act
       const result = await controller.findAll(query);
 
       // Assert
-      expect(mockGetPayments).toHaveBeenCalledWith(
-        query.userId,
-        query.professionalId,
-        query.status,
-      );
+      expect(mockGetPaymentsForAdmin).toHaveBeenCalledWith(query);
       expect(result).toBe(expected);
     });
   });
@@ -211,7 +211,7 @@ describe('AdminPaymentsController', () => {
     it('debe retornar el resumen de métricas de pagos', async () => {
       // Arrange
       const query: PaymentSummaryQueryDTO = {
-        userId: 1,
+        userReferenceId: USER_REF,
       };
       const expected: PaymentSummaryResponseDTO = {
         totalPayments: 5,
@@ -226,10 +226,7 @@ describe('AdminPaymentsController', () => {
       const result = await controller.getSummary(query);
 
       // Assert
-      expect(mockGetMetricsSummary).toHaveBeenCalledWith(
-        query.userId,
-        query.professionalId,
-      );
+      expect(mockGetMetricsSummary).toHaveBeenCalledWith(query);
       expect(result).toBe(expected);
     });
   });
@@ -238,7 +235,10 @@ describe('AdminPaymentsController', () => {
   describe('getTrends', () => {
     it('debe retornar las tendencias de pagos para los días indicados', async () => {
       // Arrange
-      const query: PaymentTrendsQueryDTO = { days: 30, userId: 1 };
+      const query: PaymentTrendsQueryDTO = {
+        days: 30,
+        userReferenceId: USER_REF,
+      };
       const expected: PaymentTrendsResponseDTO = {
         trends: [],
         days: 30,
@@ -249,10 +249,7 @@ describe('AdminPaymentsController', () => {
       const result = await controller.getTrends(query);
 
       // Assert
-      expect(mockGetMetricsTrends).toHaveBeenCalledWith(
-        query.days,
-        query.userId,
-      );
+      expect(mockGetMetricsTrends).toHaveBeenCalledWith(query.days, USER_REF);
       expect(result).toBe(expected);
     });
   });

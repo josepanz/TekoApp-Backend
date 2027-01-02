@@ -27,7 +27,7 @@ import {
   StatusChangeActor,
 } from '../services/professionals.service';
 import {
-  ProfessionalIdParamDTO,
+  ProfessionalReferenceIdParamDTO,
   VerifyProfessionalRequestDTO,
   SuspendProfessionalRequestDTO,
   ReactivateProfessionalRequestDTO,
@@ -78,7 +78,7 @@ export class AdminProfessionalsController {
     return this.professionalsService.listForAdmin(query);
   }
 
-  @Get(':id/status-history')
+  @Get(':referenceId/status-history')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Historial de cambios de estado del profesional (solo admin)',
@@ -88,13 +88,13 @@ export class AdminProfessionalsController {
   @ApiResponse({ status: 200, type: ProfessionalStatusHistoryResponseDTO })
   @ApiResponse({ status: 404, description: 'Profesional no encontrado' })
   async getStatusHistory(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Query() query: GetProfessionalStatusHistoryQueryDTO,
   ): Promise<ProfessionalStatusHistoryResponseDTO> {
-    return this.professionalsService.getStatusHistory(param.id, query);
+    return this.professionalsService.getStatusHistory(param.referenceId, query);
   }
 
-  @Post(':id/verify')
+  @Post(':referenceId/verify')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Verificar o rechazar al profesional (solo admin)',
@@ -103,36 +103,36 @@ export class AdminProfessionalsController {
   })
   @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
   async verifyProfessional(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Body() dto: VerifyProfessionalRequestDTO,
     @Request() req: AuditedRequest,
   ): Promise<ProfessionalDetailResponseDTO> {
     return this.professionalsService.verifyProfessional(
-      param.id,
+      param.referenceId,
       dto,
       auditActor(req),
       requestMeta(req),
     );
   }
 
-  @Post(':id/suspend')
+  @Post(':referenceId/suspend')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({ summary: 'Suspender profesional (solo admin)' })
   @ApiResponse({ status: 200, type: ProfessionalDetailResponseDTO })
   async suspendProfessional(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Body() dto: SuspendProfessionalRequestDTO,
     @Request() req: AuditedRequest,
   ): Promise<ProfessionalDetailResponseDTO> {
     return this.professionalsService.suspendProfessional(
-      param.id,
+      param.referenceId,
       dto.reason,
       auditActor(req),
       requestMeta(req),
     );
   }
 
-  @Post(':id/reactivate')
+  @Post(':referenceId/reactivate')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
     summary: 'Reactivar un profesional suspendido (solo admin)',
@@ -142,12 +142,12 @@ export class AdminProfessionalsController {
   @ApiResponse({ status: 201, type: ProfessionalDetailResponseDTO })
   @ApiResponse({ status: 409, description: 'El profesional no está SUSPENDED' })
   async reactivateProfessional(
-    @Param() param: ProfessionalIdParamDTO,
+    @Param() param: ProfessionalReferenceIdParamDTO,
     @Body() dto: ReactivateProfessionalRequestDTO,
     @Request() req: AuditedRequest,
   ): Promise<ProfessionalDetailResponseDTO> {
     return this.professionalsService.reactivateProfessional(
-      param.id,
+      param.referenceId,
       dto.reason,
       auditActor(req),
       requestMeta(req),

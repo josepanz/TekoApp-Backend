@@ -42,10 +42,21 @@ export class RolesApiService {
     return this.mapper.roleToResponse(role);
   }
 
+  /** Usuario por su `referenceId`; 404 si no existe. */
+  private async findUserOrFail(userReferenceId: string) {
+    const user = await this.usersDBService.findByReferenceId(userReferenceId);
+    if (!user)
+      throw new NotFoundException(
+        t('roles-permission.USER_ID_NOT_EXISTS', { userId: userReferenceId }),
+      );
+    return user;
+  }
+
   async getRoleById(
-    id: number,
+    referenceId: string,
   ): Promise<ResponseDTO.RoleWithPermissionsResponseDTO> {
-    this.logger.log(`Obteniendo rol con ID: ${id}`);
+    this.logger.log(`Obteniendo rol ${referenceId}`);
+    const id = await this.rolesDBService.findIdByReferenceId(referenceId);
     const role = await this.rolesDBService.getRoleWithPermissions(id);
     return this.mapper.roleWithPermissionsToResponse(role);
   }
@@ -66,11 +77,12 @@ export class RolesApiService {
   }
 
   async updateRole(
-    id: number,
+    referenceId: string,
     dto: RequestDTO.UpdateRoleRequestDTO,
     updatedBy: string,
   ): Promise<ResponseDTO.RoleResponseDTO> {
-    this.logger.log(`Actualizando rol con ID: ${id}`);
+    this.logger.log(`Actualizando rol ${referenceId}`);
+    const id = await this.rolesDBService.findIdByReferenceId(referenceId);
     const role = await this.rolesDBService.updateRole(id, {
       name: dto.name,
       description: dto.description,
@@ -83,18 +95,17 @@ export class RolesApiService {
   // ==================== USER ROLES ====================
 
   async assignRolesToUser(
-    userId: number,
+    userReferenceId: string,
     dto: RequestDTO.AssignRolesToUserRequestDTO,
     assignedBy: string,
   ): Promise<ResponseDTO.UserRoleAssignmentResponseDTO> {
-    this.logger.log(`Asignando roles al usuario con ID: ${userId}`);
-    const user = await this.usersDBService.findById(userId);
-    if (!user)
-      throw new NotFoundException(
-        t('roles-permission.USER_ID_NOT_EXISTS', { userId }),
-      );
+    this.logger.log(`Asignando roles al usuario ${userReferenceId}`);
+    const user = await this.findUserOrFail(userReferenceId);
+    const userId = user.id;
 
-    const roleIds = [...new Set(dto.roles.map((r) => r.id))];
+    const roleIds = await this.rolesDBService.findActiveIdsByReferenceIds([
+      ...new Set(dto.roles.map((r) => r.referenceId)),
+    ]);
 
     await this.userRolesDBService.assignRolesToUserWithValidation({
       userId,
@@ -106,11 +117,11 @@ export class RolesApiService {
 
     return {
       success: true,
-      userId: user.id,
+      userReferenceId: user.referenceId,
       userEmail: user.email,
       userName: `${user.firstName} ${user.lastName}`,
       roles: updatedUserRoles.map((ur) => ({
-        id: ur.role.id,
+        referenceId: ur.role.referenceId,
         name: ur.role.name,
         displayName: ur.role?.displayName ?? '',
         assigned: true,
@@ -125,14 +136,11 @@ export class RolesApiService {
   }
 
   async getUserWithRoles(
-    userId: number,
+    userReferenceId: string,
   ): Promise<ResponseDTO.UserWithRolesResponseDTO> {
-    this.logger.log(`Obteniendo roles del usuario con ID: ${userId}`);
-    const user = await this.usersDBService.findById(userId);
-    if (!user)
-      throw new NotFoundException(
-        t('roles-permission.USER_ID_NOT_EXISTS', { userId }),
-      );
+    this.logger.log(`Obteniendo roles del usuario ${userReferenceId}`);
+    const user = await this.findUserOrFail(userReferenceId);
+    const userId = user.id;
 
     const userRoles = await this.userRolesDBService.getUserRoles(userId);
     const directPermissions =
@@ -162,31 +170,27 @@ export class RolesApiService {
     });
 
     return {
-      userId: user.id,
+      userReferenceId: user.referenceId,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
       roles: userRoles.map((ur) => ({
-        id: ur.role.id,
+        referenceId: ur.role.referenceId,
         name: ur.role.name,
         displayName: ur.role?.displayName ?? '',
         description: ur.role.description,
         isActive: true,
       })),
       directPermissions: directPermissions.map((dp) => ({
-        id: dp.permission.id,
         name: dp.permission.name,
         displayName: dp?.permission?.displayName ?? '',
         source: 'directo',
       })),
-      allPermissions: Array.from(allPermissionsMap.values()).map(
-        (p, index) => ({
-          id: index + 1,
-          name: p.name,
-          displayName: p?.name ?? '',
-          source: p.source,
-        }),
-      ),
+      allPermissions: Array.from(allPermissionsMap.values()).map((p) => ({
+        name: p.name,
+        displayName: p?.name ?? '',
+        source: p.source,
+      })),
       rolesCount: userRoles.length,
       permissionsCount: allPermissionsMap.size,
     };
@@ -195,15 +199,21 @@ export class RolesApiService {
   // ==================== USER PERMISSIONS ====================
 
   async assignPermissionsToUser(
-    userId: number,
+    userReferenceId: string,
     dto: RequestDTO.AssignPermissionsToUserRequestDTO,
     assignedBy: string,
   ): Promise<ResponseDTO.UserPermissionAssignmentResponseDTO> {
-    this.logger.log(`Asignando permisos directos al usuario con ID: ${userId}`);
-    const permissionIds = dto.permissions.map((p) => p.id);
+    this.logger.log(
+      `Asignando permisos directos al usuario ${userReferenceId}`,
+    );
+    const user = await this.findUserOrFail(userReferenceId);
+    const userId = user.id;
 
     const validatedPermissions =
-      await this.permissionsDBService.validatePermissions(permissionIds);
+      await this.permissionsDBService.validatePermissionsByName([
+        ...new Set(dto.permissions.map((p) => p.name)),
+      ]);
+    const permissionIds = validatedPermissions.map((p) => p.id);
 
     await this.userPermissionsDBService.assignPermissionsToUserWithValidation({
       userId,
@@ -211,19 +221,12 @@ export class RolesApiService {
       createdBy: assignedBy,
     });
 
-    const user = await this.usersDBService.findById(userId);
-    if (!user)
-      throw new NotFoundException(
-        t('roles-permission.USER_ID_NOT_EXISTS', { userId }),
-      );
-
     return {
       success: true,
-      userId: user.id,
+      userReferenceId: user.referenceId,
       userEmail: user.email,
       userName: `${user.firstName} ${user.lastName}`,
       permissions: validatedPermissions.map((p) => ({
-        id: p.id,
         name: p.name,
         displayName: p?.displayName ?? '',
         assigned: true,

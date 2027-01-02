@@ -126,17 +126,18 @@ Inventario y clasificación guardados fuera de los repos (son públicos).
 
 Opus audita contra el código; un hallazgo por tarea.
 
-- [ ] **A01 / API1 / API5 — Control de acceso e IDOR**
+- [x] **A01 / API1 / API5 — Control de acceso e IDOR**
   - [x] Matriz endpoint × rol × dueño: cada endpoint con `referenceId` probado con otro usuario,
     otro rol y sin token. Se espera 403 o 404, nunca datos ajenos. (2027-01-01; la matriz queda
     fuera de los repos. Los campos que exponen las respuestas siguen en API3.)
   - [x] Test e2e de IDOR negativo por dominio: servicios, pagos, presupuestos, contratos, disputas,
     archivos, documentos, ratings y propinas. (2027-01-01; se suman promociones, notificaciones y
     tokens de dispositivo en `test/e2e-real/idor-dominios.e2e-real-spec.ts`.)
-  - [ ] Ningún endpoint resuelve por `id` interno ni acepta un `userId` o `professionalId` del
-    cliente sin validar dueño.
+  - [x] Ningún endpoint resuelve por `id` interno ni acepta un `userId` o `professionalId` del
+    cliente sin validar dueño. (2027-01-02; la API recibe y devuelve solo `referenceId`, salvo los
+    catálogos estáticos documentados en `.agents/rules/database-conventions.md`.)
   - [x] Los WebSockets validan el JWT y la pertenencia a la sala.
-- [ ] **API3 — Exposición de propiedades:** los DTOs de respuesta no filtran campos internos
+- [x] **API3 — Exposición de propiedades:** los DTOs de respuesta no filtran campos internos
   (`id`, hashes, tokens, datos de otros), y los de request no permiten mass assignment
   (`whitelist` y `forbidNonWhitelisted`).
   - [x] Perfil y listados de profesionales con campos explícitos: contacto solo para el propio
@@ -150,8 +151,9 @@ Opus audita contra el código; un hallazgo por tarea.
     moderación. (2027-01-02)
   - [x] Filtros por zona de `/services`, `/professionals` y `/locations` alineados a la grilla de
     la ubicación aproximada: no revelan más que el pin aproximado. (2027-01-02)
-  - [ ] Ids internos secuenciales en lecturas públicas (`id`, `userId`, `professionalId` de
-    reseñas y perfiles, `/ratings/user/:userId`): van con el backlog UUID→PK.
+  - [x] Ids internos secuenciales en lecturas públicas (`id`, `userId`, `professionalId` de
+    reseñas y perfiles, `/ratings/user/:userId`): la API pasa a `referenceId` en rutas, filtros,
+    bodies y respuestas, con prueba de contrato sobre el OpenAPI. (2027-01-02)
 - [ ] **A02 — Criptografía**
   - [x] Access token de vida corta y refresh token rotativo con revocación.
   - [ ] RS256: rotación de claves.

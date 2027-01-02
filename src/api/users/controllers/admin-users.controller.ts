@@ -8,7 +8,6 @@ import {
   Query,
   UseGuards,
   Delete,
-  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   HttpCode,
@@ -58,7 +57,7 @@ export class AdminUsersController {
   @Permissions(PERMISSIONS.USER.READ, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('getEditContext')
   async getEditContext(
-    @Param('referenceId') referenceId: string,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
   ): Promise<GetEditContextResponseDTO> {
     return await this.usersApiService.getEditContext(referenceId);
   }
@@ -67,7 +66,7 @@ export class AdminUsersController {
   @Permissions(PERMISSIONS.USER.UPDATE, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('updateEditContext')
   async updateEditContext(
-    @Param('referenceId') referenceId: string,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
     @Body() dto: UpdateEditContextRequestDTO,
     @User() operatorUser: IUserDataOnJwt,
   ): Promise<UpdateEditContextResponseDTO> {
@@ -82,7 +81,7 @@ export class AdminUsersController {
   @Permissions(PERMISSIONS.USER.READ, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('findOneByReference')
   async findOneByReference(
-    @Param('referenceId') referenceId: string,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
   ): Promise<DTO.UserResponseDTO> {
     return await this.usersApiService.findOneByReference(referenceId);
   }
@@ -91,7 +90,7 @@ export class AdminUsersController {
   @Permissions(PERMISSIONS.USER.UPDATE, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('updateByReference')
   async updateByReference(
-    @Param('referenceId') referenceId: string,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
     @Body() dto: DTO.UpdateUserRequestDTO,
     @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
@@ -106,7 +105,7 @@ export class AdminUsersController {
   @Permissions(PERMISSIONS.USER.DELETE, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('deleteByReference')
   async deleteByReference(
-    @Param('referenceId') referenceId: string,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
     @User() user: IUserDataOnJwt,
   ): Promise<void> {
     await this.usersApiService.deleteByReference(referenceId, user.referenceId);
@@ -126,45 +125,29 @@ export class AdminUsersController {
     await this.mfaSupport.reset(referenceId, dto.reason, user);
   }
 
-  @Get(':id')
-  @Permissions(PERMISSIONS.USER.READ, PERMISSIONS.ADMIN.ALL)
-  @UsersDocs('findOne')
-  async findOne(
-    @Param('id', ParseIntPipe) id: number,
-  ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.findOne(id);
-  }
-
-  @Put(':id')
-  @Permissions(PERMISSIONS.USER.UPDATE, PERMISSIONS.ADMIN.ALL)
-  @UsersDocs('update')
-  async update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: DTO.UpdateUserRequestDTO,
-    @User() user: IUserDataOnJwt,
-  ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.update(id, dto, user.referenceId);
-  }
-
-  @Patch(':id/block')
+  @Patch('reference/:referenceId/block')
   @Permissions(PERMISSIONS.USER.UPDATE, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('block')
   async block(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
     @Body() dto: DTO.BlockUserRequestDTO,
     @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.block(id, dto, user.referenceId);
+    return await this.usersApiService.block(referenceId, dto, user.referenceId);
   }
 
-  @Patch(':id/unblock')
+  @Patch('reference/:referenceId/unblock')
   @Permissions(PERMISSIONS.USER.UPDATE, PERMISSIONS.ADMIN.ALL)
   @UsersDocs('unblock')
   async unblock(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('referenceId', ParseUUIDPipe) referenceId: string,
     @Body() dto: DTO.UnblockUserRequestDTO,
     @User() user: IUserDataOnJwt,
   ): Promise<DTO.UserResponseDTO> {
-    return await this.usersApiService.unblock(id, dto, user.referenceId);
+    return await this.usersApiService.unblock(
+      referenceId,
+      dto,
+      user.referenceId,
+    );
   }
 }

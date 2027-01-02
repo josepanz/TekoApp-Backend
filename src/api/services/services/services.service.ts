@@ -175,20 +175,29 @@ export class ServicesService {
     }
   }
 
+  /** La categoría llega por `referenceId`; la tabla guarda el id interno. 404 si no existe. */
+  private async resolveCategoryId(
+    categoryReferenceId: string,
+  ): Promise<number> {
+    const category =
+      await this.db.findCategoryByReferenceId(categoryReferenceId);
+    if (!category)
+      throw new NotFoundException(t('services.CATEGORY_NOT_FOUND'));
+    return category.id;
+  }
+
   async createService(
     dto: CreateServiceRequestDTO,
     userId: number,
   ): Promise<ServiceDetailResponseDTO> {
-    const category = await this.db.findCategoryById(dto.categoryId);
-    if (!category)
-      throw new NotFoundException(t('services.CATEGORY_NOT_FOUND'));
+    const categoryId = await this.resolveCategoryId(dto.categoryReferenceId);
     await this.assertAttachableImages(dto.images);
 
     const created = await this.db.createService({
       userId,
       title: dto.title,
       description: dto.description,
-      categoryId: dto.categoryId,
+      categoryId,
       serviceTypeId: dto.serviceTypeId,
       estimatedHours: dto.estimatedHours,
       hourlyRate: dto.hourlyRate,
@@ -217,7 +226,8 @@ export class ServicesService {
     } else {
       where.status = ServiceStatus.PENDING;
     }
-    if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.categoryReferenceId)
+      where.category = { referenceId: filters.categoryReferenceId };
 
     if (filters.latitude && filters.longitude && filters.radius) {
       const box = gridAlignedRadiusBox(
@@ -253,7 +263,7 @@ export class ServicesService {
     latitude: number,
     longitude: number,
     radius = 10,
-    categoryId?: number,
+    categoryReferenceId?: string,
     viewer?: ServiceViewer,
   ): Promise<ServiceDetailResponseDTO[]> {
     if (viewer) await this.assertCanBrowseMarketplace(viewer);
@@ -264,7 +274,8 @@ export class ServicesService {
       latitude: box.latitude,
       longitude: box.longitude,
     };
-    if (categoryId) where.categoryId = categoryId;
+    if (categoryReferenceId)
+      where.category = { referenceId: categoryReferenceId };
 
     const services = await this.db.findNearby(where);
     return mapServicesToResponse(services, this.browseView(viewer));
@@ -328,10 +339,16 @@ export class ServicesService {
     this.assertPriceNotChangedAfterAccept(service, dto);
     await this.assertAttachableImages(dto.images, service.images);
 
+    const { categoryReferenceId, ...fields } = dto;
     const updatedCount = await this.db.updateServiceConditional(
       service.id,
       Array.from(CANCELLABLE),
-      dto,
+      categoryReferenceId
+        ? {
+            ...fields,
+            categoryId: await this.resolveCategoryId(categoryReferenceId),
+          }
+        : fields,
     );
     if (updatedCount === 0) {
       throw new ConflictException(t('services.STATUS_CHANGED_BEFORE_UPDATE'));

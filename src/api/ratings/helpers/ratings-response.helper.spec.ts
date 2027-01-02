@@ -14,8 +14,11 @@ import {
 
 // Tarea 9 (platform-hardening-2026-09): userName/professionalName reemplazan los ids crudos que
 // Web mostraba en sus tablas admin ("Anónimo" era un parche de UI para el caso ya cubierto por
-// isAnonymous). Mismo criterio de anonimato que userId/professionalId: si el id queda null, el
+// isAnonymous). Mismo criterio de anonimato que userReferenceId/professionalReferenceId: si el id queda null, el
 // nombre también — nunca se filtra la identidad por el campo nuevo.
+
+const USER_REF = '3f1c2b7e-8a4d-4c6e-9b2a-1d5e7f9a0b3c';
+const PROFESSIONAL_REF = '7b9e4d2a-1c3f-4a5b-8d6e-2f4a6c8e0d1b';
 
 const privilegedViewer: RatingViewerContext = {
   userId: 999,
@@ -45,8 +48,11 @@ function buildRating(overrides: Record<string, unknown> = {}) {
     isAnonymous: false,
     serviceId: 10,
     service: { referenceId: 'svc-ref-1' },
-    user: { firstName: 'Juan', lastName: 'Pérez' },
-    professional: { user: { firstName: 'Ana', lastName: 'Gómez' } },
+    user: { referenceId: USER_REF, firstName: 'Juan', lastName: 'Pérez' },
+    professional: {
+      referenceId: PROFESSIONAL_REF,
+      user: { firstName: 'Ana', lastName: 'Gómez' },
+    },
     ...overrides,
   };
 }
@@ -69,10 +75,10 @@ describe('mapRatingToResponse', () => {
     const result = mapRatingToResponse(rating, strangerViewer);
 
     // Assert
-    expect(result.userId).toBeNull();
+    expect(result.userReferenceId).toBeNull();
     expect(result.userName).toBeNull();
     // El calificado (profesional) nunca se oculta — la otra parte siempre ve su propia reseña.
-    expect(result.professionalId).toBe(5);
+    expect(result.professionalReferenceId).toBe(PROFESSIONAL_REF);
     expect(result.professionalName).toBe('Ana Gómez');
   });
 
@@ -87,9 +93,9 @@ describe('mapRatingToResponse', () => {
     const result = mapRatingToResponse(rating, strangerViewer);
 
     // Assert
-    expect(result.professionalId).toBeNull();
+    expect(result.professionalReferenceId).toBeNull();
     expect(result.professionalName).toBeNull();
-    expect(result.userId).toBe(1);
+    expect(result.userReferenceId).toBe(USER_REF);
     expect(result.userName).toBe('Juan Pérez');
   });
 
@@ -101,7 +107,7 @@ describe('mapRatingToResponse', () => {
     const result = mapRatingToResponse(rating, privilegedViewer);
 
     // Assert
-    expect(result.userId).toBe(1);
+    expect(result.userReferenceId).toBe(USER_REF);
     expect(result.userName).toBe('Juan Pérez');
   });
 
@@ -113,7 +119,7 @@ describe('mapRatingToResponse', () => {
     const result = mapRatingToResponse(rating, authorViewer);
 
     // Assert
-    expect(result.userId).toBe(1);
+    expect(result.userReferenceId).toBe(USER_REF);
     expect(result.userName).toBe('Juan Pérez');
   });
 
@@ -127,9 +133,9 @@ describe('mapRatingToResponse', () => {
     // Assert
     expect(result.userName).toBeNull();
     expect(result.professionalName).toBeNull();
-    // Los ids crudos siguen presentes — solo el nombre resuelto falta.
-    expect(result.userId).toBe(1);
-    expect(result.professionalId).toBe(5);
+    // Sin las relaciones tampoco hay referenceId que exponer — nunca se cae al id interno.
+    expect(result.userReferenceId).toBeNull();
+    expect(result.professionalReferenceId).toBeNull();
   });
 
   it('no debe filtrar la fila cruda de user/professional en la respuesta (hallazgo colateral corregido)', () => {
@@ -175,7 +181,7 @@ describe('mapRatingToResponse', () => {
     expect(result).not.toHaveProperty('lastChangedBy');
   });
 
-  it('devuelve solo los campos declarados, sin auditoría interna', () => {
+  it('devuelve solo los campos declarados, sin auditoría interna ni ids numéricos', () => {
     // Arrange
     const rating = buildRating({
       checksum: 'abc',
@@ -194,6 +200,9 @@ describe('mapRatingToResponse', () => {
       'changedReason',
       'lastChangedAt',
       'lastChangedBy',
+      'id',
+      'userId',
+      'professionalId',
     ]) {
       expect(result).not.toHaveProperty(key);
     }

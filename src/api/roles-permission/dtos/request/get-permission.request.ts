@@ -1,15 +1,7 @@
 import { BooleanQuery } from '@common/decorators/boolean-query.decorator';
 import { PaginatedRequest } from '@common/dtos/request-with-pagination.dto';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsOptional,
-  IsString,
-  IsNotEmpty,
-  IsNumber,
-  Min,
-} from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, IsNotEmpty } from 'class-validator';
 
 export class GetPermissionListQueryDTO extends PaginatedRequest<GetPermissionListQueryDTO> {
   @ApiPropertyOptional({ description: 'Estado del permiso', example: true })
@@ -26,15 +18,4 @@ export class GetPermissionListQueryDTO extends PaginatedRequest<GetPermissionLis
   @IsOptional()
   @IsNotEmpty()
   search?: string;
-}
-
-export class GetPermissionParamDTO {
-  @ApiProperty({
-    description: 'Identificador del permiso',
-    example: 1,
-  })
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  id!: number;
 }

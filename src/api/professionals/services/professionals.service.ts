@@ -247,10 +247,7 @@ export class ProfessionalsService {
     dto: CreateProfessionalRequestDTO,
     userId: number,
   ): Promise<ProfessionalDetailResponseDTO> {
-    const result = await this.professionalsDb.create(
-      dto as unknown as Prisma.ProfessionalsUncheckedCreateInput,
-      userId,
-    );
+    const result = await this.professionalsDb.create(dto, userId);
     return this.presentFull(result);
   }
 
@@ -260,7 +257,7 @@ export class ProfessionalsService {
   ): Promise<ProfessionalsListResponseDTO> {
     const filters = {
       onlyApproved: !this.canSeeAllProfessionals(viewer),
-      categoryId: query.categoryId,
+      categoryReferenceId: query.categoryReferenceId,
       latitude: query.latitude,
       longitude: query.longitude,
       radius: query.radius,
@@ -295,7 +292,6 @@ export class ProfessionalsService {
 
     return {
       data: data.map(({ user, category, ...professional }) => ({
-        id: professional.id,
         referenceId: professional.referenceId,
         userReferenceId: user.referenceId,
         firstName: user.firstName,
@@ -320,7 +316,7 @@ export class ProfessionalsService {
     query: GetProfessionalsListQueryDTO,
   ): Promise<IDownloadResponse> {
     const filters = {
-      categoryId: query.categoryId,
+      categoryReferenceId: query.categoryReferenceId,
       latitude: query.latitude,
       longitude: query.longitude,
       radius: query.radius,
@@ -355,19 +351,10 @@ export class ProfessionalsService {
       query.latitude,
       query.longitude,
       query.radius,
-      query.categoryId,
+      query.categoryReferenceId,
       !this.canSeeAllProfessionals(viewer),
     );
     return this.presentListForViewer(result, viewer);
-  }
-
-  async getProfessionalById(
-    id: number,
-    viewer: IUserDataOnJwt,
-  ): Promise<ProfessionalDetailResponseDTO> {
-    const result = await this.professionalsDb.findById(id);
-    await this.assertProfessionalVisible(result, viewer);
-    return this.presentForViewer(result, viewer, true);
   }
 
   async getMyProfessionalProfile(
@@ -387,19 +374,6 @@ export class ProfessionalsService {
     return this.presentForViewer(result, viewer, true);
   }
 
-  async updateProfessional(
-    id: number,
-    dto: UpdateProfessionalRequestDTO,
-    userId: number,
-  ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
-    if (professional.userId !== userId) {
-      throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
-    }
-    const result = await this.professionalsDb.update(id, dto);
-    return this.presentFull(result);
-  }
-
   async updateProfessionalByReference(
     referenceId: string,
     dto: UpdateProfessionalRequestDTO,
@@ -410,16 +384,34 @@ export class ProfessionalsService {
     if (professional.userId !== userId) {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
-    const result = await this.professionalsDb.update(professional.id, dto);
+    const result = await this.professionalsDb.update(
+      professional.id,
+      await this.toUpdateInput(dto),
+    );
     return this.presentFull(result);
   }
 
+  /** El cliente manda la categoría por `referenceId`; la tabla guarda el id interno. */
+  private async toUpdateInput(
+    dto: UpdateProfessionalRequestDTO,
+  ): Promise<Prisma.ProfessionalsUpdateInput> {
+    const { categoryReferenceId, ...data } = dto;
+    if (!categoryReferenceId) return data;
+    const categoryId =
+      await this.professionalsDb.findCategoryIdByReferenceId(
+        categoryReferenceId,
+      );
+    return { ...data, category: { connect: { id: categoryId } } };
+  }
+
   async updateAvailability(
-    id: number,
+    referenceId: string,
     isAvailable: boolean,
     userId: number,
   ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     if (professional.userId !== userId) {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
@@ -428,11 +420,13 @@ export class ProfessionalsService {
   }
 
   async updateLocation(
-    id: number,
+    referenceId: string,
     dto: UpdateProfessionalLocationRequestDTO,
     userId: number,
   ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     if (professional.userId !== userId) {
       throw new ForbiddenException(t('professionals.UNAUTHORIZED_UPDATE'));
     }
@@ -448,11 +442,13 @@ export class ProfessionalsService {
   }
 
   async getProfessionalServices(
-    id: number,
+    referenceId: string,
     query: GetProfessionalServicesQueryDTO,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalServicesListResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     await this.assertProfessionalVisible(professional, viewer);
     this.assertOwnerOrManager(professional, viewer);
     const result = await this.professionalsDb.findServices(
@@ -476,14 +472,14 @@ export class ProfessionalsService {
   }
 
   async getProfessionalReviews(
-    id: number,
+    referenceId: string,
     query: GetProfessionalReviewsQueryDTO,
     user: IUserDataOnJwt,
   ): Promise<ProfessionalReviewsListResponseDTO> {
-    await this.assertProfessionalVisible(
-      await this.professionalsDb.findById(id),
-      user,
-    );
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
+    await this.assertProfessionalVisible(professional, user);
     const [result, viewer] = await Promise.all([
       this.professionalsDb.findReviews(
         id,
@@ -498,13 +494,14 @@ export class ProfessionalsService {
   }
 
   async getProfessionalStats(
-    id: number,
+    referenceId: string,
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalStatsResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
     await this.assertProfessionalVisible(professional, viewer);
     this.assertOwnerOrManager(professional, viewer);
-    return this.professionalsDb.getStats(id);
+    return this.professionalsDb.getStats(professional.id);
   }
 
   async searchBySkills(
@@ -528,7 +525,7 @@ export class ProfessionalsService {
     viewer: IUserDataOnJwt,
   ): Promise<ProfessionalDetailResponseDTO[]> {
     const result = await this.professionalsDb.getTopRated(
-      query.categoryId,
+      query.categoryReferenceId,
       query.limit,
       !this.canSeeAllProfessionals(viewer),
     );
@@ -561,10 +558,10 @@ export class ProfessionalsService {
 
   /** Historial de transiciones de estado del profesional (verify, reject, suspend, reactivate), del audit-log. */
   async getStatusHistory(
-    id: number,
+    referenceId: string,
     query: GetProfessionalStatusHistoryQueryDTO,
   ): Promise<ProfessionalStatusHistoryResponseDTO> {
-    await this.professionalsDb.findById(id); // 404 si no existe
+    const id = await this.professionalsDb.findIdByReferenceId(referenceId); // 404 si no existe
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
     const { rows, total, actors, staffActors } =
@@ -581,12 +578,14 @@ export class ProfessionalsService {
   }
 
   async verifyProfessional(
-    id: number,
+    referenceId: string,
     dto: VerifyProfessionalRequestDTO,
     actor: StatusChangeActor,
     meta: RequestMeta = {},
   ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     // Máquina de estados (DEF-BE-028): solo se resuelve una verificación PENDING o se revisa una
     // REJECTED. APPROVED (ya resuelto) y SUSPENDED (la reactivación es POST :id/reactivate: verify no
     // es la vía) son transiciones inválidas.
@@ -647,12 +646,14 @@ export class ProfessionalsService {
   }
 
   async suspendProfessional(
-    id: number,
+    referenceId: string,
     reason: string,
     actor: StatusChangeActor,
     meta: RequestMeta = {},
   ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     // Máquina de estados (DEF-BE-029): solo se suspende un APPROVED. Re-suspender pisaría el
     // motivo y reenviaría la notificación; PENDING/REJECTED se resuelven con verify.
     if (professional.status !== ProfessionalStatus.APPROVED) {
@@ -700,12 +701,14 @@ export class ProfessionalsService {
    * profesional SUSPENDED).
    */
   async reactivateProfessional(
-    id: number,
+    referenceId: string,
     reason: string,
     actor: StatusChangeActor,
     meta: RequestMeta = {},
   ): Promise<ProfessionalDetailResponseDTO> {
-    const professional = await this.professionalsDb.findById(id);
+    const professional =
+      await this.professionalsDb.findProfessionalByReferenceId(referenceId);
+    const id = professional.id;
     if (professional.status !== ProfessionalStatus.SUSPENDED) {
       throw new ConflictException(
         t('professionals.INVALID_STATE_FOR_REACTIVATE'),
