@@ -705,9 +705,12 @@ export class ServicesService {
       return mapServiceRequestToResponse(accepted);
     }
 
-    const rejected = await this.db.updateServiceRequest(request.id, {
-      status: RequestStatus.REJECTED,
-    });
+    const rejectedCount = await this.db.rejectPendingServiceRequest(request.id);
+    if (rejectedCount === 0) {
+      throw new ConflictException(t('services.REQUEST_ALREADY_ANSWERED'));
+    }
+    const rejected = await this.db.findServiceRequestById(request.id);
+    if (!rejected) throw new NotFoundException(t('services.REQUEST_NOT_FOUND'));
     return mapServiceRequestToResponse(rejected);
   }
 

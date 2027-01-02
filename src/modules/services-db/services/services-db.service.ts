@@ -212,15 +212,16 @@ export class ServicesDbService {
     });
   }
 
-  async updateServiceRequest(
-    id: number,
-    data: Prisma.ServiceRequestsUpdateInput,
-  ) {
-    return this.prisma.extended.serviceRequests.update({
-      where: { id },
-      data,
-      include: serviceRefInclude,
+  /**
+   * Rechaza la oferta solo si sigue PENDING. Devuelve las filas afectadas: 0 significa que otra
+   * respuesta (por ejemplo, aceptarla) ganó la carrera.
+   */
+  async rejectPendingServiceRequest(id: number): Promise<number> {
+    const result = await this.prisma.extended.serviceRequests.updateMany({
+      where: { id, status: RequestStatus.PENDING },
+      data: { status: RequestStatus.REJECTED },
     });
+    return result.count;
   }
 
   /**
