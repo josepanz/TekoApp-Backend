@@ -1,12 +1,14 @@
-import { Category } from '@prisma/client';
+import { CategoryWithParent } from '@modules/categories-db/services/categories-db.service';
 import { CategoryDetailResponseDTO } from '../dtos/response';
 
-/** Solo lo que declara el DTO: la consulta por id también trae profesionales y servicios. */
+/**
+ * Solo lo que declara el DTO: la consulta por referenceId también trae profesionales y servicios,
+ * y ni el id interno ni el del padre salen de la API.
+ */
 export function mapCategoryDetail(
-  category: Category,
+  category: CategoryWithParent,
 ): CategoryDetailResponseDTO {
   return {
-    id: category.id,
     referenceId: category.referenceId,
     name: category.name,
     slug: category.slug,
@@ -19,8 +21,14 @@ export function mapCategoryDetail(
     requiresVerification: category.requiresVerification,
     maxBudgetOptionsPerRequest: category.maxBudgetOptionsPerRequest,
     metadata: category.metadata as Record<string, unknown> | null,
-    parentCategoryId: category.parentCategoryId,
+    parentCategoryReferenceId: category.parentCategory?.referenceId ?? null,
     createdAt: category.createdAt,
     lastChangedAt: category.lastChangedAt,
   };
+}
+
+export function mapCategoryDetails(
+  categories: CategoryWithParent[],
+): CategoryDetailResponseDTO[] {
+  return categories.map(mapCategoryDetail);
 }

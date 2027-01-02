@@ -8,6 +8,7 @@ import {
   IsString,
   MaxLength,
   Min,
+  IsUUID,
 } from 'class-validator';
 
 export class CreateProfessionalDocumentTypeRequestDTO {
@@ -39,11 +40,13 @@ export class CreateProfessionalDocumentTypeRequestDTO {
   countryId?: number;
 
   @ApiPropertyOptional({
-    description: 'null = aplica a todas las categorías de servicio',
+    description:
+      'referenceId de la categoría profesional a la que aplica (null = todas)',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
   })
   @IsOptional()
-  @IsInt()
-  professionalCategoryId?: number;
+  @IsUUID('4')
+  professionalCategoryReferenceId?: string | null;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()

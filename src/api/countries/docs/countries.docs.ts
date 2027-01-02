@@ -20,9 +20,13 @@ export function ApiGetCountriesList() {
   );
 }
 
-export function ApiGetCountryById() {
+export function ApiGetCountryByIso2() {
   return applyDecorators(
-    ApiParam({ name: 'id', description: 'ID del país', example: 1 }),
+    ApiParam({
+      name: 'iso2',
+      description: 'Código ISO 3166-1 alfa-2 del país',
+      example: 'PY',
+    }),
     ApiOperation({
       summary: 'Obtener país por ID',
       description: 'Retorna el detalle de un país por su identificador.',

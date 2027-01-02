@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserStatus } from '@prisma/client';
 
 export class EditContextUserResponseDTO {
-  @ApiProperty({ example: 1 }) id!: number;
   @ApiProperty({ example: 'aafda-213413-adfasdf' }) referenceId!: string;
   @ApiProperty({ example: 'John' }) firstName!: string;
   @ApiProperty({ example: 'Doe' }) lastName!: string;
@@ -19,7 +18,8 @@ export class EditContextUserResponseDTO {
 }
 
 export class EditContextRoleDTO {
-  @ApiProperty({ example: 1 }) id!: number;
+  @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
+  referenceId!: string;
   @ApiProperty({ example: 'admin' }) name!: string;
   @ApiPropertyOptional({ example: 'Usuario estandar' }) displayName?:
     string | null;

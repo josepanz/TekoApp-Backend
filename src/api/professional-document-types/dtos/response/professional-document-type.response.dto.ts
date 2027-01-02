@@ -20,8 +20,13 @@ export class ProfessionalDocumentTypeResponseDTO {
   @ApiPropertyOptional()
   countryId!: number | null;
 
-  @ApiPropertyOptional()
-  professionalCategoryId!: number | null;
+  @ApiProperty({
+    description: 'referenceId de la categoría profesional (null = todas)',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    nullable: true,
+    type: String,
+  })
+  professionalCategoryReferenceId!: string | null;
 
   @ApiProperty()
   isRequired!: boolean;

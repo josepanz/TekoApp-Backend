@@ -17,6 +17,7 @@
   "ONLY_PENDING_CAN_BE_UPDATED": "Solo se pueden actualizar pagos pendientes",
   "PAYMENT_METHOD_EXPIRED": "El medio de pago seleccionado está vencido",
   "PROFESSIONAL_NOT_FOUND": "Profesional no encontrado",
+  "USER_NOT_FOUND": "Usuario no encontrado",
   "PROVIDER_NOT_SUPPORTED": "Proveedor de pagos no soportado",
   "REFUND_EXCEEDS_AVAILABLE": "El monto del reembolso excede el monto disponible",
   "SERVICE_NOT_FOUND": "Servicio no encontrado",

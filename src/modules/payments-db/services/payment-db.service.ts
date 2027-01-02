@@ -28,8 +28,11 @@ import {
 // Include que trae el referenceId (UUID público) del servicio, y la propina (si existe) para
 // exponerla en detalle/listado — ver openspec/changes/0010-tips.md. Nunca filtra la PK interna
 // (Int) de ninguna relación.
+// Las partes viajan por referenceId: la API nunca expone los ids internos del pago.
 const serviceRefInclude = {
   service: { select: { referenceId: true } },
+  users: { select: { referenceId: true } },
+  professionals: { select: { referenceId: true } },
   tip: true,
 } satisfies Prisma.PaymentsInclude;
 
@@ -232,7 +235,7 @@ export class PaymentDbService {
       },
       orderBy: { createdAt: 'desc' },
       ...(take ? { take } : {}),
-      include: { users: true, professionals: true, service: true, tip: true },
+      include: serviceRefInclude,
     });
   }
 

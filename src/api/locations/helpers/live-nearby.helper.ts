@@ -1,4 +1,4 @@
-import { Professionals } from '@prisma/client';
+import { PublishableProfessional } from '@modules/professional-position-db/services/professional-position-db.service';
 import { LivePosition } from '@modules/live-position-db/interfaces/live-position.interface';
 import { NearbyProfessionalRow } from '@modules/professional-position-db/interfaces/nearby-professional-row.interface';
 import { gridCellDistanceKm } from './location-obfuscation.helper';
@@ -8,7 +8,7 @@ import { gridCellDistanceKm } from './location-obfuscation.helper';
  * la celda), orden (distancia, rating) y límite que la consulta SQL de respaldo.
  */
 export function toLiveNearbyRows(
-  professionals: Professionals[],
+  professionals: PublishableProfessional[],
   live: LivePosition[],
   query: {
     latitude: number;
@@ -25,6 +25,7 @@ export function toLiveNearbyRows(
         id: p.id,
         reference_id: p.referenceId,
         category_id: p.categoryId,
+        category_reference_id: p.category.referenceId,
         description: p.description,
         hourly_rate: String(p.hourlyRate),
         current_latitude: String(position.latitude),

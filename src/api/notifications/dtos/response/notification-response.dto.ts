@@ -10,12 +10,6 @@ export class NotificationResponseDTO {
   readonly id!: string;
 
   @ApiProperty({
-    description: 'ID del usuario destino',
-    example: '6481fc923fbc4a3a6c23e802',
-  })
-  readonly userId!: string;
-
-  @ApiProperty({
     description: 'Título de la notificación',
     example: 'Pago Recibido',
   })

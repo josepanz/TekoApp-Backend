@@ -78,7 +78,7 @@ export class LegalConsentsService {
     versionReferenceId: string,
     ipAddress: string,
     userAgent: string,
-  ): Promise<UserConsents> {
+  ): Promise<UserConsents & { legalDocumentVersion: LegalDocumentVersions }> {
     const version =
       await this.legalConsentsDb.findVersionByReferenceId(versionReferenceId);
     if (!version) {
@@ -105,13 +105,14 @@ export class LegalConsentsService {
       .update(`${userId}:${version.id}:${acceptedAt.toISOString()}`)
       .digest('hex');
 
-    return this.legalConsentsDb.createConsent({
+    const consent = await this.legalConsentsDb.createConsent({
       userId,
       legalDocumentVersionId: version.id,
       ipAddress,
       userAgent,
       acceptanceHash,
     });
+    return { ...consent, legalDocumentVersion: version };
   }
 
   async findDataConsentsHistory(userId: number): Promise<{

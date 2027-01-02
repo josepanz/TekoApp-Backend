@@ -24,6 +24,7 @@
   "ONLY_PENDING_CAN_BE_UPDATED": "Only pending payments can be updated",
   "PAYMENT_METHOD_EXPIRED": "The selected payment method is expired",
   "PROFESSIONAL_NOT_FOUND": "Professional not found",
+  "USER_NOT_FOUND": "User not found",
   "PROVIDER_NOT_SUPPORTED": "Payment provider not supported",
   "REFUND_EXCEEDS_AVAILABLE": "The refund amount exceeds the available amount",
   "SERVICE_NOT_FOUND": "Service not found",

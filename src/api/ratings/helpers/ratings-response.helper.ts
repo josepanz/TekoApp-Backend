@@ -24,6 +24,7 @@ export function isAuthor(
 }
 
 interface RawNamedUser {
+  referenceId?: string;
   firstName: string;
   lastName: string;
 }
@@ -50,7 +51,7 @@ interface RawRating {
   createdBy?: string | null;
   service?: { referenceId: string } | null;
   user?: RawNamedUser | null;
-  professional?: { user?: RawNamedUser | null } | null;
+  professional?: { referenceId?: string; user?: RawNamedUser | null } | null;
   [key: string]: unknown;
 }
 
@@ -92,11 +93,12 @@ export function mapRatingToResponse(
   // reseña anónima se oculta igual que `userId`/`professionalId` (DEF-BE-063). El motivo del
   // reporte es de moderación: solo lo ve un usuario privilegiado (H-11).
   return {
-    id: rating.id,
     referenceId: rating.referenceId,
-    userId: hideUser ? null : rating.userId,
+    userReferenceId: hideUser ? null : (rating.user?.referenceId ?? null),
     userName: hideUser ? null : fullName(rating.user),
-    professionalId: hideProfessional ? null : rating.professionalId,
+    professionalReferenceId: hideProfessional
+      ? null
+      : (rating.professional?.referenceId ?? null),
     professionalName: hideProfessional
       ? null
       : fullName(rating.professional?.user),

@@ -2,10 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 
 class AssignedRoleDTO {
   @ApiProperty({
-    example: 1,
-    description: 'ID del rol',
+    description: 'referenceId del rol',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
-  id!: number;
+  referenceId!: string;
 
   @ApiProperty({
     example: 'MerchantAdmin',
@@ -41,10 +41,10 @@ export class UserRoleAssignmentResponseDTO {
   success!: boolean;
 
   @ApiProperty({
-    example: 10,
-    description: 'ID del usuario',
+    description: 'referenceId del usuario',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
-  userId!: number;
+  userReferenceId!: string;
 
   @ApiProperty({
     example: 'user@correo.com.py',

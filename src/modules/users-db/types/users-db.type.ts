@@ -5,7 +5,13 @@ export const userDetailInclude = {
     where: { isActive: true, role: { isActive: true } },
     include: {
       role: {
-        select: { id: true, name: true, description: true, displayName: true },
+        select: {
+          id: true,
+          referenceId: true,
+          name: true,
+          description: true,
+          displayName: true,
+        },
       },
     },
   },
@@ -13,7 +19,12 @@ export const userDetailInclude = {
     where: { isActive: true, permission: { isActive: true } },
     include: {
       permission: {
-        select: { id: true, name: true, description: true, displayName: true },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          displayName: true,
+        },
       },
     },
   },

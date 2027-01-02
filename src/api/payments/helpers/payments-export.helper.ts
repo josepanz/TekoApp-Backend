@@ -3,8 +3,8 @@ import { PaymentDetailResponseDTO } from '../dtos/response';
 
 export const PAYMENTS_EXPORT_COLUMNS: IExcelColumn[] = [
   { header: 'ID', key: 'referenceId' },
-  { header: 'Usuario', key: 'userId' },
-  { header: 'Profesional', key: 'professionalId' },
+  { header: 'Usuario', key: 'userReferenceId' },
+  { header: 'Profesional', key: 'professionalReferenceId' },
   { header: 'Servicio', key: 'serviceId' },
   { header: 'Monto', key: 'amount' },
   { header: 'Comisión proveedor', key: 'fee' },
@@ -24,8 +24,8 @@ export function mapPaymentsToExportRows(
 ): Record<string, unknown>[] {
   return payments.map((payment) => ({
     referenceId: payment.referenceId,
-    userId: payment.userId,
-    professionalId: payment.professionalId,
+    userReferenceId: payment.userReferenceId,
+    professionalReferenceId: payment.professionalReferenceId,
     serviceId: payment.serviceId,
     amount: payment.amount,
     fee: payment.fee,

@@ -77,9 +77,9 @@ export function ApiGetMainCategories() {
 export function ApiGetSubcategories() {
   return applyDecorators(
     ApiParam({
-      name: 'parentId',
-      description: 'ID de la categoría padre',
-      type: Number,
+      name: 'parentReferenceId',
+      description: 'referenceId (UUID) de la categoría padre',
+      type: String,
     }),
     ApiOperation({
       summary: 'Obtener subcategorías',
@@ -110,7 +110,11 @@ export function ApiSearchCategories() {
 
 export function ApiGetCategoryById() {
   return applyDecorators(
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({
       summary: 'Obtener categoría por ID',
       description: 'Busca de forma exacta un registro por ID.',
@@ -145,7 +149,11 @@ export function ApiGetCategoryBySlug() {
 
 export function ApiGetCategoryStats() {
   return applyDecorators(
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({ summary: 'Obtener métricas y contadores de la categoría' }),
     ApiResponse({
       status: 200,
@@ -159,7 +167,11 @@ export function ApiGetCategoryStats() {
 export function ApiUpdateCategory() {
   return applyDecorators(
     ApiBearerAuth('JWT-auth'),
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({ summary: 'Actualizar categoría de forma parcial' }),
     ApiResponse({
       status: 200,
@@ -177,7 +189,11 @@ export function ApiUpdateCategory() {
 export function ApiChangeCategoryStatus() {
   return applyDecorators(
     ApiBearerAuth('JWT-auth'),
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({ summary: 'Mutar estado transaccional de una categoría' }),
     ApiResponse({
       status: 200,
@@ -191,7 +207,11 @@ export function ApiChangeCategoryStatus() {
 export function ApiToggleCategoryVisibility() {
   return applyDecorators(
     ApiBearerAuth('JWT-auth'),
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({ summary: 'Invertir bandera de visibilidad pública' }),
     ApiResponse({
       status: 200,
@@ -205,7 +225,11 @@ export function ApiToggleCategoryVisibility() {
 export function ApiDeleteCategory() {
   return applyDecorators(
     ApiBearerAuth('JWT-auth'),
-    ApiParam({ name: 'id', description: 'ID de la categoría', type: Number }),
+    ApiParam({
+      name: 'referenceId',
+      description: 'referenceId (UUID) de la categoría',
+      type: String,
+    }),
     ApiOperation({ summary: 'Eliminar físicamente una categoría' }),
     ApiResponse({ status: 204, description: 'Categoría eliminada.' }),
     ApiResponse({

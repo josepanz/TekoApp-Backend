@@ -1,5 +1,5 @@
 export interface ProfessionalFilters {
-  categoryId?: number;
+  categoryReferenceId?: string;
   latitude?: number;
   longitude?: number;
   radius?: number;

@@ -9,12 +9,16 @@ import {
   IsString,
   Min,
   MaxLength,
+  IsUUID,
 } from 'class-validator';
 
 export class CreateMaterialCatalogItemRequestDTO {
-  @ApiProperty({ description: 'Categoría de servicio a la que aplica' })
-  @IsInt()
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
+  })
+  @IsUUID('4')
+  categoryReferenceId!: string;
 
   @ApiPropertyOptional({
     description: 'País — omitir para que aplique a todos los países',

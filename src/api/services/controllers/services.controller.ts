@@ -96,7 +96,7 @@ export class ServicesController {
       query.latitude,
       query.longitude,
       query.radius,
-      query.categoryId,
+      query.categoryReferenceId,
       req.user,
     );
   }

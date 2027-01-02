@@ -7,7 +7,20 @@ import { MAX_UNPAGED_LIST_ROWS } from '@common/dtos/pagination.dto';
 // en las respuestas de solicitudes sin filtrar el `id` interno (Int).
 const serviceRefInclude = {
   service: { select: { referenceId: true } },
+  professional: { select: { referenceId: true } },
 } satisfies Prisma.ServiceRequestsInclude;
+
+// Relaciones con las que se arma la respuesta de un servicio: partes y categoría por referenceId.
+const serviceResponseInclude = {
+  users: true,
+  professional: { include: { user: true } },
+  category: true,
+} satisfies Prisma.ServicesInclude;
+
+// Ofertas del servicio con el referenceId del profesional que oferta.
+const serviceRequestsWithProfessional = {
+  include: { professional: { select: { referenceId: true } } },
+} satisfies Prisma.Services$requestsArgs;
 
 @Injectable()
 export class ServicesDbService {
@@ -15,14 +28,17 @@ export class ServicesDbService {
 
   // ─── Category ───────────────────────────────────────────────────────────────
 
-  async findCategoryById(id: number) {
-    return this.prisma.extended.category.findUnique({ where: { id } });
+  async findCategoryByReferenceId(referenceId: string) {
+    return this.prisma.extended.category.findUnique({ where: { referenceId } });
   }
 
   // ─── Services ───────────────────────────────────────────────────────────────
 
   async createService(data: Prisma.ServicesUncheckedCreateInput) {
-    return this.prisma.extended.services.create({ data });
+    return this.prisma.extended.services.create({
+      data,
+      include: serviceResponseInclude,
+    });
   }
 
   async findManyWithCount(
@@ -33,11 +49,7 @@ export class ServicesDbService {
     return Promise.all([
       this.prisma.extended.services.findMany({
         where,
-        include: {
-          users: true,
-          professional: { include: { user: true } },
-          category: true,
-        },
+        include: serviceResponseInclude,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -60,10 +72,8 @@ export class ServicesDbService {
     return this.prisma.extended.services.findUnique({
       where: { id },
       include: {
-        users: true,
-        professional: true,
-        category: true,
-        requests: true,
+        ...serviceResponseInclude,
+        requests: serviceRequestsWithProfessional,
       },
     });
   }
@@ -80,7 +90,7 @@ export class ServicesDbService {
         // `.user`, rompiendo cualquier consumidor que confíe en el DTO documentado.
         professional: { include: { user: true } },
         category: true,
-        requests: true,
+        requests: serviceRequestsWithProfessional,
       },
     });
   }
@@ -89,6 +99,7 @@ export class ServicesDbService {
     return this.prisma.extended.services.update({
       where: { id },
       data: data,
+      include: serviceResponseInclude,
     });
   }
 
@@ -113,11 +124,7 @@ export class ServicesDbService {
   async findMyServices(where: Prisma.ServicesWhereInput) {
     return this.prisma.extended.services.findMany({
       where,
-      include: {
-        users: true,
-        professional: { include: { user: true } },
-        category: true,
-      },
+      include: serviceResponseInclude,
       orderBy: { createdAt: 'desc' },
       take: MAX_UNPAGED_LIST_ROWS,
     });
@@ -191,7 +198,7 @@ export class ServicesDbService {
             },
           },
         },
-        ...serviceRefInclude,
+        service: { select: { referenceId: true } },
       },
       orderBy: { createdAt: 'desc' },
     });

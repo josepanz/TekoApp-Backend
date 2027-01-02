@@ -19,9 +19,11 @@ export class AiDisclosureResponseDTO {
 
   @ApiPropertyOptional({
     description:
-      'Usuario que declaró el uso de IA. Solo en el listado de auditoría.',
+      'referenceId del usuario que declaró el uso de IA. Solo en el listado de auditoría.',
+    type: String,
+    nullable: true,
   })
-  declaredByUserId?: number | null;
+  declaredByUserReferenceId?: string | null;
 
   @ApiPropertyOptional()
   note!: string | null;

@@ -5,8 +5,11 @@ export class MaterialCatalogItemResponseDTO {
   @ApiProperty({ description: 'referenceId (UUID) público' })
   referenceId!: string;
 
-  @ApiProperty()
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  categoryReferenceId!: string;
 
   @ApiPropertyOptional({ description: 'País — null si aplica a todos' })
   countryId!: number | null;

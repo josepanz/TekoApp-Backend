@@ -9,6 +9,7 @@ export interface NearbyProfessionalRow {
   id: number;
   reference_id: string;
   category_id: number;
+  category_reference_id: string;
   description: string;
   hourly_rate: string;
   current_latitude: string;

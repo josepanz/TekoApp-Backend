@@ -526,10 +526,10 @@ export class UsersDBService {
         });
       }
 
-      if (dto.roleIds !== undefined) {
+      if (dto.roleReferenceIds !== undefined) {
         await this.userRolesDBService.replaceUserRoles(
           user.id,
-          dto.roleIds,
+          dto.roleReferenceIds,
           operatorReferenceId,
           tx as unknown as Prisma.TransactionClient,
         );

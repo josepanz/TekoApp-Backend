@@ -41,6 +41,37 @@ export class RolesDBService {
     return await this.prisma.extended.roles.findUnique({ where: { id } });
   }
 
+  /** Id interno del rol por su `referenceId`; 404 si no existe. */
+  async findIdByReferenceId(referenceId: string): Promise<number> {
+    const role = await this.prisma.extended.roles.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+    if (!role)
+      throw new NotFoundException(
+        t('roles-permission.ROLE_ID_NOT_FOUND', { id: referenceId }),
+      );
+    return role.id;
+  }
+
+  /** Ids internos de roles activos por `referenceId`; 404 si alguno no existe o está inactivo. */
+  async findActiveIdsByReferenceIds(referenceIds: string[]): Promise<number[]> {
+    const roles = await this.prisma.extended.roles.findMany({
+      where: { referenceId: { in: referenceIds }, isActive: true },
+      select: { id: true, referenceId: true },
+    });
+    const missing = referenceIds.filter(
+      (ref) => !roles.some((role) => role.referenceId === ref),
+    );
+    if (missing.length > 0)
+      throw new NotFoundException(
+        t('roles-permission.ROLES_NOT_FOUND_OR_INACTIVE', {
+          invalidRoles: missing.join(', '),
+        }),
+      );
+    return roles.map((role) => role.id);
+  }
+
   async findByName(name: string): Promise<Roles | null> {
     return await this.prisma.extended.roles.findUnique({ where: { name } });
   }

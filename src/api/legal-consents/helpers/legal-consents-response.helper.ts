@@ -1,16 +1,22 @@
 import {
   ContentConsentGrants,
+  DataRetentionPolicies,
   LegalDocumentVersions,
   UserConsents,
   Users,
 } from '@prisma/client';
+import { UserConsentResponseDTO } from '../dtos/response/user-consent.response.dto';
+import { ContentConsentGrantResponseDTO } from '../dtos/response/content-consent-grant.response.dto';
+import { DataConsentsHistoryResponseDTO } from '../dtos/response/data-consents-history.response.dto';
+import { RetentionPolicyResponseDTO } from '../dtos/response/retention-policy.response.dto';
 import { UserConsentAuditResponseDTO } from '../dtos/response/user-consent-audit.response.dto';
 import { LegalDocumentVersionResponseDTO } from '../dtos/response/legal-document-version.response.dto';
 import { ContentConsentGrantAuditResponseDTO } from '../dtos/response/content-consent-grant-audit.response.dto';
 
 type UserSummary = Pick<Users, 'referenceId' | 'firstName' | 'lastName'>;
 
-function mapVersionToResponse(
+/** Versión de documento legal: sale su `referenceId`, nunca la PK. */
+export function mapVersionToResponse(
   version: LegalDocumentVersions,
 ): LegalDocumentVersionResponseDTO {
   return {
@@ -21,6 +27,59 @@ function mapVersionToResponse(
     contentUrl: version.contentUrl,
     publishedAt: version.publishedAt,
     isActive: version.isActive,
+  };
+}
+
+export function mapVersionsToResponse(
+  versions: LegalDocumentVersions[],
+): LegalDocumentVersionResponseDTO[] {
+  return versions.map(mapVersionToResponse);
+}
+
+/** Aceptación propia: sin PK ni ids internos de usuario o versión. */
+export function mapUserConsentToResponse(
+  consent: UserConsents & { legalDocumentVersion: LegalDocumentVersions },
+): UserConsentResponseDTO {
+  return {
+    referenceId: consent.referenceId,
+    acceptedAt: consent.acceptedAt,
+    legalDocumentVersion: mapVersionToResponse(consent.legalDocumentVersion),
+  };
+}
+
+export function mapContentConsentGrantToResponse(
+  grant: ContentConsentGrants,
+): ContentConsentGrantResponseDTO {
+  return {
+    referenceId: grant.referenceId,
+    contentType: grant.contentType,
+    contentReferenceId: grant.contentReferenceId,
+    usageScope: grant.usageScope,
+    grantedAt: grant.grantedAt,
+    revokedAt: grant.revokedAt,
+  };
+}
+
+export function mapDataConsentsHistoryToResponse(history: {
+  consents: (UserConsents & { legalDocumentVersion: LegalDocumentVersions })[];
+  contentGrants: ContentConsentGrants[];
+}): DataConsentsHistoryResponseDTO {
+  return {
+    consents: history.consents.map(mapUserConsentToResponse),
+    contentGrants: history.contentGrants.map(mapContentConsentGrantToResponse),
+  };
+}
+
+export function mapRetentionPolicyToResponse(
+  policy: DataRetentionPolicies,
+): RetentionPolicyResponseDTO {
+  return {
+    referenceId: policy.referenceId,
+    countryId: policy.countryId,
+    contentType: policy.contentType,
+    retentionDays: policy.retentionDays,
+    allowsUserDeletion: policy.allowsUserDeletion,
+    requiresLegalHold: policy.requiresLegalHold,
   };
 }
 

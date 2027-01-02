@@ -2,9 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RequestStatus } from '@prisma/client';
 
 export class ServiceRequestProfessionalUserResponseDTO {
-  @ApiProperty({ example: 7 })
-  id!: number;
-
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   referenceId!: string;
 
@@ -16,9 +13,6 @@ export class ServiceRequestProfessionalUserResponseDTO {
 }
 
 export class ServiceRequestProfessionalResponseDTO {
-  @ApiProperty({ example: 2 })
-  id!: number;
-
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   referenceId!: string;
 
@@ -31,21 +25,17 @@ export class ServiceRequestProfessionalResponseDTO {
 }
 
 export class ServiceRequestDetailResponseDTO {
-  @ApiProperty({
-    example: 42,
-    description:
-      'ID interno secuencial — solo para ordenamiento, nunca para consultar/rutear',
-  })
-  id!: number;
-
   @ApiProperty({ example: 'b72c6323-ec6f-5fg6-a725-837725285111' })
   referenceId!: string;
 
   @ApiProperty({ example: 'a63b5212-db5e-4ef5-9614-726614174000' })
   serviceId!: string;
 
-  @ApiProperty({ example: 2 })
-  professionalId!: number;
+  @ApiProperty({
+    description: 'referenceId del profesional que oferta',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  professionalReferenceId!: string;
 
   @ApiProperty({ enum: RequestStatus, example: RequestStatus.PENDING })
   status!: RequestStatus;

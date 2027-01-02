@@ -14,7 +14,7 @@ export class LanguagesDbService {
     });
   }
 
-  async findById(id: number): Promise<Language | null> {
-    return this.prisma.extended.language.findUnique({ where: { id } });
+  async findByCode(code: string): Promise<Language | null> {
+    return this.prisma.extended.language.findUnique({ where: { code } });
   }
 }

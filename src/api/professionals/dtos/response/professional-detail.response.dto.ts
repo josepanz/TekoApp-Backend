@@ -43,8 +43,8 @@ export class UserSummaryResponseDTO {
 }
 
 export class CategorySummaryResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
+  @ApiProperty({ example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e' })
+  referenceId!: string;
 
   @ApiProperty({ example: 'Plomería' })
   name!: string;
@@ -60,14 +60,8 @@ export class CategorySummaryResponseDTO {
 }
 
 export class ProfessionalDetailResponseDTO {
-  @ApiProperty({ example: 1 })
-  id!: number;
-
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   referenceId!: string;
-
-  @ApiProperty({ example: 2 })
-  categoryId!: number;
 
   @ApiProperty({ example: 'Plomero con 10 años de experiencia' })
   description!: string;

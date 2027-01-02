@@ -7,9 +7,19 @@ import {
 } from '../dtos/response';
 
 /**
- * Mapea un pago crudo de Prisma a su DTO: `id`/`referenceId` del pago se exponen ambos tal cual.
- * `serviceId` sigue siendo el referenceId (UUID) del servicio pagado — nunca la PK interna — esto
- * es independiente del id/referenceId del propio pago. `tip` (si el include lo trajo) se mapea a
+ * Quita de una fila cruda la PK y toda FK numérica (`*Id`): la API solo expone `referenceId`.
+ */
+function dropInternalIds(row: Record<string, unknown>): void {
+  delete row.id;
+  for (const [key, value] of Object.entries(row)) {
+    if (key.endsWith('Id') && typeof value === 'number') delete row[key];
+  }
+}
+
+/**
+ * Mapea un pago crudo de Prisma a su DTO: del pago sale solo su `referenceId`, y las partes por el
+ * suyo (`userReferenceId`, `professionalReferenceId`). `serviceId` sigue siendo el referenceId
+ * (UUID) del servicio pagado — nunca la PK interna. `tip` (si el include lo trajo) se mapea a
  * su propio DTO — nunca se expone la fila cruda de `Tips` (PK interna, `userId`/`professionalId`
  * redundantes con el propio pago). `professionalNetAmount` se calcula acá (D-03, ver
  * `professional-net-amount.helper.ts`) — la columna de Prisma nunca se escribe, así que si no se
@@ -28,11 +38,18 @@ export function mapPaymentToResponse(payment: {
   totalAmount?: unknown;
   refundDetails?: unknown;
   service?: { referenceId: string } | null;
+  users?: { referenceId: string } | null;
+  professionals?: { referenceId: string } | null;
   tip?: Tips | null;
   [key: string]: unknown;
 }): PaymentDetailResponseDTO {
   const rest: Record<string, unknown> = { ...payment };
   delete rest.service;
+  delete rest.users;
+  delete rest.professionals;
+  dropInternalIds(rest);
+  rest.userReferenceId = payment.users?.referenceId ?? null;
+  rest.professionalReferenceId = payment.professionals?.referenceId ?? null;
   // Datos internos de la pasarela: no se exponen (solo gatewayProvider).
   delete rest.gatewayOperationNumber;
   delete rest.gatewaySessionId;
@@ -61,11 +78,13 @@ export function mapPaymentsToResponse(
   return payments.map((p) => mapPaymentToResponse(p));
 }
 
-/** Mapea un método de pago crudo a su DTO: `id`/`referenceId` se exponen ambos tal cual. */
+/** Mapea un método de pago crudo a su DTO: sale su `referenceId`, nunca la PK ni el `userId`. */
 export function mapPaymentMethodToResponse(method: {
   id: number;
   referenceId: string;
   [key: string]: unknown;
 }): PaymentMethodDetailResponseDTO {
-  return method as unknown as PaymentMethodDetailResponseDTO;
+  const rest: Record<string, unknown> = { ...method };
+  dropInternalIds(rest);
+  return rest as unknown as PaymentMethodDetailResponseDTO;
 }

@@ -23,6 +23,7 @@ interface RawServiceRequest {
   id: number;
   referenceId: string;
   professionalId: number;
+  professional?: { referenceId: string } | null;
   status: RequestStatus;
   proposedPrice?: DecimalLike | null;
   proposedHours?: DecimalLike | null;
@@ -66,6 +67,7 @@ export interface RawService {
   } | null;
   category?: {
     id: number;
+    referenceId: string;
     name: string;
     slug: string;
     icon?: string | null;
@@ -103,7 +105,6 @@ function mapUserSummary(
   withContact: boolean,
 ): ServiceUserSummaryResponseDTO {
   const summary: ServiceUserSummaryResponseDTO = {
-    id: user.id,
     referenceId: user.referenceId,
     firstName: user.firstName,
     lastName: user.lastName,
@@ -142,10 +143,9 @@ function mapRequest(
   serviceReferenceId: string,
 ): ServiceRequestDetailResponseDTO {
   return {
-    id: request.id,
     referenceId: request.referenceId,
     serviceId: serviceReferenceId,
-    professionalId: request.professionalId,
+    professionalReferenceId: request.professional?.referenceId ?? '',
     status: request.status,
     proposedPrice: toNumberOrNull(request.proposedPrice),
     proposedHours: toNumberOrNull(request.proposedHours),
@@ -155,9 +155,9 @@ function mapRequest(
 }
 
 /**
- * Servicio con lista cerrada de campos. `id` (Int) y `referenceId` (UUID) se exponen ambos: `id` es
- * solo para ordenamiento, `referenceId` es la clave pública real. La fila `Users` nunca viaja
- * entera (documento, estado, `lastLogin`, auditoría, etc.).
+ * Servicio con lista cerrada de campos. Solo viajan `referenceId` (UUID): el del servicio y los de
+ * sus partes y categoría; nunca los ids internos. La fila `Users` nunca viaja entera (documento,
+ * estado, `lastLogin`, auditoría, etc.).
  */
 export function mapServiceToResponse(
   service: RawService,
@@ -180,11 +180,10 @@ export function mapServiceToResponse(
 
   const response: Omit<ServiceDetailResponseDTO, 'users'> &
     Partial<Pick<ServiceDetailResponseDTO, 'users'>> = {
-    id: service.id,
     referenceId: service.referenceId,
-    userId: service.userId,
-    professionalId: service.professionalId ?? null,
-    categoryId: service.categoryId,
+    userReferenceId: service.users?.referenceId ?? '',
+    professionalReferenceId: service.professional?.referenceId ?? null,
+    categoryReferenceId: service.category?.referenceId ?? '',
     serviceTypeId: service.serviceTypeId,
     title: service.title,
     description: service.description,
@@ -215,7 +214,6 @@ export function mapServiceToResponse(
   if (service.professional !== undefined) {
     response.professional = service.professional
       ? {
-          id: service.professional.id,
           referenceId: service.professional.referenceId,
           user: mapUserSummary(service.professional.user, isFull),
         }
@@ -224,7 +222,7 @@ export function mapServiceToResponse(
   if (service.category !== undefined) {
     response.category = service.category
       ? {
-          id: service.category.id,
+          referenceId: service.category.referenceId,
           name: service.category.name,
           slug: service.category.slug,
           icon: service.category.icon ?? null,
@@ -247,32 +245,56 @@ export function mapServicesToResponse(
   return services.map((s) => mapServiceToResponse(s, view));
 }
 
-/**
- * Mapea una solicitud de servicio cruda a su DTO. `id`/`referenceId` de la solicitud se exponen
- * ambos tal cual. `serviceId` sigue siendo el referenceId (UUID) del servicio padre — nunca la PK
- * interna — esto es independiente del id/referenceId de la propia solicitud.
- */
-export function mapServiceRequestToResponse(request: {
+interface RawServiceRequestRow {
   id: number;
   referenceId: string;
   serviceId: number;
+  status: RequestStatus;
+  proposedPrice?: DecimalLike | null;
+  proposedHours?: DecimalLike | null;
+  message?: string | null;
+  createdAt: Date;
   service?: { referenceId: string } | null;
+  professional?: {
+    referenceId: string;
+    user?: { referenceId: string; firstName: string; lastName: string } | null;
+  } | null;
   [key: string]: unknown;
-}): ServiceRequestDetailResponseDTO {
-  const rest: Record<string, unknown> = { ...request };
-  delete rest.service;
-  rest.serviceId = request.service?.referenceId ?? '';
-  return rest as unknown as ServiceRequestDetailResponseDTO;
+}
+
+/**
+ * Mapea una solicitud (oferta) cruda a su DTO con lista cerrada de campos: la propia oferta, el
+ * servicio padre (`serviceId` es su referenceId) y el profesional que oferta salen por
+ * `referenceId`, nunca por la PK interna.
+ */
+export function mapServiceRequestToResponse(
+  request: RawServiceRequestRow,
+): ServiceRequestDetailResponseDTO {
+  const response: ServiceRequestDetailResponseDTO = {
+    referenceId: request.referenceId,
+    serviceId: request.service?.referenceId ?? '',
+    professionalReferenceId: request.professional?.referenceId ?? '',
+    status: request.status,
+    proposedPrice: toNumberOrNull(request.proposedPrice),
+    proposedHours: toNumberOrNull(request.proposedHours),
+    message: request.message ?? null,
+    createdAt: request.createdAt,
+  };
+  if (request.professional?.user) {
+    response.professional = {
+      referenceId: request.professional.referenceId,
+      user: {
+        referenceId: request.professional.user.referenceId,
+        firstName: request.professional.user.firstName,
+        lastName: request.professional.user.lastName,
+      },
+    };
+  }
+  return response;
 }
 
 export function mapServiceRequestsToResponse(
-  requests: {
-    id: number;
-    referenceId: string;
-    serviceId: number;
-    service?: { referenceId: string } | null;
-    [key: string]: unknown;
-  }[],
+  requests: RawServiceRequestRow[],
 ): ServiceRequestDetailResponseDTO[] {
   return requests.map((r) => mapServiceRequestToResponse(r));
 }

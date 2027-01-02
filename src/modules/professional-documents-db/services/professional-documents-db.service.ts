@@ -1,3 +1,7 @@
+import {
+  DocumentTypeWithCategory,
+  documentTypeWithCategoryInclude,
+} from '@modules/professional-document-types-db/services/professional-document-types-db.service';
 import { Injectable } from '@nestjs/common';
 import {
   DocumentCategory,
@@ -12,21 +16,17 @@ import {
   PaginationResponseDTO,
 } from '@common/dtos/pagination.dto';
 
-const documentTypeInclude = { professionalDocumentType: true } as const;
+const documentTypeInclude = {
+  professionalDocumentType: { include: documentTypeWithCategoryInclude },
+} as const;
 
 const adminQueueInclude = {
-  professionalDocumentType: true,
+  professionalDocumentType: { include: documentTypeWithCategoryInclude },
   professional: { include: { user: true } },
 } as const;
 
 export type ProfessionalDocumentWithType = ProfessionalDocuments & {
-  professionalDocumentType: NonNullable<
-    Awaited<
-      ReturnType<
-        PrismaDatasource['extended']['professionalDocumentTypes']['findUnique']
-      >
-    >
-  >;
+  professionalDocumentType: DocumentTypeWithCategory;
 };
 
 export type ProfessionalDocumentForAdminQueue = ProfessionalDocumentWithType & {

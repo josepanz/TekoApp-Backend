@@ -9,6 +9,7 @@ import {
   Min,
   Max,
   IsDateString,
+  IsUUID,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -23,9 +24,12 @@ export class CreateServiceRequestDTO {
   @IsNotEmpty()
   description!: string;
 
-  @ApiProperty({ description: 'ID de la categoría del servicio (Int)' })
-  @IsInt()
-  categoryId!: number;
+  @ApiProperty({
+    description: 'referenceId de la categoría',
+    example: '8b0f5c1e-2a3d-4f6b-9c7e-1d2a3b4c5d6e',
+  })
+  @IsUUID('4')
+  categoryReferenceId!: string;
 
   @ApiProperty({ description: 'ID del tipo de servicio (Int)' })
   @IsInt()

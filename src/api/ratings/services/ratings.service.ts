@@ -256,10 +256,30 @@ export class RatingsService {
     return mapRatingToResponse(rating, viewer);
   }
 
+  /** Id interno del usuario por su `referenceId`; 404 si no existe. */
+  private async resolveUserId(userReferenceId: string): Promise<number> {
+    const found = await this.db.findUserByReferenceId(userReferenceId);
+    if (!found) throw new NotFoundException(t('ratings.CLIENT_NOT_FOUND'));
+    return found.id;
+  }
+
+  /** Id interno del profesional por su `referenceId`; 404 si no existe. */
+  private async resolveProfessionalId(
+    professionalReferenceId: string,
+  ): Promise<number> {
+    const found = await this.db.findProfessionalByReferenceId(
+      professionalReferenceId,
+    );
+    if (!found)
+      throw new NotFoundException(t('ratings.PROFESSIONAL_NOT_FOUND'));
+    return found.id;
+  }
+
   async findByUser(
-    userId: number,
+    userReferenceId: string,
     user: IUserDataOnJwt,
   ): Promise<RatingDetailResponseDTO[]> {
+    const userId = await this.resolveUserId(userReferenceId);
     const [ratings, viewer] = await Promise.all([
       this.db.findByUser(userId),
       this.buildViewerContext(user),
@@ -280,9 +300,10 @@ export class RatingsService {
 
   /** Agregados de un usuario por id: solo el propio usuario o el staff de auditoría. */
   async getUserRatingStatsAsViewer(
-    userId: number,
+    userReferenceId: string,
     user: IUserDataOnJwt,
   ): Promise<UserRatingStatsResponseDTO> {
+    const userId = await this.resolveUserId(userReferenceId);
     const viewer = await this.buildViewerContext(user);
     if (!viewer.isPrivileged && viewer.userId !== userId) {
       throw new ForbiddenException(t('ratings.UNAUTHORIZED_STATS'));
@@ -291,9 +312,12 @@ export class RatingsService {
   }
 
   async findByProfessional(
-    professionalId: number,
+    professionalReferenceId: string,
     user: IUserDataOnJwt,
   ): Promise<RatingDetailResponseDTO[]> {
+    const professionalId = await this.resolveProfessionalId(
+      professionalReferenceId,
+    );
     const [ratings, viewer] = await Promise.all([
       this.db.findByProfessional(professionalId),
       this.buildViewerContext(user),
@@ -305,9 +329,12 @@ export class RatingsService {
   // (`ratings-db.service.ts`) — no hay nada que enmascarar, pero igual se resuelve el viewer real
   // para no depender de que ese filtro nunca cambie.
   async findClientRatings(
-    professionalId: number,
+    professionalReferenceId: string,
     user: IUserDataOnJwt,
   ): Promise<RatingDetailResponseDTO[]> {
+    const professionalId = await this.resolveProfessionalId(
+      professionalReferenceId,
+    );
     const [ratings, viewer] = await Promise.all([
       this.db.findClientRatings(professionalId),
       this.buildViewerContext(user),
@@ -445,8 +472,11 @@ export class RatingsService {
   }
 
   async getAverageRating(
-    professionalId: number,
+    professionalReferenceId: string,
   ): Promise<ProfessionalRatingStatsResponseDTO> {
+    const professionalId = await this.resolveProfessionalId(
+      professionalReferenceId,
+    );
     const [aggregate, ratings] =
       await this.db.getAggregateAndRatings(professionalId);
 

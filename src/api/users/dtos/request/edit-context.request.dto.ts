@@ -4,10 +4,10 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
-  IsNumber,
   IsOptional,
   IsString,
   ValidateNested,
+  IsUUID,
 } from 'class-validator';
 import { UserStatus } from '@prisma/client';
 
@@ -64,11 +64,15 @@ export class UpdateEditContextRequestDTO {
   @Type(() => EditContextUserDTO)
   user?: EditContextUserDTO;
 
-  @ApiPropertyOptional({ type: [Number], example: [1, 2] })
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'referenceId de los roles a asignar (hoy se admite uno solo)',
+    example: ['a1b2c3d4-e5f6-7890-abcd-ef1234567890'],
+  })
   @IsOptional()
   @IsArray()
-  @IsNumber({}, { each: true })
-  roleIds?: number[];
+  @IsUUID('4', { each: true })
+  roleReferenceIds?: string[];
 
   @ApiPropertyOptional({ type: EditContextAccessDTO })
   @IsOptional()

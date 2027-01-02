@@ -52,7 +52,12 @@ export class ProfessionalsDbService {
   constructor(private readonly prisma: PrismaDatasource) {}
 
   async create(
-    dto: Prisma.ProfessionalsUncheckedCreateInput,
+    dto: Omit<
+      Prisma.ProfessionalsUncheckedCreateInput,
+      'categoryId' | 'userId'
+    > & {
+      categoryReferenceId: string;
+    },
     userId: number,
   ): Promise<ProfessionalWithRelations> {
     const user = await this.prisma.extended.users.findUnique({
@@ -66,15 +71,14 @@ export class ProfessionalsDbService {
     if (existing)
       throw new ConflictException(t('professionals.USER_ALREADY_PROFESSIONAL'));
 
-    const category = await this.prisma.extended.category.findUnique({
-      where: { id: dto.categoryId },
-    });
-    if (!category)
-      throw new BadRequestException(t('professionals.CATEGORY_DOES_NOT_EXIST'));
+    const { categoryReferenceId, ...data } = dto;
+    const categoryId =
+      await this.findCategoryIdByReferenceId(categoryReferenceId);
 
     return this.prisma.extended.professionals.create({
       data: {
-        ...dto,
+        ...data,
+        categoryId,
         userId,
         status: ProfessionalStatus.PENDING,
         isAvailable: false,
@@ -84,12 +88,35 @@ export class ProfessionalsDbService {
     });
   }
 
+  /** Id interno de la categoría pública; 400 si el `referenceId` no existe. */
+  async findCategoryIdByReferenceId(referenceId: string): Promise<number> {
+    const category = await this.prisma.extended.category.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+    if (!category)
+      throw new BadRequestException(t('professionals.CATEGORY_DOES_NOT_EXIST'));
+    return category.id;
+  }
+
+  /** Id interno del profesional por su `referenceId`; 404 si no existe. */
+  async findIdByReferenceId(referenceId: string): Promise<number> {
+    const professional = await this.prisma.extended.professionals.findUnique({
+      where: { referenceId },
+      select: { id: true },
+    });
+    if (!professional)
+      throw new NotFoundException(t('professionals.NOT_FOUND'));
+    return professional.id;
+  }
+
   private buildListWhere(
     filters: ProfessionalFilters,
   ): Prisma.ProfessionalsWhereInput {
     const where: Prisma.ProfessionalsWhereInput = { isActive: true };
 
-    if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.categoryReferenceId)
+      where.category = { referenceId: filters.categoryReferenceId };
     if (filters.onlyApproved) where.status = ProfessionalStatus.APPROVED;
     if (filters.isAvailable !== undefined)
       where.isAvailable = filters.isAvailable;
@@ -139,7 +166,7 @@ export class ProfessionalsDbService {
         include: professionalWithRelationsInclude,
         defaultOrderByField: 'averageRating',
         fieldMapping: {
-          categoryId: '',
+          categoryReferenceId: '',
           isAvailable: '',
           minRating: '',
           maxPrice: '',
@@ -207,7 +234,7 @@ export class ProfessionalsDbService {
     latitude: number,
     longitude: number,
     radius = 10,
-    categoryId?: number,
+    categoryReferenceId?: string,
     onlyApproved = false,
   ): Promise<ProfessionalWithRelations[]> {
     const box = gridAlignedRadiusBox(latitude, longitude, radius);
@@ -219,7 +246,8 @@ export class ProfessionalsDbService {
       currentLatitude: box.latitude,
       currentLongitude: box.longitude,
     };
-    if (categoryId) where.categoryId = categoryId;
+    if (categoryReferenceId)
+      where.category = { referenceId: categoryReferenceId };
 
     return this.prisma.extended.professionals.findMany({
       where,
@@ -481,7 +509,7 @@ export class ProfessionalsDbService {
   }
 
   async getTopRated(
-    categoryId?: number,
+    categoryReferenceId?: string,
     limit = 10,
     onlyApproved = false,
   ): Promise<ProfessionalWithRelations[]> {
@@ -490,7 +518,8 @@ export class ProfessionalsDbService {
       averageRating: { gt: 0 },
       ...(onlyApproved && { status: ProfessionalStatus.APPROVED }),
     };
-    if (categoryId) where.categoryId = categoryId;
+    if (categoryReferenceId)
+      where.category = { referenceId: categoryReferenceId };
 
     return this.prisma.extended.professionals.findMany({
       where,

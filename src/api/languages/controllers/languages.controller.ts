@@ -5,7 +5,7 @@ import { LanguageIdParamDTO } from '../dtos/request';
 import { LanguageResponseDTO } from '../dtos/response';
 import {
   ApiGetLanguagesList,
-  ApiGetLanguageById,
+  ApiGetLanguageByCode,
 } from '../docs/languages.docs';
 
 // Catálogo de referencia de solo lectura (mismo criterio de guards que countries/service-types:
@@ -21,11 +21,11 @@ export class LanguagesController {
     return this.languagesService.findAll();
   }
 
-  @Get(':id')
-  @ApiGetLanguageById()
+  @Get(':code')
+  @ApiGetLanguageByCode()
   async findOne(
     @Param() param: LanguageIdParamDTO,
   ): Promise<LanguageResponseDTO> {
-    return this.languagesService.findOne(param.id);
+    return this.languagesService.findOne(param.code);
   }
 }

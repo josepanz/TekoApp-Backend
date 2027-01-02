@@ -41,6 +41,11 @@ import {
   ApiUpsertRetentionPolicy,
 } from '../docs/legal-consents.docs';
 
+import {
+  mapRetentionPolicyToResponse,
+  mapVersionToResponse,
+  mapVersionsToResponse,
+} from '../helpers/legal-consents-response.helper';
 @ApiTags('Consentimiento legal (staff)')
 @Controller('admin/legal')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -53,7 +58,9 @@ export class AdminLegalConsentsController {
   async getDocumentVersions(
     @Query() query: GetLegalDocumentVersionsQueryDTO,
   ): Promise<LegalDocumentVersionResponseDTO[]> {
-    return this.legalConsentsService.findDocumentVersions(query);
+    return mapVersionsToResponse(
+      await this.legalConsentsService.findDocumentVersions(query),
+    );
   }
 
   @Post('document-versions')
@@ -63,9 +70,11 @@ export class AdminLegalConsentsController {
     @Body() dto: CreateLegalDocumentVersionRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<LegalDocumentVersionResponseDTO> {
-    return this.legalConsentsService.createDocumentVersion(
-      dto,
-      req.user.referenceId,
+    return mapVersionToResponse(
+      await this.legalConsentsService.createDocumentVersion(
+        dto,
+        req.user.referenceId,
+      ),
     );
   }
 
@@ -77,10 +86,12 @@ export class AdminLegalConsentsController {
     @Body() dto: UpdateLegalDocumentVersionRequestDTO,
     @Request() req: { user: IUserDataOnJwt },
   ): Promise<LegalDocumentVersionResponseDTO> {
-    return this.legalConsentsService.updateDocumentVersion(
-      param.referenceId,
-      dto,
-      req.user.referenceId,
+    return mapVersionToResponse(
+      await this.legalConsentsService.updateDocumentVersion(
+        param.referenceId,
+        dto,
+        req.user.referenceId,
+      ),
     );
   }
 
@@ -88,7 +99,9 @@ export class AdminLegalConsentsController {
   @Permissions(PERMISSIONS.LEGAL.CONFIG_MANAGE, PERMISSIONS.ADMIN.ALL)
   @ApiGetRetentionPolicies()
   async getRetentionPolicies(): Promise<RetentionPolicyResponseDTO[]> {
-    return this.legalConsentsService.findRetentionPolicies();
+    return (await this.legalConsentsService.findRetentionPolicies()).map(
+      mapRetentionPolicyToResponse,
+    );
   }
 
   @Patch('retention-policies')
@@ -97,7 +110,9 @@ export class AdminLegalConsentsController {
   async upsertRetentionPolicy(
     @Body() dto: UpsertRetentionPolicyRequestDTO,
   ): Promise<RetentionPolicyResponseDTO> {
-    return this.legalConsentsService.upsertRetentionPolicy(dto);
+    return mapRetentionPolicyToResponse(
+      await this.legalConsentsService.upsertRetentionPolicy(dto),
+    );
   }
 
   @Get('consents')

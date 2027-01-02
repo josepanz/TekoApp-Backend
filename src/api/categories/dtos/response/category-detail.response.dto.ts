@@ -2,9 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CategoryStatus } from '@prisma/client';
 
 export class CategoryDetailResponseDTO {
-  @ApiProperty({ description: 'ID de la categoría', example: 1 })
-  id!: number;
-
   @ApiProperty({
     description: 'referenceId (UUID) público de la categoría',
     example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
@@ -84,11 +81,12 @@ export class CategoryDetailResponseDTO {
   metadata!: Record<string, unknown> | null;
 
   @ApiPropertyOptional({
-    description: 'ID de la categoría padre (null si es raíz)',
+    description: 'referenceId de la categoría padre (null si es raíz)',
     example: null,
     nullable: true,
+    type: String,
   })
-  parentCategoryId!: number | null;
+  parentCategoryReferenceId!: string | null;
 
   @ApiProperty({ description: 'Fecha de creación' })
   createdAt!: Date;

@@ -232,6 +232,24 @@ export class PermissionsDBService {
     return await this.softDelete(id, deletedBy, reason);
   }
 
+  /** Permisos activos por su `name` único; 404 si alguno no existe o está inactivo. */
+  async validatePermissionsByName(names: string[]): Promise<Permissions[]> {
+    const permissions = await this.prisma.extended.permissions.findMany({
+      where: { name: { in: names }, isActive: true },
+    });
+    const missing = names.filter(
+      (name) => !permissions.some((permission) => permission.name === name),
+    );
+    if (missing.length > 0) {
+      throw new NotFoundException(
+        t('roles-permission.PERMISSIONS_NOT_FOUND_OR_INACTIVE', {
+          missingIds: missing.join(', '),
+        }),
+      );
+    }
+    return permissions;
+  }
+
   async validatePermissions(permissionIds: number[]): Promise<Permissions[]> {
     const permissions = await this.findByIds(permissionIds);
 

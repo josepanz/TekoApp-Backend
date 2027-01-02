@@ -104,12 +104,6 @@ export class UsersApiService {
     };
   }
 
-  async findOne(id: number): Promise<UserDetailResponseDTO> {
-    const user = await this.usersService.findUserByIdWithDetail(id);
-
-    return this.resolveAvatarUrl(UserHelper.mapUserToDetailResponse(user));
-  }
-
   async findOneByReference(
     referenceId: string,
   ): Promise<UserDetailResponseDTO> {
@@ -133,7 +127,7 @@ export class UsersApiService {
     const assignedRoles: EditContextRoleDTO[] = availableRoles
       .filter((r) => assignedRoleIds.includes(r.id))
       .map((r) => ({
-        id: r.id,
+        referenceId: r.referenceId,
         name: r.name,
         displayName: r.displayName,
         description: r.description,
@@ -142,7 +136,7 @@ export class UsersApiService {
     const unassignedRoles: EditContextRoleDTO[] = availableRoles
       .filter((r) => !assignedRoleIds.includes(r.id))
       .map((r) => ({
-        id: r.id,
+        referenceId: r.referenceId,
         name: r.name,
         displayName: r.displayName,
         description: r.description,
@@ -150,7 +144,6 @@ export class UsersApiService {
 
     return {
       user: {
-        id: user.id,
         referenceId: user.referenceId,
         firstName: user.firstName,
         lastName: user.lastName,
@@ -184,35 +177,6 @@ export class UsersApiService {
       operatorUser.referenceId,
     );
     return { message: t('users.UPDATED') };
-  }
-
-  async update(
-    id: number,
-    dto: UpdateUserRequestDTO,
-    updatedBy: string,
-  ): Promise<UserResponseDTO> {
-    if (dto.email) {
-      const current = await this.usersService.findUserById(id);
-      await this.assertNewEmailAllowed(current.email, dto.email);
-    }
-    const user = await this.usersService.updateUser(
-      id,
-      {
-        email: dto.email,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        documentNumber: dto.documentNumber,
-        phoneNumber: dto.phoneNumber,
-        avatarKey: dto.avatarKey,
-        isEmployee: dto.isEmployee,
-        isLdap: dto.isLdap,
-        status: dto.status,
-        changedReason: dto.changedReason,
-      },
-      updatedBy,
-    );
-
-    return this.resolveAvatarUrl(UserHelper.mapUserToResponse(user));
   }
 
   async updateByReference(
@@ -253,10 +217,11 @@ export class UsersApiService {
   }
 
   async block(
-    id: number,
+    referenceId: string,
     dto: BlockUserRequestDTO,
     updatedBy: string,
   ): Promise<UserResponseDTO> {
+    const { id } = await this.usersService.findUserByReferenceId(referenceId);
     const user = await this.usersService.updateUser(
       id,
       {
@@ -270,10 +235,11 @@ export class UsersApiService {
   }
 
   async unblock(
-    id: number,
+    referenceId: string,
     dto: UnblockUserRequestDTO,
     updatedBy: string,
   ): Promise<UserResponseDTO> {
+    const { id } = await this.usersService.findUserByReferenceId(referenceId);
     const user = await this.usersService.updateUser(
       id,
       {

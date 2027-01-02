@@ -9,7 +9,6 @@ export class NotificationDbHelper {
   static mapToResponse(doc: NotificationDocument): NotificationResponseDTO {
     return {
       id: doc._id.toString(),
-      userId: String(doc.userId),
       title: doc.title,
       message: doc.message,
       type: doc.type,

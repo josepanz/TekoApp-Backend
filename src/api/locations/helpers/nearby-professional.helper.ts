@@ -24,9 +24,8 @@ export function mapNearbyProfessionalRow(
     now,
   );
   return {
-    id: row.id,
     referenceId: row.reference_id,
-    categoryId: row.category_id,
+    categoryReferenceId: row.category_reference_id,
     description: row.description,
     hourlyRate: Number(row.hourly_rate),
     latitude: approx.latitude,

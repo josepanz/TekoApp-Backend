@@ -36,6 +36,11 @@ interface RequestWithUser {
   headers: Record<string, string | string[] | undefined>;
 }
 
+import {
+  mapDataConsentsHistoryToResponse,
+  mapUserConsentToResponse,
+  mapVersionsToResponse,
+} from '../helpers/legal-consents-response.helper';
 @ApiTags('Consentimiento legal')
 @Controller()
 @UseGuards(JwtAuthGuard)
@@ -47,7 +52,9 @@ export class LegalConsentsController {
   async getPending(
     @Request() req: RequestWithUser,
   ): Promise<LegalDocumentVersionResponseDTO[]> {
-    return this.legalConsentsService.findPendingForUser(req.user.id);
+    return mapVersionsToResponse(
+      await this.legalConsentsService.findPendingForUser(req.user.id),
+    );
   }
 
   @Post('legal/consents/:versionReferenceId/accept')
@@ -63,12 +70,14 @@ export class LegalConsentsController {
       ? (userAgentRaw[0] ?? 'unknown')
       : userAgentRaw;
 
-    return this.legalConsentsService.acceptVersion(
-      req.user.id,
-      param.versionReferenceId,
-      ipAddress,
-      userAgent,
-    ) as unknown as Promise<UserConsentResponseDTO>;
+    return mapUserConsentToResponse(
+      await this.legalConsentsService.acceptVersion(
+        req.user.id,
+        param.versionReferenceId,
+        ipAddress,
+        userAgent,
+      ),
+    );
   }
 
   @Get('users/me/data-consents')
@@ -76,7 +85,9 @@ export class LegalConsentsController {
   async getMyDataConsents(
     @Request() req: RequestWithUser,
   ): Promise<DataConsentsHistoryResponseDTO> {
-    return this.legalConsentsService.findDataConsentsHistory(req.user.id);
+    return mapDataConsentsHistoryToResponse(
+      await this.legalConsentsService.findDataConsentsHistory(req.user.id),
+    );
   }
 
   @Delete('users/me/content/:contentReferenceId/consent')

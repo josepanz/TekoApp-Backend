@@ -19,7 +19,10 @@ import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { PaginationQueryDTO } from '@common/dtos/pagination.dto';
 import { PaginatedResponse } from '@common/dtos/response-with-pagination.dto';
 import { CategoriesService } from '../services/categories.service';
-import { mapCategoryDetail } from '../helpers/category-detail.helper';
+import {
+  mapCategoryDetail,
+  mapCategoryDetails,
+} from '../helpers/category-detail.helper';
 import { CreateCategoryDto } from '../dtos/request/create-category.dto';
 import { UpdateCategoryDto } from '../dtos/request/update-category.dto';
 import {
@@ -48,9 +51,9 @@ export class AdminCategoriesController {
   async create(
     @Body() createCategoryDto: CreateCategoryDto,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.create(
-      createCategoryDto,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(
+      await this.categoriesService.create(createCategoryDto),
+    );
   }
 
   @Get('all')
@@ -60,13 +63,14 @@ export class AdminCategoriesController {
   async findAllWithRelations(
     @Query() query: PaginationQueryDTO,
   ): Promise<PaginatedResponse<CategoryDetailResponseDTO>> {
-    return this.categoriesService.findAllWithRelations(
+    const result = await this.categoriesService.findAllWithRelations(
       query.page,
       query.pageSize,
-    ) as unknown as Promise<PaginatedResponse<CategoryDetailResponseDTO>>;
+    );
+    return { ...result, data: mapCategoryDetails(result.data) };
   }
 
-  @Get(':id')
+  @Get(':referenceId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
   @ApiOperation({
@@ -77,10 +81,12 @@ export class AdminCategoriesController {
   async findOne(
     @Param() param: CategoryIdParamDTO,
   ): Promise<CategoryDetailResponseDTO> {
-    return mapCategoryDetail(await this.categoriesService.findOne(param.id));
+    return mapCategoryDetail(
+      await this.categoriesService.findOne(param.referenceId),
+    );
   }
 
-  @Patch(':id')
+  @Patch(':referenceId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
   @ApiUpdateCategory()
@@ -88,13 +94,12 @@ export class AdminCategoriesController {
     @Param() param: CategoryIdParamDTO,
     @Body() updateCategoryDto: UpdateCategoryDto,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.update(
-      param.id,
-      updateCategoryDto,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(
+      await this.categoriesService.update(param.referenceId, updateCategoryDto),
+    );
   }
 
-  @Patch(':id/status')
+  @Patch(':referenceId/status')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
   @ApiChangeCategoryStatus()
@@ -102,30 +107,32 @@ export class AdminCategoriesController {
     @Param() param: CategoryIdParamDTO,
     @Query() query: ChangeCategoryStatusQueryDTO,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.changeStatus(
-      param.id,
-      query.status,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(
+      await this.categoriesService.changeStatus(
+        param.referenceId,
+        query.status,
+      ),
+    );
   }
 
-  @Patch(':id/toggle-visibility')
+  @Patch(':referenceId/toggle-visibility')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
   @ApiToggleCategoryVisibility()
   async toggleVisibility(
     @Param() param: CategoryIdParamDTO,
   ): Promise<CategoryDetailResponseDTO> {
-    return this.categoriesService.toggleVisibility(
-      param.id,
-    ) as unknown as Promise<CategoryDetailResponseDTO>;
+    return mapCategoryDetail(
+      await this.categoriesService.toggleVisibility(param.referenceId),
+    );
   }
 
-  @Delete(':id')
+  @Delete(':referenceId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions(PERMISSIONS.CATEGORIES.MANAGE, PERMISSIONS.ADMIN.ALL)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiDeleteCategory()
   async remove(@Param() param: CategoryIdParamDTO): Promise<void> {
-    return this.categoriesService.remove(param.id);
+    return this.categoriesService.remove(param.referenceId);
   }
 }

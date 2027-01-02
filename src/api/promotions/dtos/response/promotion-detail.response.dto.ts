@@ -60,9 +60,6 @@ export class PromotionDetailResponseDTO {
   })
   allowedUserTypes!: string[];
 
-  @ApiProperty({ example: [1, 2, 3], isArray: true, type: Number })
-  specificUserIds!: number[];
-
   @ApiProperty({
     example: ['plomeria'],
     isArray: true,
@@ -91,9 +88,6 @@ export class PromotionDetailResponseDTO {
 
   @ApiProperty({ example: false, description: 'Derivado de allowedUserTypes' })
   isProfessionalOnly!: boolean;
-
-  @ApiPropertyOptional({ example: 5 })
-  createdById?: number | null;
 
   @ApiProperty()
   createdAt!: Date;
