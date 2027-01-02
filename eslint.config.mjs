@@ -46,4 +46,22 @@ export default tseslint.config(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+  {
+    // Código de la app (los e2e pueden armar SQL de inspección con nombres de tabla).
+    files: ['src/**/*.ts'],
+    rules: {
+      // SQL crudo solo con las plantillas parametrizadas `$queryRaw`/`$executeRaw`.
+      'no-restricted-properties': [
+        'error',
+        {
+          property: '$queryRawUnsafe',
+          message: 'Usar $queryRaw con plantilla (parámetros enlazados).',
+        },
+        {
+          property: '$executeRawUnsafe',
+          message: 'Usar $executeRaw con plantilla (parámetros enlazados).',
+        },
+      ],
+    },
+  },
 );

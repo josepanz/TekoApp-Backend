@@ -421,3 +421,33 @@ Anonimato en todas las respuestas, doble calificación, IDOR en el alta, ciclo d
 | Datos de prueba | Usuarios, servicios y pagos creados por API en cada corrida (`registerUser`, `createApprovedPro`, `completedService`); sin datos reales ni secretos. |
 | Resultado esperado | agregados (average, top-professionals, stats) responden 200 sin identidades y con listas vacías para quien no tiene datos |
 | Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `agregados (average, top-professionals, stats) responden 200 sin identidades y con listas vacías para quien no tiene datos` |
+
+### CP-BE-RAT-025 — cada usuario reporta una calificación una sola vez (409) y el motivo del reporte solo lo ve moderación
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-RAT-025 |
+| Título | cada usuario reporta una calificación una sola vez (409) y el motivo del reporte solo lo ve moderación |
+| Tipo / Nivel | e2e |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2, hallazgo H-11; S2-API3 |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`). Usuarios y datos se crean por API en cada corrida. |
+| Pasos | 1. Un tercero reporta una calificación (201).<br>2. El mismo usuario la reporta otra vez.<br>3. Otro usuario la reporta.<br>4. Se lee la calificación como tercero, como autor y como admin. |
+| Datos de prueba | Motivo con sufijo único por corrida |
+| Resultado esperado | 1: 201 con `reportReason` null. 2: 409 `RATING_ALREADY_REPORTED`. 3: 201. Dos filas en `rating_reports` con reporteros distintos. Tercero y autor ven `isReported` true y `reportReason` null; admin ve el último motivo. La respuesta no trae `checksum`, `changeSignature` ni `lastChangedBy`. |
+| Automatizado en | `test/e2e-real/ratings-tips-disputas.e2e-real-spec.ts` — `cada usuario reporta una calificación una sola vez (409) y el motivo del reporte solo lo ve moderación` |
+
+### CP-BE-RAT-026 — registra el reporte a nombre de quien reporta, limita los reportes diarios y oculta el motivo fuera de moderación
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-RAT-026 |
+| Título | registra el reporte a nombre de quien reporta, limita los reportes diarios y oculta el motivo fuera de moderación |
+| Tipo / Nivel | unitaria |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2, hallazgos H-11 y H-12; S2-API3 |
+| Precondiciones | Ninguna (mocks) |
+| Pasos | Ejecutar `pnpm test` sobre los specs indicados |
+| Datos de prueba | Reportes con el contador en 0 y en el límite; error de clave única simulado |
+| Resultado esperado | El reporte se guarda con el id de quien reporta en una transacción; 409 ante el duplicado; 429 al alcanzar `RATING_REPORT_DAILY_LIMIT`; el mapper devuelve solo los campos declarados, `reportReason` solo a un usuario privilegiado y `serviceId` en null en una reseña anónima vista por un tercero. |
+| Automatizado en | `src/api/ratings/services/ratings.service.spec.ts` — `reportRating`; `src/api/ratings/helpers/ratings-response.helper.spec.ts`; `src/modules/ratings-db/services/ratings-db.service.spec.ts` — `report`, `countReportsBySince` |

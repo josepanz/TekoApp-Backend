@@ -259,7 +259,7 @@ describe('ProfessionalsDbService', () => {
       );
     });
 
-    it('debe aplicar filtro geográfico de bounding box cuando se proveen coordenadas y radio', async () => {
+    it('debe aplicar el filtro geográfico con bordes alineados a la grilla de ofuscación', async () => {
       // Arrange
       const paginatedResult = {
         data: [],
@@ -278,14 +278,8 @@ describe('ProfessionalsDbService', () => {
         query,
         expect.objectContaining({
           where: expect.objectContaining({
-            currentLatitude: expect.objectContaining({
-              gte: expect.any(Number) as unknown,
-              lte: expect.any(Number) as unknown,
-            }) as unknown,
-            currentLongitude: expect.objectContaining({
-              gte: expect.any(Number) as unknown,
-              lte: expect.any(Number) as unknown,
-            }) as unknown,
+            currentLatitude: { gte: -25.326, lt: -25.234 },
+            currentLongitude: { gte: -57.68, lt: -57.58 },
           }) as unknown,
         }),
       );

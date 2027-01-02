@@ -95,7 +95,7 @@ async function up(): Promise<void> {
     http200('http://localhost:59000/minio/health/live'),
   );
   await waitFor('MailHog', () =>
-    http200('http://localhost:58025/api/v2/messages'),
+    http200('http://localhost:18025/api/v2/messages'),
   );
   await waitFor('guardian', () => http200(`${GUARDIAN_URL}/health/ready`), 240_000);
   await provisionGuardian();

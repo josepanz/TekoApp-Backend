@@ -9,6 +9,7 @@ import {
   VerificationStatus,
 } from '@prisma/client';
 import { FindNearbyQueryDTO } from '@/api/locations/dtos/request/find-nearby-query.dto';
+import { OBFUSCATION_GRID_DEG } from '@/api/locations/helpers/location-obfuscation.helper';
 import { NearbyProfessionalRow } from '../interfaces/nearby-professional-row.interface';
 
 @Injectable()
@@ -213,15 +214,24 @@ export class ProfessionalPositionDbService {
     // falla en Postgres real (42803, DEF-BE-018 -> 500). El argumento de `acos` se acota a [-1, 1]
     // porque el error de punto flotante en puntos coincidentes lo deja en 1.0000000000000002 y
     // `acos` revienta con "input is out of range".
+    // La distancia se mide hasta el centro de la celda de la grilla de ofuscación (no hasta la
+    // posición exacta): filtrar y ordenar así no revela nada dentro de la celda. La constante
+    // viaja como literal porque sale de nuestro propio código.
+    const grid = Prisma.raw(String(OBFUSCATION_GRID_DEG));
     return this.prisma.extended.$queryRaw<NearbyProfessionalRow[]>`
       SELECT * FROM (
         SELECT *, (
           6371 * acos(LEAST(1, GREATEST(-1,
-            cos(radians(${latitude})) * cos(radians(current_latitude)) * cos(radians(current_longitude) - radians(${longitude})) +
-            sin(radians(${latitude})) * sin(radians(current_latitude))
+            cos(radians(${latitude})) * cos(radians(cell_latitude)) * cos(radians(cell_longitude) - radians(${longitude})) +
+            sin(radians(${latitude})) * sin(radians(cell_latitude))
           )))
         ) AS distance
-        FROM professionals
+        FROM (
+          SELECT *,
+            ((floor(current_latitude / ${grid}) + 0.5) * ${grid})::float8 AS cell_latitude,
+            ((floor(current_longitude / ${grid}) + 0.5) * ${grid})::float8 AS cell_longitude
+          FROM professionals
+        ) AS cells
         WHERE current_latitude IS NOT NULL
           AND current_longitude IS NOT NULL
           AND status = ${approvedStatus}

@@ -14,5 +14,7 @@
   "SERVICE_NOT_COMPLETED": "Solo se puede calificar un servicio completado",
   "SERVICE_NOT_FOUND": "Servicio no encontrado",
   "UNAUTHORIZED_DELETE": "No puedes eliminar esta calificación",
-  "UNAUTHORIZED_EDIT": "No puedes editar esta calificación"
+  "UNAUTHORIZED_EDIT": "No puedes editar esta calificación",
+  "ALREADY_REPORTED": "Ya reportaste esta calificación",
+  "REPORT_LIMIT_REACHED": "Alcanzaste el límite de reportes por hoy, probá de nuevo más tarde"
 }

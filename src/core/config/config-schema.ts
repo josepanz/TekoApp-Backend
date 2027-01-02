@@ -75,6 +75,19 @@ export const configSchema = Joi.object({
     )
     .allow('')
     .optional(),
+  // Claves anteriores (separadas por coma): descifran mientras se recifra con la vigente.
+  MFA_ENCRYPTION_KEYS_PREVIOUS: Joi.string()
+    .custom((value: string, helpers) =>
+      value
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean)
+        .every((key) => Buffer.from(key, 'base64').length === 32)
+        ? value
+        : helpers.error('any.invalid'),
+    )
+    .allow('')
+    .optional(),
 
   // Captcha de las rutas públicas de cuenta (ver modules/captcha).
   CAPTCHA_MODE: Joi.string().valid('off', 'shadow', 'enforce').default('off'),
@@ -165,9 +178,21 @@ export const configSchema = Joi.object({
     .integer()
     .min(1)
     .default(60),
+  USER_GLOBAL_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(300),
+  USER_GLOBAL_RATE_LIMIT_WINDOW_MINUTES: Joi.number()
+    .integer()
+    .min(1)
+    .default(15),
+  ADMIN_EXPORT_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(10),
+  ADMIN_EXPORT_RATE_LIMIT_WINDOW_MINUTES: Joi.number()
+    .integer()
+    .min(1)
+    .default(60),
+  // Reportes de calificaciones por usuario en 24 h.
+  RATING_REPORT_DAILY_LIMIT: Joi.number().integer().min(1).default(10),
   GATEWAY_CALLBACK_IP_LIMIT: Joi.number().integer().min(1).default(60),
   GATEWAY_CALLBACK_REF_LIMIT: Joi.number().integer().min(1).default(10),
-  // Swagger y Compodoc. Sin valor: apagados en production, prendidos en el resto.
+  // Swagger y Compodoc. Sin valor: prendidos solo con NODE_ENV local o test.
   SWAGGER_ENABLED: Joi.boolean().optional(),
   // Tope de tamaño por contexto de subida, en MB (ver common/uploads/upload-limits.ts).
   UPLOAD_MAX_MB_AVATAR: Joi.number().min(1).max(9).default(3),

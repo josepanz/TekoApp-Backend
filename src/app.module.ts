@@ -17,6 +17,8 @@ import { RateLimitConfig } from '@core/config/rate-limit.config';
 import { ObservabilityModule } from '@/modules/observability/observability.module';
 import { ApiModule } from '@/api/api.module';
 import { HealthModule } from './modules/health/health.module';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { UserGlobalRateLimitInterceptor } from '@common/interceptors/user-global-rate-limit.interceptor';
 
 @Module({
   imports: [
@@ -29,7 +31,10 @@ import { HealthModule } from './modules/health/health.module';
     ObservabilityModule,
   ],
   controllers: [],
-  providers: [ObservabilityInterceptor],
+  providers: [
+    ObservabilityInterceptor,
+    { provide: APP_INTERCEPTOR, useClass: UserGlobalRateLimitInterceptor },
+  ],
 })
 export class AppModule implements NestModule {
   constructor(private readonly configService: ConfigService) {}

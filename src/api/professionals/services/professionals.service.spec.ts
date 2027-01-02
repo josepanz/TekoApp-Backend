@@ -5,13 +5,17 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { ProfessionalsService } from './professionals.service';
+import { mapProfessionalToResponse } from '../helpers/professional-response.helper';
 import { ProfessionalsDbService } from '@modules/professionals-db/services/professionals-db.service';
 import { ProfessionalPositionDbService } from '@modules/professional-position-db/services/professional-position-db.service';
 import { LivePositionDbService } from '@modules/live-position-db/services/live-position-db.service';
 import { LocationHistoryDbService } from '@modules/location-history-db/services/location-history-db.service';
 import { ReportService } from '@modules/report/services/report.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
+import { UploadsService } from '@api/uploads/services/uploads.service';
+import { ConfigService } from '@nestjs/config';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 
 const mockCreate = jest.fn();
@@ -34,16 +38,90 @@ const mockGenerate = jest.fn();
 const mockHasActiveServiceWith = jest.fn();
 const mockNotificationsCreate = jest.fn();
 
+const mockGetPresignedUrl = jest.fn();
+const SECRET = 'secreto-de-prueba';
+
 const mockProfessional = {
   id: 1,
   referenceId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   userId: 10,
   categoryId: 2,
+  description: 'Plomero',
+  hourlyRate: 50000,
+  fixedRate: null,
+  skills: ['plomería'],
+  certifications: [],
+  yearsOfExperience: 5,
   isAvailable: true,
+  isOnline: false,
   status: 'APPROVED',
   isActive: true,
   verificationStatus: 'VERIFIED',
+  requiredDocumentsVerified: true,
+  currentLatitude: -25.2637,
+  currentLongitude: -57.5759,
+  lastLocationUpdate: null,
+  totalServices: 3,
+  averageRating: 4.5,
+  totalRatings: 2,
+  createdAt: new Date('2026-12-01T00:00:00Z'),
+  checksum: 'interno',
+  createdBy: 'sistema',
+  user: {
+    id: 10,
+    referenceId: 'user-ref-10',
+    firstName: 'Ana',
+    lastName: 'Gómez',
+    email: 'ana@example.com',
+    phoneNumber: '+595981111111',
+    documentNumber: 'DOC-998877',
+    status: 'ACTIVE',
+    lastLogin: new Date('2026-12-01T00:00:00Z'),
+    shareContactInfo: true,
+    avatarKey: null as string | null,
+  },
+  category: {
+    id: 2,
+    name: 'Plomería',
+    slug: 'plomeria',
+    icon: null,
+    color: null,
+    status: 'ACTIVE',
+  },
 };
+
+/** Respuesta esperada para el propio profesional / gestión (contacto y ubicación exacta). */
+function fullView(p: unknown = mockProfessional) {
+  return mapProfessionalToResponse(p as never, {
+    includeContact: true,
+    includeAccountState: true,
+    exactLocation: true,
+    obfuscationSecret: SECRET,
+    avatarUrl: null,
+  });
+}
+
+/** Cliente con un servicio en curso: contacto (si se comparte) y ubicación exacta, sin estado de cuenta. */
+function linkedView(p: unknown = mockProfessional) {
+  return mapProfessionalToResponse(p as never, {
+    includeContact: true,
+    includeAccountState: false,
+    exactLocation: true,
+    obfuscationSecret: SECRET,
+    avatarUrl: null,
+  });
+}
+
+/** Respuesta esperada para un tercero sin vínculo (sin contacto, ubicación aproximada). */
+function publicView(p: unknown = mockProfessional) {
+  return mapProfessionalToResponse(p as never, {
+    includeContact: false,
+    includeAccountState: false,
+    exactLocation: false,
+    obfuscationSecret: SECRET,
+    avatarUrl: null,
+  });
+}
 
 function fakeUser(
   overrides: { id?: number; referenceId?: string; permissions?: string[] } = {},
@@ -111,13 +189,25 @@ describe('ProfessionalsService', () => {
           provide: NotificationsService,
           useValue: { create: mockNotificationsCreate },
         },
+        {
+          provide: UploadsService,
+          useValue: { getPresignedUrl: mockGetPresignedUrl },
+        },
+        {
+          provide: ConfigService,
+          useValue: { get: () => SECRET },
+        },
       ],
     }).compile();
 
     service = module.get<ProfessionalsService>(ProfessionalsService);
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    mockHasActiveServiceWith.mockReset();
+    mockGetPresignedUrl.mockReset();
+  });
 
   describe('registerProfessional', () => {
     it('debe retornar el profesional creado desde la base de datos', async () => {
@@ -130,7 +220,7 @@ describe('ProfessionalsService', () => {
 
       // Assert
       expect(mockCreate).toHaveBeenCalledWith(dto, 10);
-      expect(result).toEqual(mockProfessional);
+      expect(result).toEqual(fullView());
     });
   });
 
@@ -159,7 +249,10 @@ describe('ProfessionalsService', () => {
         }),
         query,
       );
-      expect(result).toEqual(mockResult);
+      expect(result).toEqual({
+        data: [publicView()],
+        pagination: { total: 1 },
+      });
     });
 
     it('debe pasar el filtro search tal cual (W-03)', async () => {
@@ -258,7 +351,7 @@ describe('ProfessionalsService', () => {
         query.categoryId,
         true,
       );
-      expect(result).toEqual([mockProfessional]);
+      expect(result).toEqual([publicView()]);
     });
   });
 
@@ -272,7 +365,121 @@ describe('ProfessionalsService', () => {
 
       // Assert
       expect(mockFindById).toHaveBeenCalledWith(1);
-      expect(result).toEqual(mockProfessional);
+      expect(result).toEqual(publicView());
+    });
+  });
+
+  describe('campos de respuesta (S2-API3, H-02)', () => {
+    it('a un tercero no le devuelve contacto, documento, ids internos ni la ubicación exacta', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue({
+        ...mockProfessional,
+        user: {
+          ...mockProfessional.user,
+          avatarKey: 'avatars/user-ref-10/a.jpg',
+        },
+      });
+      mockHasActiveServiceWith.mockResolvedValue(false);
+      mockGetPresignedUrl.mockResolvedValue('https://s3/firmada');
+
+      // Act
+      const result = await service.getProfessionalById(1, fakeUser({ id: 2 }));
+      const json = JSON.stringify(result);
+
+      // Assert
+      expect(Object.keys(result.user).sort()).toEqual(
+        ['avatarUrl', 'firstName', 'lastName', 'referenceId'].sort(),
+      );
+      expect(result.user.avatarUrl).toBe('https://s3/firmada');
+      expect(result).not.toHaveProperty('userId');
+      expect(result).not.toHaveProperty('isActive');
+      expect(result).not.toHaveProperty('changedReason');
+      expect(result.isLocationApproximate).toBe(true);
+      expect(result.currentLatitude).not.toBe(mockProfessional.currentLatitude);
+      for (const secret of [
+        'ana@example.com',
+        '+595981111111',
+        'DOC-998877',
+        'lastLogin',
+        'checksum',
+        'avatars/',
+      ]) {
+        expect(json).not.toContain(secret);
+      }
+    });
+
+    it('a un cliente con servicio en curso le da la ubicación exacta, pero sin contacto si el profesional no lo comparte', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue({
+        ...mockProfessional,
+        user: { ...mockProfessional.user, shareContactInfo: false },
+      });
+      mockHasActiveServiceWith.mockResolvedValue(true);
+
+      // Act
+      const result = await service.getProfessionalById(
+        1,
+        fakeUser({ id: 2, referenceId: 'cliente-vinculado' }),
+      );
+
+      // Assert
+      expect(result.isLocationApproximate).toBe(false);
+      expect(result.currentLatitude).toBe(mockProfessional.currentLatitude);
+      expect(result.user).not.toHaveProperty('email');
+      expect(result.user).not.toHaveProperty('phoneNumber');
+    });
+
+    it('el propio profesional ve su contacto y su ubicación exacta sin consultar vínculos', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act
+      const result = await service.getProfessionalById(1, fakeUser({ id: 10 }));
+
+      // Assert
+      expect(result.user.email).toBe('ana@example.com');
+      expect(result.isLocationApproximate).toBe(false);
+      expect(mockHasActiveServiceWith).not.toHaveBeenCalled();
+    });
+
+    it('los listados nunca traen contacto de terceros ni consultan vínculos por ítem; admin ve la ubicación exacta', async () => {
+      // Arrange
+      mockFindMany.mockResolvedValue({
+        data: [mockProfessional],
+        pagination: {},
+      });
+      mockGetTopRated.mockResolvedValue([mockProfessional]);
+
+      // Act
+      const asClient = await service.getProfessionals(
+        {} as never,
+        fakeUser({ id: 2 }),
+      );
+      const asAdmin = await service.getTopRatedProfessionals(
+        {} as never,
+        fakeUser({ id: 3, permissions: [PERMISSIONS.ADMIN.ALL] }),
+      );
+
+      // Assert
+      expect(asClient.data[0].user).not.toHaveProperty('email');
+      expect(asClient.data[0].isLocationApproximate).toBe(true);
+      expect(asAdmin[0].isLocationApproximate).toBe(false);
+      expect(mockHasActiveServiceWith).not.toHaveBeenCalled();
+    });
+
+    it('si firmar la URL del avatar falla, responde igual con avatarUrl null', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue({
+        ...mockProfessional,
+        user: { ...mockProfessional.user, avatarKey: 'avatars/x.jpg' },
+      });
+      mockGetPresignedUrl.mockRejectedValue(new Error('S3 caído'));
+
+      // Act
+      const result = await service.getProfessionalById(1, fakeUser({ id: 10 }));
+
+      // Assert
+      expect(result.user.avatarUrl).toBeNull();
     });
   });
 
@@ -291,7 +498,7 @@ describe('ProfessionalsService', () => {
       expect(mockFindProfessionalByReferenceId).toHaveBeenCalledWith(
         'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
       );
-      expect(result).toEqual(mockProfessional);
+      expect(result).toEqual(publicView());
     });
   });
 
@@ -315,7 +522,7 @@ describe('ProfessionalsService', () => {
         'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
       );
       expect(mockUpdate).toHaveBeenCalledWith(1, dto);
-      expect(result).toEqual(updatedProfessional);
+      expect(result).toEqual(fullView(updatedProfessional));
     });
 
     it('debe lanzar ForbiddenException cuando el userId no coincide con el dueño del perfil', async () => {
@@ -348,7 +555,7 @@ describe('ProfessionalsService', () => {
 
       // Assert
       expect(mockFindByUserId).toHaveBeenCalledWith(10);
-      expect(result).toEqual(mockProfessional);
+      expect(result).toEqual(fullView());
     });
   });
 
@@ -366,7 +573,7 @@ describe('ProfessionalsService', () => {
       // Assert
       expect(mockFindById).toHaveBeenCalledWith(1);
       expect(mockUpdate).toHaveBeenCalledWith(1, dto);
-      expect(result).toEqual(updatedProfessional);
+      expect(result).toEqual(fullView(updatedProfessional));
     });
 
     it('debe lanzar ForbiddenException cuando el userId no coincide con el dueño del perfil', async () => {
@@ -485,12 +692,13 @@ describe('ProfessionalsService', () => {
       const other = fakeUser({ id: 98, referenceId: 'otro' });
 
       // Act & Assert
-      await expect(service.getProfessionalById(1, linked)).resolves.toBe(
-        suspended,
+      // El cliente vinculado ve contacto (comparte) y la ubicación exacta.
+      await expect(service.getProfessionalById(1, linked)).resolves.toEqual(
+        linkedView(suspended),
       );
       await expect(
         service.getProfessionalByReference('ref', linked),
-      ).resolves.toBe(suspended);
+      ).resolves.toEqual(linkedView(suspended));
       await expect(service.getProfessionalById(1, other)).rejects.toThrow(
         NotFoundException,
       );
@@ -533,7 +741,7 @@ describe('ProfessionalsService', () => {
       // Arrange
       mockFindMany.mockResolvedValue({ data: [], pagination: {} });
       mockFindNearby.mockResolvedValue([]);
-      mockSearchBySkills.mockResolvedValue([]);
+      mockSearchBySkills.mockResolvedValue({ data: [], pagination: {} });
       mockGetTopRated.mockResolvedValue([]);
       const admin = fakeUser({ id: 1, permissions: ['admin:all'] });
       const client = fakeUser({ id: 2 });
@@ -576,12 +784,38 @@ describe('ProfessionalsService', () => {
       const result = await service.getProfessionalServices(
         1,
         query as never,
-        fakeUser(),
+        fakeUser({ id: mockProfessional.userId }),
       );
 
       // Assert
       expect(mockFindServices).toHaveBeenCalledWith(1, query, query.status);
       expect(result).toEqual(mockResult);
+    });
+
+    it('debe permitir el listado a quien gestiona profesionales', async () => {
+      // Arrange
+      mockFindServices.mockResolvedValue({ data: [], pagination: {} });
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalServices(
+          1,
+          {} as never,
+          fakeUser({ id: 99, permissions: [PERMISSIONS.ADMIN.ALL] }),
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalServices(1, {} as never, fakeUser({ id: 99 })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockFindServices).not.toHaveBeenCalled();
     });
   });
 
@@ -729,11 +963,25 @@ describe('ProfessionalsService', () => {
       mockFindById.mockResolvedValue(mockProfessional);
 
       // Act
-      const result = await service.getProfessionalStats(1, fakeUser());
+      const result = await service.getProfessionalStats(
+        1,
+        fakeUser({ id: mockProfessional.userId }),
+      );
 
       // Assert
       expect(mockGetStats).toHaveBeenCalledWith(1);
       expect(result).toEqual(mockStats);
+    });
+
+    it('debe responder NotFoundException a otro usuario aunque el profesional esté APPROVED', async () => {
+      // Arrange
+      mockFindById.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.getProfessionalStats(1, fakeUser({ id: 99 })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockGetStats).not.toHaveBeenCalled();
     });
   });
 
@@ -744,7 +992,10 @@ describe('ProfessionalsService', () => {
         skills: 'plomería, electricidad, pintura',
         page: 1,
       } as never;
-      mockSearchBySkills.mockResolvedValue([mockProfessional]);
+      mockSearchBySkills.mockResolvedValue({
+        data: [mockProfessional],
+        pagination: { total: 1 },
+      });
 
       // Act
       const result = await service.searchBySkills(query, fakeUser());
@@ -755,13 +1006,16 @@ describe('ProfessionalsService', () => {
         query,
         true,
       );
-      expect(result).toEqual([mockProfessional]);
+      expect(result).toEqual({
+        data: [publicView()],
+        pagination: { total: 1 },
+      });
     });
 
     it('debe manejar una skill única sin comas', async () => {
       // Arrange
       const query = { skills: 'plomería', page: 1 } as never;
-      mockSearchBySkills.mockResolvedValue([]);
+      mockSearchBySkills.mockResolvedValue({ data: [], pagination: {} });
 
       // Act
       await service.searchBySkills(query, fakeUser());
@@ -790,7 +1044,7 @@ describe('ProfessionalsService', () => {
         query.limit,
         true,
       );
-      expect(result).toEqual([mockProfessional]);
+      expect(result).toEqual([publicView()]);
     });
   });
 

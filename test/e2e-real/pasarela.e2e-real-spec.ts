@@ -249,7 +249,7 @@ describe('Pasarela de pagos agnóstica (fake, e2e real)', () => {
     let found = false;
     for (let i = 0; i < 20 && !found; i++) {
       const m = await fetch(
-        `http://localhost:58025/api/v2/search?kind=to&query=${encodeURIComponent(c.email)}`,
+        `http://localhost:18025/api/v2/search?kind=to&query=${encodeURIComponent(c.email)}`,
       ).then((r) => r.json() as Promise<{ items: any[] }>);
       found = m.items.some((it) =>
         JSON.stringify(it.Content.Headers.Subject ?? '').includes(

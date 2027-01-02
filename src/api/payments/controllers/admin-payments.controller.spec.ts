@@ -23,6 +23,8 @@ import {
   PaymentTrendsResponseDTO,
 } from '../dtos/response';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
+import { USER_RATE_LIMIT_KEY } from '@common/decorators/user-rate-limit.decorator';
 
 const mockExportToCsv = jest.fn();
 const mockGetPaymentDetailForStaff = jest.fn();
@@ -76,6 +78,8 @@ describe('AdminPaymentsController', () => {
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .overrideGuard(PermissionsGuard)
       .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+      .overrideGuard(UserRateLimitGuard)
+      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
       .compile();
 
     controller = module.get<AdminPaymentsController>(AdminPaymentsController);
@@ -84,6 +88,15 @@ describe('AdminPaymentsController', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('export', () => {
+    it('tiene el límite por usuario de exportaciones (admin-export)', () => {
+      const name = new Reflector().get<string>(
+        USER_RATE_LIMIT_KEY,
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- solo se lee su metadata
+        controller.export,
+      );
+      expect(name).toBe('admin-export');
+    });
+
     it('debe requerir el permiso de auditoría de pagos o admin:all', () => {
       // Arrange & Act
       const requiredPermissions = new Reflector().get<string[]>(

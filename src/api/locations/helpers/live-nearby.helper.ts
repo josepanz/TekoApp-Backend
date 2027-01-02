@@ -1,16 +1,21 @@
 import { Professionals } from '@prisma/client';
 import { LivePosition } from '@modules/live-position-db/interfaces/live-position.interface';
 import { NearbyProfessionalRow } from '@modules/professional-position-db/interfaces/nearby-professional-row.interface';
-import { haversineKm } from './location-obfuscation.helper';
+import { gridCellDistanceKm } from './location-obfuscation.helper';
 
 /**
- * Arma las filas de `nearby` con la posición viva, con el mismo orden (distancia, rating) y
- * límite que la consulta SQL de respaldo.
+ * Arma las filas de `nearby` con la posición viva, con el mismo filtro (radio sobre el centro de
+ * la celda), orden (distancia, rating) y límite que la consulta SQL de respaldo.
  */
 export function toLiveNearbyRows(
   professionals: Professionals[],
   live: LivePosition[],
-  query: { latitude: number; longitude: number; limit?: number },
+  query: {
+    latitude: number;
+    longitude: number;
+    radius: number;
+    limit?: number;
+  },
 ): NearbyProfessionalRow[] {
   const byId = new Map(live.map((p) => [p.professionalId, p]));
   return professionals
@@ -27,14 +32,14 @@ export function toLiveNearbyRows(
         is_available: p.isAvailable,
         is_online: p.isOnline,
         average_rating: String(p.averageRating),
-        distance: haversineKm(
-          query.latitude,
-          query.longitude,
+        distance: gridCellDistanceKm(
+          query,
           position.latitude,
           position.longitude,
         ),
       };
     })
+    .filter((row) => row.distance <= query.radius)
     .sort(
       (a, b) =>
         a.distance - b.distance ||

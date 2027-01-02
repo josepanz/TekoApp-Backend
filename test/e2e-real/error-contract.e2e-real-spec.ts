@@ -140,4 +140,28 @@ describe('Contrato de error uniforme (e2e real)', () => {
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe(res.status);
   });
+
+  // CP-BE-ERR-010
+  it('S2-A05: JSON mal formado -> 400 sin stack ni rutas internas en la respuesta', async () => {
+    const res = await asClient(http.post(`${PREFIX}/onboarding`))
+      .set('Content-Type', 'application/json')
+      .send('{"email": ');
+    expect(res.status).toBe(400);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toMatch(/\bat \S+ \(|node_modules|\.ts:\d+|stack/i);
+  });
+
+  // CP-BE-ERR-011
+  it('S2-A05: cabeceras de seguridad en las respuestas de la API', async () => {
+    const res = await http.get(`${PREFIX}/countries`);
+    expect(res.headers['permissions-policy']).toContain('camera=()');
+    expect(res.headers['permissions-policy']).toContain('geolocation=()');
+    expect(res.headers['strict-transport-security']).toContain('max-age=');
+    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain(
+      "frame-ancestors 'self'",
+    );
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
 });

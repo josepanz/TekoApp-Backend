@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
+  AdditionalBudgetStatus,
+  BudgetLineItemSelectionType,
   BudgetLineItemType,
+  BudgetOptionKind,
   RequestStatus,
   ServiceStatus,
 } from '@prisma/client';
@@ -50,7 +53,11 @@ describe('BudgetsDbService', () => {
       // Assert
       expect(mockFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { serviceRequestId: 10, isActive: true },
+          where: {
+            serviceRequestId: 10,
+            kind: BudgetOptionKind.PROPOSAL,
+            isActive: true,
+          },
         }),
       );
     });
@@ -68,6 +75,7 @@ describe('BudgetsDbService', () => {
       expect(result).toBeNull();
       expect(mockFindUnique).toHaveBeenCalledWith({
         where: { referenceId: 'inexistente' },
+        include: expect.any(Object) as object,
       });
     });
   });
@@ -110,7 +118,11 @@ describe('BudgetsDbService', () => {
 
       // Assert
       expect(mockFindFirst).toHaveBeenCalledWith({
-        where: { isSelected: true, serviceRequest: { serviceId: 10 } },
+        where: {
+          isSelected: true,
+          kind: BudgetOptionKind.PROPOSAL,
+          serviceRequest: { serviceId: 10 },
+        },
       });
     });
   });
@@ -155,6 +167,9 @@ describe('BudgetsDbService', () => {
               quantity: 10,
               unitPrice: 5000,
               subtotal: 50000,
+              selectionType: BudgetLineItemSelectionType.REQUIRED,
+              alternativeGroup: null,
+              isSelected: true,
             },
           ],
         },
@@ -168,6 +183,9 @@ describe('BudgetsDbService', () => {
               quantity: 1,
               unitPrice: 90000,
               subtotal: 90000,
+              selectionType: BudgetLineItemSelectionType.REQUIRED,
+              alternativeGroup: null,
+              isSelected: true,
             },
           ],
         },
@@ -208,6 +226,8 @@ describe('BudgetsDbService', () => {
   });
 
   describe('selectOptionTransaction', () => {
+    const selection = { selectedItemReferenceIds: ['li-1'], totalPrice: 50000 };
+
     it('debe aceptar el servicio, rechazar competidoras y marcar la opción seleccionada', async () => {
       // Arrange
       const mockServicesUpdateManyTx = jest
@@ -219,6 +239,7 @@ describe('BudgetsDbService', () => {
         .mockResolvedValue({ count: 1 });
       const mockBudgetOptionsUpdateManyTx = jest.fn().mockResolvedValue({});
       const mockBudgetOptionsUpdateTx = jest.fn().mockResolvedValue({});
+      const mockLineItemsUpdateManyTx = jest.fn().mockResolvedValue({});
       mockTransaction.mockImplementation(
         async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => {
           const txClient = {
@@ -231,13 +252,20 @@ describe('BudgetsDbService', () => {
               updateMany: mockBudgetOptionsUpdateManyTx,
               update: mockBudgetOptionsUpdateTx,
             },
+            budgetLineItems: { updateMany: mockLineItemsUpdateManyTx },
           };
           return callback(txClient);
         },
       );
 
       // Act
-      const result = await service.selectOptionTransaction(1, 10, 100, 5);
+      const result = await service.selectOptionTransaction(
+        1,
+        10,
+        100,
+        5,
+        selection,
+      );
 
       // Assert
       expect(result).toBe(1);
@@ -256,6 +284,19 @@ describe('BudgetsDbService', () => {
       expect(mockBudgetOptionsUpdateTx).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isSelected: true },
+      });
+      // H-06: marca los ítems elegidos y fija el total calculado por el servidor.
+      expect(mockLineItemsUpdateManyTx).toHaveBeenCalledWith({
+        where: { budgetOptionId: 1, referenceId: { in: ['li-1'] } },
+        data: { isSelected: true },
+      });
+      expect(mockLineItemsUpdateManyTx).toHaveBeenCalledWith({
+        where: { budgetOptionId: 1, referenceId: { notIn: ['li-1'] } },
+        data: { isSelected: false },
+      });
+      expect(mockBudgetOptionsUpdateTx).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { totalPrice: 50000 },
       });
     });
 
@@ -280,7 +321,13 @@ describe('BudgetsDbService', () => {
       );
 
       // Act
-      const result = await service.selectOptionTransaction(1, 10, 100, 5);
+      const result = await service.selectOptionTransaction(
+        1,
+        10,
+        100,
+        5,
+        selection,
+      );
 
       // Assert
       expect(result).toBe(0);
@@ -312,12 +359,91 @@ describe('BudgetsDbService', () => {
       );
 
       // Act
-      const result = await service.selectOptionTransaction(1, 10, 100, 5);
+      const result = await service.selectOptionTransaction(
+        1,
+        10,
+        100,
+        5,
+        selection,
+      );
 
       // Assert
       expect(result).toBe(0);
       expect(mockServiceRequestsUpdateTx).not.toHaveBeenCalled();
       expect(mockBudgetOptionsUpdateTx).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('presupuestos adicionales (H-06)', () => {
+    it('answerAdditionalTransaction acepta solo si sigue PENDING y aplica la selección', async () => {
+      // Arrange
+      const mockOptionsUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const mockOptionsUpdate = jest.fn().mockResolvedValue({});
+      const mockLineItemsUpdateMany = jest.fn().mockResolvedValue({});
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            budgetOptions: {
+              updateMany: mockOptionsUpdateMany,
+              update: mockOptionsUpdate,
+            },
+            budgetLineItems: { updateMany: mockLineItemsUpdateMany },
+          }),
+      );
+
+      // Act
+      const result = await service.answerAdditionalTransaction(
+        7,
+        'ACCEPTED',
+        'cli-ref',
+        { selectedItemReferenceIds: ['a'], totalPrice: 1200 },
+      );
+
+      // Assert
+      expect(result).toBe(1);
+      expect(mockOptionsUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: 7,
+          kind: BudgetOptionKind.ADDITIONAL,
+          additionalStatus: AdditionalBudgetStatus.PENDING,
+        },
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- jest.fn() sin generics
+        data: expect.objectContaining({
+          additionalStatus: AdditionalBudgetStatus.ACCEPTED,
+          isSelected: true,
+        }),
+      });
+      expect(mockOptionsUpdate).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: { totalPrice: 1200 },
+      });
+    });
+
+    it('answerAdditionalTransaction devuelve 0 sin aplicar selección si ya fue respondido', async () => {
+      // Arrange
+      const mockLineItemsUpdateMany = jest.fn();
+      mockTransaction.mockImplementation(
+        async (callback: (tx: Record<string, unknown>) => Promise<unknown>) =>
+          callback({
+            budgetOptions: {
+              updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+              update: jest.fn(),
+            },
+            budgetLineItems: { updateMany: mockLineItemsUpdateMany },
+          }),
+      );
+
+      // Act
+      const result = await service.answerAdditionalTransaction(
+        7,
+        'ACCEPTED',
+        'cli-ref',
+        { selectedItemReferenceIds: [], totalPrice: 0 },
+      );
+
+      // Assert
+      expect(result).toBe(0);
+      expect(mockLineItemsUpdateMany).not.toHaveBeenCalled();
     });
   });
 });

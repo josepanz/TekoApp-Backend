@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AdditionalBudgetStatus,
+  BudgetLineItemSelectionType,
   BudgetLineItemType,
+  BudgetOptionKind,
   BudgetOptions,
   Prisma,
   RequestStatus,
@@ -39,6 +42,55 @@ export interface BudgetLineItemInput {
   quantity: number;
   unitPrice: number;
   subtotal: number;
+  selectionType: BudgetLineItemSelectionType;
+  alternativeGroup: string | null;
+  isSelected: boolean;
+}
+
+/** H-06: resultado de la selección del cliente, calculado por el servidor. */
+export interface BudgetSelectionInput {
+  selectedItemReferenceIds: string[];
+  totalPrice: number;
+}
+
+function lineItemsCreate(items: BudgetLineItemInput[]) {
+  return items.map((item) => ({
+    itemType: item.itemType,
+    catalogItemId: item.catalogItemId,
+    description: item.description,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    subtotal: item.subtotal,
+    selectionType: item.selectionType,
+    alternativeGroup: item.alternativeGroup,
+    isSelected: item.isSelected,
+  }));
+}
+
+/** Marca en la opción los ítems elegidos (y desmarca el resto) y fija el total calculado. */
+async function applySelection(
+  tx: Prisma.TransactionClient,
+  optionId: number,
+  selection: BudgetSelectionInput,
+): Promise<void> {
+  await tx.budgetLineItems.updateMany({
+    where: {
+      budgetOptionId: optionId,
+      referenceId: { in: selection.selectedItemReferenceIds },
+    },
+    data: { isSelected: true },
+  });
+  await tx.budgetLineItems.updateMany({
+    where: {
+      budgetOptionId: optionId,
+      referenceId: { notIn: selection.selectedItemReferenceIds },
+    },
+    data: { isSelected: false },
+  });
+  await tx.budgetOptions.update({
+    where: { id: optionId },
+    data: { totalPrice: selection.totalPrice },
+  });
 }
 
 export interface BudgetOptionInput {
@@ -57,15 +109,22 @@ export class BudgetsDbService {
     serviceRequestId: number,
   ): Promise<BudgetOptionWithLineItems[]> {
     return this.prisma.extended.budgetOptions.findMany({
-      where: { serviceRequestId, isActive: true },
+      where: {
+        serviceRequestId,
+        kind: BudgetOptionKind.PROPOSAL,
+        isActive: true,
+      },
       include: optionInclude,
       orderBy: { createdAt: 'asc' },
     });
   }
 
-  async findByReferenceId(referenceId: string): Promise<BudgetOptions | null> {
+  async findByReferenceId(
+    referenceId: string,
+  ): Promise<BudgetOptionWithLineItems | null> {
     return this.prisma.extended.budgetOptions.findUnique({
       where: { referenceId },
+      include: optionInclude,
     });
   }
 
@@ -93,7 +152,11 @@ export class BudgetsDbService {
     serviceId: number,
   ): Promise<BudgetOptions | null> {
     return this.prisma.extended.budgetOptions.findFirst({
-      where: { isSelected: true, serviceRequest: { serviceId } },
+      where: {
+        isSelected: true,
+        kind: BudgetOptionKind.PROPOSAL,
+        serviceRequest: { serviceId },
+      },
     });
   }
 
@@ -120,16 +183,7 @@ export class BudgetsDbService {
             estimatedHours: option.estimatedHours,
             totalPrice: option.totalPrice,
             createdBy,
-            lineItems: {
-              create: option.lineItems.map((item) => ({
-                itemType: item.itemType,
-                catalogItemId: item.catalogItemId,
-                description: item.description,
-                quantity: item.quantity,
-                unitPrice: item.unitPrice,
-                subtotal: item.subtotal,
-              })),
-            },
+            lineItems: { create: lineItemsCreate(option.lineItems) },
           },
           include: optionInclude,
         });
@@ -149,6 +203,7 @@ export class BudgetsDbService {
     serviceRequestId: number,
     serviceId: number,
     professionalId: number,
+    selection: BudgetSelectionInput,
   ): Promise<number> {
     // DEF-BE-032: la oferta también se transiciona de forma condicional (PENDING -> ACCEPTED) para
     // que un rechazo concurrente no deje al servicio asignado con una oferta REJECTED; si ya no
@@ -187,6 +242,11 @@ export class BudgetsDbService {
           where: { id: optionId },
           data: { isSelected: true },
         });
+        await applySelection(
+          tx as unknown as Prisma.TransactionClient,
+          optionId,
+          selection,
+        );
 
         return serviceUpdateResult.count;
       });
@@ -194,5 +254,99 @@ export class BudgetsDbService {
       if (error instanceof RequestNoLongerPending) return 0;
       throw error;
     }
+  }
+
+  // ─── H-06: presupuestos adicionales (después de aceptar el servicio) ─────────────────────────
+
+  async createAdditional(
+    serviceId: number,
+    createdBy: string,
+    option: BudgetOptionInput,
+  ): Promise<BudgetOptionWithLineItems> {
+    return this.prisma.extended.budgetOptions.create({
+      data: {
+        serviceId,
+        kind: BudgetOptionKind.ADDITIONAL,
+        additionalStatus: AdditionalBudgetStatus.PENDING,
+        label: option.label,
+        description: option.description,
+        estimatedHours: option.estimatedHours,
+        totalPrice: option.totalPrice,
+        createdBy,
+        lineItems: { create: lineItemsCreate(option.lineItems) },
+      },
+      include: optionInclude,
+    });
+  }
+
+  async findAdditionalByService(
+    serviceId: number,
+  ): Promise<BudgetOptionWithLineItems[]> {
+    return this.prisma.extended.budgetOptions.findMany({
+      where: { serviceId, kind: BudgetOptionKind.ADDITIONAL, isActive: true },
+      include: optionInclude,
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /**
+   * Responde un adicional de forma condicional (solo si sigue PENDING, evita doble respuesta
+   * concurrente). Con `selection` (aceptación) fija los ítems elegidos y el total calculado.
+   * Devuelve 0 si ya no estaba pendiente.
+   */
+  async answerAdditionalTransaction(
+    optionId: number,
+    status: 'ACCEPTED' | 'REJECTED',
+    changedBy: string,
+    selection?: BudgetSelectionInput,
+  ): Promise<number> {
+    return this.prisma.extended.$transaction(async (tx) => {
+      const result = await tx.budgetOptions.updateMany({
+        where: {
+          id: optionId,
+          kind: BudgetOptionKind.ADDITIONAL,
+          additionalStatus: AdditionalBudgetStatus.PENDING,
+        },
+        data: {
+          additionalStatus: AdditionalBudgetStatus[status],
+          isSelected: status === 'ACCEPTED',
+          lastChangedAt: new Date(),
+          lastChangedBy: changedBy,
+        },
+      });
+      if (result.count === 0) return 0;
+      if (selection)
+        await applySelection(
+          tx as unknown as Prisma.TransactionClient,
+          optionId,
+          selection,
+        );
+      return result.count;
+    });
+  }
+
+  /** Suma de los adicionales ACEPTADOS del servicio (ya con la selección del cliente). */
+  async sumAcceptedAdditionalForService(serviceId: number): Promise<number> {
+    const result = await this.prisma.extended.budgetOptions.aggregate({
+      where: {
+        serviceId,
+        kind: BudgetOptionKind.ADDITIONAL,
+        additionalStatus: AdditionalBudgetStatus.ACCEPTED,
+        isActive: true,
+      },
+      _sum: { totalPrice: true },
+    });
+    return Number(result._sum.totalPrice ?? 0);
+  }
+
+  /** Precio propuesto de la oferta ACEPTADA del servicio (base del cobro sin presupuesto). */
+  async findAcceptedOfferPrice(serviceId: number): Promise<number | null> {
+    const request = await this.prisma.extended.serviceRequests.findFirst({
+      where: { serviceId, status: RequestStatus.ACCEPTED },
+      select: { proposedPrice: true },
+    });
+    return request?.proposedPrice == null
+      ? null
+      : Number(request.proposedPrice);
   }
 }

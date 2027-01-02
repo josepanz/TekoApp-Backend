@@ -19,6 +19,10 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 
 import { t } from '@common/i18n/i18n.helper';
+import {
+  maskEmail,
+  redactSensitive,
+} from '@common/helpers/log-redaction.helper';
 @Injectable()
 export class EmailService {
   private transporter: Transporter;
@@ -71,11 +75,13 @@ export class EmailService {
       };
 
       await this.transporter.sendMail(mailOptions);
-      this.logger.log(`Correo enviado a: ${to}`);
+      this.logger.log(`Correo enviado a: ${maskEmail(to)}`);
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'Error desconocido';
-      this.logger.error(`Error al enviar el correo a ${to}: ${errorMessage}`);
+      this.logger.error(
+        `Error al enviar el correo a ${maskEmail(to)}: ${errorMessage}`,
+      );
       throw new InternalServerErrorException(
         t('email.SET_PASSWORD_SEND_ERROR'),
       );
@@ -105,13 +111,15 @@ export class EmailService {
   ): Promise<void> {
     if (extraData) {
       this.logger.debug(
-        `Datos adicionales para el correo: ${extraData.description} - ${JSON.stringify(extraData.dto)}`,
+        `Datos adicionales para el correo: ${extraData.description} - ${JSON.stringify(redactSensitive(extraData.dto))}`,
       );
     }
     switch (emailType) {
       case EmailTypeEnum.VERIFICATION: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
@@ -136,7 +144,9 @@ export class EmailService {
       }
       case EmailTypeEnum.FORGOT_PASSWORD: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
@@ -163,7 +173,9 @@ export class EmailService {
       }
       case EmailTypeEnum.CREATE_PASSWORD: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
 
@@ -194,7 +206,9 @@ export class EmailService {
       // CREATE_PASSWORD, que sí son botón-con-token).
       case EmailTypeEnum.LOGIN: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         await this.send({
@@ -211,7 +225,9 @@ export class EmailService {
 
       case EmailTypeEnum.PASSWORD_CHANGED: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         await this.send({
@@ -228,7 +244,9 @@ export class EmailService {
 
       case EmailTypeEnum.PASSWORD_RESET: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         await this.send({
@@ -245,7 +263,9 @@ export class EmailService {
 
       case EmailTypeEnum.ACCOUNT_LOCKED: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         const rawLockedUntil = extraData?.dto?.lockedUntil;
@@ -271,7 +291,9 @@ export class EmailService {
 
       case EmailTypeEnum.REGISTRATION_ATTEMPT: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         await this.send({
@@ -289,7 +311,9 @@ export class EmailService {
       case EmailTypeEnum.MFA_DISABLED:
       case EmailTypeEnum.MFA_RECOVERY_CODE_USED: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         const key = `email.${emailType.replace(/-/g, '_')}`;
@@ -308,7 +332,9 @@ export class EmailService {
 
       case EmailTypeEnum.PAYMENT_METHOD_CREATED: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         const methodLabel =
@@ -336,7 +362,9 @@ export class EmailService {
       // enganchado (no solo declarado) para no repetir este trabajo cuando el pago real exista.
       case EmailTypeEnum.PAYMENT_RECEIPT: {
         if (!user) {
-          this.logger.warn(`Usuario con email ${to} no encontrado o inactivo.`);
+          this.logger.warn(
+            `Usuario con email ${maskEmail(to)} no encontrado o inactivo.`,
+          );
           throw new NotFoundException(t('email.USER_NOT_FOUND_OR_INACTIVE'));
         }
         const receipt = extraData?.dto as

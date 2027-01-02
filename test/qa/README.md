@@ -36,6 +36,8 @@ scripts/qa/report.ts     generador de informes (ts-node, sin dependencias nuevas
 | `casos/CP-MFA.md` | Verificación en dos pasos (TOTP y códigos de recuperación) | CP-BE-MFA-001..013, 020..033 |
 | `casos/CP-SEED.md` | Seed del rol COMPLIANCE | CP-BE-SEED-001..002 |
 | `casos/CP-CFG.md` | Validación de variables de entorno al arrancar | CP-BE-CFG-001..007 |
+| `casos/CP-AUD.md` | Actor de auditoría en `audit_logs` | CP-BE-AUD-001..005 |
+| `casos/CP-IDOR.md` | Acceso por dueño por dominio (S2) y campos de respuesta de profesionales y marketplace (S2-API3) | CP-BE-IDOR-001..010 |
 
 ## Cómo correr cada tipo de prueba
 

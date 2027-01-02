@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BudgetLineItemType } from '@prisma/client';
+import {
+  BudgetLineItemSelectionType,
+  BudgetLineItemType,
+} from '@prisma/client';
 import {
   IsEnum,
   IsNumber,
@@ -8,6 +11,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class BudgetLineItemInputDTO {
@@ -40,4 +44,28 @@ export class BudgetLineItemInputDTO {
   @IsNumber()
   @Min(0)
   unitPrice!: number;
+
+  @ApiPropertyOptional({
+    enum: BudgetLineItemSelectionType,
+    default: BudgetLineItemSelectionType.REQUIRED,
+    description:
+      'REQUIRED: siempre se hace. OPTIONAL: el cliente decide. ALTERNATIVE: el cliente elige una por alternativeGroup.',
+  })
+  @IsOptional()
+  @IsEnum(BudgetLineItemSelectionType)
+  selectionType?: BudgetLineItemSelectionType;
+
+  @ApiPropertyOptional({
+    description:
+      'Obligatorio si selectionType = ALTERNATIVE (p. ej. "repuesto"); se ignora en los demás tipos.',
+    example: 'repuesto',
+  })
+  @ValidateIf(
+    (item: BudgetLineItemInputDTO) =>
+      item.selectionType === BudgetLineItemSelectionType.ALTERNATIVE ||
+      item.alternativeGroup !== undefined,
+  )
+  @IsString()
+  @MaxLength(50)
+  alternativeGroup?: string;
 }

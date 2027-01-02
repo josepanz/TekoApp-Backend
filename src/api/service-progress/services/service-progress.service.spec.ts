@@ -1,3 +1,4 @@
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import {
   BadRequestException,
   ConflictException,
@@ -14,6 +15,7 @@ import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interf
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { ServiceProgressService } from './service-progress.service';
 
+const mockFindNonAttachable = jest.fn().mockResolvedValue([]);
 const mockFindActiveByServiceId = jest.fn();
 const mockCountActiveByServiceId = jest.fn();
 const mockGetNextEntryOrder = jest.fn();
@@ -60,6 +62,10 @@ describe('ServiceProgressService', () => {
           useValue: { hasActiveConsent: mockHasActiveConsent },
         },
         {
+          provide: StorageAccessDbService,
+          useValue: { findNonAttachableImageKeys: mockFindNonAttachable },
+        },
+        {
           provide: APP_CONFIG.KEY,
           useValue: { progressLog: PROGRESS_LOG_CONFIG },
         },
@@ -78,6 +84,24 @@ describe('ServiceProgressService', () => {
       status: ServiceStatus.IN_PROGRESS,
     };
     const professional = { id: 99 };
+
+    it('debe lanzar BadRequestException y no crear cuando una foto ya la referencia otro registro', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(service_);
+      mockFindProfessionalByUserId.mockResolvedValue(professional);
+      mockFindNonAttachable.mockResolvedValueOnce(['0123456789abcdef.jpg']);
+
+      // Act & Assert
+      await expect(
+        service.createEntry(
+          'svc-ref-1',
+          { note: 'Avance', images: ['0123456789abcdef.jpg'] },
+          1,
+          'user-ref-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockCreateEntry).not.toHaveBeenCalled();
+    });
 
     it('debe crear la entrada cuando el profesional asignado agrega nota sin fotos', async () => {
       // Arrange

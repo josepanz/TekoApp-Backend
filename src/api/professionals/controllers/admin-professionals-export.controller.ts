@@ -22,6 +22,8 @@ import {
 } from '@core/interceptors/file-download.interceptor';
 import { ProfessionalsService } from '../services/professionals.service';
 import { GetProfessionalsListQueryDTO } from '../dtos/request';
+import { UserRateLimitGuard } from '@common/guards/user-rate-limit.guard';
+import { UserRateLimit } from '@common/decorators/user-rate-limit.decorator';
 
 @ApiTags('Professionals (staff)')
 @Controller('admin/professionals')
@@ -31,6 +33,8 @@ export class AdminProfessionalsExportController {
 
   @Get('export')
   @Permissions(PERMISSIONS.PROFESSIONALS.VERIFY, PERMISSIONS.ADMIN.ALL)
+  @UseGuards(UserRateLimitGuard)
+  @UserRateLimit('admin-export')
   @UseInterceptors(FileDownloadInterceptor)
   @DownloadFile()
   @ApiBearerAuth('JWT-auth')

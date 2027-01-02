@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PortfolioReviewStatus } from '@prisma/client';
-import { extname } from 'path';
+import { buildObjectName } from '@common/uploads/object-key';
 import { StorageService } from '@modules/storage/services/storage.service';
 import { StorageUploadInput } from '@modules/storage/interfaces/storage.interface';
 import { ProfessionalPortfolioDbService } from '@modules/professional-portfolio-db/services/professional-portfolio-db.service';
@@ -180,10 +180,6 @@ export class ProfessionalPortfolioService {
   }
 
   private buildKey(originalname: string): string {
-    const uuid = Array(16)
-      .fill(null)
-      .map(() => Math.floor(Math.random() * 16).toString(16))
-      .join('');
-    return `${uuid}${extname(originalname)}`;
+    return buildObjectName(originalname);
   }
 }

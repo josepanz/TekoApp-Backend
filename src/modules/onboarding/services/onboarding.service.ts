@@ -9,6 +9,7 @@ import { PasswordPolicyHelper } from '@modules/auth/helpers';
 import { EmailTypeEnum } from '@modules/email/enum/email-type.enum';
 import { PrismaErrorCodes } from '@common/enum/prisma-error-codes.enum';
 import { EmailRulesService } from '@modules/email-rules/services/email-rules.service';
+import { maskEmail } from '@common/helpers/log-redaction.helper';
 
 /**
  * Servicio de Onboarding - Lógica de Negocio
@@ -107,7 +108,7 @@ export class OnboardingService {
       );
     } catch (error) {
       this.logger.error(
-        `Error avisando el intento de registro a ${email}: ${String(error)}`,
+        `Error avisando el intento de registro a ${maskEmail(email)}: ${String(error)}`,
       );
     }
   }

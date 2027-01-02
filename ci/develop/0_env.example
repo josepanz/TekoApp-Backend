@@ -12,10 +12,10 @@ ALLOWED_ORIGINS=https://dev-tekoapp.com.py
 FRONTEND_URL=https://dev-tekoapp.com.py
 
 # Base de datos PostgreSQL
-DATABASE_URL=postgresql://user:password@dev-db-host:5432/tekoapp
+DATABASE_URL=postgresql://user:password@dev-db-host:5432/tekoapp?sslmode=require
 
 # MongoDB (notificaciones)
-MONGODB_URI=mongodb://user:password@dev-mongo-host:27017/tekoapp
+MONGODB_URI=mongodb://user:password@dev-mongo-host:27017/tekoapp?tls=true
 
 # Redis (colas Bull / caché)
 REDIS_HOST=dev-redis-host

@@ -53,7 +53,11 @@ export class ContractsService {
     const option = await this.budgetsDb.findByReferenceIdWithFullContext(
       budgetOptionReferenceId,
     );
-    if (!option) throw new NotFoundException(t('contracts.OPTION_NOT_FOUND'));
+    // Un presupuesto adicional (sin propuesta) no genera contrato propio: se suma al monto del
+    // servicio al aceptarlo (H-06).
+    if (!option || !option.serviceRequest) {
+      throw new NotFoundException(t('contracts.OPTION_NOT_FOUND'));
+    }
 
     const { serviceRequest } = option;
     const { service, professional } = serviceRequest;
@@ -86,14 +90,19 @@ export class ContractsService {
           ? Number(option.estimatedHours)
           : null,
       },
-      lineItems: option.lineItems.map((item) => ({
-        itemType: item.itemType,
-        catalogItemName: item.catalogItem?.name ?? null,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unitPrice: Number(item.unitPrice),
-        subtotal: Number(item.subtotal),
-      })),
+      // H-06: el contrato sale de la selección del cliente (ítems con isSelected) y su total.
+      lineItems: option.lineItems
+        .filter((item) => item.isSelected)
+        .map((item) => ({
+          itemType: item.itemType,
+          selectionType: item.selectionType,
+          alternativeGroup: item.alternativeGroup,
+          catalogItemName: item.catalogItem?.name ?? null,
+          description: item.description,
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice),
+          subtotal: Number(item.subtotal),
+        })),
     };
 
     try {

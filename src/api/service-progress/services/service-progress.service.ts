@@ -11,6 +11,7 @@ import { LegalDocumentType, ServiceStatus } from '@prisma/client';
 import { APP_CONFIG, AppConfigType } from '@core/config/config-loader';
 import { ServiceProgressDbService } from '@modules/service-progress-db/services/service-progress-db.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { LegalConsentsDbService } from '@modules/legal-consents-db/services/legal-consents-db.service';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
 import { IUserDataOnJwt } from '@modules/auth/interfaces/user-data-on-jwt.interface';
@@ -33,6 +34,7 @@ export class ServiceProgressService {
     private readonly db: ServiceProgressDbService,
     private readonly servicesDb: ServicesDbService,
     private readonly legalConsentsDb: LegalConsentsDbService,
+    private readonly storageAccessDb: StorageAccessDbService,
     @Inject(APP_CONFIG.KEY)
     private readonly configService: ConfigType<AppConfigType>,
   ) {}
@@ -70,6 +72,12 @@ export class ServiceProgressService {
     }
     if (images.length > maxImagesPerEntry) {
       throw new BadRequestException(t('service-progress.TOO_MANY_IMAGES'));
+    }
+    if (
+      images.length > 0 &&
+      (await this.storageAccessDb.findNonAttachableImageKeys(images)).length > 0
+    ) {
+      throw new BadRequestException(t('uploads.IMAGE_KEY_NOT_ATTACHABLE'));
     }
 
     // Consentimiento de uso de imagen — solo se exige cuando la entrada realmente incluye fotos

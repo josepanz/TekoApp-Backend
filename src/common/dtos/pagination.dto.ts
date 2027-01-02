@@ -56,6 +56,12 @@ function parseDateFilterValue(
 /** Tope de `pageSize` (DEF-BE-009). El máximo que piden hoy los clientes es 100 (Mobile, catálogo de materiales). */
 export const MAX_PAGE_SIZE = 100;
 
+/**
+ * Tope de filas de los listados que todavía no paginan (`GET /payments`, `/payments/me`,
+ * `/services/my-services`): los más recientes primero. Pasar a paginación cambia el contrato.
+ */
+export const MAX_UNPAGED_LIST_ROWS = 500;
+
 export class PaginationQueryDTO {
   @ApiPropertyOptional({
     description:

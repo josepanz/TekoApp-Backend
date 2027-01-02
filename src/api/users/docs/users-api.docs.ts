@@ -6,12 +6,31 @@ import {
   ApiUnauthorizedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
 
 import * as DTO from '@api/users/dtos';
 import { HttpResponseDOC } from '@common/docs/http-response.doc';
 
 export const UsersApiDocs = {
+  resetMfa: applyDecorators(
+    ApiOperation({
+      summary: 'Restablecer la verificación en dos pasos de un usuario',
+      description:
+        'Soporte: da de baja el MFA, cierra las sesiones del usuario y le avisa por correo. Queda auditado con el motivo.',
+    }),
+    ApiNoContentResponse({
+      description: 'Verificación en dos pasos dada de baja',
+    }),
+    ApiForbiddenResponse({
+      description:
+        'Sin permiso, cuenta propia o cuenta de staff sin `admin:all`.',
+    }),
+    ApiNotFoundResponse({ description: 'Usuario no encontrado.' }),
+    ApiConflictResponse({ description: 'El usuario no tiene MFA activo.' }),
+  ),
+
   findAll: applyDecorators(
     ApiOperation({
       summary: 'Listar todos los usuarios',

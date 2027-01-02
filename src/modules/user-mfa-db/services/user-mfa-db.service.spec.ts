@@ -12,6 +12,7 @@ const mockCodeUpdateMany = jest.fn();
 const mockCodeDeleteMany = jest.fn();
 const mockCodeCreateMany = jest.fn();
 const mockTransaction = jest.fn();
+const mockSessionUpdateMany = jest.fn();
 
 const client = {
   userMfa: {
@@ -26,6 +27,7 @@ const client = {
     deleteMany: mockCodeDeleteMany,
     createMany: mockCodeCreateMany,
   },
+  userSession: { updateMany: mockSessionUpdateMany },
 };
 
 describe('UserMfaDbService', () => {
@@ -162,14 +164,14 @@ describe('UserMfaDbService', () => {
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
 
-    await expect(service.consumeRecoveryCode(1, 'h', 'a@b.com')).resolves.toBe(
-      true,
-    );
-    await expect(service.consumeRecoveryCode(1, 'h', 'a@b.com')).resolves.toBe(
-      false,
-    );
+    await expect(
+      service.consumeRecoveryCode(1, ['h'], 'a@b.com'),
+    ).resolves.toBe(true);
+    await expect(
+      service.consumeRecoveryCode(1, ['h'], 'a@b.com'),
+    ).resolves.toBe(false);
     expect(mockCodeUpdateMany).toHaveBeenCalledWith({
-      where: { mfaId: 1, codeHash: 'h', usedAt: null },
+      where: { mfaId: 1, codeHash: { in: ['h'] }, usedAt: null },
       data: {
         usedAt: expect.any(Date) as Date,
         lastChangedBy: 'a@b.com',
@@ -183,6 +185,34 @@ describe('UserMfaDbService', () => {
 
     expect(mockCodeDeleteMany).toHaveBeenCalledWith({ where: { mfaId: 1 } });
     expect(mockDeleteMany).toHaveBeenCalledWith({ where: { id: 1 } });
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('debe restablecer por soporte: motivo en la fila, baja y cierre de sesiones en una transacción', async () => {
+    mockSessionUpdateMany.mockResolvedValue({ count: 3 });
+
+    await expect(
+      service.supportReset({
+        mfaId: 1,
+        userId: 10,
+        actor: 'staff-ref',
+        reason: 'motivo',
+      }),
+    ).resolves.toBe(3);
+
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { changedReason: 'motivo', lastChangedBy: 'staff-ref' },
+    });
+    expect(mockDeleteMany).toHaveBeenCalledWith({ where: { id: 1 } });
+    expect(mockSessionUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 10, revokedAt: null },
+      data: {
+        revokedAt: expect.any(Date) as Date,
+        revokedReason: 'ADMIN',
+        lastChangedBy: 'staff-ref',
+      },
+    });
     expect(mockTransaction).toHaveBeenCalledTimes(1);
   });
 });

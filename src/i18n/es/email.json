@@ -16,5 +16,8 @@
   "MFA_DISABLED_SUBJECT": "Desactivaste la verificación en dos pasos",
   "MFA_DISABLED_MESSAGE": "Tu cuenta vuelve a ingresar solo con la contraseña. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato.",
   "MFA_RECOVERY_CODE_USED_SUBJECT": "Se usó un código de recuperación",
-  "MFA_RECOVERY_CODE_USED_MESSAGE": "Se usó uno de tus códigos de recuperación; ya no vuelve a funcionar. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato."
+  "MFA_RECOVERY_CODE_USED_MESSAGE": "Se usó uno de tus códigos de recuperación; ya no vuelve a funcionar. Si no fuiste vos, cambiá tu contraseña y contactanos de inmediato.",
+  "MFA_RESET_SUBJECT": "Restablecimos tu verificación en dos pasos",
+  "MFA_RESET_GREETING": "¡Hola, {name}!",
+  "MFA_RESET_MESSAGE": "Nuestro equipo de soporte dio de baja la verificación en dos pasos de tu cuenta y cerró tus sesiones. Ingresá con tu contraseña y volvé a activarla. Si no lo pediste, cambiá tu contraseña y contactanos de inmediato."
 }

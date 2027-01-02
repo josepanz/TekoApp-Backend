@@ -1,20 +1,34 @@
 # TEKO — Hoja de ruta técnica y pendientes
 
 > Lista viva de lo que falta hacer en los tres repos, con el plan de blindaje de seguridad y
-> calidad. Actualizada al **2026-12-11**. Complementa a [`current-state.md`](current-state.md)
+> calidad. Actualizada al **2027-01-01**. Complementa a [`current-state.md`](current-state.md)
 > (estado actual) y a [`e2e-master-plan.md`](e2e-master-plan.md) (oleadas de pruebas).
 >
 > Se marca `[x]` al cerrar cada punto, en el mismo PR que lo cierra.
+
+## Estado al 2027-01-01
+
+Marcado contra el código, los workflows y la configuración de GitHub de los tres repos.
+
+- **Hecho:** S1 casi completo (CodeQL, Semgrep, gitleaks sobre toda la historia, Trivy
+  bloqueante, SBOM, hadolint, kube-linter y Dependabot), la parte de autenticación de S2 (captcha,
+  límites de peticiones, MFA, sesiones y dispositivos, clientes de máquina) y la promoción
+  `develop` → `qa` → `master`.
+- **Pendiente:** inventario y estándar de S0; en S1, SonarQube, `dependabot_security_updates`,
+  `osv-scanner` en Web, DAST y MobSF; la revisión manual de S2 (de A01 ya están la matriz y los
+  e2e por dominio); S3 a S5; W5 a W7; SIFEN, legal y
+  Dinelco real.
+- **Al final (decisión de José):** lo propio de Mobile que falta y lo que depende de Google y Apple.
 
 **Orden sugerido: las oleadas W no se frenan**
 
 Las oleadas E2E (W1–W4) encontraron y cerraron más de 80 defectos reales, así que siguen como el
 eje del trabajo. La Fase S corre **en paralelo**, sin frenarlas, y cada oleada aporta a ella:
 
-1. **W4** junto con **S0**: cerradas el 2026-12-20. **S1** (herramientas en CI) sigue pendiente
-   de las decisiones de herramientas.
-2. **W5** junto con **S4**: crear las tareas de seguridad y registrar el `AuditInterceptor`
-   (S2-A09).
+1. **W4** junto con **S0**: cerradas el 2026-12-20. **S1** (herramientas en CI): en marcha; queda
+   decidir SonarQube.
+2. **W5** junto con **S4**: crear las tareas de seguridad (la auditoría por petición de S2-A09 ya
+   está con `RequestAuditInterceptor`).
 3. **W6** junto con **S2 y S3**, en oleadas de corrección como W1–W3. La auditoría de performance
    y UI/UX de W6 alimenta S3.
 4. **W7** junto con **S5**: nightly e2e y escaneos programados.
@@ -65,16 +79,18 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
 - [x] Modelo de amenazas STRIDE por flujo crítico: auth, pagos y pasarela, uploads y documentos
   de identidad, ubicación en vivo, admin y backoffice. Se guarda fuera de los repos (son públicos)
   mientras tenga brechas abiertas.
-- [ ] Inventario de superficie de ataque:
-  - [ ] endpoints públicos (cliente identificado y sin auth), WebSockets, webhooks y callbacks de la pasarela;
-  - [ ] rutas del BFF de Web;
-  - [ ] deep links de Mobile.
-- [ ] Clasificar los datos sensibles (identidad, ubicación exacta, antecedentes, pagos) y dónde vive
+- [x] Inventario de superficie de ataque:
+  - [x] endpoints públicos (cliente identificado y sin auth), WebSockets, webhooks y callbacks de la pasarela;
+  - [x] rutas del BFF de Web;
+  - [x] deep links de Mobile.
+- [x] Clasificar los datos sensibles (identidad, ubicación exacta, antecedentes, pagos) y dónde vive
   cada uno: Postgres, Mongo, S3/MinIO, logs.
-- [ ] Estándar objetivo:
-  - [ ] **OWASP ASVS 4.0 nivel 2** para Backend y Web.
-  - [ ] **OWASP MASVS L1 + R** para Mobile.
-  - [ ] **OWASP API Security Top 10 (2023)** y **OWASP Top 10 (2021)** como lista de control.
+- [x] Estándar objetivo:
+  - [x] **OWASP ASVS 4.0 nivel 2** para Backend y Web.
+  - [x] **OWASP MASVS L1 + R** para Mobile.
+  - [x] **OWASP API Security Top 10 (2023)** y **OWASP Top 10 (2021)** como lista de control.
+
+Inventario y clasificación guardados fuera de los repos (son públicos).
 
 ### S1. Herramientas automáticas en CI
 
@@ -84,102 +100,128 @@ Recomendada antes de promover a `master` y antes de activar Dinelco real.
     ≤ 15, duplicación ≤ 3 % y cobertura del código nuevo ≥ 80 %.
   - [ ] Quality gate obligatorio en el PR (se suma a los checks requeridos de los rulesets).
   - [ ] Importar la cobertura: lcov de jest y vitest, y la de `flutter test` para Mobile.
-- [ ] **SAST** adicional: CodeQL (gratis en públicos) o Semgrep con reglas `p/owasp-top-ten`,
-  `p/nodejs`, `p/typescript`, `p/react` y `p/secrets`.
+- [x] **SAST** adicional: CodeQL y Semgrep en los tres repos (en Mobile, CodeQL analiza solo los
+  workflows porque no soporta Dart).
 - [ ] **Dependencias**:
-  - [ ] Dependabot para npm, pub, github-actions y docker, en los tres repos.
-  - [ ] Activar `dependabot_security_updates`.
-  - [ ] `pnpm audit` y `osv-scanner` también en Web y Mobile.
-- [ ] **Imágenes**:
-  - [ ] Trivy con `exit-code: 1` en HIGH y CRITICAL.
-  - [ ] Agregar Trivy a Web.
-  - [ ] Generar SBOM (CycloneDX) en cada release.
-- [ ] **Secretos**:
-  - [ ] gitleaks sobre toda la historia de los tres repos.
-  - [ ] Revisar `dart_defines.local.json` en Mobile y el envío de `X-Client-Id` (ya no hay secret embebido).
+  - [x] Dependabot en los tres repos: npm, github-actions y docker en Backend y Web; pub, gradle,
+    github-actions y npm en Mobile.
+  - [ ] Activar `dependabot_security_updates` (las alertas ya están activas).
+  - [x] `pnpm audit` en Web y `osv-scanner` en Mobile.
+  - [ ] `osv-scanner` en Web (hoy el lockfile lo cubre Trivy fs).
+- [x] **Imágenes**:
+  - [x] Trivy con `exit-code: 1` en HIGH y CRITICAL.
+  - [x] Agregar Trivy a Web.
+  - [x] Generar SBOM (CycloneDX) en cada release.
+- [x] **Secretos**:
+  - [x] gitleaks sobre toda la historia de los tres repos.
+  - [x] `dart_defines.local.json` no se versiona y la app solo envía `X-Client-Id` (sin secret).
 - [ ] **DAST**: OWASP ZAP baseline y API scan, con el OpenAPI del backend, contra el stack e2e
   local. Nunca contra Supabase.
-- [ ] **Mobile**: MobSF sobre el APK y el AAB (permisos, almacenamiento, red, ofuscación).
-- [ ] **Infra**:
-  - [ ] Checkov o kube-linter sobre `ci/*/1_deployment.yml` (límites, probes, `securityContext`,
-    `runAsNonRoot`).
-  - [ ] Hadolint sobre los Dockerfile.
+- [ ] **Mobile**: MobSF sobre el APK y el AAB (permisos, almacenamiento, red, ofuscación). Al final (decisión de José).
+- [x] **Infra**:
+  - [x] kube-linter sobre los manifiestos de `ci/` (Backend y Web).
+  - [x] Hadolint sobre los Dockerfile.
 
 ### S2. Revisión manual guiada por OWASP Top 10 (2021) y API Top 10 (2023)
 
 Opus audita contra el código; un hallazgo por tarea.
 
 - [ ] **A01 / API1 / API5 — Control de acceso e IDOR**
-  - [ ] Matriz endpoint × rol × dueño: cada endpoint con `referenceId` probado con otro usuario,
-    otro rol y sin token. Se espera 403 o 404, nunca datos ajenos.
-  - [ ] Test e2e de IDOR negativo por dominio: servicios, pagos, presupuestos, contratos, disputas,
-    archivos, documentos, ratings y propinas.
+  - [x] Matriz endpoint × rol × dueño: cada endpoint con `referenceId` probado con otro usuario,
+    otro rol y sin token. Se espera 403 o 404, nunca datos ajenos. (2027-01-01; la matriz queda
+    fuera de los repos. Los campos que exponen las respuestas siguen en API3.)
+  - [x] Test e2e de IDOR negativo por dominio: servicios, pagos, presupuestos, contratos, disputas,
+    archivos, documentos, ratings y propinas. (2027-01-01; se suman promociones, notificaciones y
+    tokens de dispositivo en `test/e2e-real/idor-dominios.e2e-real-spec.ts`.)
   - [ ] Ningún endpoint resuelve por `id` interno ni acepta un `userId` o `professionalId` del
     cliente sin validar dueño.
-  - [ ] Los WebSockets validan el JWT y la pertenencia a la sala.
+  - [x] Los WebSockets validan el JWT y la pertenencia a la sala.
 - [ ] **API3 — Exposición de propiedades:** los DTOs de respuesta no filtran campos internos
   (`id`, hashes, tokens, datos de otros), y los de request no permiten mass assignment
   (`whitelist` y `forbidNonWhitelisted`).
+  - [x] Perfil y listados de profesionales con campos explícitos: contacto solo para el propio
+    profesional, gestión y un cliente con servicio en curso; ubicación aproximada para el resto.
+    (2027-01-01)
+  - [x] Marketplace de servicios con campos explícitos: del cliente solo el nombre, dirección
+    reducida a barrio/ciudad y coordenadas aproximadas hasta la asignación. (2027-01-01)
+  - [x] `PUT /payments/:id` escribe solo una lista cerrada de campos. (2027-01-01)
+  - [x] Lecturas públicas sin filas crudas (reseñas, declaraciones de IA, catálogo de
+    materiales) y reporte de reseñas registrado por usuario, con límite diario y motivo solo para
+    moderación. (2027-01-02)
+  - [x] Filtros por zona de `/services`, `/professionals` y `/locations` alineados a la grilla de
+    la ubicación aproximada: no revelan más que el pin aproximado. (2027-01-02)
+  - [ ] Ids internos secuenciales en lecturas públicas (`id`, `userId`, `professionalId` de
+    reseñas y perfiles, `/ratings/user/:userId`): van con el backlog UUID→PK.
 - [ ] **A02 — Criptografía**
-  - [ ] RS256: rotación de claves, `exp` corto en el access token y refresh token rotativo con
-    revocación.
-  - [ ] Cookies `httpOnly`, `Secure` y `SameSite`.
-  - [ ] TLS en todos los ambientes.
+  - [x] Access token de vida corta y refresh token rotativo con revocación.
+  - [ ] RS256: rotación de claves.
+  - [x] Cookies `httpOnly`, `Secure` y `SameSite`; el BFF de Web solo reenvía `refreshToken` a
+    refresh y logout. (2027-01-02)
+  - [x] TLS en todos los ambientes: plataforma y HSTS, `tls:` en los ingress y `sslmode`/`tls` en las
+    conexiones de ejemplo. (2027-01-02)
   - [ ] Cifrado en reposo de documentos de identidad.
-- [ ] **A03 — Inyección**
-  - [ ] Todo `$queryRaw` y `$executeRaw` va con parámetros, nunca con `Unsafe` concatenado.
-  - [ ] Revisar filtros de Mongo con input del usuario.
-  - [ ] Revisar nombres de archivo en S3.
-  - [ ] En Web, ningún `dangerouslySetInnerHTML` sin sanitizar.
-- [ ] **A04 / API6 — Diseño inseguro y flujos de negocio**
+- [x] **A03 — Inyección**
+  - [x] Todo `$queryRaw` y `$executeRaw` va con parámetros, nunca con `Unsafe` concatenado (ESLint
+    lo prohíbe en `src/`). (2027-01-02)
+  - [x] Revisar filtros de Mongo con input del usuario. (2027-01-02)
+  - [x] Revisar nombres de archivo en S3: nombre aleatorio de crypto y extensión saneada. (2027-01-02)
+  - [x] En Web, ningún `dangerouslySetInnerHTML` sin sanitizar. (2027-01-02)
+- [x] **A04 / API6 — Diseño inseguro y flujos de negocio**
   - [x] Montos siempre calculados por el servidor (DEF-BE-058).
-  - [ ] Idempotencia en pagos y reembolsos.
-  - [ ] Límites de cupones y propinas.
-  - [ ] Transiciones de estado condicionales.
-  - [ ] Antifraude básico: velocidad de intentos de pago y de creación de cuentas.
-- [ ] **A05 — Configuración**
-  - [ ] Helmet y headers de seguridad en Backend y Web: CSP, HSTS, X-Frame-Options,
-    Referrer-Policy y Permissions-Policy.
-  - [ ] CORS estricto por ambiente.
-  - [ ] Swagger deshabilitado o protegido en producción.
-  - [ ] Errores sin stack trace.
-  - [ ] `frame-ancestors` acotado para el iframe de la pasarela.
+  - [x] Idempotencia en pagos y reembolsos. (2027-01-02)
+  - [x] Límites de cupones y propinas: la propina no supera el monto del servicio. (2027-01-02)
+  - [x] Transiciones de estado condicionales, incluido el rechazo de una oferta. (2027-01-02)
+  - [x] Antifraude básico: velocidad de intentos de pago y de creación de cuentas. (2027-01-02)
+- [x] **A05 — Configuración**
+  - [x] Helmet y headers de seguridad en Backend y Web: CSP, HSTS, X-Frame-Options,
+    Referrer-Policy y Permissions-Policy. (2027-01-02)
+  - [x] CORS estricto por ambiente. (2027-01-02)
+  - [x] Swagger deshabilitado fuera de local y test salvo `SWAGGER_ENABLED=true`. (2027-01-02)
+  - [x] Errores sin stack trace. (2027-01-02)
+  - [x] `frame-ancestors` acotado para el iframe de la pasarela. (2027-01-02)
 - [ ] **A06 — Componentes vulnerables:** cubierto por S1, más una política de actualización de
   dependencias.
-- [ ] **A07 / API2 — Autenticación**
-  - [ ] Rate limit en login, registro, recuperación y verificación.
-  - [ ] Bloqueo progresivo.
-  - [ ] Política de contraseñas.
+- [x] **A07 / API2 — Autenticación**
+  - [x] Rate limit en login, registro, recuperación y verificación.
+  - [x] Bloqueo progresivo.
+  - [x] Política de contraseñas.
   - [x] Logout que invalida el token.
-  - [ ] Sin enumeración de usuarios en registro y recuperación.
-  - [ ] Evaluar 2FA para admin.
+  - [x] Sin enumeración de usuarios en registro y recuperación.
+  - [x] Evaluar 2FA para admin: MFA TOTP opcional en las cuentas propias; el staff entra por
+    guardian.
+  - [x] Captcha en login, registro, recuperación, pago y alta de servicio (en pago y alta de
+    servicio el modo por defecto es `shadow`).
+  - [x] Reglas de email en el alta, sesiones y dispositivos, y clientes de máquina de guardian en
+    lugar de Basic Auth.
+  - [x] Límites por usuario en acciones, búsquedas y listados.
 - [ ] **A08 — Integridad**
   - [ ] Firma o verificación del callback de la pasarela.
   - [x] Validación de `event.origin` en el `postMessage` del checkout.
-  - [ ] Actions de GitHub fijadas por SHA.
-  - [ ] Lockfiles congelados.
+  - [x] Actions de GitHub fijadas por SHA.
+  - [x] Lockfiles congelados. (2027-01-02)
 - [ ] **A09 — Logs y monitoreo**
-  - [ ] Registrar el `AuditInterceptor` (pendiente de W5).
-  - [ ] Logs sin datos personales, tokens ni contraseñas.
+  - [x] Auditoría por petición con `RequestAuditInterceptor` (BE #110); el `AuditInterceptor` viejo
+    se eliminó. (2027-01-02)
+  - [x] Logs sin datos personales, tokens ni contraseñas. (2027-01-02)
   - [ ] Alertas de 401/403 masivos y de errores 5xx (Sentry ya integrado).
-- [ ] **A10 / API7 — SSRF:** ninguna URL que mande el usuario se usa para hacer fetch desde el
+- [x] **A10 / API7 — SSRF:** ninguna URL que mande el usuario se usa para hacer fetch desde el
   servidor (presigned URLs, avatares, webhooks).
-- [ ] **API4 — Consumo de recursos**
-  - [ ] Paginación con `pageSize` máximo.
-  - [ ] Límite de tamaño de body y archivos (5 MB, alineado con el ingress).
-  - [ ] Timeouts.
-  - [ ] Rate limit global y por usuario.
-- [ ] **API8 / API9 — Inventario y versiones:** endpoints viejos fuera de `/v1`, módulos muertos
+- [x] **API4 — Consumo de recursos**
+  - [x] Paginación con `pageSize` máximo; los listados sin paginar tienen tope de filas. (2027-01-02)
+  - [x] Límite de tamaño de body y archivos (5 MB, alineado con el ingress). (2027-01-02)
+  - [x] Timeouts, también en S3 y FCM. (2027-01-02)
+  - [x] Rate limit global y por usuario, y límite de exportaciones del staff. (2027-01-02)
+- [x] **API8 / API9 — Inventario y versiones:** endpoints viejos fuera de `/v1`, módulos muertos
   y endpoints de debug.
-- [ ] **API10 — APIs de terceros:** validar respuestas de Dinelco, FCM, S3 y Twilio, con timeouts y
+- [x] **API10 — APIs de terceros:** validar respuestas de Dinelco, FCM, S3 y Twilio, con timeouts y
   sin confiar ciegamente en sus datos.
-- [ ] **Mobile (MASVS)**
-  - [ ] Tokens en `flutter_secure_storage` y nada sensible en SharedPreferences.
+- [ ] **Mobile (MASVS)**. Lo pendiente queda al final (decisión de José).
+  - [x] Tokens en `flutter_secure_storage` y nada sensible en SharedPreferences.
   - [ ] Evaluar certificate pinning.
-  - [ ] Ofuscación del release (`--obfuscate --split-debug-info`).
+  - [x] Ofuscación del release (`--obfuscate --split-debug-info`).
   - [ ] Deep links validados.
   - [ ] Detección de root/jailbreak, si corresponde al riesgo.
-  - [ ] Sacar el secret de Basic Auth del binario (el backend ya usa `X-Client-Id`; falta la app).
+  - [x] Sin secret de Basic Auth en el binario: la app es un cliente público (`X-Client-Id`).
 
 ### S3. Calidad de diseño: SOLID, KISS, DRY y YAGNI
 
@@ -233,11 +275,11 @@ Haiku documenta; Opus valida cada hallazgo contra el código.
 - [x] **W4** (mergeada 2026-12-20): M7 (ratings, propinas y disputas), M8 (tracking en vivo y bitácora) y M9
   (cumplimiento: consentimientos, disclosure de IA y eliminación de cuenta), más los tests de
   autenticación de WebSockets de S2-A01.
-- [ ] **W5**: módulos restantes, accesibilidad, capturas y `AuditInterceptor` (S2-A09).
+- [ ] **W5**: módulos restantes, accesibilidad y capturas.
 - [ ] **W6**: auditoría de performance y UI/UX, que alimenta S3.
 - [ ] **W7**: e2e nightly en GitHub Actions (interruptor ya creado); se le puede sumar el ZAP
   semanal de S5.
-- [ ] Flujos Maestro de Mobile en un emulador.
+- [ ] Flujos Maestro de Mobile en un emulador. Al final (decisión de José).
 - [ ] Cobertura del backend: funciones ≥ 80 % (hoy 75 %) y ramas ≥ 70 % (hoy 67 %).
 
 ## Cómo retomar cada oleada sin perder contexto
@@ -262,8 +304,7 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
    tres, por ejemplo `test/e2e-w4-ratings-tracking-cumplimiento`.
 3. Docker Desktop encendido y stack e2e del backend: `pnpm e2e:up`, `pnpm e2e:seed` y, para el e2e
    de Web, `pnpm e2e:serve` (backend en `:3100`, Web en `:3001`).
-   - Si `e2e:up` falla por el puerto 58025, es la reserva de Hyper-V de Windows: publicar la UI de
-     MailHog en otro puerto (en W3 se usó 58300) hasta que se corrija el compose.
+   - La UI de MailHog queda en el puerto `18025`, fuera del rango que Windows reserva para Hyper-V.
 4. Nunca contra Supabase ni contra Dinelco real: la pasarela es la fake.
 5. Un agente por repo con la plantilla de §8 del plan, que incluye el estándar QA y la prohibición
    de trailers `Co-Authored-By`.
@@ -290,14 +331,13 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
 
 ## Promoción y repos
 
-- [ ] Promover `develop` → `qa` → `master` con merge commit, en orden backend → Web → Mobile
-  (ver [`gitflow.md`](gitflow.md)). Ideal: después de cerrar críticas y altas de S4.
-- [ ] Revisar el deploy del backend: usa secrets de ArgoCD y `KUBECONFIG_B` que no están cargados.
+- [x] Promover `develop` → `qa` → `master` con merge commit, en orden backend → Web → Mobile
+  (ver [`gitflow.md`](gitflow.md)). Hecho el 2027-01-01: BE #97/#99, Web #71/#72, Mobile #111/#112.
+- [x] Revisar el deploy del backend: el job `deploy` del pipeline es una simulación a propósito
+  (`TODO(deploy-activate)`); el despliegue real lo hace Render por autodeploy de cada rama.
 - [ ] Borrar las ramas ya mergeadas.
-- [ ] Cambiar el puerto 58025 de MailHog en `docker-compose.e2e.yml`: Windows lo reserva para
-  Hyper-V.
-- [ ] Actualizar `.agents/rules/test.md` del backend: menciona una carpeta `test/mocks/` que no
-  existe.
+- [x] Puerto de la UI de MailHog en `docker-compose.e2e.yml`: pasa a `18025`.
+- [x] Actualizar `.agents/rules/test.md` del backend: ya no menciona `test/mocks/`.
 
 ## Tokens y repos privados (los configura José)
 
@@ -311,8 +351,9 @@ Todo lo necesario para arrancar una oleada en frío, sin depender de una convers
 
 - [ ] **Dinelco real:** API key propia, dominio autorizado para el iframe y callback público.
   Requiere antes S2-A08 (verificación del callback).
-- [ ] **Mobile:** cupón con el precio del servidor, migración de `material.dart` a `material_ui`
-  (hoy el CI está fijado en Flutter 3.44.8) y secret de Basic Auth fuera del binario (pasar a `X-Client-Id`).
+- [x] **Mobile:** secret de Basic Auth fuera del binario (`X-Client-Id`).
+- [ ] **Mobile:** cupón con el precio del servidor y migración de `material.dart` a `material_ui`
+  (hoy el CI está fijado en Flutter 3.44.8). Al final (decisión de José).
 - [ ] **Web**, mejoras de UI que quedaron a medias:
   - [ ] UI-WEB-005: autocompletado de dirección con geocoding pago (decisión de José).
   - [ ] UI-WEB-007: accesos de modo y admin en la home.
@@ -403,5 +444,6 @@ Obligatoria para facturar en Paraguay. Hoy `TaxConfig` tiene el IVA en 0 y no ha
   alineada con los datos sensibles de S0.
 - [ ] **Producto:** permiso del rol compliance para listar usuarios.
 - [ ] **Fiscal:** `TaxConfig` y SIFEN (sección anterior).
-- [ ] **Infra:** separar los entornos de qa y producción, y publicar en las tiendas.
+- [ ] **Infra:** separar los entornos de qa y producción.
+- [ ] **Tiendas (Google y Apple):** publicar la app. Al final (decisión de José).
 - [ ] **Costos de herramientas:** SonarCloud o SonarQube, CodeQL o Semgrep, pentest externo.

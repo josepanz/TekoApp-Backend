@@ -11,9 +11,11 @@ import {
   ServiceStatus,
   RequestStatus,
 } from '@prisma/client';
+import { gridAlignedRadiusBox } from '@api/locations/helpers/location-obfuscation.helper';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
 import { ServiceProgressDbService } from '@modules/service-progress-db/services/service-progress-db.service';
 import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.service';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
@@ -34,7 +36,10 @@ import {
   mapServicesToResponse,
   mapServiceRequestToResponse,
   mapServiceRequestsToResponse,
+  ServiceResponseView,
 } from '../helpers/services-response.helper';
+import { ConfigService } from '@nestjs/config';
+import { resolveLocationObfuscationSecret } from '@api/locations/helpers/location-obfuscation.helper';
 
 import { t } from '@common/i18n/i18n.helper';
 const CANCELLABLE = new Set<ServiceStatus>([
@@ -59,7 +64,42 @@ export class ServicesService {
     private readonly serviceProgressDb: ServiceProgressDbService,
     private readonly budgetsDb: BudgetsDbService,
     private readonly notificationsService: NotificationsService,
+    private readonly storageAccessDb: StorageAccessDbService,
+    private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * Vista de marketplace (S2-API3): un profesional que explora solicitudes abiertas sin estar
+   * asignado ve del cliente solo el nombre, la dirección reducida y coordenadas aproximadas.
+   */
+  private marketplaceView(): ServiceResponseView {
+    return {
+      kind: 'marketplace',
+      obfuscationSecret: resolveLocationObfuscationSecret(this.configService),
+    };
+  }
+
+  /** Admin ve todo completo; el resto de quienes exploran, la vista de marketplace. */
+  private browseView(viewer?: ServiceViewer): ServiceResponseView {
+    return viewer && this.isAdmin(viewer)
+      ? { kind: 'full' }
+      : this.marketplaceView();
+  }
+
+  /** Las fotos se adjuntan por key: solo subidas propias nuevas (ver `findNonAttachableImageKeys`). */
+  private async assertAttachableImages(
+    images: string[] | undefined,
+    alreadyAttached: string[] = [],
+  ): Promise<void> {
+    if (!images?.length) return;
+    const rejected = await this.storageAccessDb.findNonAttachableImageKeys(
+      images,
+      alreadyAttached,
+    );
+    if (rejected.length > 0) {
+      throw new BadRequestException(t('uploads.IMAGE_KEY_NOT_ATTACHABLE'));
+    }
+  }
 
   /**
    * Resuelve el UUID público (referenceId, recibido en la URL) a la entidad completa con su PK
@@ -142,6 +182,7 @@ export class ServicesService {
     const category = await this.db.findCategoryById(dto.categoryId);
     if (!category)
       throw new NotFoundException(t('services.CATEGORY_NOT_FOUND'));
+    await this.assertAttachableImages(dto.images);
 
     const created = await this.db.createService({
       userId,
@@ -179,17 +220,13 @@ export class ServicesService {
     if (filters.categoryId) where.categoryId = filters.categoryId;
 
     if (filters.latitude && filters.longitude && filters.radius) {
-      const latRange = filters.radius / 111;
-      const lngRange =
-        filters.radius / (111 * Math.cos((filters.latitude * Math.PI) / 180));
-      where.latitude = {
-        gte: filters.latitude - latRange,
-        lte: filters.latitude + latRange,
-      };
-      where.longitude = {
-        gte: filters.longitude - lngRange,
-        lte: filters.longitude + lngRange,
-      };
+      const box = gridAlignedRadiusBox(
+        filters.latitude,
+        filters.longitude,
+        filters.radius,
+      );
+      where.latitude = box.latitude;
+      where.longitude = box.longitude;
     }
 
     const page = filters.page ?? 1;
@@ -202,7 +239,7 @@ export class ServicesService {
     );
 
     return {
-      data: mapServicesToResponse(services),
+      data: mapServicesToResponse(services, this.browseView(viewer)),
       pagination: {
         total,
         page,
@@ -220,18 +257,17 @@ export class ServicesService {
     viewer?: ServiceViewer,
   ): Promise<ServiceDetailResponseDTO[]> {
     if (viewer) await this.assertCanBrowseMarketplace(viewer);
-    const latRange = radius / 111;
-    const lngRange = radius / (111 * Math.cos((latitude * Math.PI) / 180));
+    const box = gridAlignedRadiusBox(latitude, longitude, radius);
 
     const where: Prisma.ServicesWhereInput = {
       status: ServiceStatus.PENDING,
-      latitude: { gte: latitude - latRange, lte: latitude + latRange },
-      longitude: { gte: longitude - lngRange, lte: longitude + lngRange },
+      latitude: box.latitude,
+      longitude: box.longitude,
     };
     if (categoryId) where.categoryId = categoryId;
 
     const services = await this.db.findNearby(where);
-    return mapServicesToResponse(services);
+    return mapServicesToResponse(services, this.browseView(viewer));
   }
 
   /** Lectura autorizada (endpoint GET /services/:id). */
@@ -241,7 +277,22 @@ export class ServicesService {
   ): Promise<ServiceDetailResponseDTO> {
     const service = await this.getServiceEntityByRef(id);
     await this.assertCanViewService(service, viewer);
-    return mapServiceToResponse(service);
+    if (this.isAdmin(viewer) || service.userId === viewer.id) {
+      return mapServiceToResponse(service);
+    }
+    // Un profesional solo ve su propia oferta, igual que en GET /services/:id/requests (DEF-BE-053).
+    const professional = await this.findOperatingProfessional(viewer);
+    const isAssigned =
+      professional !== null && service.professionalId === professional.id;
+    return mapServiceToResponse(
+      {
+        ...service,
+        requests: (service.requests ?? []).filter(
+          (r) => professional !== null && r.professionalId === professional.id,
+        ),
+      },
+      isAssigned ? { kind: 'full' } : this.marketplaceView(),
+    );
   }
 
   /** Respuesta de un servicio ya autorizado por la operación que lo llama (sin chequeo de lectura). */
@@ -274,6 +325,8 @@ export class ServicesService {
     if (!CANCELLABLE.has(service.status)) {
       throw new ConflictException(t('services.CANNOT_UPDATE_IN_STATUS'));
     }
+    this.assertPriceNotChangedAfterAccept(service, dto);
+    await this.assertAttachableImages(dto.images, service.images);
 
     const updatedCount = await this.db.updateServiceConditional(
       service.id,
@@ -284,6 +337,41 @@ export class ServicesService {
       throw new ConflictException(t('services.STATUS_CHANGED_BEFORE_UPDATE'));
     }
     return this.getServiceResponse(id);
+  }
+
+  /**
+   * H-06: una vez aceptado el servicio, nadie (cliente ni profesional asignado) cambia los montos
+   * pactados por `PUT /services/:id`; el monto solo se ajusta con un presupuesto adicional
+   * aceptado por el cliente. Reenviar el mismo valor no es un cambio (formularios completos).
+   */
+  private assertPriceNotChangedAfterAccept(
+    service: {
+      status: ServiceStatus;
+      hourlyRate: Prisma.Decimal | null;
+      fixedPrice: Prisma.Decimal | null;
+    },
+    dto: UpdateServiceRequestDTO,
+  ): void {
+    if (service.status === ServiceStatus.PENDING) return;
+    const changed = (
+      incoming: number | null | undefined,
+      current: Prisma.Decimal | null,
+    ): boolean => {
+      if (incoming === undefined) return false;
+      if (incoming === null || current === null) {
+        return incoming !== null || current !== null;
+      }
+      return Number(incoming) !== Number(current);
+    };
+    if (
+      changed(dto.hourlyRate, service.hourlyRate) ||
+      changed(dto.fixedPrice, service.fixedPrice)
+    ) {
+      throw new ConflictException({
+        message: t('services.PRICE_LOCKED'),
+        errorCode: 'SERVICE_PRICE_LOCKED',
+      });
+    }
   }
 
   async cancelService(
@@ -467,6 +555,20 @@ export class ServicesService {
       }
     }
 
+    // H-06: los presupuestos adicionales aceptados por el cliente se suman al monto final (es el
+    // único camino por el que cambia el monto después de aceptar).
+    const additionalTotal =
+      await this.budgetsDb.sumAcceptedAdditionalForService(service.id);
+    if (additionalTotal > 0) {
+      const base =
+        data.finalAmount != null
+          ? Number(data.finalAmount)
+          : ((await this.budgetsDb.findAcceptedOfferPrice(service.id)) ??
+            (service.fixedPrice != null ? Number(service.fixedPrice) : null) ??
+            (service.totalAmount != null ? Number(service.totalAmount) : 0));
+      data.finalAmount = Math.round((base + additionalTotal) * 100) / 100;
+    }
+
     const updatedCount = await this.db.updateServiceConditional(
       service.id,
       [ServiceStatus.IN_PROGRESS],
@@ -603,9 +705,12 @@ export class ServicesService {
       return mapServiceRequestToResponse(accepted);
     }
 
-    const rejected = await this.db.updateServiceRequest(request.id, {
-      status: RequestStatus.REJECTED,
-    });
+    const rejectedCount = await this.db.rejectPendingServiceRequest(request.id);
+    if (rejectedCount === 0) {
+      throw new ConflictException(t('services.REQUEST_ALREADY_ANSWERED'));
+    }
+    const rejected = await this.db.findServiceRequestById(request.id);
+    if (!rejected) throw new NotFoundException(t('services.REQUEST_NOT_FOUND'));
     return mapServiceRequestToResponse(rejected);
   }
 
@@ -620,7 +725,9 @@ export class ServicesService {
       where.userId = userId;
     } else if (role === 'professional') {
       const professional = await this.db.findProfessionalByUserId(userId);
-      if (professional) where.professionalId = professional.id;
+      // Sin perfil profesional no hay servicios asignados: nunca se consulta sin filtro.
+      if (!professional) return [];
+      where.professionalId = professional.id;
     } else {
       const professional = await this.db.findProfessionalByUserId(userId);
       where.OR = [

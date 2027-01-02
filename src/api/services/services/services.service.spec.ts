@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
@@ -9,6 +11,7 @@ import {
   ProfessionalStatus,
   ServiceStatus,
   RequestStatus,
+  Prisma,
 } from '@prisma/client';
 import { ServicesService } from './services.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
@@ -17,6 +20,7 @@ import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.servic
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 
+const mockFindNonAttachable = jest.fn().mockResolvedValue([]);
 const mockFindCategoryById = jest.fn();
 const mockCreateService = jest.fn();
 const mockFindManyWithCount = jest.fn();
@@ -34,10 +38,12 @@ const mockCreateServiceRequest = jest.fn();
 const mockFindServiceRequests = jest.fn();
 const mockFindServiceRequestByReferenceId = jest.fn();
 const mockFindServiceRequestById = jest.fn();
-const mockUpdateServiceRequest = jest.fn();
+const mockRejectPendingServiceRequest = jest.fn();
 const mockAcceptRequestTransaction = jest.fn();
 const mockCountActiveByServiceId = jest.fn();
 const mockFindSelectedOptionForService = jest.fn();
+const mockSumAcceptedAdditional = jest.fn().mockResolvedValue(0);
+const mockFindAcceptedOfferPrice = jest.fn().mockResolvedValue(null);
 const mockNotificationsCreate = jest.fn();
 
 // PK interna (Int) = 100; UUID público (referenceId) = 'svc-001' (el valor que viaja en la URL).
@@ -53,6 +59,10 @@ const mockService = {
   status: ServiceStatus.PENDING,
   hourlyRate: null,
   startedAt: null,
+  latitude: -25.2637,
+  longitude: -57.5759,
+  address: 'Av. España 1234, Villa Morra, Asunción',
+  images: [],
   category: { requiresProgressLog: false },
 };
 
@@ -97,7 +107,7 @@ describe('ServicesService', () => {
             findServiceRequestByReferenceId:
               mockFindServiceRequestByReferenceId,
             findServiceRequestById: mockFindServiceRequestById,
-            updateServiceRequest: mockUpdateServiceRequest,
+            rejectPendingServiceRequest: mockRejectPendingServiceRequest,
             acceptRequestTransaction: mockAcceptRequestTransaction,
           },
         },
@@ -109,11 +119,21 @@ describe('ServicesService', () => {
           provide: BudgetsDbService,
           useValue: {
             findSelectedOptionForService: mockFindSelectedOptionForService,
+            sumAcceptedAdditionalForService: mockSumAcceptedAdditional,
+            findAcceptedOfferPrice: mockFindAcceptedOfferPrice,
           },
         },
         {
           provide: NotificationsService,
           useValue: { create: mockNotificationsCreate },
+        },
+        {
+          provide: StorageAccessDbService,
+          useValue: { findNonAttachableImageKeys: mockFindNonAttachable },
+        },
+        {
+          provide: ConfigService,
+          useValue: { get: () => 'secreto-de-prueba' },
         },
       ],
     }).compile();
@@ -143,6 +163,25 @@ describe('ServicesService', () => {
       expect(mockCreateService).toHaveBeenCalled();
       expect(result.id).toBe(SERVICE_PK);
       expect(result.referenceId).toBe(SERVICE_REF);
+    });
+
+    it('debe lanzar BadRequestException y no crear cuando una foto no es una subida adjuntable', async () => {
+      // Arrange
+      const dto = {
+        categoryId: 2,
+        title: 'Reparación',
+        images: ['onboarding/merchants/otro/1/doc.jpg'],
+      } as never;
+      mockFindCategoryById.mockResolvedValue(mockCategory);
+      mockFindNonAttachable.mockResolvedValueOnce([
+        'onboarding/merchants/otro/1/doc.jpg',
+      ]);
+
+      // Act & Assert
+      await expect(service.createService(dto, 1)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockCreateService).not.toHaveBeenCalled();
     });
 
     it('debe lanzar NotFoundException cuando la categoría no existe', async () => {
@@ -246,6 +285,37 @@ describe('ServicesService', () => {
         expect.objectContaining({ status: ServiceStatus.PENDING }),
       );
     });
+
+    it('S2-API3: un profesional ve los cercanos en vista de marketplace; admin, completa', async () => {
+      // Arrange
+      mockFindNearby.mockResolvedValue([mockService]);
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const [asPro] = await service.getNearbyServices(
+        -25.2867,
+        -57.647,
+        10,
+        undefined,
+        {
+          id: 10,
+          permissions: [],
+        },
+      );
+      const [asAdmin] = await service.getNearbyServices(
+        -25.2867,
+        -57.647,
+        10,
+        undefined,
+        ADMIN,
+      );
+
+      // Assert
+      expect(asPro.isLocationApproximate).toBe(true);
+      expect(asPro.address).toBe('Villa Morra, Asunción');
+      expect(asAdmin.isLocationApproximate).toBe(false);
+      expect(asAdmin.address).toBe(mockService.address);
+    });
   });
 
   describe('getServiceById', () => {
@@ -307,6 +377,98 @@ describe('ServicesService', () => {
       ).resolves.toBeDefined();
     });
 
+    it('debe mostrarle a un profesional solo su propia oferta; el cliente dueño las ve todas', async () => {
+      // Arrange
+      const requests = [
+        { id: 1, referenceId: 'r1', professionalId: mockProfessional.id },
+        { id: 2, referenceId: 'r2', professionalId: 444 },
+      ];
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        requests,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const asPro = (await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      })) as unknown as { requests: { referenceId: string }[] };
+      const asOwner = (await service.getServiceById(
+        SERVICE_REF,
+        OWNER,
+      )) as unknown as { requests: unknown[] };
+
+      // Assert
+      expect(asPro.requests.map((r) => r.referenceId)).toEqual(['r1']);
+      expect(asOwner.requests).toHaveLength(2);
+    });
+
+    it('S2-API3: un profesional no asignado ve la vista de marketplace (sin contacto, dirección reducida, coordenadas aproximadas)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        users: {
+          id: 1,
+          referenceId: 'cli-ref',
+          firstName: 'Juan',
+          lastName: 'Pérez',
+          email: 'cliente@example.com',
+          phoneNumber: '+595981234567',
+          documentNumber: '1234567',
+          shareContactInfo: true,
+        },
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const asPro = await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      });
+      const asOwner = await service.getServiceById(SERVICE_REF, OWNER);
+
+      // Assert
+      expect(asPro.isLocationApproximate).toBe(true);
+      expect(asPro.address).toBe('Villa Morra, Asunción');
+      expect(asPro.latitude).not.toBe(mockService.latitude);
+      expect(Math.abs(asPro.latitude - mockService.latitude)).toBeLessThan(
+        0.0031,
+      );
+      expect(asPro.users).toEqual({
+        id: 1,
+        referenceId: 'cli-ref',
+        firstName: 'Juan',
+        lastName: 'Pérez',
+      });
+      expect(JSON.stringify(asPro)).not.toContain('1234567');
+      expect(asOwner.isLocationApproximate).toBe(false);
+      expect(asOwner.address).toBe(mockService.address);
+      expect(asOwner.latitude).toBe(mockService.latitude);
+      expect(asOwner.users.email).toBe('cliente@example.com');
+      expect(JSON.stringify(asOwner)).not.toContain('documentNumber');
+    });
+
+    it('S2-API3: el profesional asignado ve la vista completa', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.ACCEPTED,
+        professionalId: mockProfessional.id,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act
+      const result = await service.getServiceById(SERVICE_REF, {
+        id: 10,
+        permissions: [],
+      });
+
+      // Assert
+      expect(result.isLocationApproximate).toBe(false);
+      expect(result.address).toBe(mockService.address);
+    });
+
     it('debe rechazar a un profesional ajeno cuando el servicio ya no está PENDING', async () => {
       // Arrange
       mockFindServiceByReferenceId.mockResolvedValue({
@@ -338,6 +500,80 @@ describe('ServicesService', () => {
   });
 
   describe('updateService', () => {
+    describe('H-06: precio bloqueado después de aceptar', () => {
+      const svcAccepted = {
+        ...mockService,
+        status: ServiceStatus.ACCEPTED,
+        userId: 1,
+        professionalId: 5,
+        hourlyRate: new Prisma.Decimal(50000),
+        fixedPrice: null,
+      };
+
+      it('el cliente no puede bajar la tarifa con el servicio ACCEPTED (409 SERVICE_PRICE_LOCKED)', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+
+        // Act & Assert
+        await expect(
+          service.updateService(SERVICE_REF, { hourlyRate: 1000 }, 1),
+        ).rejects.toMatchObject({
+          response: { errorCode: 'SERVICE_PRICE_LOCKED' },
+        });
+        expect(mockUpdateServiceConditional).not.toHaveBeenCalled();
+      });
+
+      it('el profesional asignado no puede subir el precio fijo con el servicio ACCEPTED', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+        mockFindProfessionalById.mockResolvedValue(mockProfessional);
+
+        // Act & Assert
+        await expect(
+          service.updateService(SERVICE_REF, { fixedPrice: 9999999 }, 10),
+        ).rejects.toMatchObject({
+          response: { errorCode: 'SERVICE_PRICE_LOCKED' },
+        });
+        expect(mockUpdateServiceConditional).not.toHaveBeenCalled();
+      });
+
+      it('reenviar el mismo monto junto a otros cambios no cuenta como cambio de precio', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue(svcAccepted);
+        mockUpdateServiceConditional.mockResolvedValue(1);
+
+        // Act
+        await service.updateService(
+          SERVICE_REF,
+          {
+            hourlyRate: 50000,
+            fixedPrice: null,
+            title: 'Otro título',
+          },
+          1,
+        );
+
+        // Assert
+        expect(mockUpdateServiceConditional).toHaveBeenCalled();
+      });
+
+      it('con el servicio PENDING el dueño sí puede cambiar el precio', async () => {
+        // Arrange
+        mockFindServiceByReferenceId.mockResolvedValue({
+          ...svcAccepted,
+          status: ServiceStatus.PENDING,
+          professionalId: null,
+        });
+        mockUpdateServiceConditional.mockResolvedValue(1);
+
+        // Act
+        await service.updateService(SERVICE_REF, { hourlyRate: 1000 }, 1);
+
+        // Assert
+        expect(mockUpdateServiceConditional).toHaveBeenCalled();
+      });
+    });
+
     it('debe actualizar el servicio (usando la PK interna) cuando el userId es el dueño y el estado es modificable', async () => {
       // Arrange
       const svcPending = {
@@ -703,6 +939,56 @@ describe('ServicesService', () => {
   });
 
   describe('completeService', () => {
+    it('H-06: suma los presupuestos adicionales aceptados al total de la opción elegida', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.IN_PROGRESS,
+        professionalId: 5,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockFindSelectedOptionForService.mockResolvedValue({
+        id: 1,
+        totalPrice: 150000,
+      });
+      mockSumAcceptedAdditional.mockResolvedValueOnce(30000);
+      mockUpdateServiceConditional.mockResolvedValue(1);
+
+      // Act
+      await service.completeService(SERVICE_REF, 10);
+
+      // Assert
+      expect(mockUpdateServiceConditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        [ServiceStatus.IN_PROGRESS],
+        expect.objectContaining({ finalAmount: 180000 }),
+      );
+    });
+
+    it('H-06: sin presupuesto ni tarifa, el adicional se suma al precio de la oferta aceptada', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...mockService,
+        status: ServiceStatus.IN_PROGRESS,
+        professionalId: 5,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockFindSelectedOptionForService.mockResolvedValue(null);
+      mockSumAcceptedAdditional.mockResolvedValueOnce(20000);
+      mockFindAcceptedOfferPrice.mockResolvedValueOnce(100000);
+      mockUpdateServiceConditional.mockResolvedValue(1);
+
+      // Act
+      await service.completeService(SERVICE_REF, 10);
+
+      // Assert
+      expect(mockUpdateServiceConditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        [ServiceStatus.IN_PROGRESS],
+        expect.objectContaining({ finalAmount: 120000 }),
+      );
+    });
+
     it('debe completar el servicio cuando el profesional asignado lo solicita', async () => {
       // Arrange
       const svcInProgress = {
@@ -1085,7 +1371,7 @@ describe('ServicesService', () => {
         await expect(
           service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1),
         ).rejects.toThrow(ConflictException);
-        expect(mockUpdateServiceRequest).not.toHaveBeenCalled();
+        expect(mockRejectPendingServiceRequest).not.toHaveBeenCalled();
         expect(mockAcceptRequestTransaction).not.toHaveBeenCalled();
       },
     );
@@ -1104,12 +1390,13 @@ describe('ServicesService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('debe rechazar la solicitud directamente (sin transacción)', async () => {
+    it('debe rechazar la solicitud con una escritura condicionada a PENDING', async () => {
       // Arrange
       const svc = { ...mockService, userId: 1 };
       mockFindServiceByReferenceId.mockResolvedValue(svc);
       mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
-      mockUpdateServiceRequest.mockResolvedValue({
+      mockRejectPendingServiceRequest.mockResolvedValue(1);
+      mockFindServiceRequestById.mockResolvedValue({
         ...mockRequest,
         status: RequestStatus.REJECTED,
       });
@@ -1119,10 +1406,21 @@ describe('ServicesService', () => {
       await service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1);
 
       // Assert
-      expect(mockUpdateServiceRequest).toHaveBeenCalledWith(
-        200,
-        expect.objectContaining({ status: RequestStatus.REJECTED }),
-      );
+      expect(mockRejectPendingServiceRequest).toHaveBeenCalledWith(200);
+    });
+
+    it('si la oferta dejó de estar PENDING entre la lectura y el rechazo -> 409', async () => {
+      // Arrange: otra respuesta concurrente (aceptar) ganó la carrera
+      const svc = { ...mockService, userId: 1 };
+      mockFindServiceByReferenceId.mockResolvedValue(svc);
+      mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
+      mockRejectPendingServiceRequest.mockResolvedValue(0);
+      const dto = { status: RequestStatus.REJECTED } as never;
+
+      // Act & Assert
+      await expect(
+        service.respondToServiceRequest(SERVICE_REF, 'req-001', dto, 1),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('debe lanzar ForbiddenException cuando quien responde no es el dueño del servicio', async () => {
@@ -1183,6 +1481,18 @@ describe('ServicesService', () => {
 
       // Assert
       expect(mockFindProfessionalByUserId).toHaveBeenCalledWith(10);
+    });
+
+    it('debe devolver una lista vacía sin consultar cuando role=professional y no hay perfil profesional', async () => {
+      // Arrange
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act
+      const result = await service.getMyServices(1, undefined, 'professional');
+
+      // Assert
+      expect(result).toEqual([]);
+      expect(mockFindMyServices).not.toHaveBeenCalled();
     });
 
     it('debe aplicar filtro de status cuando se provee', async () => {

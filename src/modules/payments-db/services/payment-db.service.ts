@@ -217,10 +217,12 @@ export class PaymentDbService {
     });
   }
 
+  /** `take` acota los listados; el export lo omite y lo acotan los filtros del staff. */
   async findAllPayments(
     userId?: number,
     professionalId?: number,
     status?: PaymentStatus,
+    take?: number,
   ) {
     return this.prisma.extended.payments.findMany({
       where: {
@@ -229,6 +231,7 @@ export class PaymentDbService {
         ...(status && { status }),
       },
       orderBy: { createdAt: 'desc' },
+      ...(take ? { take } : {}),
       include: { users: true, professionals: true, service: true, tip: true },
     });
   }

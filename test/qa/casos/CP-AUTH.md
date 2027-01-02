@@ -717,6 +717,36 @@ Forma esperada: `{success:false, error:{code, message, error, timestamp, path}}`
 | Resultado esperado | `success:false` y `error.code` = status. Antes del fix: 500 con `{statusCode,message}` (sin envelope). |
 | Automatizado en | `test/e2e-real/error-contract.e2e-real-spec.ts` — `Contrato de error uniforme › DEF-BE-001: un body inválido debe usar el mismo envelope de error` |
 
+### CP-BE-ERR-010 — JSON mal formado responde 400 sin stack
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-ERR-010 |
+| Título | JSON mal formado responde 400 sin stack ni rutas internas |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P2 |
+| Trazabilidad | S2-A05 (errores sin stack trace) |
+| Precondiciones | Stack e2e arriba y sembrado; cliente público `tekoapp-mobile` (`X-Client-Id`). |
+| Pasos | 1. `POST /onboarding` con `Content-Type: application/json` y el cuerpo `{"email": `. |
+| Datos de prueba | cuerpo JSON truncado |
+| Resultado esperado | 400; la respuesta no contiene `stack`, rutas `.ts:<línea>`, `node_modules` ni marcos `at x (...)`. |
+| Automatizado en | `test/e2e-real/error-contract.e2e-real-spec.ts` — `Contrato de error uniforme › S2-A05: JSON mal formado -> 400 sin stack ni rutas internas en la respuesta` |
+
+### CP-BE-ERR-011 — Cabeceras de seguridad de la API
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-ERR-011 |
+| Título | Las respuestas de la API llevan las cabeceras de seguridad |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P2 |
+| Trazabilidad | S2-A05 (Helmet y headers de seguridad) |
+| Precondiciones | Stack e2e arriba y sembrado. |
+| Pasos | 1. `GET /countries`.<br>2. Leer las cabeceras. |
+| Datos de prueba | — |
+| Resultado esperado | `Permissions-Policy` con `camera=()` y `geolocation=()`, `Strict-Transport-Security`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, CSP con `frame-ancestors 'self'` y sin `X-Powered-By`. |
+| Automatizado en | `test/e2e-real/error-contract.e2e-real-spec.ts` — `Contrato de error uniforme › S2-A05: cabeceras de seguridad en las respuestas de la API` |
+
 
 ## Casos manuales / no automatizados
 
