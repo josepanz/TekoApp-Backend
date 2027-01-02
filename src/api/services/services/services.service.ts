@@ -14,6 +14,7 @@ import {
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
 import { ServiceProgressDbService } from '@modules/service-progress-db/services/service-progress-db.service';
 import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.service';
+import { StorageAccessDbService } from '@modules/storage-access-db/services/storage-access-db.service';
 import { NotificationsService } from '@api/notifications/services/notifications.service';
 import { NotificationType } from '@modules/notifications-db/enums/notification-type.enum';
 import { PERMISSIONS } from '@common/enum/permissions.enum';
@@ -59,7 +60,23 @@ export class ServicesService {
     private readonly serviceProgressDb: ServiceProgressDbService,
     private readonly budgetsDb: BudgetsDbService,
     private readonly notificationsService: NotificationsService,
+    private readonly storageAccessDb: StorageAccessDbService,
   ) {}
+
+  /** Las fotos se adjuntan por key: solo subidas propias nuevas (ver `findNonAttachableImageKeys`). */
+  private async assertAttachableImages(
+    images: string[] | undefined,
+    alreadyAttached: string[] = [],
+  ): Promise<void> {
+    if (!images?.length) return;
+    const rejected = await this.storageAccessDb.findNonAttachableImageKeys(
+      images,
+      alreadyAttached,
+    );
+    if (rejected.length > 0) {
+      throw new BadRequestException(t('uploads.IMAGE_KEY_NOT_ATTACHABLE'));
+    }
+  }
 
   /**
    * Resuelve el UUID público (referenceId, recibido en la URL) a la entidad completa con su PK
@@ -142,6 +159,7 @@ export class ServicesService {
     const category = await this.db.findCategoryById(dto.categoryId);
     if (!category)
       throw new NotFoundException(t('services.CATEGORY_NOT_FOUND'));
+    await this.assertAttachableImages(dto.images);
 
     const created = await this.db.createService({
       userId,
@@ -274,6 +292,7 @@ export class ServicesService {
     if (!CANCELLABLE.has(service.status)) {
       throw new ConflictException(t('services.CANNOT_UPDATE_IN_STATUS'));
     }
+    await this.assertAttachableImages(dto.images, service.images);
 
     const updatedCount = await this.db.updateServiceConditional(
       service.id,
