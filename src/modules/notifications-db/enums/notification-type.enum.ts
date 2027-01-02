@@ -9,6 +9,9 @@ export enum NotificationType {
   SERVICE_CANCELLED = 'service_cancelled',
   BUDGET_OPTIONS_READY = 'budget_options_ready',
   BUDGET_OPTION_SELECTED = 'budget_option_selected',
+  // H-06: presupuesto adicional post-aceptación.
+  BUDGET_ADDITIONAL_SENT = 'budget_additional_sent',
+  BUDGET_ADDITIONAL_ANSWERED = 'budget_additional_answered',
   CONTRACT_CREATED = 'contract_created',
   CONTRACT_AWAITING_SIGNATURE = 'contract_awaiting_signature',
   CONTRACT_SIGNED = 'contract_signed',

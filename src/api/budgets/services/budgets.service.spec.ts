@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { BudgetLineItemType, RequestStatus } from '@prisma/client';
+import {
+  AdditionalBudgetStatus,
+  BudgetLineItemSelectionType,
+  BudgetLineItemType,
+  RequestStatus,
+  ServiceStatus,
+} from '@prisma/client';
 import { BudgetsService } from './budgets.service';
 import { BudgetsDbService } from '@modules/budgets-db/services/budgets-db.service';
 import { ServicesDbService } from '@modules/services-db/services/services-db.service';
@@ -23,6 +29,9 @@ const mockFindProfessionalByUserId = jest.fn();
 const mockFindProfessionalById = jest.fn();
 const mockFindManyByReferenceIds = jest.fn();
 const mockNotificationsCreate = jest.fn();
+const mockCreateAdditional = jest.fn();
+const mockFindAdditionalByService = jest.fn();
+const mockAnswerAdditionalTransaction = jest.fn();
 
 const SERVICE_REF = 'svc-1';
 const REQUEST_REF = 'req-1';
@@ -59,6 +68,9 @@ describe('BudgetsService', () => {
             findByReferenceId: mockFindByReferenceId,
             replaceOptionsTransaction: mockReplaceOptionsTransaction,
             selectOptionTransaction: mockSelectOptionTransaction,
+            createAdditional: mockCreateAdditional,
+            findAdditionalByService: mockFindAdditionalByService,
+            answerAdditionalTransaction: mockAnswerAdditionalTransaction,
           },
         },
         {
@@ -350,6 +362,7 @@ describe('BudgetsService', () => {
       mockFindByReferenceId.mockResolvedValue({
         id: 1,
         serviceRequestId: REQUEST_PK,
+        lineItems: [],
       });
 
       // Act & Assert
@@ -364,6 +377,7 @@ describe('BudgetsService', () => {
       mockFindByReferenceId.mockResolvedValue({
         id: 1,
         serviceRequestId: REQUEST_PK,
+        lineItems: [],
       });
       mockSelectOptionTransaction.mockResolvedValue(0);
 
@@ -378,6 +392,7 @@ describe('BudgetsService', () => {
       mockFindByReferenceId.mockResolvedValue({
         id: 1,
         serviceRequestId: REQUEST_PK,
+        lineItems: [],
       });
       mockSelectOptionTransaction.mockResolvedValue(1);
       mockFindProfessionalById.mockResolvedValue(mockProfessional);
@@ -402,6 +417,7 @@ describe('BudgetsService', () => {
         REQUEST_PK,
         SERVICE_PK,
         mockRequest.professionalId,
+        { selectedItemReferenceIds: [], totalPrice: 0 },
       );
       // I-05 (#10, IMPRESCINDIBLE): el profesional autor de la opción se entera de la asignación.
       expect(mockFindProfessionalById).toHaveBeenCalledWith(
@@ -413,6 +429,417 @@ describe('BudgetsService', () => {
         }),
         mockProfessional.userId,
       );
+    });
+  });
+
+  // ─── H-06: selección de ítems ─────────────────────────────────────────────────────────────────
+  const item = (
+    referenceId: string,
+    selectionType: BudgetLineItemSelectionType,
+    subtotal: number,
+    alternativeGroup: string | null = null,
+  ) => ({ referenceId, selectionType, alternativeGroup, subtotal });
+
+  // Trabajo base obligatorio, repuesto en 3 alternativas, trabajo extra opcional.
+  const optionWithVariants = {
+    id: 1,
+    serviceRequestId: REQUEST_PK,
+    lineItems: [
+      item('base', BudgetLineItemSelectionType.REQUIRED, 100000),
+      item('eco', BudgetLineItemSelectionType.ALTERNATIVE, 20000, 'repuesto'),
+      item('orig', BudgetLineItemSelectionType.ALTERNATIVE, 50000, 'repuesto'),
+      item('prem', BudgetLineItemSelectionType.ALTERNATIVE, 80000, 'repuesto'),
+      item('extra', BudgetLineItemSelectionType.OPTIONAL, 30000),
+    ],
+  };
+
+  describe('selectOption con variantes (H-06)', () => {
+    beforeEach(() => {
+      mockFindServiceByReferenceId.mockResolvedValue(mockService);
+      mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
+      mockFindByReferenceId.mockResolvedValue(optionWithVariants);
+    });
+
+    it('debe calcular el total con el obligatorio aunque el cliente lo omita, la alternativa y el opcional elegidos', async () => {
+      // Arrange
+      mockSelectOptionTransaction.mockResolvedValue(1);
+      mockFindByRequestId.mockResolvedValue([
+        { referenceId: 'option-1', lineItems: [] },
+      ]);
+
+      // Act
+      await service.selectOption(SERVICE_REF, REQUEST_REF, 'option-1', 1, {
+        selectedItemReferenceIds: ['orig', 'extra'],
+      });
+
+      // Assert
+      const selection = (
+        mockSelectOptionTransaction.mock.calls[0] as unknown[]
+      )[4] as {
+        selectedItemReferenceIds: string[];
+        totalPrice: number;
+      };
+      expect(selection.totalPrice).toBe(180000);
+      expect(new Set(selection.selectedItemReferenceIds)).toEqual(
+        new Set(['base', 'orig', 'extra']),
+      );
+    });
+
+    it('debe rechazar con 400 si falta elegir la alternativa de un grupo', async () => {
+      // Act & Assert
+      await expect(
+        service.selectOption(SERVICE_REF, REQUEST_REF, 'option-1', 1, {
+          selectedItemReferenceIds: ['extra'],
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BUDGET_SELECTION_MISSING_ALTERNATIVE' },
+      });
+      expect(mockSelectOptionTransaction).not.toHaveBeenCalled();
+    });
+
+    it('debe rechazar con 400 si se eligen dos alternativas del mismo grupo', async () => {
+      // Act & Assert
+      await expect(
+        service.selectOption(SERVICE_REF, REQUEST_REF, 'option-1', 1, {
+          selectedItemReferenceIds: ['eco', 'prem'],
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BUDGET_SELECTION_MULTIPLE_ALTERNATIVES' },
+      });
+    });
+
+    it('debe rechazar con 400 un ítem que no pertenece a la opción', async () => {
+      // Act & Assert
+      await expect(
+        service.selectOption(SERVICE_REF, REQUEST_REF, 'option-1', 1, {
+          selectedItemReferenceIds: ['eco', 'ajeno'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('replaceOptions con variantes (H-06)', () => {
+    beforeEach(() => {
+      mockFindServiceByReferenceId.mockResolvedValue(mockService);
+      mockFindServiceRequestByReferenceId.mockResolvedValue(mockRequest);
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockReplaceOptionsTransaction.mockResolvedValue([]);
+    });
+
+    const labor = {
+      itemType: BudgetLineItemType.LABOR,
+      description: 'x',
+      quantity: 1,
+    };
+
+    it('debe tomar por defecto obligatorios + primera alternativa, sin opcionales', async () => {
+      // Arrange
+      const dto = {
+        options: [
+          {
+            label: 'Con variantes',
+            lineItems: [
+              { ...labor, unitPrice: 100 },
+              {
+                ...labor,
+                unitPrice: 20,
+                selectionType: BudgetLineItemSelectionType.ALTERNATIVE,
+                alternativeGroup: ' repuesto ',
+              },
+              {
+                ...labor,
+                unitPrice: 50,
+                selectionType: BudgetLineItemSelectionType.ALTERNATIVE,
+                alternativeGroup: 'repuesto',
+              },
+              {
+                ...labor,
+                unitPrice: 30,
+                selectionType: BudgetLineItemSelectionType.OPTIONAL,
+                alternativeGroup: 'ignorado',
+              },
+            ],
+          },
+        ],
+      };
+
+      // Act
+      await service.replaceOptions(SERVICE_REF, REQUEST_REF, dto, 10, 'p');
+
+      // Assert
+      const [option] = (
+        mockReplaceOptionsTransaction.mock.calls[0] as unknown[]
+      )[2] as {
+        totalPrice: number;
+        lineItems: { isSelected: boolean; alternativeGroup: string | null }[];
+      }[];
+      expect(option.totalPrice).toBe(120);
+      expect(option.lineItems.map((li) => li.isSelected)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(option.lineItems.map((li) => li.alternativeGroup)).toEqual([
+        null,
+        'repuesto',
+        'repuesto',
+        null,
+      ]);
+    });
+
+    it('debe rechazar un grupo de alternativas con un solo ítem', async () => {
+      // Arrange
+      const dto = {
+        options: [
+          {
+            label: 'Mal armado',
+            lineItems: [
+              {
+                ...labor,
+                unitPrice: 20,
+                selectionType: BudgetLineItemSelectionType.ALTERNATIVE,
+                alternativeGroup: 'repuesto',
+              },
+            ],
+          },
+        ],
+      };
+
+      // Act & Assert
+      await expect(
+        service.replaceOptions(SERVICE_REF, REQUEST_REF, dto, 10, 'p'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BUDGET_ALTERNATIVE_GROUP_TOO_SMALL' },
+      });
+    });
+
+    it('debe rechazar una opción con solo ítems opcionales', async () => {
+      // Arrange
+      const dto = {
+        options: [
+          {
+            label: 'Solo opcionales',
+            lineItems: [
+              {
+                ...labor,
+                unitPrice: 20,
+                selectionType: BudgetLineItemSelectionType.OPTIONAL,
+              },
+            ],
+          },
+        ],
+      };
+
+      // Act & Assert
+      await expect(
+        service.replaceOptions(SERVICE_REF, REQUEST_REF, dto, 10, 'p'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BUDGET_ONLY_OPTIONAL_ITEMS' },
+      });
+    });
+  });
+
+  // ─── H-06: presupuestos adicionales ───────────────────────────────────────────────────────────
+  describe('presupuestos adicionales (H-06)', () => {
+    const acceptedService = {
+      ...mockService,
+      status: ServiceStatus.ACCEPTED,
+      professionalId: mockProfessional.id,
+    };
+    const additionalDto = {
+      label: 'Trabajo encontrado',
+      lineItems: [
+        {
+          itemType: BudgetLineItemType.LABOR,
+          description: 'Cambio de caño',
+          quantity: 2,
+          unitPrice: 15000,
+        },
+      ],
+    };
+    const pendingAdditional = {
+      ...optionWithVariants,
+      id: 7,
+      serviceRequestId: null,
+      serviceId: SERVICE_PK,
+      additionalStatus: AdditionalBudgetStatus.PENDING,
+    };
+
+    it('el profesional asignado crea el adicional con total calculado por el servidor y avisa al cliente', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+      mockCreateAdditional.mockResolvedValue({
+        referenceId: 'add-1',
+        lineItems: [],
+      });
+
+      // Act
+      await service.createAdditionalBudget(SERVICE_REF, additionalDto, 10, 'p');
+
+      // Assert
+      expect(mockCreateAdditional).toHaveBeenCalledWith(
+        SERVICE_PK,
+        'p',
+        expect.objectContaining({ totalPrice: 30000 }),
+      );
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.BUDGET_ADDITIONAL_SENT,
+        }),
+        mockService.userId,
+      );
+    });
+
+    it('un profesional no asignado no puede enviar un adicional', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindProfessionalByUserId.mockResolvedValue({ id: 99, userId: 50 });
+
+      // Act & Assert
+      await expect(
+        service.createAdditionalBudget(SERVICE_REF, additionalDto, 50, 'p'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockCreateAdditional).not.toHaveBeenCalled();
+    });
+
+    it('no se envía un adicional con el servicio completado', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue({
+        ...acceptedService,
+        status: ServiceStatus.COMPLETED,
+      });
+      mockFindProfessionalByUserId.mockResolvedValue(mockProfessional);
+
+      // Act & Assert
+      await expect(
+        service.createAdditionalBudget(SERVICE_REF, additionalDto, 10, 'p'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'ADDITIONAL_BUDGET_NOT_ALLOWED' },
+      });
+    });
+
+    it('el cliente acepta parcialmente: total solo con lo elegido', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindByReferenceId.mockResolvedValue(pendingAdditional);
+      mockAnswerAdditionalTransaction.mockResolvedValue(1);
+      mockFindProfessionalById.mockResolvedValue(mockProfessional);
+
+      // Act
+      await service.acceptAdditionalBudget(
+        SERVICE_REF,
+        'add-1',
+        { selectedItemReferenceIds: ['eco'] },
+        mockService.userId,
+        'c',
+      );
+
+      // Assert
+      expect(mockAnswerAdditionalTransaction).toHaveBeenCalledWith(
+        7,
+        'ACCEPTED',
+        'c',
+        expect.objectContaining({ totalPrice: 120000 }),
+      );
+      expect(mockNotificationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.BUDGET_ADDITIONAL_ANSWERED,
+        }),
+        mockProfessional.userId,
+      );
+    });
+
+    it('otro cliente no puede aceptar el adicional (IDOR)', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindByReferenceId.mockResolvedValue(pendingAdditional);
+
+      // Act & Assert
+      await expect(
+        service.acceptAdditionalBudget(
+          SERVICE_REF,
+          'add-1',
+          { selectedItemReferenceIds: ['eco'] },
+          999,
+          'x',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockAnswerAdditionalTransaction).not.toHaveBeenCalled();
+    });
+
+    it('un adicional de otro servicio da 404', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindByReferenceId.mockResolvedValue({
+        ...pendingAdditional,
+        serviceId: 555,
+      });
+
+      // Act & Assert
+      await expect(
+        service.rejectAdditionalBudget(
+          SERVICE_REF,
+          'add-1',
+          mockService.userId,
+          'c',
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('un adicional ya respondido no se vuelve a responder', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindByReferenceId.mockResolvedValue({
+        ...pendingAdditional,
+        additionalStatus: AdditionalBudgetStatus.REJECTED,
+      });
+
+      // Act & Assert
+      await expect(
+        service.acceptAdditionalBudget(
+          SERVICE_REF,
+          'add-1',
+          { selectedItemReferenceIds: ['eco'] },
+          mockService.userId,
+          'c',
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('el rechazo no aplica selección', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindByReferenceId.mockResolvedValue(pendingAdditional);
+      mockAnswerAdditionalTransaction.mockResolvedValue(1);
+
+      // Act
+      await service.rejectAdditionalBudget(
+        SERVICE_REF,
+        'add-1',
+        mockService.userId,
+        'c',
+      );
+
+      // Assert
+      expect(mockAnswerAdditionalTransaction).toHaveBeenCalledWith(
+        7,
+        'REJECTED',
+        'c',
+      );
+    });
+
+    it('listar adicionales: un tercero recibe 403', async () => {
+      // Arrange
+      mockFindServiceByReferenceId.mockResolvedValue(acceptedService);
+      mockFindProfessionalByUserId.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(
+        service.listAdditionalBudgets(SERVICE_REF, 999),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockFindAdditionalByService).not.toHaveBeenCalled();
     });
   });
 });

@@ -50,6 +50,9 @@ const mockOption = {
       unitPrice: new Prisma.Decimal(500),
       subtotal: new Prisma.Decimal(500),
       catalogItem: null,
+      selectionType: 'REQUIRED',
+      alternativeGroup: null,
+      isSelected: true,
     },
   ],
   serviceRequest: {
@@ -140,6 +143,61 @@ describe('ContractsService', () => {
   afterEach(() => jest.clearAllMocks());
 
   describe('generateContract', () => {
+    it('H-06: el snapshot del contrato solo lleva los ítems elegidos por el cliente', async () => {
+      // Arrange
+      const base = mockOption.lineItems[0];
+      mockFindByReferenceIdWithFullContext.mockResolvedValue({
+        ...mockOption,
+        lineItems: [
+          base,
+          {
+            ...base,
+            description: 'Repuesto económico',
+            selectionType: 'ALTERNATIVE',
+            alternativeGroup: 'repuesto',
+            isSelected: false,
+          },
+          {
+            ...base,
+            description: 'Repuesto original',
+            selectionType: 'ALTERNATIVE',
+            alternativeGroup: 'repuesto',
+            isSelected: true,
+          },
+        ],
+      });
+      mockFindByBudgetOptionId.mockResolvedValue(null);
+      mockFindActiveVersionByType.mockResolvedValue(null);
+      mockCreate.mockResolvedValue(mockContract);
+
+      // Act
+      await service.generateContract('option-ref', CLIENT_USER_ID, 'user-ref');
+
+      // Assert
+      const { contentSnapshot } = (
+        mockCreate.mock.calls[0] as unknown[]
+      )[0] as {
+        contentSnapshot: { lineItems: { description: string }[] };
+      };
+      expect(contentSnapshot.lineItems.map((li) => li.description)).toEqual([
+        'Mano de obra',
+        'Repuesto original',
+      ]);
+    });
+
+    it('H-06: un presupuesto adicional (sin propuesta) no genera contrato', async () => {
+      // Arrange
+      mockFindByReferenceIdWithFullContext.mockResolvedValue({
+        ...mockOption,
+        serviceRequest: null,
+      });
+
+      // Act & Assert
+      await expect(
+        service.generateContract('option-ref', CLIENT_USER_ID, 'user-ref'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
     it('debe crear el contrato cuando el cliente dueño del servicio genera desde la opción seleccionada', async () => {
       // Arrange
       mockFindByReferenceIdWithFullContext.mockResolvedValue(mockOption);

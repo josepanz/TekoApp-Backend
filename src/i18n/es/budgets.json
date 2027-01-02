@@ -12,5 +12,21 @@
   "NOT_AUTHORIZED": "No tenés permiso para ver estas opciones de presupuesto",
   "ONLY_CLIENT_CAN_SELECT": "Solo el cliente dueño del servicio puede elegir una opción",
   "OPTION_NOT_FOUND": "Opción de presupuesto no encontrada",
-  "NO_LONGER_AVAILABLE": "Esta solicitud ya no está disponible para ser aceptada"
+  "NO_LONGER_AVAILABLE": "Esta solicitud ya no está disponible para ser aceptada",
+  "ALTERNATIVE_GROUP_REQUIRED": "Cada ítem alternativo necesita un grupo (por ejemplo, \"repuesto\")",
+  "ALTERNATIVE_GROUP_TOO_SMALL": "Un grupo de alternativas necesita al menos dos ítems",
+  "ONLY_OPTIONAL_ITEMS": "El presupuesto necesita al menos un ítem obligatorio o un grupo de alternativas",
+  "SELECTION_UNKNOWN_ITEM": "Uno de los ítems elegidos no pertenece a este presupuesto",
+  "SELECTION_MISSING_ALTERNATIVE": "Elegí una alternativa en cada grupo",
+  "SELECTION_MULTIPLE_ALTERNATIVES": "Solo podés elegir una alternativa por grupo",
+  "ONLY_ASSIGNED_PROFESSIONAL_CAN_SEND_ADDITIONAL": "Solo el profesional asignado puede enviar un presupuesto adicional",
+  "ADDITIONAL_NOT_ALLOWED_IN_STATUS": "Solo se puede enviar un presupuesto adicional con el servicio aceptado o en curso",
+  "ONLY_CLIENT_CAN_ANSWER_ADDITIONAL": "Solo el cliente dueño del servicio puede responder un presupuesto adicional",
+  "ADDITIONAL_ALREADY_ANSWERED": "Este presupuesto adicional ya no está pendiente",
+  "NOTIFICATION_ADDITIONAL_SENT_TITLE": "Tenés un presupuesto adicional",
+  "NOTIFICATION_ADDITIONAL_SENT_MESSAGE": "El profesional envió un presupuesto adicional para tu servicio. Revisalo y elegí qué se hace.",
+  "NOTIFICATION_ADDITIONAL_ACCEPTED_TITLE": "El cliente aceptó tu adicional",
+  "NOTIFICATION_ADDITIONAL_ACCEPTED_MESSAGE": "El cliente aceptó tu presupuesto adicional con los ítems que eligió.",
+  "NOTIFICATION_ADDITIONAL_REJECTED_TITLE": "El cliente rechazó tu adicional",
+  "NOTIFICATION_ADDITIONAL_REJECTED_MESSAGE": "El cliente rechazó tu presupuesto adicional."
 }

@@ -304,3 +304,125 @@ En `/services/**` el `:id` es `Services.referenceId` y `:requestId` es la oferta
 | Datos de prueba | servicio sin tarifa; proX |
 | Resultado esperado | `professional.user.firstName/lastName` presentes; sin `email`, `phoneNumber` ni `passwordHash`. |
 | Automatizado en | `test/e2e-real/presupuesto-contrato.e2e-real-spec.ts` — `DEF-BE-054: la oferta trae professional.user con nombre y apellido, sin email ni teléfono` |
+
+## H-06 — Presupuesto con ítems a elección y adicionales (2027-01-02)
+
+### CP-BE-BUD-020 — el profesional arma ítems obligatorios/opcionales/alternativos; el servidor informa total por defecto y rango
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-020 |
+| Título | el profesional arma ítems obligatorios/opcionales/alternativos; el servidor informa total por defecto y rango |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | Un profesional oferta y carga una opción con mano de obra base (obligatoria), repuesto en 3 alternativas (grupo `repuesto`) y limpieza opcional.<br>El cliente lista las opciones. |
+| Datos de prueba | base 100000; repuestos 20000/50000/80000; opcional 30000 |
+| Resultado esperado | `selectionType` por ítem; `totalPrice` 120000 (obligatorio + primera alternativa); `minTotalPrice` 120000; `maxTotalPrice` 210000. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `el profesional arma ítems obligatorios/opcionales/alternativos; el servidor informa total por defecto y rango` |
+
+### CP-BE-BUD-021 — rechaza presupuestos mal armados: alternativa sin grupo, grupo de un solo ítem, solo opcionales
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-021 |
+| Título | rechaza presupuestos mal armados: alternativa sin grupo, grupo de un solo ítem, solo opcionales |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | El profesional envía PUT budget-options con cada variante inválida. |
+| Datos de prueba | 3 cuerpos inválidos |
+| Resultado esperado | 400 en los tres; `BUDGET_ALTERNATIVE_GROUP_TOO_SMALL` y `BUDGET_ONLY_OPTIONAL_ITEMS` como errorCode (la alternativa sin grupo la corta la validación del DTO). |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `rechaza presupuestos mal armados: alternativa sin grupo, grupo de un solo ítem, solo opcionales` |
+
+### CP-BE-BUD-022 — valida la selección del cliente: falta alternativa, dos del mismo grupo, ítem ajeno y monto enviado por el cliente
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-022 |
+| Título | valida la selección del cliente: falta alternativa, dos del mismo grupo, ítem ajeno y monto enviado por el cliente |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | El cliente hace PATCH .../select sin alternativa, con dos alternativas, con un ítem inexistente y con `totalPrice` en el body. |
+| Datos de prueba | selecciones inválidas |
+| Resultado esperado | 400 en todos (`BUDGET_SELECTION_MISSING_ALTERNATIVE`, `BUDGET_SELECTION_MULTIPLE_ALTERNATIVES`, `BUDGET_SELECTION_UNKNOWN_ITEM`; el monto del cliente se rechaza por campo no permitido); el servicio sigue PENDING. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `valida la selección del cliente: falta alternativa, dos del mismo grupo, ítem ajeno y monto enviado por el cliente` |
+
+### CP-BE-BUD-023 — otro cliente no puede elegir la opción (IDOR) y el dueño acepta con su selección: total, contrato y monto final salen de lo elegido
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-023 |
+| Título | otro cliente no puede elegir la opción (IDOR) y el dueño acepta con su selección: total, contrato y monto final salen de lo elegido |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | cliente_b intenta elegir.<br>cliente_a elige repuesto original + opcional (omitiendo el obligatorio).<br>Genera el contrato; el profesional inicia y completa. |
+| Datos de prueba | repuesto original + limpieza |
+| Resultado esperado | cliente_b 403; total 180000 con el obligatorio incluido; snapshot del contrato con solo los 3 ítems elegidos y total 180000; `finalAmount` 180000. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `otro cliente no puede elegir la opción (IDOR) y el dueño acepta con su selección: total, contrato y monto final salen de lo elegido` |
+
+### CP-BE-BUD-024 — solo el profesional asignado envía un adicional, y solo con el servicio aceptado o en curso
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-024 |
+| Título | solo el profesional asignado envía un adicional, y solo con el servicio aceptado o en curso |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | POST /services/:id/additional-budgets con servicio PENDING (profesional no asignado), con otro profesional, con el cliente y con el asignado. |
+| Datos de prueba | servicio con `fixedPrice` 100000 aceptado directo |
+| Resultado esperado | 403, 403, 403; el asignado 201 con `kind` ADDITIONAL, `additionalStatus` PENDING y sin `serviceId` interno. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `solo el profesional asignado envía un adicional, y solo con el servicio aceptado o en curso` |
+
+### CP-BE-BUD-025 — otro cliente no ve, no acepta ni rechaza el adicional (IDOR)
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-025 |
+| Título | otro cliente no ve, no acepta ni rechaza el adicional (IDOR) |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | cliente_b lista, acepta y rechaza el adicional de cliente_a; el profesional intenta aceptarlo. |
+| Datos de prueba | adicional pendiente |
+| Resultado esperado | 403 en todos. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `otro cliente no ve, no acepta ni rechaza el adicional (IDOR)` |
+
+### CP-BE-BUD-026 — el cliente acepta un adicional parcialmente y rechaza otro: el monto final suma solo lo aceptado
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-026 |
+| Título | el cliente acepta un adicional parcialmente y rechaza otro: el monto final suma solo lo aceptado |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | El profesional envía dos adicionales; el cliente acepta el primero solo con el repuesto económico y rechaza el segundo; reintenta aceptar el primero; el profesional intenta cambiar `fixedPrice`; se completa el servicio. |
+| Datos de prueba | fixedPrice 100000; adicional 1 = 100000 + 20000; adicional 2 = 45000 |
+| Resultado esperado | aceptado con total 120000; reintento 409; listado ACCEPTED/REJECTED; cambio de precio 409; `finalAmount` 220000. |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `el cliente acepta un adicional parcialmente y rechaza otro: el monto final suma solo lo aceptado` |
+
+### CP-BE-BUD-027 — con el servicio completado ya no se envían ni se responden adicionales
+
+| Campo | Contenido |
+|---|---|
+| ID | CP-BE-BUD-027 |
+| Título | con el servicio completado ya no se envían ni se responden adicionales |
+| Tipo / Nivel | e2e real (stack docker-compose.e2e.yml) |
+| Prioridad | P1 |
+| Trazabilidad | Matriz S2 H-06; DEF-BE-058 (montos calculados por el servidor) |
+| Precondiciones | Stack e2e arriba y sembrado (`pnpm e2e:up` + `pnpm e2e:seed`, o `pnpm qa:e2e`). Clientes, profesionales, servicios y presupuestos se crean por API (sufijo único por corrida). |
+| Pasos | Se completa un servicio con un adicional pendiente; el profesional envía otro y el cliente rechaza el pendiente. |
+| Datos de prueba | adicional pendiente |
+| Resultado esperado | 409 `ADDITIONAL_BUDGET_NOT_ALLOWED` y 409; el pendiente no suma (`finalAmount` nulo, precio pactado 100000). |
+| Automatizado en | `test/e2e-real/presupuesto-variantes.e2e-real-spec.ts` — `con el servicio completado ya no se envían ni se responden adicionales` |

@@ -309,9 +309,58 @@ describe('Acceso por dueño en servicios, profesionales, promociones y notificac
         .expect(403);
     });
 
-    it.todo(
-      'el profesional asignado no modifica los montos acordados del servicio (pendiente: reglas de edición por rol)',
-    );
+    // CP-BE-IDOR-011 (H-06)
+    it('ni el profesional asignado ni el cliente modifican los montos acordados después de aceptar (409 SERVICE_PRICE_LOCKED)', async () => {
+      const svc = await newBudgetService(
+        http,
+        clienteA.token,
+        categoryId,
+        serviceTypeId,
+        { fixedPrice: 150000 },
+      );
+      const ref = svc.referenceId;
+      await http
+        .post(`${PREFIX}/services/${ref}/accept`)
+        .set(bearer(proA.token))
+        .expect(201);
+
+      for (const [token, body] of [
+        [proA.token, { fixedPrice: 9999999 }],
+        [proA.token, { hourlyRate: 9999999 }],
+        [clienteA.token, { fixedPrice: 1000 }],
+      ] as const) {
+        const res = await http
+          .put(`${PREFIX}/services/${ref}`)
+          .set(bearer(token))
+          .send(body)
+          .expect(409);
+        expect(res.body.error.errorCode).toBe('SERVICE_PRICE_LOCKED');
+      }
+      // Reenviar el mismo monto junto con otro cambio no es un cambio de precio.
+      await http
+        .put(`${PREFIX}/services/${ref}`)
+        .set(bearer(clienteA.token))
+        .send({ fixedPrice: 150000, additionalNotes: 'Timbre roto' })
+        .expect(200);
+
+      await http
+        .post(`${PREFIX}/services/${ref}/start`)
+        .set(bearer(proA.token))
+        .expect(201);
+      await http
+        .post(`${PREFIX}/services/${ref}/complete`)
+        .set(bearer(proA.token))
+        .expect(201);
+      const detail = unwrap(
+        (
+          await http
+            .get(`${PREFIX}/services/${ref}`)
+            .set(bearer(clienteA.token))
+            .expect(200)
+        ).body,
+      );
+      expect(Number(detail.fixedPrice)).toBe(150000);
+    });
   });
 
   describe('Profesionales', () => {

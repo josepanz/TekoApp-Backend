@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BudgetLineItemType } from '@prisma/client';
+import {
+  BudgetLineItemSelectionType,
+  BudgetLineItemType,
+} from '@prisma/client';
 
 export class BudgetLineItemResponseDTO {
   @ApiProperty({ description: 'referenceId (UUID) público' })
@@ -22,4 +25,15 @@ export class BudgetLineItemResponseDTO {
 
   @ApiProperty({ description: 'quantity * unitPrice, recalculado server-side' })
   subtotal!: number;
+
+  @ApiProperty({ enum: BudgetLineItemSelectionType })
+  selectionType!: BudgetLineItemSelectionType;
+
+  @ApiPropertyOptional({ description: 'Solo en ítems ALTERNATIVE' })
+  alternativeGroup!: string | null;
+
+  @ApiProperty({
+    description: 'Si el ítem entra en la selección vigente (ver totalPrice)',
+  })
+  isSelected!: boolean;
 }

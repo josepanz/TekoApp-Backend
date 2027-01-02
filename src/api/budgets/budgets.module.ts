@@ -4,6 +4,7 @@ import { ServicesDbModule } from '@modules/services-db/services-db.module';
 import { MaterialCatalogDbModule } from '@modules/material-catalog-db/material-catalog-db.module';
 import { NotificationsApiModule } from '@api/notifications/notifications.module';
 import { BudgetsController } from './controllers/budgets.controller';
+import { AdditionalBudgetsController } from './controllers/additional-budgets.controller';
 import { BudgetsService } from './services/budgets.service';
 
 @Module({
@@ -13,7 +14,7 @@ import { BudgetsService } from './services/budgets.service';
     MaterialCatalogDbModule,
     NotificationsApiModule,
   ],
-  controllers: [BudgetsController],
+  controllers: [BudgetsController, AdditionalBudgetsController],
   providers: [BudgetsService],
   exports: [BudgetsService],
 })
